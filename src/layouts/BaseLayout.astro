@@ -43,9 +43,24 @@ const {
   </head>
   <body id="top">
     <header class="site-header sticky top-0 z-30 border-b border-[var(--line)] backdrop-blur-md">
-      <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-4">
-        <a class="font-serif text-xl tracking-tight no-underline" href="/#top">Learn from Data</a>
-        <nav class="flex flex-wrap items-center justify-end gap-x-5 gap-y-2">
+      <div class="header-inner">
+        <a class="brand" href="/#top">
+          <span aria-hidden="true" class="brand-mark">L</span>
+          <span class="brand-name">Learn from Data</span>
+        </a>
+        <button
+          aria-controls="site-nav"
+          aria-expanded="false"
+          aria-label="Open menu"
+          class="nav-toggle"
+          id="nav-toggle"
+          type="button"
+        >
+          <span aria-hidden="true" class="nav-toggle-bar"></span>
+          <span aria-hidden="true" class="nav-toggle-bar"></span>
+          <span aria-hidden="true" class="nav-toggle-bar"></span>
+        </button>
+        <nav class="site-nav" id="site-nav">
           <a class="nav-link inline-flex items-center gap-2" href="/#talivo">
             <img alt="" class="nav-logo" src="/work/logos/talivo-mark.png" />
             Talivo
@@ -54,9 +69,9 @@ const {
             <img alt="" class="nav-logo" src="/work/logos/mesozoica-mark.png" />
             Mesozoica
           </a>
-          <a class="nav-link" href="/#architecture">Agents</a>
-          <a class="nav-link" href="/#workshop">Workshop</a>
-          <a class="nav-link" href={`mailto:${CONTACT_EMAIL}`}>Contact</a>
+          <a class="nav-link" href="/#infographics">Infographics</a>
+          <a class="nav-link" href="/#decks">Decks</a>
+          <a class="nav-link" href="/#contact">Contact</a>
           <div class="theme-toggle-wrap">
             <span class="theme-toggle-label" id="theme-toggle-label">Dark</span>
             <button
@@ -88,6 +103,8 @@ const {
         const root = document.documentElement;
         const button = document.getElementById("theme-toggle");
         const label = document.getElementById("theme-toggle-label");
+        const toggle = document.getElementById("nav-toggle");
+        const nav = document.getElementById("site-nav");
         if (!(button instanceof HTMLButtonElement) || !(label instanceof HTMLSpanElement)) return;
 
         const applyLabel = () => {
@@ -105,6 +122,30 @@ const {
           root.setAttribute("data-theme", next);
           localStorage.setItem("lfd-theme", next);
           applyLabel();
+        });
+
+        if (!(toggle instanceof HTMLButtonElement) || !(nav instanceof HTMLElement)) return;
+
+        const setOpen = (open) => {
+          toggle.setAttribute("aria-expanded", String(open));
+          toggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+          root.classList.toggle("nav-open", open);
+        };
+
+        toggle.addEventListener("click", () => {
+          setOpen(toggle.getAttribute("aria-expanded") !== "true");
+        });
+
+        nav.querySelectorAll("a").forEach((link) => {
+          link.addEventListener("click", () => setOpen(false));
+        });
+
+        document.addEventListener("keydown", (event) => {
+          if (event.key === "Escape") setOpen(false);
+        });
+
+        window.addEventListener("resize", () => {
+          if (window.matchMedia("(min-width: 768px)").matches) setOpen(false);
         });
       })();
     </script>

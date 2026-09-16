@@ -222,10 +222,10 @@ a {
 
 .infograph-grid {
   display: grid;
-  grid-template-columns: 819fr 368fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
   align-items: start;
-  width: min(100%, calc(50% + (50% * 368 / 819) + 1rem));
+  width: 100%;
 }
 
 .theme-toggle-wrap {
@@ -432,6 +432,7 @@ a {
 }
 
 .infograph-button {
+  position: relative;
   display: block;
   width: 100%;
   padding: 0;
@@ -448,6 +449,17 @@ a {
   height: auto;
 }
 
+.infograph-button.is-clipped::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 5.5rem;
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent, #f7f4ee);
+}
+
 @media (max-width: 540px) {
   .infograph-grid {
     grid-template-columns: 1fr;
@@ -457,10 +469,30 @@ a {
 
 .lightbox {
   border: 0;
-  padding: 0;
-  max-width: min(720px, 92vw);
-  max-height: 92vh;
+  padding: 0.85rem;
+  max-width: 96vw;
+  max-height: 94vh;
+  width: max-content;
   background: transparent;
+  overflow: hidden;
+}
+
+.lightbox[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.lightbox-bar {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: flex-end;
+  margin-bottom: 0.65rem;
+}
+
+.lightbox-body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 
 .lightbox::backdrop,
@@ -471,10 +503,9 @@ a {
 .lightbox img {
   display: block;
   width: auto;
-  max-width: 100%;
-  max-height: calc(92vh - 3rem);
   height: auto;
-  margin-inline: auto;
+  max-width: none;
+  max-height: none;
   border-radius: 0.8rem;
 }
 

@@ -114,12 +114,14 @@ import { infographs, mesozoicaShots, talivoShots } from "../lib/work";
       }
     </div>
     <dialog class="lightbox" id="infograph-dialog">
-      <form method="dialog" class="mb-3 flex justify-end">
+      <form method="dialog" class="lightbox-bar">
         <button class="rounded-full border border-[var(--line)] px-3 py-1 text-sm text-[var(--ink)]" type="submit">
           Close
         </button>
       </form>
-      <img alt="" id="infograph-dialog-image" src={infographs[0].src} />
+      <div class="lightbox-body">
+        <img alt="" id="infograph-dialog-image" src={infographs[0].src} />
+      </div>
     </dialog>
   </section>
 
@@ -201,6 +203,7 @@ import { infographs, mesozoicaShots, talivoShots } from "../lib/work";
 <script>
   const dialog = document.getElementById("infograph-dialog");
   const dialogImage = document.getElementById("infograph-dialog-image");
+  const dialogBody = dialog?.querySelector(".lightbox-body");
   const openButtons = document.querySelectorAll<HTMLButtonElement>("[data-infograph-src]");
   if (dialog instanceof HTMLDialogElement && dialogImage instanceof HTMLImageElement) {
     for (const button of openButtons) {
@@ -211,12 +214,43 @@ import { infographs, mesozoicaShots, talivoShots } from "../lib/work";
         dialogImage.src = src;
         dialogImage.alt = alt;
         dialog.showModal();
+        if (dialogBody instanceof HTMLElement) dialogBody.scrollTop = 0;
       });
     }
     dialog.addEventListener("click", (event) => {
       if (event.target === dialog) dialog.close();
     });
   }
+
+  const syncInfographClip = () => {
+    const buttons = [...document.querySelectorAll(".infograph-button")];
+    if (buttons.length < 2) return;
+    for (const button of buttons) {
+      if (!(button instanceof HTMLElement)) continue;
+      button.style.maxHeight = "";
+      button.classList.remove("is-clipped");
+    }
+    const heights = buttons.map((button) => {
+      const img = button.querySelector("img");
+      return img instanceof HTMLImageElement ? img.getBoundingClientRect().height : 0;
+    });
+    if (heights.some((height) => height < 8)) return;
+    const min = Math.min(...heights);
+    const max = Math.max(...heights);
+    if (max - min < 12) return;
+    buttons.forEach((button, index) => {
+      if (!(button instanceof HTMLElement)) return;
+      button.style.maxHeight = `${min}px`;
+      if (heights[index] > min + 12) button.classList.add("is-clipped");
+    });
+  };
+
+  syncInfographClip();
+  window.addEventListener("resize", syncInfographClip);
+  document.querySelectorAll(".infograph-button img").forEach((img) => {
+    if (!(img instanceof HTMLImageElement) || img.complete) return;
+    img.addEventListener("load", syncInfographClip, { once: true });
+  });
 </script>
 
 <script is:inline>

@@ -1,6 +1,6 @@
 ---
 import "../styles/global.css";
-import { CONTACT_EMAIL } from "../lib/stores";
+import { CONTACT_EMAIL, STUDIO_NAME } from "../lib/stores";
 
 interface Props {
   title: string;
@@ -45,7 +45,7 @@ const {
     <header class="site-header sticky top-0 z-30 border-b border-[var(--line)] backdrop-blur-md">
       <div class="header-inner">
         <a class="brand" href="/#top">
-          <span aria-hidden="true" class="brand-mark">L</span>
+          <img alt="" class="brand-mark" src="/work/logos/lfd-mark.png" />
           <span class="brand-name">Learn from Data</span>
         </a>
         <button
@@ -94,7 +94,7 @@ const {
     <footer class="mx-auto max-w-6xl px-6 pb-12 text-sm text-[var(--muted)]">
       <div class="rule mb-6"></div>
       <p>
-        © {new Date().getFullYear()} Desiré De Waele ·
+        © {new Date().getFullYear()} {STUDIO_NAME} ·
         <a class="underline-offset-4 hover:underline" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
       </p>
     </footer>

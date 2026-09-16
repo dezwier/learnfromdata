@@ -10,6 +10,7 @@ export const MESOZOICA_APP_STORE_URL = "";
 export const MESOZOICA_PLAY_STORE_URL = "";
 
 export const CONTACT_EMAIL = "info@learnfromdata.ai";
+export const STUDIO_NAME = "Desiré De Waele";
 export const LINKEDIN_URL = "https://www.linkedin.com/in/desire-de-waele/";
 export const GITHUB_URL = "https://github.com/dezwier";
 export const CURSOR_PROFILE_URL = "https://cursor.com/profile";

@@ -8,6 +8,7 @@ import {
   CURSOR_PROFILE_URL,
   GITHUB_URL,
   LINKEDIN_URL,
+  STUDIO_NAME,
   MESOZOICA_APP_STORE_URL,
   MESOZOICA_PLAY_STORE_URL,
   TALIVO_APP_STORE_URL,
@@ -28,14 +29,14 @@ import { infographs, mesozoicaShots, talivoShots } from "../lib/work";
         Learn from Data
       </h1>
       <p class="mt-6 max-w-xl text-lg leading-relaxed text-[var(--muted)]">
-        Mobile applications, infographics and presentation decks. Generative AI and Machine Learning.
+        Mobile applications, infographics and presentation decks.<br />
+        Generative AI and Machine Learning.
       </p>
     </div>
     <div class="flex flex-col gap-4 text-sm text-[var(--muted)] lg:items-end lg:text-right">
       <a class="text-[var(--ink)] underline-offset-4 hover:underline" href={`mailto:${CONTACT_EMAIL}`}>
-        {CONTACT_EMAIL}
+        {STUDIO_NAME}
       </a>
-      <p>Belgium · work in public</p>
     </div>
   </section>
 
@@ -98,7 +99,7 @@ import { infographs, mesozoicaShots, talivoShots } from "../lib/work";
         </p>
       </div>
     </div>
-    <div class="infograph-grid">
+    <div class="pair-grid">
       {
         infographs.map((shot) => (
           <button
@@ -144,11 +145,13 @@ import { infographs, mesozoicaShots, talivoShots } from "../lib/work";
         </a>
       </div>
     </div>
-    <iframe
-      class="pdf-frame"
-      title="AI in your organization deck"
-      src="/docs/ai-in-your-organization.pdf"
-    ></iframe>
+    <div class="pair-grid">
+      <iframe
+        class="pdf-frame"
+        title="AI in your organization deck"
+        src="/docs/ai-in-your-organization.pdf"
+      ></iframe>
+    </div>
   </section>
 
   <section id="contact" class="scroll-mt-24">
@@ -255,7 +258,7 @@ import { infographs, mesozoicaShots, talivoShots } from "../lib/work";
 
 <script is:inline>
   (() => {
-    const fadeSize = "4.5rem";
+    const fadeSize = "1.6rem";
     const updateFade = (strip) => {
       const max = strip.scrollWidth - strip.clientWidth;
       const sl = strip.scrollLeft;

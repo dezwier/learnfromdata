@@ -97,18 +97,12 @@ a {
 }
 
 .brand-mark {
-  display: grid;
-  place-items: center;
+  display: block;
   flex-shrink: 0;
-  width: 1.85rem;
-  height: 1.85rem;
-  border: 1.5px solid var(--gold);
+  width: 1.95rem;
+  height: 1.95rem;
   border-radius: 0.48rem;
-  background: var(--surface-raised);
-  color: var(--gold);
-  font-family: "Instrument Serif", Georgia, serif;
-  font-size: 1.15rem;
-  line-height: 1;
+  object-fit: cover;
 }
 
 .brand-name {
@@ -220,6 +214,7 @@ a {
   object-fit: contain;
 }
 
+.pair-grid,
 .infograph-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -337,7 +332,7 @@ a {
   scroll-snap-type: x mandatory;
   -webkit-overflow-scrolling: touch;
   --fade-left: 0px;
-  --fade-right: 4.5rem;
+  --fade-right: 1.6rem;
   -webkit-mask-image: linear-gradient(
     to right,
     transparent,
@@ -461,6 +456,7 @@ a {
 }
 
 @media (max-width: 540px) {
+  .pair-grid,
   .infograph-grid {
     grid-template-columns: 1fr;
     width: 100%;
@@ -585,7 +581,7 @@ a {
 
 .pdf-frame {
   width: 100%;
-  height: min(78vh, 860px);
+  height: min(52vh, 520px);
   border: 1px solid var(--line);
   border-radius: 1rem;
   background: var(--pdf-bg);

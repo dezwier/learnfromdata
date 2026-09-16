@@ -1,0 +1,56 @@
+---
+import "../styles/global.css";
+import { CONTACT_EMAIL } from "../lib/stores";
+
+interface Props {
+  title: string;
+  description?: string;
+}
+
+const {
+  title,
+  description = "Learn from Data — applied AI products and teaching.",
+} = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Outfit:wght@380;500;600&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body id="top">
+    <header class="site-header sticky top-0 z-30 border-b border-[var(--line)] backdrop-blur-md">
+      <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-4">
+        <a class="font-serif text-xl tracking-tight no-underline" href="/#top">Learn from Data</a>
+        <nav class="flex flex-wrap items-center justify-end gap-x-5 gap-y-2">
+          <a class="nav-link" href="/#talivo">Talivo</a>
+          <a class="nav-link" href="/#mesozoica">Mesozoica</a>
+          <a class="nav-link" href="/#architecture">Agents</a>
+          <a class="nav-link" href="/#workshop">Workshop</a>
+          <a class="nav-link" href={`mailto:${CONTACT_EMAIL}`}>Contact</a>
+        </nav>
+      </div>
+    </header>
+    <main class="mx-auto max-w-6xl px-6 pb-20 pt-10">
+      <slot />
+    </main>
+    <footer class="mx-auto max-w-6xl px-6 pb-12 text-sm text-[var(--muted)]">
+      <div class="rule mb-6"></div>
+      <p>
+        © {new Date().getFullYear()} Learn from Data ·
+        <a class="underline-offset-4 hover:underline" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+      </p>
+    </footer>
+  </body>
+</html>

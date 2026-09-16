@@ -4,7 +4,6 @@ import StoreButtons from "../components/StoreButtons.astro";
 import PhoneStrip from "../components/PhoneStrip.astro";
 import ShotLightbox from "../components/ShotLightbox.astro";
 import {
-  CONTACT_EMAIL,
   STUDIO_NAME,
   MESOZOICA_APP_STORE_URL,
   MESOZOICA_PLAY_STORE_URL,
@@ -19,22 +18,18 @@ import { infographs, mesozoicaShots, talivoShots } from "../lib/work";
   title="Learn from Data"
   description="Studio for applied AI products and teaching — Talivo, Mesozoica, infographics, and decks."
 >
-  <section class="grid gap-10 pb-16 lg:grid-cols-[minmax(0,1.4fr)_minmax(16rem,0.8fr)] lg:items-end">
-    <div>
-      <p class="kicker mb-5">Studio</p>
-      <h1 class="font-serif text-5xl leading-[1.05] tracking-tight md:text-7xl">
-        Learn from Data
-      </h1>
-      <p class="mt-6 max-w-xl text-lg leading-relaxed text-[var(--muted)]">
-        Mobile applications, infographics and presentation decks.<br />
-        Generative AI and Machine Learning.
-      </p>
-    </div>
-    <div class="flex flex-col gap-4 text-sm text-[var(--muted)] lg:items-end lg:text-right">
-      <a class="text-[var(--ink)] underline-offset-4 hover:underline" href={`mailto:${CONTACT_EMAIL}`}>
-        {STUDIO_NAME}
-      </a>
-    </div>
+  <section class="pb-16">
+    <p class="kicker mb-5">Studio</p>
+    <h1 class="font-serif text-5xl leading-[1.05] tracking-tight md:text-7xl">
+      Learn from Data
+    </h1>
+    <p class="mt-6 max-w-xl text-lg leading-relaxed text-[var(--muted)]">
+      Mobile applications, infographics and presentation decks.<br />
+      Generative AI and Machine Learning.
+    </p>
+    <p class="mt-3 max-w-xl text-lg leading-relaxed text-[color-mix(in_srgb,var(--muted)_58%,transparent)]">
+      {STUDIO_NAME}
+    </p>
   </section>
 
   <div class="rule mb-14"></div>
@@ -211,15 +206,18 @@ import { infographs, mesozoicaShots, talivoShots } from "../lib/work";
   (() => {
     const fadeSize = "1.6rem";
     const updateFade = (strip) => {
+      const wrap = strip.parentElement;
+      if (!(wrap instanceof HTMLElement)) return;
       const max = strip.scrollWidth - strip.clientWidth;
       const sl = strip.scrollLeft;
       const overflow = max > 8;
-      strip.style.setProperty("--fade-left", overflow && sl > 8 ? fadeSize : "0px");
-      strip.style.setProperty("--fade-right", overflow && sl < max - 8 ? fadeSize : "0px");
+      wrap.style.setProperty("--fade-left", overflow && sl > 8 ? fadeSize : "0px");
+      wrap.style.setProperty("--fade-right", overflow && sl < max - 8 ? fadeSize : "0px");
     };
 
     document.querySelectorAll("[data-phone-strip]").forEach((strip) => {
       if (!(strip instanceof HTMLElement)) return;
+      strip.scrollLeft = 0;
       const run = () => updateFade(strip);
       run();
       strip.addEventListener("scroll", run, { passive: true });

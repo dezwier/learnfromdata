@@ -72,8 +72,11 @@ a {
   color: inherit;
 }
 
-.site-header {
+.site-header,
+.site-footer {
   background: var(--top-bar-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 .header-inner {
@@ -313,34 +316,42 @@ a {
 
 .phone-strip-wrap {
   position: relative;
+  --fade-left: 0px;
+  --fade-right: 1.6rem;
+}
+
+.phone-strip-wrap::before,
+.phone-strip-wrap::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  pointer-events: none;
+  transition: width 0.2s ease;
+}
+
+.phone-strip-wrap::before {
+  left: 0;
+  width: var(--fade-left);
+  background: linear-gradient(to right, var(--bg), transparent);
+}
+
+.phone-strip-wrap::after {
+  right: 0;
+  width: var(--fade-right);
+  background: linear-gradient(to left, var(--bg), transparent);
 }
 
 .phone-strip {
   display: flex;
-  gap: 1.1rem;
+  gap: 1.25rem;
   overflow-x: auto;
-  padding: 0.35rem 0 1.1rem;
+  overflow-y: hidden;
+  padding: 1.6rem 0 4.75rem;
+  scroll-padding-inline: 2.5rem;
   scroll-snap-type: x mandatory;
   -webkit-overflow-scrolling: touch;
-  --fade-left: 0px;
-  --fade-right: 1.6rem;
-  -webkit-mask-image: linear-gradient(
-    to right,
-    transparent,
-    #000 var(--fade-left),
-    #000 calc(100% - var(--fade-right)),
-    transparent
-  );
-  mask-image: linear-gradient(
-    to right,
-    transparent,
-    #000 var(--fade-left),
-    #000 calc(100% - var(--fade-right)),
-    transparent
-  );
-  -webkit-mask-size: 100% 100%;
-  mask-size: 100% 100%;
-  transition: --fade-left 0.2s ease, --fade-right 0.2s ease;
 }
 
 .phone-strip::-webkit-scrollbar {
@@ -361,9 +372,18 @@ a {
   border: 0;
   background: linear-gradient(180deg, var(--phone-from), var(--phone-to));
   box-shadow:
-    0 24px 50px rgba(0, 0, 0, 0.38),
+    0 10px 18px rgba(0, 0, 0, 0.18),
+    0 22px 44px rgba(0, 0, 0, 0.28),
     inset 0 0 0 1px rgba(255, 255, 255, 0.06);
   cursor: zoom-in;
+}
+
+.phone-frame:first-child {
+  margin-left: 2.5rem;
+}
+
+.phone-frame:last-child {
+  margin-right: 2.5rem;
 }
 
 .phone-frame img {
@@ -579,11 +599,25 @@ a {
 }
 
 .site-footer {
+  border-top: 1px solid var(--line);
+}
+
+.footer-inner {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem 1.5rem;
+  justify-content: center;
+  gap: 0.85rem;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 1.35rem 1.5rem;
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.footer-inner p {
+  margin: 0;
 }
 
 .contact-buttons {

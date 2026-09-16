@@ -5,6 +5,9 @@ import PhoneStrip from "../components/PhoneStrip.astro";
 import ShotLightbox from "../components/ShotLightbox.astro";
 import {
   CONTACT_EMAIL,
+  CURSOR_PROFILE_URL,
+  GITHUB_URL,
+  LINKEDIN_URL,
   MESOZOICA_APP_STORE_URL,
   MESOZOICA_PLAY_STORE_URL,
   TALIVO_APP_STORE_URL,
@@ -16,7 +19,7 @@ import { infographs, mesozoicaShots, talivoShots } from "../lib/work";
 
 <BaseLayout
   title="Learn from Data"
-  description="Studio for applied AI products and teaching — Talivo, Mesozoica, agents, and workshops."
+  description="Studio for applied AI products and teaching — Talivo, Mesozoica, infographics, and decks."
 >
   <section class="grid gap-10 pb-16 lg:grid-cols-[minmax(0,1.4fr)_minmax(16rem,0.8fr)] lg:items-end">
     <div>
@@ -84,15 +87,15 @@ import { infographs, mesozoicaShots, talivoShots } from "../lib/work";
     <PhoneStrip gallery="mesozoica" shots={mesozoicaShots} />
   </section>
 
-  <section id="architecture" class="scroll-mt-24 pb-20">
+  <section id="infographics" class="scroll-mt-24 pb-20">
     <div class="mb-8 grid gap-8 md:grid-cols-[auto_minmax(0,1fr)] md:items-start">
       <p class="work-index">03</p>
       <div>
         <p class="kicker mb-3">Infographics</p>
-        <h2 class="font-serif text-4xl tracking-tight md:text-5xl">Agents and models</h2>
+        <h2 class="font-serif text-4xl tracking-tight md:text-5xl">From regression to LLMs</h2>
         <p class="mt-4 max-w-2xl text-lg leading-relaxed text-[var(--muted)]">
-          How an AI application is layered — knowledge, tools, orchestration, production — and how that
-          stack grows from regression to transformers. Click a diagram to enlarge.
+          Two posters: how an AI application is layered — knowledge, tools, orchestration, production — and how
+          weighted prediction grows into transformers. Click a diagram to enlarge.
         </p>
       </div>
     </div>
@@ -121,14 +124,14 @@ import { infographs, mesozoicaShots, talivoShots } from "../lib/work";
     </dialog>
   </section>
 
-  <section id="workshop" class="scroll-mt-24">
+  <section id="decks" class="scroll-mt-24 pb-20">
     <div class="mb-8 grid gap-8 md:grid-cols-[auto_minmax(0,1fr)] md:items-start">
       <p class="work-index">04</p>
       <div>
-        <p class="kicker mb-3">Workshop</p>
+        <p class="kicker mb-3">Decks</p>
         <h2 class="font-serif text-4xl tracking-tight md:text-5xl">AI in your organization</h2>
         <p class="mt-4 max-w-2xl text-lg leading-relaxed text-[var(--muted)]">
-          A practical briefing on bringing AI into a company: where it helps, how to ground it in your data,
+          A slide deck on bringing AI into a company: where it helps, how to ground it in your data,
           and how to ship it without theatre.
         </p>
         <a
@@ -136,15 +139,83 @@ import { infographs, mesozoicaShots, talivoShots } from "../lib/work";
           href="/docs/ai-in-your-organization.pdf"
           download
         >
-          Download the slides (PDF)
+          Download the deck (PDF)
         </a>
       </div>
     </div>
     <iframe
       class="pdf-frame"
-      title="AI in your organization workshop slides"
+      title="AI in your organization deck"
       src="/docs/ai-in-your-organization.pdf"
     ></iframe>
+  </section>
+
+  <section id="contact" class="scroll-mt-24">
+    <div class="mb-8 grid gap-8 md:grid-cols-[auto_minmax(0,1fr)] md:items-start">
+      <p class="work-index">05</p>
+      <div>
+        <p class="kicker mb-3">Contact</p>
+        <h2 class="font-serif text-4xl tracking-tight md:text-5xl">Let’s talk</h2>
+        <p class="mt-4 max-w-2xl text-lg leading-relaxed text-[var(--muted)]">
+          Work, a deck, or a product in mind. Belgium-based — write the studio, or find Desiré on the usual networks.
+        </p>
+        <a
+          class="mt-5 inline-flex text-sm text-[var(--gold)] underline-offset-4 hover:underline"
+          href={`mailto:${CONTACT_EMAIL}`}
+        >
+          {CONTACT_EMAIL}
+        </a>
+      </div>
+    </div>
+    <div class="contact-grid">
+      <a
+        class="contact-card"
+        href={LINKEDIN_URL}
+        rel="noopener noreferrer"
+        target="_blank"
+      >
+        <span aria-hidden="true" class="contact-card-icon">
+          <svg fill="currentColor" viewBox="0 0 24 24">
+            <path
+              d="M20.45 20.45h-3.55v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.47-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28ZM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12ZM7.12 20.45H3.56V9h3.56v11.45ZM22.23 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.46c.98 0 1.77-.77 1.77-1.73V1.73C24 .77 23.21 0 22.23 0Z"
+            ></path>
+          </svg>
+        </span>
+        <span class="contact-card-copy">
+          <span class="contact-card-name">LinkedIn</span>
+          <span class="contact-card-hint">desire-de-waele</span>
+        </span>
+      </a>
+      <a class="contact-card" href={GITHUB_URL} rel="noopener noreferrer" target="_blank">
+        <span aria-hidden="true" class="contact-card-icon">
+          <svg fill="currentColor" viewBox="0 0 24 24">
+            <path
+              d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.6-4-1.6-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.6.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0c2.3-1.5 3.3-1.2 3.3-1.2.6 1.6.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.7-2.8 5.7-5.5 6 .4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .3Z"
+            ></path>
+          </svg>
+        </span>
+        <span class="contact-card-copy">
+          <span class="contact-card-name">GitHub</span>
+          <span class="contact-card-hint">dezwier</span>
+        </span>
+      </a>
+      <a
+        class="contact-card"
+        href={CURSOR_PROFILE_URL}
+        rel="noopener noreferrer"
+        target="_blank"
+      >
+        <span aria-hidden="true" class="contact-card-icon">
+          <svg fill="currentColor" viewBox="0 0 24 24">
+            <path d="M4.2 3.1 19.6 12 4.2 20.9V3.1Zm2.3 4.4v9L14.8 12 6.5 7.5Z"></path>
+          </svg>
+        </span>
+        <span class="contact-card-copy">
+          <span class="contact-card-name">Cursor</span>
+          <span class="contact-card-hint">cursor.com/profile</span>
+        </span>
+      </a>
+    </div>
   </section>
 
   <ShotLightbox galleries={{ talivo: talivoShots, mesozoica: mesozoicaShots }} />
@@ -169,4 +240,29 @@ import { infographs, mesozoicaShots, talivoShots } from "../lib/work";
       if (event.target === dialog) dialog.close();
     });
   }
+</script>
+
+<script is:inline>
+  (() => {
+    const fadeSize = "4.5rem";
+    const updateFade = (strip) => {
+      const max = strip.scrollWidth - strip.clientWidth;
+      const sl = strip.scrollLeft;
+      const overflow = max > 8;
+      strip.style.setProperty("--fade-left", overflow && sl > 8 ? fadeSize : "0px");
+      strip.style.setProperty("--fade-right", overflow && sl < max - 8 ? fadeSize : "0px");
+    };
+
+    document.querySelectorAll("[data-phone-strip]").forEach((strip) => {
+      if (!(strip instanceof HTMLElement)) return;
+      const run = () => updateFade(strip);
+      run();
+      strip.addEventListener("scroll", run, { passive: true });
+      window.addEventListener("resize", run);
+      strip.querySelectorAll("img").forEach((img) => {
+        if (img.complete) return;
+        img.addEventListener("load", run, { once: true });
+      });
+    });
+  })();
 </script>

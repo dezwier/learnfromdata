@@ -9,19 +9,21 @@ interface Props {
 const { gallery, shots } = Astro.props;
 ---
 
-<div class="phone-strip" role="list">
-  {
-    shots.map((shot, index) => (
-      <button
-        class="phone-frame"
-        data-gallery={gallery}
-        data-index={String(index)}
-        aria-label={`View ${shot.alt}`}
-        role="listitem"
-        type="button"
-      >
-        <img alt={shot.alt} src={shot.src} loading="lazy" />
-      </button>
-    ))
-  }
+<div class="phone-strip-wrap">
+  <div class="phone-strip" data-phone-strip role="list">
+    {
+      shots.map((shot, index) => (
+        <button
+          class="phone-frame"
+          data-gallery={gallery}
+          data-index={String(index)}
+          aria-label={`View ${shot.alt}`}
+          role="listitem"
+          type="button"
+        >
+          <img alt={shot.alt} src={shot.src} loading="lazy" />
+        </button>
+      ))
+    }
+  </div>
 </div>

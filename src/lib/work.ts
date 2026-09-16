@@ -17,7 +17,7 @@ export const infographs: Shot[] = [
     alt: "AI application architecture: knowledge base, capability, orchestration, and production layers",
   },
   {
-    src: "/work/regression-to-llms.jpg",
+    src: "/work/regression-to-llms.png",
     alt: "From regression to LLMs: weighted prediction, neural networks, deep learning, and transformers",
   },
 ];

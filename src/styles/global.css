@@ -99,19 +99,10 @@ a {
 .brand-mark {
   display: block;
   flex-shrink: 0;
-  width: 1.95rem;
-  height: 1.95rem;
-  border-radius: 0.48rem;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.52rem;
   object-fit: cover;
-}
-
-.brand-name {
-  font-family: "Instrument Serif", Georgia, serif;
-  font-size: 1.2rem;
-  letter-spacing: -0.02em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .nav-toggle {
@@ -587,15 +578,12 @@ a {
   background: var(--pdf-bg);
 }
 
-.contact-bar {
+.site-footer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 1rem 1.5rem;
-}
-
-.contact-kicker {
-  margin: 0;
 }
 
 .contact-buttons {

@@ -1,0 +1,19 @@
+---
+import type { Shot } from "../lib/work";
+
+interface Props {
+  shots: Shot[];
+}
+
+const { shots } = Astro.props;
+---
+
+<div class="phone-strip" role="list">
+  {
+    shots.map((shot) => (
+      <figure class="phone-frame" role="listitem">
+        <img alt={shot.alt} src={shot.src} loading="lazy" />
+      </figure>
+    ))
+  }
+</div>

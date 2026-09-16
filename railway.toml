@@ -1,0 +1,5 @@
+# Standalone learnfromdata-web Railway service.
+# Set the service root directory to learnfromdata-web (not the monorepo root).
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"

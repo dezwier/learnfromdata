@@ -1,0 +1,35 @@
+---
+interface Props {
+  appStoreUrl?: string;
+  playStoreUrl?: string;
+}
+
+const { appStoreUrl = "", playStoreUrl = "" } = Astro.props;
+---
+
+<div class="store-row">
+  {
+    appStoreUrl ? (
+      <a class="store-badge" href={appStoreUrl} rel="noreferrer" target="_blank" aria-label="Download on the App Store">
+        <img alt="" src="/badges/app-store.svg" />
+      </a>
+    ) : (
+      <span class="store-badge store-badge-soon" aria-disabled="true" title="Coming soon">
+        <img alt="Download on the App Store, coming soon" src="/badges/app-store.svg" />
+        <span class="soon-pill">Coming soon</span>
+      </span>
+    )
+  }
+  {
+    playStoreUrl ? (
+      <a class="store-badge" href={playStoreUrl} rel="noreferrer" target="_blank" aria-label="Get it on Google Play">
+        <img alt="" src="/badges/google-play.svg" />
+      </a>
+    ) : (
+      <span class="store-badge store-badge-soon" aria-disabled="true" title="Coming soon">
+        <img alt="Get it on Google Play, coming soon" src="/badges/google-play.svg" />
+        <span class="soon-pill">Coming soon</span>
+      </span>
+    )
+  }
+</div>

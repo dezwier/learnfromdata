@@ -1,0 +1,147 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import StoreButtons from "../components/StoreButtons.astro";
+import PhoneStrip from "../components/PhoneStrip.astro";
+import {
+  CONTACT_EMAIL,
+  MESOZOICA_APP_STORE_URL,
+  MESOZOICA_PLAY_STORE_URL,
+  TALIVO_APP_STORE_URL,
+  TALIVO_PLAY_STORE_URL,
+  TALIVO_SITE_URL,
+} from "../lib/stores";
+import { mesozoicaShots, talivoShots } from "../lib/work";
+---
+
+<BaseLayout
+  title="Learn from Data"
+  description="Studio for applied AI products and teaching — Talivo, Mesozoica, agents, and workshops."
+>
+  <section class="grid gap-10 pb-16 lg:grid-cols-[minmax(0,1.4fr)_minmax(16rem,0.8fr)] lg:items-end">
+    <div>
+      <p class="kicker mb-5">Studio</p>
+      <h1 class="font-serif text-5xl leading-[1.05] tracking-tight md:text-7xl">
+        Learn from Data
+      </h1>
+      <p class="mt-6 max-w-xl text-lg leading-relaxed text-[var(--muted)]">
+        Products and teaching at the intersection of language, science, and applied AI.
+        Built by Desiré Dewaele — ten years in machine learning, shipped as software you can hold.
+      </p>
+    </div>
+    <div class="flex flex-col gap-4 text-sm text-[var(--muted)] lg:items-end lg:text-right">
+      <a class="text-[var(--ink)] underline-offset-4 hover:underline" href={`mailto:${CONTACT_EMAIL}`}>
+        {CONTACT_EMAIL}
+      </a>
+      <p>Antwerp · work in public</p>
+    </div>
+  </section>
+
+  <div class="rule mb-14"></div>
+
+  <section id="talivo" class="scroll-mt-24 pb-20">
+    <div class="mb-8 grid gap-8 md:grid-cols-[auto_minmax(0,1fr)] md:items-start">
+      <p class="work-index">01</p>
+      <div>
+        <p class="kicker mb-3">Product</p>
+        <h2 class="font-serif text-4xl tracking-tight md:text-5xl">Talivo</h2>
+        <p class="mt-4 max-w-2xl text-lg leading-relaxed text-[var(--muted)]">
+          Learn any language with cards from your own world. Capture a moment, keep the pronunciation,
+          and review with spaced repetition — over 100 languages, 30 scripts.
+        </p>
+        <div class="mt-6 flex flex-wrap items-center gap-6">
+          <StoreButtons appStoreUrl={TALIVO_APP_STORE_URL} playStoreUrl={TALIVO_PLAY_STORE_URL} />
+          <a class="text-sm text-[var(--gold)] underline-offset-4 hover:underline" href={TALIVO_SITE_URL}>
+            talivo.org
+          </a>
+        </div>
+      </div>
+    </div>
+    <PhoneStrip shots={talivoShots} />
+  </section>
+
+  <section id="mesozoica" class="scroll-mt-24 pb-20">
+    <div class="mb-8 grid gap-8 md:grid-cols-[auto_minmax(0,1fr)] md:items-start">
+      <p class="work-index">02</p>
+      <div>
+        <p class="kicker mb-3">Product</p>
+        <h2 class="font-serif text-4xl tracking-tight md:text-5xl">Mesozoica</h2>
+        <p class="mt-4 max-w-2xl text-lg leading-relaxed text-[var(--muted)]">
+          Find fossils where you walk. A location-based paleontology game: real and generated field sites,
+          museum-grade dinosaur and fossil catalogs, tools, and a scientifically grounded collection.
+        </p>
+        <div class="mt-6">
+          <StoreButtons appStoreUrl={MESOZOICA_APP_STORE_URL} playStoreUrl={MESOZOICA_PLAY_STORE_URL} />
+        </div>
+      </div>
+    </div>
+    <PhoneStrip shots={mesozoicaShots} />
+  </section>
+
+  <section id="architecture" class="scroll-mt-24 pb-20">
+    <div class="mb-8 grid gap-8 md:grid-cols-[auto_minmax(0,1fr)] md:items-start">
+      <p class="work-index">03</p>
+      <div>
+        <p class="kicker mb-3">Infographic</p>
+        <h2 class="font-serif text-4xl tracking-tight md:text-5xl">Agent architecture</h2>
+        <p class="mt-4 max-w-2xl text-lg leading-relaxed text-[var(--muted)]">
+          Four layers from preparation to production: knowledge base, capabilities, orchestration, and operations.
+          Click the diagram to enlarge.
+        </p>
+      </div>
+    </div>
+    <button class="infograph-button" id="infograph-open" type="button" aria-haspopup="dialog">
+      <img
+        alt="AI application architecture: knowledge base, capability, orchestration, and production layers"
+        src="/work/agent-architecture.png"
+      />
+    </button>
+    <dialog class="lightbox" id="infograph-dialog">
+      <form method="dialog" class="mb-3 flex justify-end">
+        <button class="rounded-full border border-[var(--line)] px-3 py-1 text-sm text-[var(--ink)]" type="submit">
+          Close
+        </button>
+      </form>
+      <img
+        alt="AI application architecture, enlarged"
+        src="/work/agent-architecture.png"
+      />
+    </dialog>
+  </section>
+
+  <section id="workshop" class="scroll-mt-24">
+    <div class="mb-8 grid gap-8 md:grid-cols-[auto_minmax(0,1fr)] md:items-start">
+      <p class="work-index">04</p>
+      <div>
+        <p class="kicker mb-3">Workshop</p>
+        <h2 class="font-serif text-4xl tracking-tight md:text-5xl">AI in your organization</h2>
+        <p class="mt-4 max-w-2xl text-lg leading-relaxed text-[var(--muted)]">
+          A practical briefing on bringing AI into a company: where it helps, how to ground it in your data,
+          and how to ship it without theatre.
+        </p>
+        <a
+          class="mt-5 inline-flex text-sm text-[var(--gold)] underline-offset-4 hover:underline"
+          href="/docs/ai-in-your-organization.pdf"
+          download
+        >
+          Download the slides (PDF)
+        </a>
+      </div>
+    </div>
+    <iframe
+      class="pdf-frame"
+      title="AI in your organization workshop slides"
+      src="/docs/ai-in-your-organization.pdf"
+    ></iframe>
+  </section>
+</BaseLayout>
+
+<script>
+  const openButton = document.getElementById("infograph-open");
+  const dialog = document.getElementById("infograph-dialog");
+  if (openButton instanceof HTMLButtonElement && dialog instanceof HTMLDialogElement) {
+    openButton.addEventListener("click", () => dialog.showModal());
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+  }
+</script>

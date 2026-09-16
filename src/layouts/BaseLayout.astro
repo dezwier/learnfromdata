@@ -48,7 +48,7 @@ const {
     </script>
   </head>
   <body id="top">
-    <header class="site-header sticky top-0 z-30 border-b border-[var(--line)] backdrop-blur-md">
+    <header class="site-header sticky top-0 z-30 border-b border-[var(--line)]">
       <div class="header-inner">
         <a aria-label="Learn from Data" class="brand" href="/#top">
           <img alt="" class="brand-mark" src="/work/logos/lfd-mark.png" />
@@ -95,9 +95,8 @@ const {
     <main class="mx-auto max-w-6xl px-6 pb-20 pt-10">
       <slot />
     </main>
-    <footer class="mx-auto max-w-6xl px-6 pb-12 text-sm text-[var(--muted)]">
-      <div class="rule mb-6"></div>
-      <div class="site-footer">
+    <footer class="site-footer">
+      <div class="footer-inner">
         <p>© {new Date().getFullYear()} {STUDIO_NAME}</p>
         <div class="contact-buttons">
           <a

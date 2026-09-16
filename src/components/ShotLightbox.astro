@@ -1,0 +1,98 @@
+---
+import type { Shot } from "../lib/work";
+
+interface Props {
+  galleries: Record<string, Shot[]>;
+}
+
+const { galleries } = Astro.props;
+---
+
+<dialog class="shot-lightbox" id="shot-dialog" aria-label="App screenshot">
+  <div class="shot-lightbox-stage">
+    <button class="shot-nav shot-nav-prev" id="shot-prev" type="button" aria-label="Previous screenshot">
+      ‹
+    </button>
+    <img alt="" id="shot-image" src="" />
+    <button class="shot-nav shot-nav-next" id="shot-next" type="button" aria-label="Next screenshot">
+      ›
+    </button>
+  </div>
+  <div class="shot-lightbox-bar">
+    <p id="shot-caption"></p>
+    <button class="shot-lightbox-close" id="shot-close" type="button">Close</button>
+  </div>
+</dialog>
+
+<script define:vars={{ galleries }}>
+  const dialog = document.getElementById("shot-dialog");
+  const image = document.getElementById("shot-image");
+  const caption = document.getElementById("shot-caption");
+  const prevButton = document.getElementById("shot-prev");
+  const nextButton = document.getElementById("shot-next");
+  const closeButton = document.getElementById("shot-close");
+
+  if (
+    dialog instanceof HTMLDialogElement &&
+    image instanceof HTMLImageElement &&
+    caption instanceof HTMLParagraphElement &&
+    prevButton instanceof HTMLButtonElement &&
+    nextButton instanceof HTMLButtonElement &&
+    closeButton instanceof HTMLButtonElement
+  ) {
+    let galleryId = "";
+    let index = 0;
+
+    const shotsFor = () => galleries[galleryId] || [];
+
+    const render = () => {
+      const shots = shotsFor();
+      if (!shots.length) return;
+      const shot = shots[index];
+      image.src = shot.src;
+      image.alt = shot.alt;
+      caption.textContent = `${index + 1} / ${shots.length} · ${shot.alt}`;
+    };
+
+    const open = (id, startIndex) => {
+      galleryId = id;
+      const shots = shotsFor();
+      if (!shots.length) return;
+      index = ((startIndex % shots.length) + shots.length) % shots.length;
+      render();
+      dialog.showModal();
+    };
+
+    const step = (delta) => {
+      const shots = shotsFor();
+      if (!shots.length) return;
+      index = (index + delta + shots.length) % shots.length;
+      render();
+    };
+
+    document.querySelectorAll("[data-gallery][data-index]").forEach((node) => {
+      if (!(node instanceof HTMLButtonElement)) return;
+      node.addEventListener("click", () => {
+        open(node.dataset.gallery || "", Number(node.dataset.index || 0));
+      });
+    });
+
+    prevButton.addEventListener("click", (event) => {
+      event.stopPropagation();
+      step(-1);
+    });
+    nextButton.addEventListener("click", (event) => {
+      event.stopPropagation();
+      step(1);
+    });
+    closeButton.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("click", (event) => {
+      if (event.target === dialog) dialog.close();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (!dialog.open) return;
+      if (event.key === "ArrowLeft") step(-1);
+      if (event.key === "ArrowRight") step(1);
+    });
+  }
+</script>

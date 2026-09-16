@@ -2,6 +2,7 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 import StoreButtons from "../components/StoreButtons.astro";
 import PhoneStrip from "../components/PhoneStrip.astro";
+import ShotLightbox from "../components/ShotLightbox.astro";
 import {
   CONTACT_EMAIL,
   MESOZOICA_APP_STORE_URL,
@@ -10,7 +11,7 @@ import {
   TALIVO_PLAY_STORE_URL,
   TALIVO_SITE_URL,
 } from "../lib/stores";
-import { mesozoicaShots, talivoShots } from "../lib/work";
+import { infographs, mesozoicaShots, talivoShots } from "../lib/work";
 ---
 
 <BaseLayout
@@ -32,7 +33,7 @@ import { mesozoicaShots, talivoShots } from "../lib/work";
       <a class="text-[var(--ink)] underline-offset-4 hover:underline" href={`mailto:${CONTACT_EMAIL}`}>
         {CONTACT_EMAIL}
       </a>
-      <p>Antwerp · work in public</p>
+      <p>Belgium · work in public</p>
     </div>
   </section>
 
@@ -43,10 +44,13 @@ import { mesozoicaShots, talivoShots } from "../lib/work";
       <p class="work-index">01</p>
       <div>
         <p class="kicker mb-3">Product</p>
-        <h2 class="font-serif text-4xl tracking-tight md:text-5xl">Talivo</h2>
+        <div class="flex flex-wrap items-center gap-4">
+          <img alt="" class="product-logo" src="/work/logos/talivo-mark.png" />
+          <h2 class="font-serif text-4xl tracking-tight md:text-5xl">Talivo</h2>
+        </div>
         <p class="mt-4 max-w-2xl text-lg leading-relaxed text-[var(--muted)]">
           Learn any language with cards from your own world. Capture a moment, keep the pronunciation,
-          and review with spaced repetition — over 100 languages, 30 scripts.
+          and review with spaced repetition — 115+ languages, including Latin and Sanskrit, across 30 scripts.
         </p>
         <div class="mt-6 flex flex-wrap items-center gap-6">
           <StoreButtons appStoreUrl={TALIVO_APP_STORE_URL} playStoreUrl={TALIVO_PLAY_STORE_URL} />
@@ -56,7 +60,7 @@ import { mesozoicaShots, talivoShots } from "../lib/work";
         </div>
       </div>
     </div>
-    <PhoneStrip shots={talivoShots} />
+    <PhoneStrip gallery="talivo" shots={talivoShots} />
   </section>
 
   <section id="mesozoica" class="scroll-mt-24 pb-20">
@@ -64,7 +68,10 @@ import { mesozoicaShots, talivoShots } from "../lib/work";
       <p class="work-index">02</p>
       <div>
         <p class="kicker mb-3">Product</p>
-        <h2 class="font-serif text-4xl tracking-tight md:text-5xl">Mesozoica</h2>
+        <div class="flex flex-wrap items-center gap-4">
+          <img alt="" class="product-logo" src="/work/logos/mesozoica-mark.png" />
+          <h2 class="font-serif text-4xl tracking-tight md:text-5xl">Mesozoica</h2>
+        </div>
         <p class="mt-4 max-w-2xl text-lg leading-relaxed text-[var(--muted)]">
           Find fossils where you walk. A location-based paleontology game: real and generated field sites,
           museum-grade dinosaur and fossil catalogs, tools, and a scientifically grounded collection.
@@ -74,37 +81,43 @@ import { mesozoicaShots, talivoShots } from "../lib/work";
         </div>
       </div>
     </div>
-    <PhoneStrip shots={mesozoicaShots} />
+    <PhoneStrip gallery="mesozoica" shots={mesozoicaShots} />
   </section>
 
   <section id="architecture" class="scroll-mt-24 pb-20">
     <div class="mb-8 grid gap-8 md:grid-cols-[auto_minmax(0,1fr)] md:items-start">
       <p class="work-index">03</p>
       <div>
-        <p class="kicker mb-3">Infographic</p>
-        <h2 class="font-serif text-4xl tracking-tight md:text-5xl">Agent architecture</h2>
+        <p class="kicker mb-3">Infographics</p>
+        <h2 class="font-serif text-4xl tracking-tight md:text-5xl">Agents and models</h2>
         <p class="mt-4 max-w-2xl text-lg leading-relaxed text-[var(--muted)]">
-          Four layers from preparation to production: knowledge base, capabilities, orchestration, and operations.
-          Click the diagram to enlarge.
+          How an AI application is layered — knowledge, tools, orchestration, production — and how that
+          stack grows from regression to transformers. Click a diagram to enlarge.
         </p>
       </div>
     </div>
-    <button class="infograph-button" id="infograph-open" type="button" aria-haspopup="dialog">
-      <img
-        alt="AI application architecture: knowledge base, capability, orchestration, and production layers"
-        src="/work/agent-architecture.png"
-      />
-    </button>
+    <div class="infograph-grid">
+      {
+        infographs.map((shot) => (
+          <button
+            class="infograph-button"
+            data-infograph-src={shot.src}
+            data-infograph-alt={shot.alt}
+            type="button"
+            aria-haspopup="dialog"
+          >
+            <img alt={shot.alt} src={shot.src} />
+          </button>
+        ))
+      }
+    </div>
     <dialog class="lightbox" id="infograph-dialog">
       <form method="dialog" class="mb-3 flex justify-end">
         <button class="rounded-full border border-[var(--line)] px-3 py-1 text-sm text-[var(--ink)]" type="submit">
           Close
         </button>
       </form>
-      <img
-        alt="AI application architecture, enlarged"
-        src="/work/agent-architecture.png"
-      />
+      <img alt="" id="infograph-dialog-image" src={infographs[0].src} />
     </dialog>
   </section>
 
@@ -133,13 +146,25 @@ import { mesozoicaShots, talivoShots } from "../lib/work";
       src="/docs/ai-in-your-organization.pdf"
     ></iframe>
   </section>
+
+  <ShotLightbox galleries={{ talivo: talivoShots, mesozoica: mesozoicaShots }} />
 </BaseLayout>
 
 <script>
-  const openButton = document.getElementById("infograph-open");
   const dialog = document.getElementById("infograph-dialog");
-  if (openButton instanceof HTMLButtonElement && dialog instanceof HTMLDialogElement) {
-    openButton.addEventListener("click", () => dialog.showModal());
+  const dialogImage = document.getElementById("infograph-dialog-image");
+  const openButtons = document.querySelectorAll<HTMLButtonElement>("[data-infograph-src]");
+  if (dialog instanceof HTMLDialogElement && dialogImage instanceof HTMLImageElement) {
+    for (const button of openButtons) {
+      button.addEventListener("click", () => {
+        const src = button.dataset.infographSrc;
+        const alt = button.dataset.infographAlt ?? "";
+        if (!src) return;
+        dialogImage.src = src;
+        dialogImage.alt = alt;
+        dialog.showModal();
+      });
+    }
     dialog.addEventListener("click", (event) => {
       if (event.target === dialog) dialog.close();
     });

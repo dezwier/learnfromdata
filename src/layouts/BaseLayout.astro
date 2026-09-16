@@ -28,17 +28,48 @@ const {
       href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Outfit:wght@380;500;600&display=swap"
       rel="stylesheet"
     />
+    <script is:inline>
+      (() => {
+        try {
+          const saved = localStorage.getItem("lfd-theme");
+          const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+          const theme = saved === "light" || saved === "dark" ? saved : prefersDark ? "dark" : "light";
+          document.documentElement.setAttribute("data-theme", theme);
+        } catch {
+          document.documentElement.setAttribute("data-theme", "dark");
+        }
+      })();
+    </script>
   </head>
   <body id="top">
     <header class="site-header sticky top-0 z-30 border-b border-[var(--line)] backdrop-blur-md">
       <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-4">
         <a class="font-serif text-xl tracking-tight no-underline" href="/#top">Learn from Data</a>
         <nav class="flex flex-wrap items-center justify-end gap-x-5 gap-y-2">
-          <a class="nav-link" href="/#talivo">Talivo</a>
-          <a class="nav-link" href="/#mesozoica">Mesozoica</a>
+          <a class="nav-link inline-flex items-center gap-2" href="/#talivo">
+            <img alt="" class="nav-logo" src="/work/logos/talivo-mark.png" />
+            Talivo
+          </a>
+          <a class="nav-link inline-flex items-center gap-2" href="/#mesozoica">
+            <img alt="" class="nav-logo" src="/work/logos/mesozoica-mark.png" />
+            Mesozoica
+          </a>
           <a class="nav-link" href="/#architecture">Agents</a>
           <a class="nav-link" href="/#workshop">Workshop</a>
           <a class="nav-link" href={`mailto:${CONTACT_EMAIL}`}>Contact</a>
+          <div class="theme-toggle-wrap">
+            <span class="theme-toggle-label" id="theme-toggle-label">Dark</span>
+            <button
+              aria-checked="true"
+              aria-labelledby="theme-toggle-label"
+              class="theme-toggle"
+              id="theme-toggle"
+              role="switch"
+              type="button"
+            >
+              <span aria-hidden="true" class="theme-toggle-knob"></span>
+            </button>
+          </div>
         </nav>
       </div>
     </header>
@@ -52,5 +83,30 @@ const {
         <a class="underline-offset-4 hover:underline" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
       </p>
     </footer>
+    <script is:inline>
+      (() => {
+        const root = document.documentElement;
+        const button = document.getElementById("theme-toggle");
+        const label = document.getElementById("theme-toggle-label");
+        if (!(button instanceof HTMLButtonElement) || !(label instanceof HTMLSpanElement)) return;
+
+        const applyLabel = () => {
+          const theme = root.getAttribute("data-theme") || "dark";
+          button.setAttribute("aria-checked", String(theme === "dark"));
+          button.setAttribute("aria-label", `Switch to ${theme === "dark" ? "light" : "dark"} theme`);
+          label.textContent = theme === "dark" ? "Dark" : "Light";
+        };
+
+        applyLabel();
+
+        button.addEventListener("click", () => {
+          const current = root.getAttribute("data-theme") || "dark";
+          const next = current === "dark" ? "light" : "dark";
+          root.setAttribute("data-theme", next);
+          localStorage.setItem("lfd-theme", next);
+          applyLabel();
+        });
+      })();
+    </script>
   </body>
 </html>

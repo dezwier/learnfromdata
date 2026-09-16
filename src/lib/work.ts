@@ -11,6 +11,17 @@ export const talivoShots: Shot[] = [
   { src: "/work/talivo/05-progress-community.jpg", alt: "Talivo progress and community" },
 ];
 
+export const infographs: Shot[] = [
+  {
+    src: "/work/agent-architecture.jpg",
+    alt: "AI application architecture: knowledge base, capability, orchestration, and production layers",
+  },
+  {
+    src: "/work/regression-to-llms.jpg",
+    alt: "From regression to LLMs: weighted prediction, neural networks, deep learning, and transformers",
+  },
+];
+
 export const mesozoicaShots: Shot[] = [
   { src: "/work/mesozoica/01-map-discovery.jpg", alt: "Mesozoica map discovery" },
   { src: "/work/mesozoica/02-dinosaur-triceratops.jpg", alt: "Mesozoica Triceratops card" },

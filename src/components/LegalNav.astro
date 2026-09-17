@@ -17,7 +17,7 @@ const links =
         { href: "/talivo/community", label: "Community" },
         { href: "/talivo/delete-account", label: "Delete account" },
         { href: "/talivo/delete-data", label: "Delete data" },
-        { href: "/talivo/contact", label: "Contact" },
+        { href: "/talivo#contact", label: "Contact" },
       ]
     : [
         { href: "/mesozoica", label: "Mesozoica" },
@@ -25,16 +25,22 @@ const links =
         { href: "/mesozoica/terms", label: "Terms" },
         { href: "/mesozoica/delete-account", label: "Delete account" },
         { href: "/mesozoica/delete-data", label: "Delete data" },
-        { href: "/mesozoica/contact", label: "Contact" },
+        { href: "/mesozoica#contact", label: "Contact" },
       ];
-const normalize = (href: string) => href.replace(/\/$/, "");
+const normalize = (href: string) => href.replace(/\/$/, "").split("#")[0];
 const currentPath = normalize(current);
+const isCurrent = (href: string) => {
+  if (href.includes("#contact")) {
+    return currentPath.endsWith("/contact") || current.includes("#contact");
+  }
+  return normalize(href) === currentPath;
+};
 ---
 
 <nav class="legal-nav">
   {
     links.map((link) =>
-      normalize(link.href) === currentPath ? (
+      isCurrent(link.href) ? (
         <span class="legal-nav-current">{link.label}</span>
       ) : (
         <a href={link.href}>{link.label}</a>

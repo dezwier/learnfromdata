@@ -1,7 +1,8 @@
 # Learn from Data studio site
 
 Static Astro site for `learnfromdata.ai`. Showcases Talivo, Mesozoica, the agent architecture
-infographic, and the AI-in-your-organization workshop.
+infographic, and the AI-in-your-organization workshop. Also hosts `/mesozoica` product and legal
+pages. Talivo marketing and admin are mounted beside this app in production (`/talivo`, `/talivo/admin`).
 
 ## Run locally
 

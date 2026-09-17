@@ -650,3 +650,74 @@ a {
   width: 1.05rem;
   height: 1.05rem;
 }
+
+.legal-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  margin: 1.5rem 0 2rem;
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+
+.legal-nav a {
+  color: var(--gold);
+  text-decoration: none;
+  text-underline-offset: 4px;
+}
+
+.legal-nav a:hover,
+.legal-nav a:focus-visible {
+  text-decoration: underline;
+}
+
+.legal-nav-current {
+  color: var(--ink);
+}
+
+.legal-prose {
+  max-width: 46rem;
+  color: var(--muted-2);
+  line-height: 1.65;
+}
+
+.legal-prose h1,
+.legal-prose h2,
+.legal-prose h3 {
+  color: var(--ink);
+  font-family: "Instrument Serif", Georgia, serif;
+  font-weight: 400;
+  line-height: 1.25;
+}
+
+.legal-prose h1 {
+  font-size: 2.4rem;
+  margin: 0 0 0.6rem;
+}
+
+.legal-prose h2 {
+  font-size: 1.45rem;
+  margin: 2rem 0 0.6rem;
+}
+
+.legal-prose h3 {
+  font-size: 1.15rem;
+  margin: 1.4rem 0 0.4rem;
+}
+
+.legal-prose p {
+  margin: 0.85rem 0;
+}
+
+.legal-prose ul,
+.legal-prose ol {
+  padding-left: 1.3rem;
+}
+
+.legal-prose li {
+  margin: 0.3rem 0;
+}
+
+.legal-prose a {
+  color: var(--gold);
+}

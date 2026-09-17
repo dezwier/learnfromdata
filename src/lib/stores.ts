@@ -1,4 +1,4 @@
-export const TALIVO_SITE_URL = "https://talivo.org";
+export const TALIVO_SITE_URL = "https://learnfromdata.ai/talivo";
 export const TALIVO_APP_STORE_URL = "https://apps.apple.com/be/app/talivo/id6760356077";
 export const TALIVO_PLAY_STORE_URL =
   "https://play.google.com/store/apps/details?id=ai.learnfromdata.talivo";

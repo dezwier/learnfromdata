@@ -54,8 +54,6 @@
 :root[data-product="talivo"],
 :root[data-product="talivo"][data-theme="light"] {
   color-scheme: light;
-  --bg: #eef2f7;
-  --bg-2: #e2e8f0;
   --ink: #0f172a;
   --muted: #475569;
   --muted-2: #334155;
@@ -64,22 +62,16 @@
   --gold-dim: rgba(37, 99, 235, 0.12);
   --surface-mid: #f1f5f9;
   --surface-raised: #ffffff;
-  --top-bar-bg: rgba(238, 242, 247, 0.88);
-  --nav-panel-bg: #eef2f7;
   --phone-from: #1c2333;
   --phone-to: #0b0e14;
   --toggle-border: rgba(15, 23, 42, 0.18);
   --toggle-active: rgba(37, 99, 235, 0.16);
-  --hero-glow-a: rgba(59, 130, 246, 0.18);
-  --hero-glow-b: rgba(16, 185, 129, 0.1);
   --pdf-bg: #e8eef6;
   --lightbox-backdrop: rgba(8, 12, 22, 0.72);
 }
 
 :root[data-product="talivo"][data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0b0e14;
-  --bg-2: #121722;
   --ink: #e8eaef;
   --muted: #8b95a8;
   --muted-2: #9aa3b5;
@@ -88,14 +80,10 @@
   --gold-dim: rgba(96, 165, 250, 0.16);
   --surface-mid: #1c2333;
   --surface-raised: #151a24;
-  --top-bar-bg: rgba(11, 14, 20, 0.85);
-  --nav-panel-bg: #0b0e14;
   --phone-from: #1c2333;
   --phone-to: #0b0e14;
   --toggle-border: rgba(232, 234, 239, 0.18);
   --toggle-active: rgba(96, 165, 250, 0.18);
-  --hero-glow-a: rgba(59, 130, 246, 0.18);
-  --hero-glow-b: rgba(16, 185, 129, 0.08);
   --pdf-bg: #121722;
   --lightbox-backdrop: rgba(4, 6, 12, 0.86);
 }
@@ -103,8 +91,6 @@
 :root[data-product="mesozoica"],
 :root[data-product="mesozoica"][data-theme="light"] {
   color-scheme: light;
-  --bg: #f5f5f5;
-  --bg-2: #ebe6e2;
   --ink: #3e2723;
   --muted: #5d4037;
   --muted-2: #4e342e;
@@ -113,22 +99,16 @@
   --gold-dim: rgba(141, 110, 99, 0.14);
   --surface-mid: #e8e0db;
   --surface-raised: #faf8f6;
-  --top-bar-bg: rgba(245, 245, 245, 0.88);
-  --nav-panel-bg: #f5f5f5;
   --phone-from: #3e2723;
   --phone-to: #1c1b1f;
   --toggle-border: rgba(62, 39, 35, 0.18);
   --toggle-active: rgba(141, 110, 99, 0.18);
-  --hero-glow-a: rgba(188, 170, 164, 0.35);
-  --hero-glow-b: rgba(141, 110, 99, 0.12);
   --pdf-bg: #ece7e3;
   --lightbox-backdrop: rgba(28, 27, 31, 0.72);
 }
 
 :root[data-product="mesozoica"][data-theme="dark"] {
   color-scheme: dark;
-  --bg: #1c1b1f;
-  --bg-2: #2d2a2e;
   --ink: #d7ccc8;
   --muted: #bcaaa4;
   --muted-2: #a79e9b;
@@ -137,14 +117,10 @@
   --gold-dim: rgba(188, 170, 164, 0.16);
   --surface-mid: #2d2a2e;
   --surface-raised: #241f23;
-  --top-bar-bg: rgba(28, 27, 31, 0.85);
-  --nav-panel-bg: #1c1b1f;
   --phone-from: #3e2723;
   --phone-to: #1c1b1f;
   --toggle-border: rgba(215, 204, 200, 0.18);
   --toggle-active: rgba(188, 170, 164, 0.18);
-  --hero-glow-a: rgba(141, 110, 99, 0.22);
-  --hero-glow-b: rgba(188, 170, 164, 0.08);
   --pdf-bg: #241f23;
   --lightbox-backdrop: rgba(12, 10, 12, 0.86);
 }

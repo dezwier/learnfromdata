@@ -2,7 +2,7 @@
 
 Static Astro site for `learnfromdata.ai`. Showcases Talivo, Mesozoica, the agent architecture
 infographic, and the AI-in-your-organization workshop. Also hosts `/mesozoica` product and legal
-pages. Talivo marketing and admin are mounted beside this app in production (`/talivo`, `/talivo/admin`).
+pages. Talivo product, legal, and contact pages live in this app at `/talivo`. Production also mounts the admin SPA at `/talivo/admin`.
 
 ## Run locally
 

@@ -5,6 +5,7 @@ import PhoneStrip from "../../components/PhoneStrip.astro";
 import ShotLightbox from "../../components/ShotLightbox.astro";
 import LegalNav from "../../components/LegalNav.astro";
 import PromoGrid from "../../components/PromoGrid.astro";
+import ContactForm from "../../components/ContactForm.astro";
 import { TALIVO_APP_STORE_URL, TALIVO_PLAY_STORE_URL } from "../../lib/stores";
 import { talivoShots } from "../../lib/work";
 import { talivoPromo } from "../../lib/products";
@@ -36,5 +37,13 @@ import { talivoPromo } from "../../lib/products";
   <div class="mt-10">
     <StoreButtons appStoreUrl={TALIVO_APP_STORE_URL} playStoreUrl={TALIVO_PLAY_STORE_URL} />
   </div>
+  <section id="contact" class="scroll-mt-24 pt-16">
+    <p class="kicker mb-5">Contact</p>
+    <h2 class="font-serif text-4xl tracking-tight md:text-5xl">Send feedback</h2>
+    <p class="mt-4 max-w-2xl text-lg leading-relaxed text-[var(--muted)]">
+      Share a feature idea, report an issue, or tell us what is working well. We read every message.
+    </p>
+    <ContactForm source="learnfromdata.ai/talivo" />
+  </section>
   <ShotLightbox galleries={{ talivo: talivoShots }} />
 </BaseLayout>

@@ -33,18 +33,18 @@ import { mesozoicaPromo } from "../../lib/products";
       <StoreButtons appStoreUrl={MESOZOICA_APP_STORE_URL} playStoreUrl={MESOZOICA_PLAY_STORE_URL} />
     </div>
     <LegalNav product="mesozoica" current="/mesozoica" />
-    <section id="contact" class="scroll-mt-24 pt-8">
-      <p class="kicker mb-5">Contact</p>
-      <h2 class="font-serif text-4xl tracking-tight md:text-5xl">Send feedback</h2>
-      <p class="mt-4 max-w-2xl text-lg leading-relaxed text-[var(--muted)]">
-        Share a question, a bug, or an idea from the field. We read every message.
-      </p>
-      <ContactForm source="learnfromdata.ai/mesozoica" />
-    </section>
   </section>
 
   <PhoneStrip gallery="mesozoica" shots={mesozoicaShots} />
   <PromoGrid blocks={mesozoicaPromo} />
+  <section id="contact" class="scroll-mt-24 pt-16">
+    <p class="kicker mb-5">Contact</p>
+    <h2 class="font-serif text-4xl tracking-tight md:text-5xl">Send feedback</h2>
+    <p class="mt-4 max-w-2xl text-lg leading-relaxed text-[var(--muted)]">
+      Share a question, a bug, or an idea from the field. We read every message.
+    </p>
+    <ContactForm source="learnfromdata.ai/mesozoica" />
+  </section>
   <div class="mt-10">
     <StoreButtons appStoreUrl={MESOZOICA_APP_STORE_URL} playStoreUrl={MESOZOICA_PLAY_STORE_URL} />
   </div>

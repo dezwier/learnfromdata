@@ -3,6 +3,8 @@ export const TALIVO_APP_STORE_URL = "https://apps.apple.com/be/app/talivo/id6760
 export const TALIVO_PLAY_STORE_URL =
   "https://play.google.com/store/apps/details?id=ai.learnfromdata.talivo";
 
+export const MESOZOICA_SITE_URL = "https://learnfromdata.ai/mesozoica";
+
 /** Paste the Mesozoica App Store listing URL here when it is public. */
 export const MESOZOICA_APP_STORE_URL = "";
 

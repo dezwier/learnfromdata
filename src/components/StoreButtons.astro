@@ -2,9 +2,12 @@
 interface Props {
   appStoreUrl?: string;
   playStoreUrl?: string;
+  siteHref?: string;
+  siteLabel?: string;
+  siteMark?: string;
 }
 
-const { appStoreUrl = "", playStoreUrl = "" } = Astro.props;
+const { appStoreUrl = "", playStoreUrl = "", siteHref = "", siteLabel = "", siteMark = "" } = Astro.props;
 ---
 
 <div class="store-row">
@@ -31,5 +34,25 @@ const { appStoreUrl = "", playStoreUrl = "" } = Astro.props;
         <span class="soon-pill">Coming soon</span>
       </span>
     )
+  }
+  {
+    siteHref ? (
+      <a class="site-btn" href={siteHref}>
+        {siteMark ? <img alt="" class="site-btn-mark" src={siteMark} /> : null}
+        <span class="site-btn-copy">
+          <span class="site-btn-kicker">Visit the</span>
+          <span class="site-btn-name">{siteLabel}</span>
+        </span>
+        <svg aria-hidden="true" class="site-btn-arrow" fill="none" viewBox="0 0 16 16">
+          <path
+            d="M3.5 8h9M8.5 4l4 4-4 4"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.6"
+          ></path>
+        </svg>
+      </a>
+    ) : null
   }
 </div>

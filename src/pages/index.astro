@@ -10,6 +10,7 @@ import {
   TALIVO_APP_STORE_URL,
   TALIVO_PLAY_STORE_URL,
   TALIVO_SITE_URL,
+  MESOZOICA_SITE_URL,
 } from "../lib/stores";
 import { infographs, mesozoicaShots, talivoShots } from "../lib/work";
 ---
@@ -47,11 +48,14 @@ import { infographs, mesozoicaShots, talivoShots } from "../lib/work";
           Learn any language with cards from your own world. Capture a moment, keep the pronunciation,
           and review with spaced repetition — 115+ languages, including Latin and Sanskrit, across 30 scripts.
         </p>
-        <div class="mt-6 flex flex-wrap items-center gap-6">
-          <StoreButtons appStoreUrl={TALIVO_APP_STORE_URL} playStoreUrl={TALIVO_PLAY_STORE_URL} />
-          <a class="text-sm text-[var(--gold)] underline-offset-4 hover:underline" href={TALIVO_SITE_URL}>
-            learnfromdata.ai/talivo
-          </a>
+        <div class="mt-6">
+          <StoreButtons
+            appStoreUrl={TALIVO_APP_STORE_URL}
+            playStoreUrl={TALIVO_PLAY_STORE_URL}
+            siteHref={TALIVO_SITE_URL}
+            siteLabel="Talivo site"
+            siteMark="/work/logos/talivo-mark.png"
+          />
         </div>
       </div>
     </div>
@@ -72,7 +76,13 @@ import { infographs, mesozoicaShots, talivoShots } from "../lib/work";
           museum-grade dinosaur and fossil catalogs, tools, and a scientifically grounded collection.
         </p>
         <div class="mt-6">
-          <StoreButtons appStoreUrl={MESOZOICA_APP_STORE_URL} playStoreUrl={MESOZOICA_PLAY_STORE_URL} />
+          <StoreButtons
+            appStoreUrl={MESOZOICA_APP_STORE_URL}
+            playStoreUrl={MESOZOICA_PLAY_STORE_URL}
+            siteHref={MESOZOICA_SITE_URL}
+            siteLabel="Mesozoica site"
+            siteMark="/work/logos/mesozoica-mark.png"
+          />
         </div>
       </div>
     </div>

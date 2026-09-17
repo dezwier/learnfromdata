@@ -1,0 +1,24 @@
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta content="0; url=/talivo/privacy" http-equiv="refresh" />
+    <title>Talivo docs</title>
+    <script is:inline>
+      (() => {
+        const routes = {
+          privacy: "/talivo/privacy",
+          terms: "/talivo/terms",
+          community: "/talivo/community",
+          deletion: "/talivo/delete-account",
+          "delete-account": "/talivo/delete-account",
+          "delete-data": "/talivo/delete-data",
+        };
+        const hash = String(window.location.hash || "").replace(/^#/, "");
+        window.location.replace(routes[hash] || "/talivo/privacy");
+      })();
+    </script>
+  </head>
+  <body>
+    <p><a href="/talivo/privacy">Continue to Talivo privacy policy</a></p>
+  </body>
+</html>

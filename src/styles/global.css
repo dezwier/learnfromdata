@@ -3,6 +3,30 @@
 @tailwind utilities;
 
 :root,
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f3eee6;
+  --bg-2: #ebe4d8;
+  --ink: #1a1612;
+  --muted: #6a635a;
+  --muted-2: #5c564e;
+  --line: rgba(26, 22, 18, 0.12);
+  --gold: #8d5e12;
+  --gold-dim: rgba(141, 94, 18, 0.12);
+  --surface-mid: #e7dfd2;
+  --surface-raised: #fffaf2;
+  --top-bar-bg: rgba(243, 238, 230, 0.88);
+  --nav-panel-bg: #f3eee6;
+  --phone-from: #2a2c31;
+  --phone-to: #111317;
+  --toggle-border: rgba(26, 22, 18, 0.18);
+  --toggle-active: rgba(141, 94, 18, 0.16);
+  --hero-glow-a: rgba(232, 195, 122, 0.28);
+  --hero-glow-b: rgba(88, 110, 150, 0.1);
+  --pdf-bg: #ece7de;
+  --lightbox-backdrop: rgba(18, 16, 12, 0.72);
+}
+
 :root[data-theme="dark"] {
   color-scheme: dark;
   --bg: #07080b;
@@ -27,28 +51,102 @@
   --lightbox-backdrop: rgba(4, 5, 8, 0.86);
 }
 
-:root[data-theme="light"] {
+:root[data-product="talivo"],
+:root[data-product="talivo"][data-theme="light"] {
   color-scheme: light;
-  --bg: #f3eee6;
-  --bg-2: #ebe4d8;
-  --ink: #1a1612;
-  --muted: #6a635a;
-  --muted-2: #5c564e;
-  --line: rgba(26, 22, 18, 0.12);
-  --gold: #8d5e12;
-  --gold-dim: rgba(141, 94, 18, 0.12);
-  --surface-mid: #e7dfd2;
-  --surface-raised: #fffaf2;
-  --top-bar-bg: rgba(243, 238, 230, 0.88);
-  --nav-panel-bg: #f3eee6;
-  --phone-from: #2a2c31;
-  --phone-to: #111317;
-  --toggle-border: rgba(26, 22, 18, 0.18);
-  --toggle-active: rgba(141, 94, 18, 0.16);
-  --hero-glow-a: rgba(232, 195, 122, 0.28);
-  --hero-glow-b: rgba(88, 110, 150, 0.1);
-  --pdf-bg: #ece7de;
-  --lightbox-backdrop: rgba(18, 16, 12, 0.72);
+  --bg: #eef2f7;
+  --bg-2: #e2e8f0;
+  --ink: #0f172a;
+  --muted: #475569;
+  --muted-2: #334155;
+  --line: rgba(15, 23, 42, 0.12);
+  --gold: #2563eb;
+  --gold-dim: rgba(37, 99, 235, 0.12);
+  --surface-mid: #f1f5f9;
+  --surface-raised: #ffffff;
+  --top-bar-bg: rgba(238, 242, 247, 0.88);
+  --nav-panel-bg: #eef2f7;
+  --phone-from: #1c2333;
+  --phone-to: #0b0e14;
+  --toggle-border: rgba(15, 23, 42, 0.18);
+  --toggle-active: rgba(37, 99, 235, 0.16);
+  --hero-glow-a: rgba(59, 130, 246, 0.18);
+  --hero-glow-b: rgba(16, 185, 129, 0.1);
+  --pdf-bg: #e8eef6;
+  --lightbox-backdrop: rgba(8, 12, 22, 0.72);
+}
+
+:root[data-product="talivo"][data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0b0e14;
+  --bg-2: #121722;
+  --ink: #e8eaef;
+  --muted: #8b95a8;
+  --muted-2: #9aa3b5;
+  --line: rgba(232, 234, 239, 0.1);
+  --gold: #60a5fa;
+  --gold-dim: rgba(96, 165, 250, 0.16);
+  --surface-mid: #1c2333;
+  --surface-raised: #151a24;
+  --top-bar-bg: rgba(11, 14, 20, 0.85);
+  --nav-panel-bg: #0b0e14;
+  --phone-from: #1c2333;
+  --phone-to: #0b0e14;
+  --toggle-border: rgba(232, 234, 239, 0.18);
+  --toggle-active: rgba(96, 165, 250, 0.18);
+  --hero-glow-a: rgba(59, 130, 246, 0.18);
+  --hero-glow-b: rgba(16, 185, 129, 0.08);
+  --pdf-bg: #121722;
+  --lightbox-backdrop: rgba(4, 6, 12, 0.86);
+}
+
+:root[data-product="mesozoica"],
+:root[data-product="mesozoica"][data-theme="light"] {
+  color-scheme: light;
+  --bg: #f5f5f5;
+  --bg-2: #ebe6e2;
+  --ink: #3e2723;
+  --muted: #5d4037;
+  --muted-2: #4e342e;
+  --line: rgba(62, 39, 35, 0.12);
+  --gold: #8d6e63;
+  --gold-dim: rgba(141, 110, 99, 0.14);
+  --surface-mid: #e8e0db;
+  --surface-raised: #faf8f6;
+  --top-bar-bg: rgba(245, 245, 245, 0.88);
+  --nav-panel-bg: #f5f5f5;
+  --phone-from: #3e2723;
+  --phone-to: #1c1b1f;
+  --toggle-border: rgba(62, 39, 35, 0.18);
+  --toggle-active: rgba(141, 110, 99, 0.18);
+  --hero-glow-a: rgba(188, 170, 164, 0.35);
+  --hero-glow-b: rgba(141, 110, 99, 0.12);
+  --pdf-bg: #ece7e3;
+  --lightbox-backdrop: rgba(28, 27, 31, 0.72);
+}
+
+:root[data-product="mesozoica"][data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #1c1b1f;
+  --bg-2: #2d2a2e;
+  --ink: #d7ccc8;
+  --muted: #bcaaa4;
+  --muted-2: #a79e9b;
+  --line: rgba(215, 204, 200, 0.1);
+  --gold: #bcaaa4;
+  --gold-dim: rgba(188, 170, 164, 0.16);
+  --surface-mid: #2d2a2e;
+  --surface-raised: #241f23;
+  --top-bar-bg: rgba(28, 27, 31, 0.85);
+  --nav-panel-bg: #1c1b1f;
+  --phone-from: #3e2723;
+  --phone-to: #1c1b1f;
+  --toggle-border: rgba(215, 204, 200, 0.18);
+  --toggle-active: rgba(188, 170, 164, 0.18);
+  --hero-glow-a: rgba(141, 110, 99, 0.22);
+  --hero-glow-b: rgba(188, 170, 164, 0.08);
+  --pdf-bg: #241f23;
+  --lightbox-backdrop: rgba(12, 10, 12, 0.86);
 }
 
 html,
@@ -783,4 +881,110 @@ a {
 
 .legal-prose a {
   color: var(--gold);
+}
+
+.promo-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.15rem;
+  margin: 2.4rem 0 0.4rem;
+}
+
+.promo-card {
+  padding: 1.35rem 1.4rem 1.45rem;
+  border: 1px solid var(--line);
+  border-radius: 1.1rem;
+  background: var(--surface-raised);
+}
+
+.promo-card .kicker {
+  margin-bottom: 0.55rem;
+}
+
+.promo-title {
+  margin: 0;
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: 1.55rem;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.promo-body {
+  margin: 0.7rem 0 0;
+  max-width: 36rem;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.contact-form {
+  display: grid;
+  gap: 1rem;
+  max-width: 36rem;
+  margin-top: 1.5rem;
+}
+
+.contact-form label {
+  display: grid;
+  gap: 0.4rem;
+  font-size: 0.92rem;
+}
+
+.contact-form input,
+.contact-form textarea {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  background: var(--surface-raised);
+  color: var(--ink);
+  padding: 0.65rem 0.8rem;
+  font: inherit;
+}
+
+.contact-form textarea {
+  min-height: 10rem;
+  resize: vertical;
+}
+
+.contact-form button {
+  width: fit-content;
+  border: 1px solid color-mix(in srgb, var(--gold) 55%, var(--line));
+  border-radius: 0.55rem;
+  background: var(--gold);
+  color: var(--bg);
+  padding: 0.7rem 1.15rem;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.contact-form button:hover,
+.contact-form button:focus-visible {
+  background: color-mix(in srgb, var(--gold) 82%, var(--ink));
+}
+
+.contact-form button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.contact-form-status {
+  margin: 0;
+  min-height: 1.3rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.contact-honeypot {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+@media (max-width: 540px) {
+  .promo-grid {
+    grid-template-columns: 1fr;
+  }
 }

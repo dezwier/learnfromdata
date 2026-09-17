@@ -211,31 +211,3 @@ import { infographs, mesozoicaShots, talivoShots } from "../lib/work";
     img.addEventListener("load", syncInfographClip, { once: true });
   });
 </script>
-
-<script is:inline>
-  (() => {
-    const fadeSize = "1.6rem";
-    const updateFade = (strip) => {
-      const wrap = strip.parentElement;
-      if (!(wrap instanceof HTMLElement)) return;
-      const max = strip.scrollWidth - strip.clientWidth;
-      const sl = strip.scrollLeft;
-      const overflow = max > 8;
-      wrap.style.setProperty("--fade-left", overflow && sl > 8 ? fadeSize : "0px");
-      wrap.style.setProperty("--fade-right", overflow && sl < max - 8 ? fadeSize : "0px");
-    };
-
-    document.querySelectorAll("[data-phone-strip]").forEach((strip) => {
-      if (!(strip instanceof HTMLElement)) return;
-      strip.scrollLeft = 0;
-      const run = () => updateFade(strip);
-      run();
-      strip.addEventListener("scroll", run, { passive: true });
-      window.addEventListener("resize", run);
-      strip.querySelectorAll("img").forEach((img) => {
-        if (img.complete) return;
-        img.addEventListener("load", run, { once: true });
-      });
-    });
-  })();
-</script>

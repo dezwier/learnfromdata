@@ -4,7 +4,7 @@ import path from "node:path";
 import { marked } from "marked";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import LegalNav from "../../components/LegalNav.astro";
-import { MESOZOICA_LEGAL_PAGES } from "../../lib/mesozoicaLegal";
+import { MESOZOICA_LEGAL_PAGES } from "../../lib/products";
 
 export function getStaticPaths() {
   return MESOZOICA_LEGAL_PAGES.map((page) => ({
@@ -24,8 +24,12 @@ const markdown = readFileSync(path.join(process.cwd(), "src/legal/mesozoica", fi
 const html = marked.parse(markdown) as string;
 ---
 
-<BaseLayout title={`${title} · Mesozoica`} description={`${title} for the Mesozoica app.`}>
+<BaseLayout
+  product="mesozoica"
+  title={`${title} · Mesozoica`}
+  description={`${title} for the Mesozoica app.`}
+>
   <p class="kicker mb-5">Mesozoica</p>
-  <LegalNav current={`/mesozoica/${slug}`} />
+  <LegalNav product="mesozoica" current={`/mesozoica/${slug}`} />
   <article class="legal-prose" set:html={html} />
 </BaseLayout>

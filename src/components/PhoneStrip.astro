@@ -27,3 +27,28 @@ const { gallery, shots } = Astro.props;
     }
   </div>
 </div>
+
+<script is:inline>
+  (() => {
+    const wrap = document.currentScript && document.currentScript.previousElementSibling;
+    if (!(wrap instanceof HTMLElement)) return;
+    const strip = wrap.querySelector("[data-phone-strip]");
+    if (!(strip instanceof HTMLElement)) return;
+    const fadeSize = "1.6rem";
+    const updateFade = () => {
+      const max = strip.scrollWidth - strip.clientWidth;
+      const sl = strip.scrollLeft;
+      const overflow = max > 8;
+      wrap.style.setProperty("--fade-left", overflow && sl > 8 ? fadeSize : "0px");
+      wrap.style.setProperty("--fade-right", overflow && sl < max - 8 ? fadeSize : "0px");
+    };
+    strip.scrollLeft = 0;
+    updateFade();
+    strip.addEventListener("scroll", updateFade, { passive: true });
+    window.addEventListener("resize", updateFade);
+    strip.querySelectorAll("img").forEach((img) => {
+      if (!(img instanceof HTMLImageElement) || img.complete) return;
+      img.addEventListener("load", updateFade, { once: true });
+    });
+  })();
+</script>

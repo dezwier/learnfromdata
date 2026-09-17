@@ -1,0 +1,78 @@
+---
+interface Props {
+  source: string;
+}
+
+const { source } = Astro.props;
+const apiBase = (import.meta.env.PUBLIC_API_BASE_URL || "https://archipelago-production.up.railway.app").replace(
+  /\/$/,
+  "",
+);
+---
+
+<form class="contact-form" id="contact-form">
+  <input
+    autocomplete="off"
+    class="contact-honeypot"
+    id="company"
+    name="company"
+    tabindex="-1"
+    type="text"
+  />
+  <label>
+    <span>Email</span>
+    <input id="email" name="email" required type="email" />
+  </label>
+  <label>
+    <span>Message</span>
+    <textarea id="message" maxlength="4000" name="message" required></textarea>
+  </label>
+  <label>
+    <span>App version (optional)</span>
+    <input id="appVersion" maxlength="40" name="appVersion" type="text" />
+  </label>
+  <button id="contact-submit" type="submit">Send message</button>
+  <p class="contact-form-status" id="contact-status" role="status"></p>
+</form>
+
+<script define:vars={{ apiBase, source }}>
+  const form = document.getElementById("contact-form");
+  const statusNode = document.getElementById("contact-status");
+  const submitButton = document.getElementById("contact-submit");
+
+  form?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!(form instanceof HTMLFormElement)) return;
+    if (!(statusNode instanceof HTMLParagraphElement)) return;
+    if (!(submitButton instanceof HTMLButtonElement)) return;
+
+    const data = new FormData(form);
+    const payload = {
+      email: String(data.get("email") ?? ""),
+      message: String(data.get("message") ?? ""),
+      app_version: String(data.get("appVersion") ?? "") || null,
+      honeypot: String(data.get("company") ?? ""),
+      source,
+    };
+
+    statusNode.textContent = "Sending…";
+    submitButton.disabled = true;
+    try {
+      const response = await fetch(`${apiBase}/api/v1/feedback`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) {
+        throw new Error(`Unexpected status: ${response.status}`);
+      }
+      form.reset();
+      statusNode.textContent = "Thanks. Your message has been sent.";
+    } catch (error) {
+      console.error(error);
+      statusNode.textContent = "Could not send the message right now. Please try again in a moment.";
+    } finally {
+      submitButton.disabled = false;
+    }
+  });
+</script>

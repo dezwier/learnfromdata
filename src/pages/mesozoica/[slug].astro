@@ -1,0 +1,31 @@
+---
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { marked } from "marked";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import LegalNav from "../../components/LegalNav.astro";
+import { MESOZOICA_LEGAL_PAGES } from "../../lib/mesozoicaLegal";
+
+export function getStaticPaths() {
+  return MESOZOICA_LEGAL_PAGES.map((page) => ({
+    params: { slug: page.slug },
+    props: { title: page.title, file: page.file },
+  }));
+}
+
+interface Props {
+  title: string;
+  file: string;
+}
+
+const { title, file } = Astro.props;
+const slug = Astro.params.slug ?? "";
+const markdown = readFileSync(path.join(process.cwd(), "src/legal/mesozoica", file), "utf8");
+const html = marked.parse(markdown) as string;
+---
+
+<BaseLayout title={`${title} · Mesozoica`} description={`${title} for the Mesozoica app.`}>
+  <p class="kicker mb-5">Mesozoica</p>
+  <LegalNav current={`/mesozoica/${slug}`} />
+  <article class="legal-prose" set:html={html} />
+</BaseLayout>

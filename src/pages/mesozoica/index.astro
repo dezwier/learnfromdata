@@ -1,0 +1,64 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import StoreButtons from "../../components/StoreButtons.astro";
+import PhoneStrip from "../../components/PhoneStrip.astro";
+import ShotLightbox from "../../components/ShotLightbox.astro";
+import LegalNav from "../../components/LegalNav.astro";
+import {
+  MESOZOICA_APP_STORE_URL,
+  MESOZOICA_PLAY_STORE_URL,
+} from "../../lib/stores";
+import { mesozoicaShots } from "../../lib/work";
+---
+
+<BaseLayout
+  title="Mesozoica"
+  description="Find fossils where you walk. A location-based paleontology game with museum-grade catalogs."
+>
+  <section class="pb-10">
+    <p class="kicker mb-5">Product</p>
+    <div class="flex flex-wrap items-center gap-4">
+      <img alt="" class="product-logo" src="/work/logos/mesozoica-mark.png" />
+      <h1 class="font-serif text-5xl leading-[1.05] tracking-tight md:text-7xl">Mesozoica</h1>
+    </div>
+    <p class="mt-6 max-w-2xl text-lg leading-relaxed text-[var(--muted)]">
+      Find fossils where you walk. A location-based paleontology game: real and generated field sites,
+      museum-grade dinosaur and fossil catalogs, tools, and a scientifically grounded collection.
+    </p>
+    <div class="mt-6">
+      <StoreButtons appStoreUrl={MESOZOICA_APP_STORE_URL} playStoreUrl={MESOZOICA_PLAY_STORE_URL} />
+    </div>
+    <LegalNav current="/mesozoica" />
+  </section>
+
+  <PhoneStrip gallery="mesozoica" shots={mesozoicaShots} />
+  <ShotLightbox galleries={{ mesozoica: mesozoicaShots }} />
+</BaseLayout>
+
+<script is:inline>
+  (() => {
+    const fadeSize = "1.6rem";
+    const updateFade = (strip) => {
+      const wrap = strip.parentElement;
+      if (!(wrap instanceof HTMLElement)) return;
+      const max = strip.scrollWidth - strip.clientWidth;
+      const sl = strip.scrollLeft;
+      const overflow = max > 8;
+      wrap.style.setProperty("--fade-left", overflow && sl > 8 ? fadeSize : "0px");
+      wrap.style.setProperty("--fade-right", overflow && sl < max - 8 ? fadeSize : "0px");
+    };
+
+    document.querySelectorAll("[data-phone-strip]").forEach((strip) => {
+      if (!(strip instanceof HTMLElement)) return;
+      strip.scrollLeft = 0;
+      const run = () => updateFade(strip);
+      run();
+      strip.addEventListener("scroll", run, { passive: true });
+      window.addEventListener("resize", run);
+      strip.querySelectorAll("img").forEach((img) => {
+        if (img.complete) return;
+        img.addEventListener("load", run, { once: true });
+      });
+    });
+  })();
+</script>

@@ -4,14 +4,17 @@ import StoreButtons from "../../components/StoreButtons.astro";
 import PhoneStrip from "../../components/PhoneStrip.astro";
 import ShotLightbox from "../../components/ShotLightbox.astro";
 import LegalNav from "../../components/LegalNav.astro";
+import PromoGrid from "../../components/PromoGrid.astro";
 import {
   MESOZOICA_APP_STORE_URL,
   MESOZOICA_PLAY_STORE_URL,
 } from "../../lib/stores";
 import { mesozoicaShots } from "../../lib/work";
+import { mesozoicaPromo } from "../../lib/products";
 ---
 
 <BaseLayout
+  product="mesozoica"
   title="Mesozoica"
   description="Find fossils where you walk. A location-based paleontology game with museum-grade catalogs."
 >
@@ -28,37 +31,13 @@ import { mesozoicaShots } from "../../lib/work";
     <div class="mt-6">
       <StoreButtons appStoreUrl={MESOZOICA_APP_STORE_URL} playStoreUrl={MESOZOICA_PLAY_STORE_URL} />
     </div>
-    <LegalNav current="/mesozoica" />
+    <LegalNav product="mesozoica" current="/mesozoica" />
   </section>
 
   <PhoneStrip gallery="mesozoica" shots={mesozoicaShots} />
+  <PromoGrid blocks={mesozoicaPromo} />
+  <div class="mt-10">
+    <StoreButtons appStoreUrl={MESOZOICA_APP_STORE_URL} playStoreUrl={MESOZOICA_PLAY_STORE_URL} />
+  </div>
   <ShotLightbox galleries={{ mesozoica: mesozoicaShots }} />
 </BaseLayout>
-
-<script is:inline>
-  (() => {
-    const fadeSize = "1.6rem";
-    const updateFade = (strip) => {
-      const wrap = strip.parentElement;
-      if (!(wrap instanceof HTMLElement)) return;
-      const max = strip.scrollWidth - strip.clientWidth;
-      const sl = strip.scrollLeft;
-      const overflow = max > 8;
-      wrap.style.setProperty("--fade-left", overflow && sl > 8 ? fadeSize : "0px");
-      wrap.style.setProperty("--fade-right", overflow && sl < max - 8 ? fadeSize : "0px");
-    };
-
-    document.querySelectorAll("[data-phone-strip]").forEach((strip) => {
-      if (!(strip instanceof HTMLElement)) return;
-      strip.scrollLeft = 0;
-      const run = () => updateFade(strip);
-      run();
-      strip.addEventListener("scroll", run, { passive: true });
-      window.addEventListener("resize", run);
-      strip.querySelectorAll("img").forEach((img) => {
-        if (img.complete) return;
-        img.addEventListener("load", run, { once: true });
-      });
-    });
-  })();
-</script>

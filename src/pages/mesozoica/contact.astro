@@ -1,0 +1,19 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import LegalNav from "../../components/LegalNav.astro";
+import ContactForm from "../../components/ContactForm.astro";
+---
+
+<BaseLayout
+  product="mesozoica"
+  title="Contact · Mesozoica"
+  description="Questions, feedback, or field notes for Mesozoica."
+>
+  <p class="kicker mb-5">Mesozoica</p>
+  <h1 class="font-serif text-5xl leading-[1.05] tracking-tight md:text-6xl">Contact</h1>
+  <p class="mt-5 max-w-2xl text-lg leading-relaxed text-[var(--muted)]">
+    Share a question, a bug, or an idea from the field. We read every message.
+  </p>
+  <LegalNav product="mesozoica" current="/mesozoica/contact" />
+  <ContactForm source="learnfromdata.ai/mesozoica" />
+</BaseLayout>

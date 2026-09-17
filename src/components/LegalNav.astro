@@ -1,23 +1,40 @@
 ---
+import type { ProductId } from "../lib/products";
+
 interface Props {
+  product: ProductId;
   current?: string;
 }
 
-const { current = "" } = Astro.props;
+const { product, current = "" } = Astro.props;
 
-const links = [
-  { href: "/mesozoica", label: "Mesozoica" },
-  { href: "/mesozoica/privacy", label: "Privacy" },
-  { href: "/mesozoica/terms", label: "Terms" },
-  { href: "/mesozoica/delete-account", label: "Delete account" },
-  { href: "/mesozoica/delete-data", label: "Delete data" },
-];
+const links =
+  product === "talivo"
+    ? [
+        { href: "/talivo", label: "Talivo" },
+        { href: "/talivo/privacy", label: "Privacy" },
+        { href: "/talivo/terms", label: "Terms" },
+        { href: "/talivo/community", label: "Community" },
+        { href: "/talivo/delete-account", label: "Delete account" },
+        { href: "/talivo/delete-data", label: "Delete data" },
+        { href: "/talivo/contact", label: "Contact" },
+      ]
+    : [
+        { href: "/mesozoica", label: "Mesozoica" },
+        { href: "/mesozoica/privacy", label: "Privacy" },
+        { href: "/mesozoica/terms", label: "Terms" },
+        { href: "/mesozoica/delete-account", label: "Delete account" },
+        { href: "/mesozoica/delete-data", label: "Delete data" },
+        { href: "/mesozoica/contact", label: "Contact" },
+      ];
+const normalize = (href: string) => href.replace(/\/$/, "");
+const currentPath = normalize(current);
 ---
 
 <nav class="legal-nav">
   {
     links.map((link) =>
-      link.href === current ? (
+      normalize(link.href) === currentPath ? (
         <span class="legal-nav-current">{link.label}</span>
       ) : (
         <a href={link.href}>{link.label}</a>

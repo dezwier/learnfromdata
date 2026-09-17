@@ -30,18 +30,18 @@ import { talivoPromo } from "../../lib/products";
       <StoreButtons appStoreUrl={TALIVO_APP_STORE_URL} playStoreUrl={TALIVO_PLAY_STORE_URL} />
     </div>
     <LegalNav product="talivo" current="/talivo" />
-    <section id="contact" class="scroll-mt-24 pt-8">
-      <p class="kicker mb-5">Contact</p>
-      <h2 class="font-serif text-4xl tracking-tight md:text-5xl">Send feedback</h2>
-      <p class="mt-4 max-w-2xl text-lg leading-relaxed text-[var(--muted)]">
-        Share a feature idea, report an issue, or tell us what is working well. We read every message.
-      </p>
-      <ContactForm source="learnfromdata.ai/talivo" />
-    </section>
   </section>
 
   <PhoneStrip gallery="talivo" shots={talivoShots} />
   <PromoGrid blocks={talivoPromo} />
+  <section id="contact" class="scroll-mt-24 pt-16">
+    <p class="kicker mb-5">Contact</p>
+    <h2 class="font-serif text-4xl tracking-tight md:text-5xl">Send feedback</h2>
+    <p class="mt-4 max-w-2xl text-lg leading-relaxed text-[var(--muted)]">
+      Share a feature idea, report an issue, or tell us what is working well. We read every message.
+    </p>
+    <ContactForm source="learnfromdata.ai/talivo" />
+  </section>
   <div class="mt-10">
     <StoreButtons appStoreUrl={TALIVO_APP_STORE_URL} playStoreUrl={TALIVO_PLAY_STORE_URL} />
   </div>

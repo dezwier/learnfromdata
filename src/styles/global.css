@@ -724,13 +724,14 @@ a {
 }
 
 .legal-nav a {
-  color: var(--gold);
+  color: var(--muted);
   text-decoration: none;
   text-underline-offset: 4px;
 }
 
 .legal-nav a:hover,
 .legal-nav a:focus-visible {
+  color: var(--ink);
   text-decoration: underline;
 }
 
@@ -740,7 +741,7 @@ a {
 
 .legal-prose {
   max-width: 46rem;
-  color: var(--muted-2);
+  color: var(--muted);
   line-height: 1.65;
 }
 

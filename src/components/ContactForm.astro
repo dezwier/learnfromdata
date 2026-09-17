@@ -1,9 +1,10 @@
 ---
 interface Props {
   source: string;
+  submitLabel?: string;
 }
 
-const { source } = Astro.props;
+const { source, submitLabel = "Send feedback" } = Astro.props;
 const apiBase = (import.meta.env.PUBLIC_API_BASE_URL || "https://archipelago-production.up.railway.app").replace(
   /\/$/,
   "",
@@ -31,7 +32,7 @@ const apiBase = (import.meta.env.PUBLIC_API_BASE_URL || "https://archipelago-pro
     <span>App version (optional)</span>
     <input id="appVersion" maxlength="40" name="appVersion" type="text" />
   </label>
-  <button id="contact-submit" type="submit">Send message</button>
+  <button id="contact-submit" type="submit">{submitLabel}</button>
   <p class="contact-form-status" id="contact-status" role="status"></p>
 </form>
 

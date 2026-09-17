@@ -11,7 +11,12 @@ const apiBase = (import.meta.env.PUBLIC_API_BASE_URL || "https://archipelago-pro
 );
 ---
 
-<form class="contact-form" id="contact-form">
+<form
+  action={`${apiBase}/api/v1/feedback`}
+  class="contact-form"
+  id="contact-form"
+  method="post"
+>
   <input
     autocomplete="off"
     class="contact-honeypot"

@@ -107,6 +107,13 @@ const canonicalUrl = new URL(Astro.url.pathname, "https://learnfromdata.ai").hre
         </nav>
       </div>
     </header>
+    <button
+      aria-label="Close menu"
+      class="nav-backdrop"
+      hidden
+      id="nav-backdrop"
+      type="button"
+    ></button>
     <main class="mx-auto max-w-6xl px-6 pb-20 pt-10">
       <slot />
     </main>
@@ -170,6 +177,7 @@ const canonicalUrl = new URL(Astro.url.pathname, "https://learnfromdata.ai").hre
         const label = document.getElementById("theme-toggle-label");
         const toggle = document.getElementById("nav-toggle");
         const nav = document.getElementById("site-nav");
+        const backdrop = document.getElementById("nav-backdrop");
         if (!(button instanceof HTMLButtonElement) || !(label instanceof HTMLSpanElement)) return;
 
         const applyLabel = () => {
@@ -195,10 +203,25 @@ const canonicalUrl = new URL(Astro.url.pathname, "https://learnfromdata.ai").hre
           toggle.setAttribute("aria-expanded", String(open));
           toggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
           root.classList.toggle("nav-open", open);
+          if (backdrop instanceof HTMLButtonElement) {
+            backdrop.hidden = !open;
+          }
         };
 
         toggle.addEventListener("click", () => {
           setOpen(toggle.getAttribute("aria-expanded") !== "true");
+        });
+
+        if (backdrop instanceof HTMLButtonElement) {
+          backdrop.addEventListener("click", () => setOpen(false));
+        }
+
+        document.addEventListener("click", (event) => {
+          if (toggle.getAttribute("aria-expanded") !== "true") return;
+          const target = event.target;
+          if (!(target instanceof Node)) return;
+          if (nav.contains(target) || toggle.contains(target)) return;
+          setOpen(false);
         });
 
         nav.querySelectorAll("a").forEach((link) => {

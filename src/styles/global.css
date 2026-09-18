@@ -25,6 +25,7 @@
   --hero-glow-b: rgba(88, 110, 150, 0.1);
   --pdf-bg: #ece7de;
   --lightbox-backdrop: rgba(18, 16, 12, 0.72);
+  --nav-backdrop: rgba(18, 16, 12, 0.4);
 }
 
 :root[data-theme="dark"] {
@@ -49,6 +50,7 @@
   --hero-glow-b: rgba(88, 110, 150, 0.12);
   --pdf-bg: #111318;
   --lightbox-backdrop: rgba(4, 5, 8, 0.86);
+  --nav-backdrop: rgba(4, 5, 8, 0.55);
 }
 
 html,
@@ -158,6 +160,10 @@ a {
 .nav-toggle[aria-expanded="true"] .nav-toggle-bar:nth-child(3) {
   top: 1.2rem;
   transform: rotate(-45deg);
+}
+
+.nav-backdrop {
+  display: none;
 }
 
 .site-nav {
@@ -297,6 +303,20 @@ a {
 
   html.nav-open .site-nav {
     display: flex;
+  }
+
+  html.nav-open .nav-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    appearance: none;
+    background: var(--nav-backdrop);
+    cursor: pointer;
   }
 
   .site-nav .nav-link {

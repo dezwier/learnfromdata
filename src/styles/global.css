@@ -410,6 +410,51 @@ a {
   pointer-events: none;
 }
 
+.app-phone-embed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0 auto 1.5rem;
+  padding: 0.5rem 1.5rem 0;
+}
+
+.app-phone-bezel {
+  width: min(360px, 92vw);
+  aspect-ratio: 360 / 740;
+  border-radius: 1.7rem;
+  padding: 0.45rem;
+  background: linear-gradient(180deg, var(--phone-from), var(--phone-to));
+  box-shadow:
+    0 10px 18px rgba(0, 0, 0, 0.18),
+    0 22px 44px rgba(0, 0, 0, 0.28),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+.app-phone-screen {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 1.3rem;
+  background: #111;
+}
+
+.app-phone-caption {
+  margin-top: 0.85rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.app-phone-caption a {
+  color: var(--gold);
+  text-decoration: none;
+  underline-offset: 4px;
+}
+
+.app-phone-caption a:hover {
+  text-decoration: underline;
+}
+
 .store-row {
   display: flex;
   flex-wrap: wrap;

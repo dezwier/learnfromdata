@@ -1,0 +1,24 @@
+---
+interface Props {
+  src: string;
+  title: string;
+}
+
+const { src, title } = Astro.props;
+---
+
+<figure class="app-phone-embed">
+  <div class="app-phone-bezel">
+    <iframe
+      allow="geolocation; microphone; camera; clipboard-write"
+      class="app-phone-screen"
+      loading="eager"
+      referrerpolicy="strict-origin-when-cross-origin"
+      src={src}
+      title={title}
+    ></iframe>
+  </div>
+  <figcaption class="app-phone-caption">
+    <a href={src} rel="noreferrer" target="_blank">Open in a new tab</a>
+  </figcaption>
+</figure>

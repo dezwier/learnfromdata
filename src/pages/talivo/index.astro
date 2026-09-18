@@ -1,6 +1,7 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import StoreButtons from "../../components/StoreButtons.astro";
+import AppPhoneEmbed from "../../components/AppPhoneEmbed.astro";
 import PhoneStrip from "../../components/PhoneStrip.astro";
 import ShotLightbox from "../../components/ShotLightbox.astro";
 import LegalNav from "../../components/LegalNav.astro";
@@ -32,6 +33,7 @@ import { talivoPromo } from "../../lib/products";
     <LegalNav product="talivo" current="/talivo" />
   </section>
 
+  <AppPhoneEmbed src="/talivo/app/" title="Talivo web app" />
   <PhoneStrip gallery="talivo" shots={talivoShots} />
   <PromoGrid blocks={talivoPromo} />
   <section id="contact" class="scroll-mt-24 pt-16">

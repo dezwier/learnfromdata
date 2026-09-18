@@ -1,7 +1,6 @@
 ---
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import StoreButtons from "../../components/StoreButtons.astro";
-import AppPhoneEmbed from "../../components/AppPhoneEmbed.astro";
 import PhoneStrip from "../../components/PhoneStrip.astro";
 import ShotLightbox from "../../components/ShotLightbox.astro";
 import LegalNav from "../../components/LegalNav.astro";
@@ -36,7 +35,6 @@ import { mesozoicaPromo } from "../../lib/products";
     <LegalNav product="mesozoica" current="/mesozoica" />
   </section>
 
-  <AppPhoneEmbed src="/mesozoica/app/" title="Mesozoica web app" />
   <PhoneStrip gallery="mesozoica" shots={mesozoicaShots} />
   <PromoGrid blocks={mesozoicaPromo} />
   <section id="contact" class="scroll-mt-24 pt-16">

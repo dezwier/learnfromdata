@@ -2,7 +2,7 @@
 
 Static Astro site for `learnfromdata.ai`. Showcases Talivo, Mesozoica, the agent architecture
 infographic, and the AI-in-your-organization workshop. Also hosts `/mesozoica` product and legal
-pages. Talivo product, legal, and contact pages live in this app at `/talivo`. Production also mounts the admin SPA at `/talivo/admin` and Talivo Flutter web at `/talivo/app/`. Mesozoica Flutter web is proxied at `/mesozoica/app/`.
+pages. Talivo product, legal, and contact pages live in this app at `/talivo`. Production also mounts the admin SPA at `/talivo/admin`.
 
 ## Run locally
 

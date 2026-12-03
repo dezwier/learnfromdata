@@ -24,6 +24,10 @@ if (!fs.existsSync(srcRoot)) {
 const bridge = `<style>
 :root.lfd-embed{--bg:light-dark(#f3eee6,#07080b);--soft:light-dark(#ebe4d8,#121318);--rule:light-dark(#e0d8cb,#1f2026);--accs:light-dark(#f6e0dc,#2a1416)}
 :root.lfd-embed body{background:transparent}
+/* Same content width as the site header (.header-inner: max-width 72rem, 1.5rem padding).
+   Artifacts lay out their sections as .band > .wrap. */
+:root.lfd-embed .band,:root.lfd-embed .bar{padding-left:1.5rem!important;padding-right:1.5rem!important}
+:root.lfd-embed .wrap{max-width:69rem!important}
 .lfd-back{display:flex;align-items:center;gap:8px;padding:10px max(5vw,16px);font:500 13px/1.4 Inter,system-ui,sans-serif;color:var(--mut);background:var(--bg);border-bottom:1px solid var(--rule);text-decoration:none}
 .lfd-back:hover{color:var(--ink)}
 .lfd-back b{font-weight:600;color:var(--ink)}

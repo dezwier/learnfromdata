@@ -1,0 +1,29 @@
+# Learn from Data
+
+Home for [learnfromdata.ai](https://learnfromdata.ai) and the data artifacts published from it.
+
+| Folder | What |
+| --- | --- |
+| [`website/`](website/) | Astro studio site for learnfromdata.ai, including the `/talivo` and `/mesozoica` product and legal pages. Deployed on Railway. |
+| [`artifacts/`](artifacts/) | Standalone data pages published as Claude artifacts. |
+| [`artifacts/budget/`](artifacts/budget/) | European government budgets explorer (revenue and spending by category, 1995–2026). |
+
+## Website
+
+```bash
+cd website
+npm ci
+npm run dev       # local dev server
+npm run build     # static build into website/dist
+```
+
+Deployment, domains and the `/talivo/admin` proxy are described in [`website/README.md`](website/README.md).
+
+## Budget artifact
+
+```bash
+cd artifacts/budget
+python3 fetch_data.py   # refresh data.json from Eurostat + European Commission
+```
+
+Then republish the artifact. See [`artifacts/budget/README.md`](artifacts/budget/README.md).

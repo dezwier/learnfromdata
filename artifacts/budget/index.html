@@ -1,0 +1,309 @@
+<title>Begroting Europe</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a public-finance reference, like a statistics bureau's annual tables
+   IDEA the government accounts ledger: income above, spending below, balance at the foot
+   PICTURE the selected line traced over five years beside a map of Europe shaded by the same measure
+   COLOUR white or near-black ground, black ink, red leading, gold for rules and touches, grey for neighbours
+   TYPE Spectral 500 for headings and figures, Inter for text and tables
+   LAYOUT laptop: finding + controls, key figures, table, then line and map side by side; phone: everything stacked */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0c0c);--ink:light-dark(#111,#f3efe6);--mut:light-dark(#5e5856,#a59d96);--rule:light-dark(#e7e2dc,#2a2422);--soft:light-dark(#f5f2ee,#1a1615);--acc:light-dark(#c8102e,#ff4d55);--accs:light-dark(#fbe8ea,#3a1417);--gold:light-dark(#c99a1e,#e8bf4a);--neg:light-dark(#c8102e,#ff4d55);--ref:light-dark(#aaa39d,#5f5853);--red:light-dark(#c8102e,#ff4d55);--s0:light-dark(#f8e7ad,#3f3214);--s2:light-dark(#1a0a0a,#fff1d6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;margin:0;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,.big{font-family:Spectral,Georgia,serif;font-weight:500;letter-spacing:-.02em;line-height:1.08;margin:0}
+h1{font-size:clamp(28px,4vw,44px)}
+h2{font-size:clamp(20px,2.4vw,26px);margin-bottom:6px}
+.sub{color:var(--mut);margin:8px 0 0;max-width:70ch}
+.bar{background:var(--bg);border-top:1px solid var(--rule);padding-block:10px;padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));z-index:5}
+@media(min-width:700px){.bar{position:sticky;top:env(safe-area-inset-top,0px)}body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:6}}
+#cat-title{margin-top:28px;scroll-margin-top:100px}
+.f{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+.sub{max-width:none}
+.ctl{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+select{font:inherit;font-size:16px;color:var(--ink);background-color:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:8px 36px 8px 12px;min-height:44px;-webkit-appearance:none;appearance:none;cursor:pointer;background-image:linear-gradient(45deg,transparent 50%,var(--mut) 50%),linear-gradient(135deg,var(--mut) 50%,transparent 50%);background-position:calc(100% - 20px) 55%,calc(100% - 15px) 55%;background-size:5px 5px;background-repeat:no-repeat}
+select:focus-visible,button:focus-visible,tr:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.seg button{font:inherit;font-size:14px;border:0;background:transparent;color:var(--ink);padding:0 14px;min-height:44px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);box-shadow:inset 0 -3px 0 var(--gold)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:0;border-top:3px solid var(--gold);margin-top:24px}
+.kpi{padding:14px 16px 14px 0;border-bottom:1px solid var(--rule)}
+.kpi .l{font-size:13px;color:var(--mut)}
+.kpi .big{font-size:clamp(26px,3vw,34px);white-space:nowrap}
+.kpi .d{font-size:13px;color:var(--mut);white-space:nowrap}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 10px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal;min-width:12em}
+thead th{font-weight:600;border-bottom:2px solid var(--ink)}
+tr.grp td{font-family:Spectral,Georgia,serif;font-size:18px;padding-top:22px;border-bottom:2px solid var(--gold);cursor:default}
+tbody tr{cursor:pointer}
+tbody tr:not(.grp):hover{background:var(--soft)}
+tr.tot td{font-weight:600}
+tr.sub2 td:first-child{padding-left:26px;color:var(--mut)}
+tr.sub2.sub3 td:first-child{padding-left:42px}
+tr.sel td{background:var(--accs)}
+tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--acc);color:var(--ink)}
+td.fc{font-style:italic;color:var(--mut)}
+td.fc::after{content:"f";font-size:10px;vertical-align:super;margin-left:1px}
+td.na{color:var(--ref)}
+.neg{color:var(--neg)}
+.note{font-size:13px;color:var(--mut);margin-top:10px}
+.charts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;margin-top:16px}
+.panel{border-top:2px solid var(--ink);padding-top:10px}
+.panel h3{font:600 15px/1.3 Inter,system-ui,sans-serif;margin:0 0 2px}
+.panel .cap{font-size:13px;color:var(--mut);min-height:20px}
+.plot{height:380px}
+.tog{border:0;background:none;color:var(--mut);width:22px;height:22px;padding:0;margin:0 4px 0 -2px;cursor:pointer;font-size:11px;vertical-align:1px;transition:transform .15s}
+.tog[aria-expanded=true]{transform:rotate(90deg);color:var(--acc)}
+.tog:hover{color:var(--ink)}
+.sp{display:inline-block;width:24px}
+@media(prefers-reduced-motion:reduce){.tog{transition:none}}
+.selrow{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between}
+a{color:var(--acc)}
+.err{padding:40px 0;color:var(--neg)}
+@media(max-width:760px){.charts{grid-template-columns:minmax(0,1fr)}.plot{height:320px}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 5px}th:first-child,td:first-child{min-width:9em}}
+</style>
+
+<div class="band" style="padding-bottom:18px"><div class="wrap">
+  <h1 id="finding">Government budgets in Europe</h1>
+  <p class="sub" id="lede">Revenue and spending of the general government sector (all levels of government plus social security), Eurostat and European Commission data.</p>
+</div></div>
+
+<div class="bar"><div class="wrap ctl">
+  <label class="f" for="country">Country<select id="country"></select></label>
+  <div class="f">Unit
+    <div class="seg" role="group" aria-label="Unit"><button id="u-pct" aria-pressed="true">% of GDP</button><button id="u-eur" aria-pressed="false">€ billion</button></div>
+  </div>
+  <label class="f" for="cat">Category<select id="cat"></select></label>
+</div></div>
+
+<div class="band" style="padding-top:4px"><div class="wrap">
+  <div class="kpis" id="kpis"></div>
+  <h2 id="tbl-title" style="margin:28px 0 10px">Income and spending, last 10 years</h2>
+  <div class="scroll"><table id="tbl"><thead></thead><tbody></tbody></table></div>
+  <p class="note" id="tbl-note"></p>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap">
+  <h2 id="cat-title" style="margin-top:0">Category</h2>
+  <div class="charts">
+    <div class="panel"><h3 id="line-h">Over time</h3><div class="cap" id="line-cap"></div><div class="plot" id="line"></div></div>
+    <div class="panel"><h3 id="map-h">Across Europe</h3><div class="cap" id="map-cap"></div><div class="plot" id="map"></div></div>
+  </div>
+  <p class="note" id="sources"></p>
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/plotly.js-geo-dist-min@2.35.2/plotly-geo.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const GROUPS = [["income","Income"],["function","Spending"],["balance","Balance and debt"]];
+const EU = "EU27_2020";
+const NB = {BE:["NL","FR","DE","LU"],NL:["BE","DE"],LU:["BE","FR","DE"],FR:["BE","LU","DE","CH","IT","ES"],DE:["NL","BE","LU","FR","CH","AT","CZ","PL","DK"],
+  AT:["DE","CZ","SK","HU","SI","IT","CH"],IT:["FR","CH","AT","SI","MT"],ES:["PT","FR"],PT:["ES"],IE:["UK"],DK:["DE","SE","NO"],SE:["NO","FI","DK"],
+  FI:["SE","NO","EE"],EL:["BG","CY"],CY:["EL"],MT:["IT"],PL:["DE","CZ","SK","LT"],CZ:["DE","PL","SK","AT"],SK:["CZ","PL","HU","AT"],HU:["AT","SK","RO","HR","SI"],
+  SI:["IT","AT","HU","HR"],HR:["SI","HU"],RO:["HU","BG"],BG:["RO","EL"],EE:["LV","FI"],LV:["EE","LT"],LT:["LV","PL"],NO:["SE","FI","DK"],IS:["NO","DK"],
+  CH:["DE","FR","IT","AT"],UK:["IE","FR","NL","BE"],EU27_2020:["DE","FR","IT","ES"]};
+let D, cats, years, st = {geo:"BE", unit:"pct", cat:"exp_total", myear:null};
+const shown = () => years.slice(-10);
+st.open = null;
+try { const s = JSON.parse(localStorage.getItem("begroting") || "{}"); Object.assign(st, s); } catch (e) {}
+const save = () => { try { localStorage.setItem("begroting", JSON.stringify({geo:st.geo, unit:st.unit, cat:st.cat, open:[...st.open]})); } catch (e) {} };
+const parentIds = () => new Set(cats.map(c => c.parent).filter(Boolean));
+const openLevel = n => { st.open = new Set([...parentIds()].filter(id => depth(catById(id)) < n)); };
+const shownRow = c => { for (let p = c.parent; p; p = catById(p).parent) if (!st.open.has(p)) return false; return true; };
+
+const pctOnly = id => id === "int_rate";
+const unitOf = id => pctOnly(id) ? "pct" : st.unit;
+const cell = (geo, id, y) => D.values[geo]?.[id]?.[y];
+const val = (geo, id, y, u = unitOf(id)) => { const c = cell(geo, id, y); if (!c) return null; return u === "pct" ? c.p : c.e; };
+const fmt = (v, u, id) => {
+  if (v == null) return "–";
+  if (u === "pct") return v.toFixed(1) + (id === "int_rate" ? "%" : "");
+  if (u === "cap") return "€" + Math.round(v).toLocaleString("en");
+  const a = Math.abs(v); return v.toLocaleString("en", {maximumFractionDigits: a < 10 ? 2 : a < 100 ? 1 : 0});
+};
+const uLabel = (id, u = unitOf(id)) => id === "int_rate" ? "% of previous year's debt" : u === "pct" ? (id === "debt" ? "% of GDP" : "% of GDP") : u === "cap" ? "€ per inhabitant" : "€ billion";
+const probe = document.createElement("i"); probe.hidden = true; document.body.append(probe);
+const css = n => { probe.style.color = `var(${n})`; return getComputedStyle(probe).color || "#888"; };
+const catById = id => cats.find(c => c.id === id);
+const depth = c => c.parent ? (catById(c.parent).parent ? 2 : 1) : 0;
+
+function finding() {
+  const y = years[years.length - 1], n = D.countries[st.geo].name;
+  const r = cell(st.geo, "rev_total", y), e = cell(st.geo, "exp_total", y), b = cell(st.geo, "bal", y);
+  if (!r || !e) { $("finding").textContent = n + ": government budget " + years[0] + "–" + y; return; }
+  const def = b ? b.p : r.p - e.p;
+  $("finding").textContent = `${n} spends ${e.p.toFixed(1)}% of GDP and collects ${r.p.toFixed(1)}%: a ${def < 0 ? "deficit" : "surplus"} of ${Math.abs(def).toFixed(1)}% in ${y}${e.f ? " (forecast)" : ""}`;
+}
+
+function kpis() {
+  const y0 = shown()[0], y = years[years.length - 1];
+  const items = [["rev_total","Revenue"],["exp_total","Spending"],["bal","Balance"],["debt","Debt"],["exp_int","Interest"]];
+  $("kpis").innerHTML = items.map(([id, l]) => {
+    const u = unitOf(id), v = val(st.geo, id, y, u), v0 = val(st.geo, id, y0, u);
+    const d = v != null && v0 != null ? v - v0 : null;
+    const unit = u === "pct" ? "% GDP" : "€ bn";
+    return `<div class="kpi"><div class="l">${esc(l)} ${y}${cell(st.geo,id,y)?.f ? " (f)" : ""}</div><div class="big ${id==="bal"&&v<0?"neg":""}">${fmt(v,u,id)}<span style="font-size:15px;color:var(--mut)"> ${unit}</span></div><div class="d">${d == null ? "" : (d >= 0 ? "+" : "−") + fmt(Math.abs(d),u,id) + " vs " + y0}</div></div>`;
+  }).join("");
+}
+
+function table() {
+  const ty = shown();
+  $("tbl").tHead.innerHTML = `<tr><th>${st.unit === "pct" ? "% of GDP" : "€ billion"}</th>${ty.map(y => `<th>${y}</th>`).join("")}</tr>`;
+  let h = "";
+  for (const [g, gl] of GROUPS) {
+    h += `<tr class="grp"><td colspan="${ty.length + 1}">${esc(gl)}</td></tr>`;
+    const pids = parentIds();
+    for (const c of cats.filter(c => c.group === g)) {
+      if (!shownRow(c)) continue;
+      const dp = depth(c), u = unitOf(c.id), op = st.open.has(c.id);
+      const tog = pids.has(c.id) ? `<button class="tog" data-tog="${c.id}" aria-expanded="${op}" aria-label="${op ? "Close" : "Open"} ${esc(c.label)}">▶</button>` : `<span class="sp"></span>`;
+      const cls = [dp === 0 ? "tot" : "sub2", dp === 2 ? "sub3" : "", c.id === st.cat ? "sel" : ""].join(" ");
+      h += `<tr class="${cls}" data-id="${c.id}" tabindex="0"><td>${tog}${esc(c.label)}${u !== st.unit ? ` <span style="color:var(--mut);font-weight:400">(%)</span>` : ""}</td>` +
+        ty.map(y => { const x = cell(st.geo, c.id, y), v = val(st.geo, c.id, y, u);
+          return `<td class="${v == null ? "na" : x.f ? "fc" : ""} ${v < 0 ? "neg" : ""}">${fmt(v, u, c.id)}</td>`; }).join("") + "</tr>";
+    }
+  }
+  $("tbl").tBodies[0].innerHTML = h;
+  const lastFn = years.filter(y => cell(st.geo, "f_def", y)).pop();
+  $("tbl-note").textContent = `f = European Commission forecast (AMECO); other figures are Eurostat actuals. Spending is split by purpose (COFOG); this detail currently runs to ${lastFn || "–"}; Eurostat adds a year each spring. Detail rows are blank where only forecast totals exist.`;
+}
+
+function catSelect() {
+  $("cat").innerHTML = GROUPS.map(([g, gl]) => `<optgroup label="${esc(gl)}">` +
+    cats.filter(c => c.group === g).map(c => `<option value="${c.id}">${" ".repeat(depth(c))}${esc(c.label)}</option>`).join("") + "</optgroup>").join("");
+  $("cat").value = st.cat;
+}
+
+function yearsWith(id) { return years.filter(y => Object.keys(D.countries).filter(g => cell(g, id, y)).length >= 10); }
+
+function charts() {
+  const c = catById(st.cat), u = unitOf(st.cat), name = D.countries[st.geo].name;
+  $("cat-title").textContent = c.label;
+  const ys = yearsWith(st.cat);
+  st.myear = ys[ys.length - 1] ?? years[years.length - 1];
+  const ink = css("--ink"), mut = css("--mut"), rule = css("--rule"), acc = css("--acc"), ref = css("--ref"), bg = css("--bg");
+  const font = {family: "Inter, system-ui, sans-serif", size: 13, color: mut};
+  const cfg = {displayModeBar: false, responsive: true};
+
+  // line chart: country red, EU-27 black, neighbours grey; € mode uses € per inhabitant
+  const lu = u === "pct" ? "pct" : "cap";
+  const lv = (g, y) => { let v = val(g, st.cat, y, u === "pct" ? "pct" : "eur"); if (lu === "cap" && v != null) { const p = D.values[g]?._pop?.[y]; v = p ? v * 1000 / p : null; } return v; };
+  const nbs = (NB[st.geo] || []).filter(g => D.countries[g] && g !== st.geo);
+  const lines = [...nbs.map(g => [g, ref, 1.5]), ...(st.geo !== EU ? [[EU, ink, 2]] : []), [st.geo, css("--red"), 3]];
+  const traces = [], ends = [];
+  for (const [g, color, width] of lines) {
+    const s = years.map(y => ({y, v: lv(g, y), f: !!cell(g, st.cat, y)?.f})).filter(p => p.v != null);
+    if (!s.length) continue;
+    const act = s.filter(p => !p.f), fc = s.filter(p => p.f);
+    const label = g === EU ? "EU-27" : D.countries[g].name;
+    const hover = `${esc(label)}: %{y:,.${lu === "cap" ? 0 : 1}f}<extra></extra>`;
+    if (act.length) traces.push({x: act.map(p => p.y), y: act.map(p => p.v), mode: "lines", line: {color, width}, hovertemplate: hover});
+    if (fc.length) { const seg = act.length ? [act[act.length - 1], ...fc] : fc; traces.push({x: seg.map(p => p.y), y: seg.map(p => p.v), mode: "lines", line: {color, width, dash: "dot"}, hovertemplate: hover.replace("<extra>", " (f)<extra>")}); }
+    const last = s[s.length - 1];
+    ends.push({x: last.y, v: last.v, label, color, main: g === st.geo});
+  }
+  const all = traces.flatMap(t => t.y);
+  let lo = Math.min(...all), hi = Math.max(...all);
+  if (st.cat !== "bal" && lo > 0) lo = 0;
+  const pad = (hi - lo || 1) * .06; lo -= lo < 0 ? pad : 0; hi += pad;
+  const M = {l: 52, r: 112, t: 10, b: 32}, H = ($("line").clientHeight || 380) - M.t - M.b;
+  const py = v => (hi - v) / (hi - lo) * H;
+  ends.forEach(e => e.py = e.want = py(e.v));
+  ends.sort((a, b) => a.py - b.py);
+  for (let i = 1; i < ends.length; i++) ends[i].py = Math.max(ends[i].py, ends[i - 1].py + 15);
+  const over = ends.length ? ends[ends.length - 1].py - H : 0;
+  if (over > 0) { ends.forEach(e => e.py -= over); for (let i = ends.length - 2; i >= 0; i--) ends[i].py = Math.min(ends[i].py, ends[i + 1].py - 15); }
+  const annotations = ends.map(e => ({x: e.x, y: e.v, xanchor: "left", yanchor: "middle", xshift: 6, yshift: e.want - e.py, showarrow: false,
+    text: e.main ? `<b>${esc(e.label)}</b>` : esc(e.label), font: {color: e.color, size: 12}}));
+  const has = traces.length > 0;
+  $("line-h").textContent = `${name} and neighbours, ${lu === "cap" ? "€ per inhabitant" : uLabel(st.cat, u)}`;
+  $("line-cap").textContent = has ? `Red: ${name}.${st.geo !== EU ? " Black: EU-27." : ""}${nbs.length ? " Grey: neighbouring countries." : ""} Dotted: forecast.` : "No data for this country and category.";
+  Plotly.react("line", traces, {
+    margin: M, paper_bgcolor: bg, plot_bgcolor: bg, font, showlegend: false, hovermode: "x unified", annotations,
+    xaxis: {range: [years[0] - .3, years[years.length - 1] + .3], dtick: years.length > 12 ? 5 : 1, gridcolor: "rgba(0,0,0,0)", linecolor: rule, color: mut, fixedrange: true},
+    yaxis: {range: [lo, hi], gridcolor: rule, zerolinecolor: mut, color: mut, fixedrange: true},
+    hoverlabel: {bgcolor: bg, bordercolor: rule, font: {color: ink}}
+  }, cfg);
+
+  // map: % of GDP, or € per inhabitant in € mode
+  const mu = u === "pct" ? "pct" : "cap", y = st.myear;
+  const geos = Object.keys(D.countries).filter(g => g !== EU);
+  const pts = geos.map(g => {
+    let v = val(g, st.cat, y, u === "pct" ? "pct" : "eur");
+    if (mu === "cap" && v != null) { const p = D.values[g]?._pop?.[y]; v = p ? v * 1000 / p : null; }
+    return {g, v, f: !!cell(g, st.cat, y)?.f};
+  }).filter(p => p.v != null);
+  const diverge = st.cat === "bal";
+  const scale = diverge ? [[0, acc], [.5, css("--s0")], [1, css("--s2")]] : [[0, css("--s0")], [.5, acc], [1, css("--s2")]];
+  const zmax = Math.max(...pts.map(p => Math.abs(p.v)));
+  const sel = pts.find(p => p.g === st.geo);
+  Plotly.react("map", [{
+    type: "choropleth", locationmode: "ISO-3", locations: pts.map(p => D.countries[p.g].iso3), z: pts.map(p => p.v),
+    text: pts.map(p => D.countries[p.g].name + (p.f ? " (forecast)" : "")), customdata: pts.map(p => p.g),
+    colorscale: scale, zmin: diverge ? -zmax : Math.min(0, ...pts.map(p => p.v)), zmax: diverge ? zmax : undefined,
+    marker: {line: {color: pts.map(p => p.g === st.geo ? ink : bg), width: pts.map(p => p.g === st.geo ? 2.5 : .6)}},
+    colorbar: {thickness: 10, len: .6, outlinewidth: 0, x: .9, xanchor: "left", xpad: 0, tickfont: {color: mut, size: 12}, ticksuffix: mu === "pct" ? "%" : ""},
+    hovertemplate: `%{text}<br>%{z:,.${mu === "cap" ? 0 : 1}f} ${mu === "cap" ? "€/inh." : u === "pct" ? "%" : ""}<extra></extra>`
+  }], {
+    margin: {l: 0, r: 0, t: 0, b: 0}, paper_bgcolor: bg, font, dragmode: false,
+    geo: {domain: {x: [0, .88], y: [0, 1]}, scope: "europe", resolution: 50, projection: {type: "azimuthal equal area", rotation: {lon: 10, lat: 52}}, lonaxis: {range: [-24, 40]}, lataxis: {range: [34, 71]},
+      showland: true, landcolor: css("--soft"), showcountries: true, countrycolor: bg, showframe: false, showcoastlines: false, bgcolor: bg, showlakes: false},
+    hoverlabel: {bgcolor: bg, bordercolor: rule, font: {color: ink}}
+  }, {...cfg, topojsonURL: "./"});
+  const rank = [...pts].sort((a, b) => b.v - a.v).findIndex(p => p.g === st.geo);
+  $("map-h").textContent = `${y}, ${mu === "cap" ? "€ per inhabitant" : uLabel(st.cat, u)}`;
+  $("map-cap").textContent = sel ? `${name}: ${fmt(sel.v, mu, st.cat)}${mu === "pct" && st.cat !== "int_rate" ? "%" : ""}, ${rank + 1} of ${pts.length} countries (highest first). Click a country to select it.` : `No ${y} value for ${name}. Click a country to select it.`;
+}
+
+function render() {
+  $("u-pct").setAttribute("aria-pressed", st.unit === "pct"); $("u-eur").setAttribute("aria-pressed", st.unit === "eur");
+  $("country").value = st.geo; $("cat").value = st.cat;
+  finding(); kpis(); table(); charts(); save();
+}
+
+function boot(data) {
+  D = data; cats = D.categories; years = D.meta.years;
+  if (Array.isArray(st.open)) st.open = new Set(st.open.filter(id => catById(id))); else openLevel(1);
+  if (!D.countries[st.geo]) st.geo = "BE"; if (!catById(st.cat)) st.cat = "exp_total";
+  const order = Object.keys(D.countries).sort((a, b) => a === EU ? 1 : b === EU ? -1 : D.countries[a].name.localeCompare(D.countries[b].name));
+  $("country").innerHTML = order.map(g => `<option value="${g}">${esc(D.countries[g].name)}</option>`).join("");
+  catSelect();
+  const up = D.meta.updated || {};
+  $("sources").innerHTML = "Sources: " + D.meta.sources.map(s => `<a href="${esc(s.url)}">${esc(s.name)}</a>`).join(", ") +
+    `. Eurostat updated ${esc((up.gov_10a_main || "").slice(0, 10))}; data file built ${esc(D.meta.generated)}. General government (S13), ESA 2010. Interest rate = interest paid ÷ previous year's gross debt.`;
+  $("country").onchange = e => { st.geo = e.target.value; render(); };
+  $("cat").onchange = e => { st.cat = e.target.value; render(); };
+  $("u-pct").onclick = () => { st.unit = "pct"; render(); };
+  $("u-eur").onclick = () => { st.unit = "eur"; render(); };
+  const pick = tr => { if (tr && tr.dataset.id) { st.cat = tr.dataset.id; render(); $("cat-title").scrollIntoView({behavior: "smooth", block: "start"}); } };
+  $("tbl").tBodies[0].addEventListener("click", e => {
+    const t = e.target.closest("[data-tog]");
+    if (t) { const id = t.dataset.tog; st.open.has(id) ? st.open.delete(id) : st.open.add(id); table(); save(); document.querySelector(`[data-tog="${id}"]`)?.focus(); return; }
+    pick(e.target.closest("tr"));
+  });
+  $("tbl").tBodies[0].addEventListener("keydown", e => { if (e.target.closest("[data-tog]")) return; if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(e.target.closest("tr")); } });
+  render();
+  $("map").on("plotly_click", ev => { const g = ev.points?.[0]?.customdata; if (g) { st.geo = g; render(); } });
+  const rerender = () => charts();
+  new MutationObserver(rerender).observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme"]});
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", rerender);
+}
+
+Promise.all([
+  fetch("data.json").then(r => { if (!r.ok) throw new Error("data.json " + r.status); return r.json(); }),
+  fetch("europe_50m.json").then(r => r.ok ? r.json() : null).catch(() => null)
+]).then(([data, topo]) => {
+  if (topo) { window.PlotlyGeoAssets = window.PlotlyGeoAssets || {topojson: {}}; window.PlotlyGeoAssets.topojson = window.PlotlyGeoAssets.topojson || {}; window.PlotlyGeoAssets.topojson.europe_50m = topo; }
+  boot(data);
+}).catch(err => { $("finding").textContent = "The data could not be loaded"; $("lede").textContent = String(err.message || err); $("lede").className = "sub err"; });
+}
+</script>

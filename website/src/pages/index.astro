@@ -4,9 +4,6 @@ import AppCard from "../components/AppCard.astro";
 import ArtifactCard from "../components/ArtifactCard.astro";
 import { apps } from "../lib/apps";
 import { artifacts } from "../lib/artifacts";
-
-const shippingCount = apps.filter((app) => app.status !== "dev").length;
-const buildingCount = apps.length - shippingCount;
 ---
 
 <BaseLayout
@@ -19,9 +16,6 @@ const buildingCount = apps.length - shippingCount;
         <p class="kicker mb-2">Mobile and web</p>
         <h2 class="font-serif text-4xl tracking-tight md:text-5xl">Apps</h2>
       </div>
-      <p class="home-section-note">
-        {shippingCount} in the stores or on their way, {buildingCount} in the workshop
-      </p>
     </div>
     <div class="card-grid">
       {apps.map((app) => <AppCard app={app} />)}
@@ -34,7 +28,6 @@ const buildingCount = apps.length - shippingCount;
         <p class="kicker mb-2">Data</p>
         <h2 class="font-serif text-4xl tracking-tight md:text-5xl">Artifacts</h2>
       </div>
-      <p class="home-section-note">Interactive pages on open, official data</p>
     </div>
     <div class="card-grid">
       {artifacts.map((artifact) => <ArtifactCard artifact={artifact} />)}

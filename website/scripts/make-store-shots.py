@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""Compose store-style screenshots (as for Talivo and Mesozoica): a dark patchwork
+background in the app's colours, the app mark, a two-line serif headline, and the real
+phone screenshot in a rounded phone shape with a Dynamic Island.
+
+Usage (from website/):
+    python3 scripts/make-store-shots.py cycletravels ~/Downloads
+Needs Pillow. Output: public/work/<app>/NN-<name>.jpg, 800x1738.
+"""
+import sys
+from pathlib import Path
+
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
+
+OUT = Path(__file__).resolve().parent.parent / "public" / "work"
+FONT = "/System/Library/Fonts/NewYork.ttf"  # Apple's serif; close to the Talivo headline face
+W, H = 800, 1738
+PHONE = (77, 295, 645, 1398)  # x, y, w, h: same geometry as the Talivo/Mesozoica shots
+RADIUS = 74
+
+APPS = {
+    "cycletravels": {
+        "logo": "/Users/desiredewaele/git/cycle_travels/frontend/assets/images/logo_transparent.png",
+        # patchwork blocks: (x0, y0, x1, y1, colour)
+        "blocks": [
+            (0, 0, W, 780, "#3a5a4a"),
+            (0, 0, 165, 780, "#24443c"),
+            (0, 780, W, H, "#16231e"),
+            (575, 780, W, 1260, "#2b3f35"),
+            (0, 1200, 290, H, "#1d3029"),
+        ],
+        "shots": [
+            ("IMG_6488.PNG", "01-map", "All your rides on one map"),
+            ("IMG_6492.PNG", "02-ride", "Relive every ride"),
+            ("IMG_6489.PNG", "03-trip", "Every trip, summed up"),
+            ("IMG_6493.PNG", "04-travels", "Journeys worth remembering"),
+            ("IMG_6494.PNG", "05-rides", "Every ride, synced and sorted"),
+        ],
+    },
+}
+
+
+def font(size):
+    f = ImageFont.truetype(FONT, size)
+    try:
+        f.set_variation_by_axes([30, 600, 0])  # optical size (text cut), weight semibold, grade
+    except Exception:
+        pass
+    return f
+
+
+def wrap(draw, text, fnt, max_w):
+    """Two balanced lines (as on the Talivo/Mesozoica shots): pick the split whose
+    longer line is shortest."""
+    words = text.split()
+    if len(words) < 2:
+        return [text]
+    best = None
+    for i in range(1, len(words)):
+        a, b = " ".join(words[:i]), " ".join(words[i:])
+        widest = max(draw.textlength(a, font=fnt), draw.textlength(b, font=fnt))
+        if best is None or widest < best[0]:
+            best = (widest, [a, b])
+    return best[1]
+
+
+def white_mark(path, size):
+    logo = Image.open(path).convert("RGBA")
+    logo.thumbnail((size, size), Image.LANCZOS)
+    r, g, b, a = logo.split()
+    # dark line art -> white, keep transparency
+    lum = Image.merge("RGB", (r, g, b)).convert("L")
+    alpha = ImageChops.multiply(a, ImageChops.invert(lum).point(lambda v: min(255, v * 2)))
+    white = Image.new("RGBA", logo.size, (243, 239, 230, 0))
+    white.putalpha(alpha)
+    return white
+
+
+def compose(cfg, src, title):
+    canvas = Image.new("RGB", (W, H), "#16231e")
+    d = ImageDraw.Draw(canvas)
+    for x0, y0, x1, y1, c in cfg["blocks"]:
+        d.rectangle((x0, y0, x1, y1), fill=c)
+    # soft vignette so the blocks read as one surface
+    shade = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(shade).rectangle((0, 0, W, H), fill=0)
+    grad = Image.linear_gradient("L").resize((W, H)).point(lambda v: int(v * 0.35))
+    canvas = Image.composite(Image.new("RGB", (W, H), "#0d1512"), canvas, grad)
+
+    mark = white_mark(cfg["logo"], 74)
+    canvas.paste(mark, ((W - mark.width) // 2, 52), mark)
+
+    d = ImageDraw.Draw(canvas)
+    fnt = font(54)
+    lines = wrap(d, title, fnt, 640)
+    y = 148
+    for line in lines:
+        tw = d.textlength(line, font=fnt)
+        d.text(((W - tw) / 2, y), line, font=fnt, fill="#f3efe6")
+        y += 64
+
+    x, y0, pw, ph = PHONE
+    # shadow
+    sh = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(sh).rounded_rectangle((x + 6, y0 + 18, x + pw - 6, y0 + ph + 10), RADIUS, fill=150)
+    sh = sh.filter(ImageFilter.GaussianBlur(26))
+    canvas = Image.composite(Image.new("RGB", (W, H), "#050807"), canvas, sh)
+
+    shot = Image.open(src).convert("RGB").resize((pw, ph), Image.LANCZOS)
+    mask = Image.new("L", (pw, ph), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, pw - 1, ph - 1), RADIUS, fill=255)
+    canvas.paste(shot, (x, y0), mask)
+
+    d = ImageDraw.Draw(canvas)
+    d.rounded_rectangle((x, y0, x + pw - 1, y0 + ph - 1), RADIUS, outline=(255, 255, 255, 40), width=2)
+    island_w, island_h = 200, 58
+    ix = x + (pw - island_w) // 2
+    d.rounded_rectangle((ix, y0 + 18, ix + island_w, y0 + 18 + island_h), island_h // 2, fill="#000000")
+    return canvas
+
+
+def main():
+    app = sys.argv[1]
+    src_dir = Path(sys.argv[2]).expanduser()
+    cfg = APPS[app]
+    out = OUT / app
+    out.mkdir(parents=True, exist_ok=True)
+    for fname, name, title in cfg["shots"]:
+        img = compose(cfg, src_dir / fname, title)
+        path = out / f"{name}.jpg"
+        img.save(path, "JPEG", quality=86, optimize=True, progressive=True)
+        print("wrote", path.relative_to(OUT.parent.parent))
+
+
+if __name__ == "__main__":
+    main()

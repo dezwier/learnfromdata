@@ -4,8 +4,9 @@
 Writes into public/work/<app>/. Screens use each app's own palette and real feature
 names; text that would be user data is drawn as neutral skeleton bars.
 Run: python3 scripts/make-placeholder-screens.py   (from website/)
-Replace the files with real screenshots when they exist (same names, or update
-src/lib/apps.ts).
+Replace the files with real screenshots when they exist (see make-store-shots.py and
+update src/lib/apps.ts). CycleTravels now has real shots; its drawing functions are
+kept for reference only.
 """
 from pathlib import Path
 import math
@@ -271,7 +272,6 @@ def acc_checks():
 
 def main():
     files = {
-        "cycletravels/01-route.svg": cycle_route(), "cycletravels/02-journey.svg": cycle_journey(),
         "learnfromai/01-universe.svg": lfai_graph(), "learnfromai/02-lesson.svg": lfai_tile(),
         "accounting/01-overview.svg": acc_overview(), "accounting/02-checks.svg": acc_checks(),
     }

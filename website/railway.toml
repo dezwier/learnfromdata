@@ -1,10 +1,11 @@
-# learnfromdata.ai on Railway.
-# Service settings: repo dezwier/learnfromdata, root directory /website,
-# config file path /website/railway.toml.
+# learnfromdata.ai on Railway (settings are applied on the service directly):
+#   repo dezwier/learnfromdata, root directory "/", Dockerfile path website/Dockerfile,
+#   watch patterns /website/** and /artifacts/**, healthcheck /health.
+# The build context is the repo root so the site can bundle artifacts/.
 [build]
 builder = "DOCKERFILE"
-dockerfilePath = "Dockerfile"
-watchPatterns = ["/website/**"]
+dockerfilePath = "website/Dockerfile"
+watchPatterns = ["/website/**", "/artifacts/**"]
 
 [deploy]
 healthcheckPath = "/health"

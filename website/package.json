@@ -4,7 +4,10 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "sync-artifacts": "node scripts/sync-artifacts.mjs",
+    "predev": "node scripts/sync-artifacts.mjs",
     "dev": "astro dev",
+    "prebuild": "node scripts/sync-artifacts.mjs",
     "build": "astro build",
     "preview": "astro preview"
   },

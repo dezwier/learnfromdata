@@ -61,13 +61,15 @@ td.na{color:var(--ref)}
 .tog{border:0;background:none;color:var(--mut);width:22px;height:22px;padding:0;margin:0 4px 0 -2px;cursor:pointer;font-size:11px;vertical-align:1px;transition:transform .15s}
 .tog[aria-expanded=true]{transform:rotate(90deg);color:var(--acc)}
 .tog:hover{color:var(--ink)}
-.sp{display:inline-block;width:24px}
+.sp{display:inline-block;width:24px;flex:none}
+.lab{display:flex;align-items:flex-start}
+.lab>.tog{flex:none;margin-top:-1px}
 @media(prefers-reduced-motion:reduce){.tog{transition:none}}
 .selrow{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between}
 a{color:var(--acc)}
 .err{padding:40px 0;color:var(--neg)}
 @media(max-width:760px){.charts{grid-template-columns:minmax(0,1fr)}.plot{height:320px}}
-@media(max-width:600px){table{font-size:13px}th,td{padding:6px 5px}th:first-child,td:first-child{min-width:9em}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 5px}th:first-child,td:first-child{min-width:10.5em;position:sticky;left:0;z-index:1;background:var(--bg)}tr.sel td:first-child{background:var(--accs)}tr.sub2 td:first-child{padding-left:14px}tr.sub2.sub3 td:first-child{padding-left:24px}}
 </style>
 
 <div class="band" style="padding-bottom:18px"><div class="wrap">
@@ -167,7 +169,7 @@ function table() {
       const dp = depth(c), u = unitOf(c.id), op = st.open.has(c.id);
       const tog = pids.has(c.id) ? `<button class="tog" data-tog="${c.id}" aria-expanded="${op}" aria-label="${op ? "Close" : "Open"} ${esc(c.label)}">▶</button>` : `<span class="sp"></span>`;
       const cls = [dp === 0 ? "tot" : "sub2", dp === 2 ? "sub3" : "", c.id === st.cat ? "sel" : ""].join(" ");
-      h += `<tr class="${cls}" data-id="${c.id}" tabindex="0"><td>${tog}${esc(c.label)}${u !== st.unit ? ` <span style="color:var(--mut);font-weight:400">(%)</span>` : ""}</td>` +
+      h += `<tr class="${cls}" data-id="${c.id}" tabindex="0"><td><span class="lab">${tog}<span>${esc(c.label)}${u !== st.unit ? ` <span style="color:var(--mut);font-weight:400">(%)</span>` : ""}</span></span></td>` +
         ty.map(y => { const x = cell(st.geo, c.id, y), v = val(st.geo, c.id, y, u);
           return `<td class="${v == null ? "na" : x.f ? "fc" : ""} ${v < 0 ? "neg" : ""}">${fmt(v, u, c.id)}</td>`; }).join("") + "</tr>";
     }

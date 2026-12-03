@@ -37,8 +37,8 @@ APPS = {
             ("IMG_6494.PNG", "05-rides", "Every ride, synced and sorted"),
         ],
     },
-    "learnfromai": {
-        "logo": "/Users/desiredewaele/git/learnfromai/flutter/assets/branding/splash_mark_dark.png",
+    "encyclopia": {
+        "logo": "/Users/desiredewaele/git/encyclopia/flutter/assets/branding/splash_mark_dark.png",
         "logo_mode": "color",
         "blocks": [
             (0, 0, W, 780, "#2b394c"),

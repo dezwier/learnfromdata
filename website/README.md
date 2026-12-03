@@ -24,7 +24,7 @@ The homepage has two card grids. Each card links to its own page.
 **Apps** are listed in [`src/lib/apps.ts`](src/lib/apps.ts): name, status (`live`, `soon`, `dev`), tint colour, screenshots and store links.
 - Talivo and Mesozoica have hand-built pages (`src/pages/talivo`, `src/pages/mesozoica`). Every other app gets a generated detail page from `src/pages/[app].astro`, using its `intro` and `features`.
 - To add an app, add an entry and a logo in `public/work/logos/`.
-- Apps without real screenshots can use drawn preview screens from `scripts/make-placeholder-screens.py` (`placeholderShots: true`). Real screenshots go through `scripts/make-store-shots.py`, which composes them in the store style (CycleTravels and Learn from AI are made this way).
+- Apps without real screenshots can use drawn preview screens from `scripts/make-placeholder-screens.py` (`placeholderShots: true`). Real screenshots go through `scripts/make-store-shots.py`, which composes them in the store style (Cycle Travels and Encyclopia are made this way).
 
 **Artifacts** are listed in [`src/lib/artifacts.ts`](src/lib/artifacts.ts). A card opens the artifact full screen at `/artifacts/<slug>/`.
 - `npm run dev` and `npm run build` first run `scripts/sync-artifacts.mjs`. It copies `../artifacts/<slug>/` into `public/artifacts/<slug>/embed/` (git-ignored) and wraps the page fragment into a full document.
@@ -48,7 +48,7 @@ Edit [`src/lib/stores.ts`](src/lib/stores.ts):
 | `/talivo`, `/talivo/privacy`, `/terms`, `/community`, `/delete-account`, `/delete-data`, `/talivo/contact` | this site |
 | `/mesozoica`, `/mesozoica/privacy`, `/terms`, `/delete-account`, `/delete-data`, `/mesozoica/contact` | this site |
 | `/artifacts/<slug>/` | standalone data pages from `../artifacts/<slug>/`, copied in at build time by `scripts/sync-artifacts.mjs` |
-| `/talivo/admin/` | proxied to the `admin-web` service (code in `dezwier/archipelago/admin-web`) |
+| `/talivo/admin/` | proxied to the `admin-web` service (code in `dezwier/talivo/admin-web`) |
 | `/health` | nginx, returns `ok` |
 
 ### Service
@@ -63,7 +63,7 @@ Variables:
 - `PUBLIC_API_BASE_URL=https://archipelago-production.up.railway.app` is the contact form API. It is set at build time.
 - `ADMIN_UPSTREAM=http://admin-web.railway.internal:8080` is where `/talivo/admin/` is forwarded, over Railway private networking. The prefix is stripped. If private networking fails, set it to the admin service's public `https://…up.railway.app` URL.
 
-The `admin-web` service in the same project builds `archipelago/admin-web` with `VITE_BASE_PATH=/talivo/admin/` and `PORT=8080`. Its `VITE_API_BASE_URL` and `VITE_API_CLIENT_KEY` reference this service's variables of the same name, so **keep `VITE_API_BASE_URL` and `VITE_API_CLIENT_KEY` on this service** even though the site doesn't use them.
+The `admin-web` service in the same project builds `talivo/admin-web` with `VITE_BASE_PATH=/talivo/admin/` and `PORT=8080`. Its `VITE_API_BASE_URL` and `VITE_API_CLIENT_KEY` reference this service's variables of the same name, so **keep `VITE_API_BASE_URL` and `VITE_API_CLIENT_KEY` on this service** even though the site doesn't use them.
 
 ### Custom domains
 

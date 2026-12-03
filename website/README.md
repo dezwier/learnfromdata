@@ -24,11 +24,11 @@ The homepage has two card grids. Each card links to its own page.
 **Apps** are listed in [`src/lib/apps.ts`](src/lib/apps.ts): name, status (`live`, `soon`, `dev`), tint colour, screenshots and store links.
 - Talivo and Mesozoica have hand-built pages (`src/pages/talivo`, `src/pages/mesozoica`). Every other app gets a generated detail page from `src/pages/[app].astro`, using its `intro` and `features`.
 - To add an app, add an entry and a logo in `public/work/logos/`.
-- CycleTravels, Learn from AI and Accounting use drawn preview screens from `scripts/make-placeholder-screens.py` (`python3 scripts/make-placeholder-screens.py`). When real screenshots exist, put them in `public/work/<app>/`, update `shots`, and drop `placeholderShots`.
+- Apps without real screenshots can use drawn preview screens from `scripts/make-placeholder-screens.py` (`placeholderShots: true`). Real screenshots go through `scripts/make-store-shots.py`, which composes them in the store style (CycleTravels and Learn from AI are made this way).
 
 **Artifacts** are listed in [`src/lib/artifacts.ts`](src/lib/artifacts.ts). A card opens the artifact full screen at `/artifacts/<slug>/`.
 - `npm run dev` and `npm run build` first run `scripts/sync-artifacts.mjs`. It copies `../artifacts/<slug>/` into `public/artifacts/<slug>/embed/` (git-ignored) and wraps the page fragment into a full document.
-- `/artifacts/<slug>/` (`src/pages/artifacts/[slug].astro`) keeps the site top bar and fills the rest of the screen with the artifact in an iframe from `/artifacts/<slug>/embed/`. The artifact follows the top bar's theme toggle and scrolls on its own, so its sticky controls still work. It is also set to the header's content width (72rem with 1.5rem padding). For that, an artifact lays out its sections as `.band > .wrap`.
+- `/artifacts/<slug>/` (`src/pages/artifacts/[slug].astro`) keeps the site top bar and fills the rest of the screen with the artifact in an iframe from `/artifacts/<slug>/embed/`. The artifact follows the top bar's theme toggle and scrolls on its own, so its sticky controls still work. It is also set to the header's content width (80rem with 1.5rem padding). For that, an artifact lays out its sections as `.band > .wrap`.
 - Card thumbnails are screenshots: run `npx astro preview --port 4329`, then `python3 scripts/shoot-artifact-thumbs.py` (needs Playwright with Chrome).
 - To add an artifact, add its folder under `artifacts/`, its slug to `ARTIFACTS` in the sync script and to `SHOTS` in the thumbnail script, and an entry in `src/lib/artifacts.ts`.
 

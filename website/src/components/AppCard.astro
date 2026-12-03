@@ -12,6 +12,7 @@ const hasStores = app.status !== "dev";
 ---
 
 <article class="app-card" style={`--tint:${app.tint}`}>
+  <span class={`app-status app-card-status app-status-${app.status}`}>{STATUS_LABEL[app.status]}</span>
   <div class={`app-stage app-stage-${app.frame}`} aria-hidden="true">
     {
       app.frame === "phone" ? (
@@ -36,7 +37,6 @@ const hasStores = app.status !== "dev";
       <h3 class="app-name">
         <a class="app-link" href={app.href}>{app.name}</a>
       </h3>
-      <span class={`app-status app-status-${app.status}`}>{STATUS_LABEL[app.status]}</span>
     </div>
     <p class="app-tagline">{app.tagline}</p>
     <div class="app-foot">

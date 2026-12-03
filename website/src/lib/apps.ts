@@ -130,29 +130,4 @@ export const apps: App[] = [
       { kicker: "Remember", title: "Reviews that make it stick", body: "Answered ideas move through learning bins, from learning to mastered, and come back for review just before you forget." },
     ],
   },
-  {
-    slug: "accounting",
-    name: "Accounting",
-    href: "/accounting",
-    logo: "/work/logos/accounting-mark.svg",
-    status: "dev",
-    platform: "Web app",
-    tagline: "A bookkeeping cockpit for a small company: results, bank, invoices and the checks that need action.",
-    tint: "#2f6f5e",
-    frame: "browser",
-    placeholderShots: true,
-    shots: [
-      { src: "/work/accounting/01-overview.svg", alt: "Accounting income and expenses overview (preview)" },
-      { src: "/work/accounting/02-checks.svg", alt: "Accounting checks that need action (preview)" },
-    ],
-    intro: [
-      "A small web app on top of the company's bookkeeping software. It reads the books and shows them the way a director wants to see them: per year, per category, and with everything that looks wrong flagged.",
-    ],
-    features: [
-      { kicker: "Result", title: "Income and expenses", body: "Income, expenses and result per year, with expenses grouped into categories that expand into their accounts." },
-      { kicker: "Bank", title: "Every bank line explained", body: "Each line is matched to an invoice, booked directly, or flagged as unmatched." },
-      { kicker: "Invoices", title: "What is paid and what is not", body: "Sales and purchase invoices with their status: paid, unpaid, partly paid, overdue or not booked yet." },
-      { kicker: "Checks", title: "What needs action", body: "Missing standing orders, duplicate invoices, suppliers open too long and unusual balances, all in one list." },
-    ],
-  },
 ];

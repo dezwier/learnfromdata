@@ -17,6 +17,16 @@ cd website
 npm run build
 ```
 
+## Artifacts section
+
+The homepage "Artifacts" section embeds each page listed in [`src/lib/artifacts.ts`](src/lib/artifacts.ts) in an iframe. `npm run dev` and `npm run build` first run `scripts/sync-artifacts.mjs`. That script copies `../artifacts/<slug>/` into `public/artifacts/<slug>/` (which is git-ignored) and wraps the page fragment into a full document with a small embed bridge:
+
+- `?embed=1` blends the page background into the card.
+- The page reports its height to the host, so the iframe has no inner scrollbar.
+- The page follows the site's light/dark toggle through `postMessage`.
+
+To add an artifact, add its folder under `artifacts/`, its slug to `ARTIFACTS` in the sync script, and an entry in `src/lib/artifacts.ts`.
+
 ## Store links
 
 Edit [`src/lib/stores.ts`](src/lib/stores.ts):
@@ -32,14 +42,16 @@ Edit [`src/lib/stores.ts`](src/lib/stores.ts):
 | `/` | this site |
 | `/talivo`, `/talivo/privacy`, `/terms`, `/community`, `/delete-account`, `/delete-data`, `/talivo/contact` | this site |
 | `/mesozoica`, `/mesozoica/privacy`, `/terms`, `/delete-account`, `/delete-data`, `/mesozoica/contact` | this site |
+| `/artifacts/<slug>/` | standalone data pages from `../artifacts/<slug>/`, copied in at build time by `scripts/sync-artifacts.mjs` |
 | `/talivo/admin/` | proxied to the `admin-web` service (code in `dezwier/archipelago/admin-web`) |
 | `/health` | nginx, returns `ok` |
 
 ### Service
 
 - Railway project: Talivo (`reliable-spontaneity`), service `learnfromdata-web`.
-- Source: GitHub `dezwier/learnfromdata`, branch `main`, **root directory `/website`**.
-- Config file path: `/website/railway.toml` (Dockerfile build, watch `/website/**`, healthcheck `/health`).
+- Source: GitHub `dezwier/learnfromdata`, branch `main`, **root directory `/`** (repo root), Dockerfile path `website/Dockerfile`.
+- Watch patterns `/website/**` and `/artifacts/**`, so pushing refreshed artifact data redeploys the site. The healthcheck is `/health`.
+- These settings live on the service. `website/railway.toml` only documents them.
 
 Variables:
 
@@ -71,8 +83,8 @@ Do not attach `talivo.org`, `www.talivo.org` or `admin.talivo.org`. Keep `media.
 ### Local Docker smoke test
 
 ```bash
-cd website
-docker build -t learnfromdata-web .
+# from the repo root: the build context must include artifacts/
+docker build -f website/Dockerfile -t learnfromdata-web .
 docker run -p 8080:8080 -e PORT=8080 learnfromdata-web
 ```
 

@@ -26,4 +26,4 @@ cd artifacts/budget
 python3 fetch_data.py   # refresh data.json from Eurostat + European Commission
 ```
 
-Then republish the artifact. See [`artifacts/budget/README.md`](artifacts/budget/README.md).
+Then commit and push: the site redeploys with the new data at learnfromdata.ai/artifacts/budget/ and in the homepage Artifacts section. Republish the Claude artifact too if you use it. See [`artifacts/budget/README.md`](artifacts/budget/README.md).

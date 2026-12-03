@@ -12,12 +12,13 @@ import {
   TALIVO_SITE_URL,
   MESOZOICA_SITE_URL,
 } from "../lib/stores";
-import { infographs, mesozoicaShots, talivoShots } from "../lib/work";
+import { mesozoicaShots, talivoShots } from "../lib/work";
+import { artifacts } from "../lib/artifacts";
 ---
 
 <BaseLayout
   title="Learn from Data"
-  description="Studio for applied AI products and teaching — Talivo, Mesozoica, infographics, and decks."
+  description="Studio for applied AI products and data — Talivo, Mesozoica, and interactive data artifacts."
 >
   <section class="pb-16">
     <p class="kicker mb-5">Studio</p>
@@ -25,7 +26,7 @@ import { infographs, mesozoicaShots, talivoShots } from "../lib/work";
       Learn from Data
     </h1>
     <p class="mt-6 max-w-xl text-lg leading-relaxed text-[var(--muted)]">
-      Mobile applications, infographics and presentation decks.<br />
+      Mobile applications and interactive data artifacts.<br />
       Generative AI and Machine Learning.
     </p>
     <p class="mt-3 max-w-xl text-lg leading-relaxed text-[color-mix(in_srgb,var(--muted)_58%,transparent)]">
@@ -89,125 +90,90 @@ import { infographs, mesozoicaShots, talivoShots } from "../lib/work";
     <PhoneStrip gallery="mesozoica" shots={mesozoicaShots} />
   </section>
 
-  <section id="infographics" class="scroll-mt-24 pb-20">
-    <div class="mb-8 grid gap-8 md:grid-cols-[auto_minmax(0,1fr)] md:items-start">
+  <section id="artifacts" class="scroll-mt-24 pb-20">
+    <div class="mb-10 grid gap-8 md:grid-cols-[auto_minmax(0,1fr)] md:items-start">
       <p class="work-index">03</p>
       <div>
-        <p class="kicker mb-3">Infographics</p>
-        <h2 class="font-serif text-4xl tracking-tight md:text-5xl">From regression to LLMs</h2>
+        <p class="kicker mb-3">Artifacts</p>
+        <h2 class="font-serif text-4xl tracking-tight md:text-5xl">Data you can explore</h2>
         <p class="mt-4 max-w-2xl text-lg leading-relaxed text-[var(--muted)]">
-          Two posters: how an AI application is layered — knowledge, tools, orchestration, production — and how
-          weighted prediction grows into transformers. Click a diagram to enlarge.
+          Interactive pages built on open, official data and refreshed from the source. Use them right here,
+          or open one full screen.
         </p>
       </div>
     </div>
-    <div class="pair-grid">
-      {
-        infographs.map((shot) => (
-          <button
-            class="infograph-button"
-            data-infograph-src={shot.src}
-            data-infograph-alt={shot.alt}
-            type="button"
-            aria-haspopup="dialog"
-          >
-            <img alt={shot.alt} src={shot.src} />
-          </button>
-        ))
-      }
-    </div>
-    <dialog class="lightbox" id="infograph-dialog">
-      <form method="dialog" class="lightbox-bar">
-        <button class="rounded-full border border-[var(--line)] px-3 py-1 text-sm text-[var(--ink)]" type="submit">
-          Close
-        </button>
-      </form>
-      <div class="lightbox-body">
-        <img alt="" id="infograph-dialog-image" src={infographs[0].src} />
-      </div>
-    </dialog>
-  </section>
-
-  <section id="decks" class="scroll-mt-24 pb-20">
-    <div class="mb-8 grid gap-8 md:grid-cols-[auto_minmax(0,1fr)] md:items-start">
-      <p class="work-index">04</p>
-      <div>
-        <p class="kicker mb-3">Decks</p>
-        <h2 class="font-serif text-4xl tracking-tight md:text-5xl">AI in your organization</h2>
-        <p class="mt-4 max-w-2xl text-lg leading-relaxed text-[var(--muted)]">
-          A slide deck on bringing AI into a company: where it helps, how to ground it in your data,
-          and how to ship it without theatre.
-        </p>
-        <a
-          class="mt-5 inline-flex text-sm text-[var(--gold)] underline-offset-4 hover:underline"
-          href="/docs/ai-in-your-organization.pdf"
-          download
-        >
-          Download the deck (PDF)
-        </a>
-      </div>
-    </div>
-    <div class="pair-grid">
-      <iframe
-        class="pdf-frame"
-        title="AI in your organization deck"
-        src="/docs/ai-in-your-organization.pdf"
-      ></iframe>
-    </div>
+    {
+      artifacts.map((artifact) => (
+        <article class="artifact" id={`artifact-${artifact.slug}`}>
+          <div class="grid gap-8 md:grid-cols-[auto_minmax(0,1fr)]">
+          <p aria-hidden="true" class="work-index invisible hidden md:block">03</p>
+          <div class="artifact-head">
+            <div>
+              <h3 class="font-serif text-3xl tracking-tight md:text-4xl">{artifact.title}</h3>
+              <p class="artifact-summary">{artifact.summary}</p>
+            </div>
+            <dl class="artifact-facts">
+              {artifact.facts.map((fact) => (
+                <div>
+                  <dt>{fact.label}</dt>
+                  <dd>{fact.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+          </div>
+          <div class="artifact-window">
+            <div class="artifact-bar">
+              <span class="artifact-path">
+                <span aria-hidden="true" class="artifact-live"></span>
+                learnfromdata.ai/artifacts/{artifact.slug}
+              </span>
+              <a class="artifact-open" href={`/artifacts/${artifact.slug}/`} rel="noopener" target="_blank">
+                Open full screen <span aria-hidden="true">↗</span>
+              </a>
+            </div>
+            <iframe
+              class="artifact-frame"
+              data-artifact-frame
+              data-src={`/artifacts/${artifact.slug}/?embed=1`}
+              loading="lazy"
+              style={`height:${artifact.initialHeight}px`}
+              title={artifact.title}
+            ></iframe>
+            <noscript>
+              <p class="artifact-noscript">
+                <a href={`/artifacts/${artifact.slug}/`}>Open {artifact.title}</a>
+              </p>
+            </noscript>
+          </div>
+          <p class="artifact-source">Source: {artifact.sources}.</p>
+        </article>
+      ))
+    }
   </section>
 
   <ShotLightbox galleries={{ talivo: talivoShots, mesozoica: mesozoicaShots }} />
 </BaseLayout>
 
 <script>
-  const dialog = document.getElementById("infograph-dialog");
-  const dialogImage = document.getElementById("infograph-dialog-image");
-  const dialogBody = dialog?.querySelector(".lightbox-body");
-  const openButtons = document.querySelectorAll<HTMLButtonElement>("[data-infograph-src]");
-  if (dialog instanceof HTMLDialogElement && dialogImage instanceof HTMLImageElement) {
-    for (const button of openButtons) {
-      button.addEventListener("click", () => {
-        const src = button.dataset.infographSrc;
-        const alt = button.dataset.infographAlt ?? "";
-        if (!src) return;
-        dialogImage.src = src;
-        dialogImage.alt = alt;
-        dialog.showModal();
-        if (dialogBody instanceof HTMLElement) dialogBody.scrollTop = 0;
-      });
-    }
-    dialog.addEventListener("click", (event) => {
-      if (event.target === dialog) dialog.close();
-    });
+  // Embedded artifacts: follow the site theme and size each iframe to its content.
+  const frames = [...document.querySelectorAll<HTMLIFrameElement>("iframe[data-artifact-frame]")];
+  const currentTheme = () => (document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+  const sendTheme = (frame: HTMLIFrameElement) =>
+    frame.contentWindow?.postMessage({ type: "lfd-theme", theme: currentTheme() }, location.origin);
+
+  for (const frame of frames) {
+    frame.addEventListener("load", () => sendTheme(frame));
+    frame.src = `${frame.dataset.src}&theme=${currentTheme()}`;
   }
-
-  const syncInfographClip = () => {
-    const buttons = [...document.querySelectorAll(".infograph-button")];
-    if (buttons.length < 2) return;
-    for (const button of buttons) {
-      if (!(button instanceof HTMLElement)) continue;
-      button.style.maxHeight = "";
-      button.classList.remove("is-clipped");
-    }
-    const heights = buttons.map((button) => {
-      const img = button.querySelector("img");
-      return img instanceof HTMLImageElement ? img.getBoundingClientRect().height : 0;
-    });
-    if (heights.some((height) => height < 8)) return;
-    const min = Math.min(...heights);
-    const max = Math.max(...heights);
-    if (max - min < 12) return;
-    buttons.forEach((button, index) => {
-      if (!(button instanceof HTMLElement)) return;
-      button.style.maxHeight = `${min}px`;
-      if (heights[index] > min + 12) button.classList.add("is-clipped");
-    });
-  };
-
-  syncInfographClip();
-  window.addEventListener("resize", syncInfographClip);
-  document.querySelectorAll(".infograph-button img").forEach((img) => {
-    if (!(img instanceof HTMLImageElement) || img.complete) return;
-    img.addEventListener("load", syncInfographClip, { once: true });
+  new MutationObserver(() => frames.forEach(sendTheme)).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-theme"],
+  });
+  window.addEventListener("message", (event) => {
+    if (event.origin !== location.origin || event.data?.type !== "lfd-height") return;
+    const frame = frames.find((f) => f.contentWindow === event.source);
+    const height = Number(event.data.height);
+    if (frame && height > 200) frame.style.height = `${height}px`;
   });
 </script>

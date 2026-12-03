@@ -107,12 +107,13 @@ def compose(cfg, src, title):
     canvas = Image.composite(Image.new("RGB", (W, H), "#050807"), canvas, sh)
 
     shot = Image.open(src).convert("RGB").resize((pw, ph), Image.LANCZOS)
-    mask = Image.new("L", (pw, ph), 0)
-    ImageDraw.Draw(mask).rounded_rectangle((0, 0, pw - 1, ph - 1), RADIUS, fill=255)
+    # anti-aliased rounded corners: draw the mask at 4x and scale down
+    big = Image.new("L", (pw * 4, ph * 4), 0)
+    ImageDraw.Draw(big).rounded_rectangle((0, 0, pw * 4 - 1, ph * 4 - 1), RADIUS * 4, fill=255)
+    mask = big.resize((pw, ph), Image.LANCZOS)
     canvas.paste(shot, (x, y0), mask)
 
     d = ImageDraw.Draw(canvas)
-    d.rounded_rectangle((x, y0, x + pw - 1, y0 + ph - 1), RADIUS, outline=(255, 255, 255, 40), width=2)
     island_w, island_h = 200, 58
     ix = x + (pw - island_w) // 2
     d.rounded_rectangle((ix, y0 + 18, ix + island_w, y0 + 18 + island_h), island_h // 2, fill="#000000")

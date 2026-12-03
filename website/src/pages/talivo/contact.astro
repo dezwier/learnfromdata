@@ -1,0 +1,19 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import LegalNav from "../../components/LegalNav.astro";
+import ContactForm from "../../components/ContactForm.astro";
+---
+
+<BaseLayout
+  product="talivo"
+  title="Contact · Talivo"
+  description="Questions, feedback, or ideas for Talivo."
+>
+  <p class="kicker mb-5">Talivo</p>
+  <h1 class="font-serif text-5xl leading-[1.05] tracking-tight md:text-6xl">Contact</h1>
+  <p class="mt-5 max-w-2xl text-lg leading-relaxed text-[var(--muted)]">
+    Share a feature idea, report an issue, or tell us what is working well. We read every message.
+  </p>
+  <LegalNav product="talivo" current="/talivo/contact" />
+  <ContactForm source="learnfromdata.ai/talivo" />
+</BaseLayout>

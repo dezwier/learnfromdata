@@ -1,0 +1,5 @@
+# Studio-only local Docker. Production uses the combined service:
+# deploy/learnfromdata-site/railway.toml (repo root as Railway root directory).
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"

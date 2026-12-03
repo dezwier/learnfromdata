@@ -46,7 +46,7 @@ Variables:
 - `PUBLIC_API_BASE_URL=https://archipelago-production.up.railway.app` is the contact form API. It is set at build time.
 - `ADMIN_UPSTREAM=http://admin-web.railway.internal:8080` is where `/talivo/admin/` is forwarded, over Railway private networking. The prefix is stripped. If private networking fails, set it to the admin service's public `https://…up.railway.app` URL.
 
-The `admin-web` service in the same project builds `archipelago/admin-web` with `VITE_BASE_PATH=/talivo/admin/`, `VITE_API_BASE_URL`, `VITE_API_CLIENT_KEY` and `PORT=8080`.
+The `admin-web` service in the same project builds `archipelago/admin-web` with `VITE_BASE_PATH=/talivo/admin/` and `PORT=8080`. Its `VITE_API_BASE_URL` and `VITE_API_CLIENT_KEY` reference this service's variables of the same name, so **keep `VITE_API_BASE_URL` and `VITE_API_CLIENT_KEY` on this service** even though the site doesn't use them.
 
 ### Custom domains
 

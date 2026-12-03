@@ -5,7 +5,7 @@ Writes into public/work/<app>/. Screens use each app's own palette and real feat
 names; text that would be user data is drawn as neutral skeleton bars.
 Run: python3 scripts/make-placeholder-screens.py   (from website/)
 Replace the files with real screenshots when they exist (see make-store-shots.py and
-update src/lib/apps.ts). CycleTravels and Learn from AI now have real shots; their drawing
+update src/lib/apps.ts). Cycle Travels and Encyclopia now have real shots; their drawing
 functions are kept for reference only.
 """
 from pathlib import Path
@@ -114,7 +114,7 @@ def cycle_journey():
     return svg(W, H, b, page)
 
 
-# ---------------------------------------------------------------- learnfromai
+# ---------------------------------------------------------------- Encyclopia (formerly learnfromai)
 HEX = {"green": "#9BC08F", "blue": "#9FB7D3", "deep": "#86A9CB", "grey": "#D2D5DB", "sand": "#E2E0DA"}
 
 

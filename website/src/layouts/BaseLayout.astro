@@ -12,12 +12,15 @@ interface Props {
   title: string;
   description?: string;
   product?: "studio" | "talivo" | "mesozoica";
+  /** Full-screen app view (artifacts): main fills the viewport under the header, no footer. */
+  fill?: boolean;
 }
 
 const {
   title,
   description = "Learn from Data — applied AI products and teaching.",
   product = "studio",
+  fill = false,
 } = Astro.props;
 const site = Astro.site ?? new URL("https://learnfromdata.ai");
 const canonicalUrl = new URL(Astro.url.pathname, site).href;
@@ -134,9 +137,10 @@ const ogImageUrl = new URL(og.path, site).href;
       id="nav-backdrop"
       type="button"
     ></button>
-    <main class="mx-auto max-w-6xl px-6 pb-20 pt-10">
+    <main class={fill ? "fill-main" : "mx-auto max-w-6xl px-6 pb-20 pt-10"}>
       <slot />
     </main>
+    {fill ? null : (
     <footer class="site-footer">
       <div class="footer-inner">
         <p>© {new Date().getFullYear()} {STUDIO_NAME}</p>
@@ -190,6 +194,7 @@ const ogImageUrl = new URL(og.path, site).href;
         </div>
       </div>
     </footer>
+    )}
     <script is:inline>
       (() => {
         const root = document.documentElement;

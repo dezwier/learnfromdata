@@ -1,5 +1,6 @@
-// Copies the standalone artifacts in ../artifacts/<slug>/ into public/artifacts/<slug>/
-// so the site serves them at /artifacts/<slug>/ and can embed them in an iframe.
+// Copies the standalone artifacts in ../artifacts/<slug>/ into public/artifacts/<slug>/embed/.
+// The site page /artifacts/<slug>/ (src/pages/artifacts/[slug].astro) shows it in an iframe
+// under the standard top bar.
 //
 // Each artifact's index.html is a page *fragment* (written for Claude artifacts, which
 // add the document skeleton). Here we wrap it into a full document and add a small
@@ -21,7 +22,7 @@ if (!fs.existsSync(srcRoot)) {
 }
 
 const bridge = `<style>
-:root.lfd-embed{--bg:light-dark(#fffaf2,#12110e);--soft:light-dark(#f6efe3,#1b1915);--rule:light-dark(#e9dfcf,#2a2620)}
+:root.lfd-embed{--bg:light-dark(#f3eee6,#07080b);--soft:light-dark(#ebe4d8,#121318);--rule:light-dark(#e0d8cb,#1f2026);--accs:light-dark(#f6e0dc,#2a1416)}
 :root.lfd-embed body{background:transparent}
 .lfd-back{display:flex;align-items:center;gap:8px;padding:10px max(5vw,16px);font:500 13px/1.4 Inter,system-ui,sans-serif;color:var(--mut);background:var(--bg);border-bottom:1px solid var(--rule);text-decoration:none}
 .lfd-back:hover{color:var(--ink)}
@@ -95,7 +96,7 @@ ${body.trim()}
 fs.rmSync(outRoot, { recursive: true, force: true });
 for (const slug of ARTIFACTS) {
   const src = path.join(srcRoot, slug);
-  const out = path.join(outRoot, slug);
+  const out = path.join(outRoot, slug, "embed");
   fs.mkdirSync(out, { recursive: true });
   for (const name of fs.readdirSync(src)) {
     const from = path.join(src, name);

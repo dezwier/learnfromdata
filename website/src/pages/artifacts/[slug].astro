@@ -1,0 +1,47 @@
+---
+// Full-screen artifact inside the site chrome: the standard top bar, and the artifact
+// (public/artifacts/<slug>/embed/, synced from ../artifacts/<slug>/) filling the rest.
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { artifacts, type Artifact } from "../../lib/artifacts";
+
+export function getStaticPaths() {
+  return artifacts.map((artifact) => ({ params: { slug: artifact.slug }, props: { artifact } }));
+}
+
+interface Props {
+  artifact: Artifact;
+}
+
+const { artifact } = Astro.props;
+---
+
+<BaseLayout fill title={`${artifact.title} · Learn from Data`} description={artifact.blurb}>
+  <iframe
+    class="artifact-app"
+    data-artifact-app
+    data-src={`/artifacts/${artifact.slug}/embed/?embed=1`}
+    title={artifact.title}
+  ></iframe>
+  <noscript>
+    <p class="px-6 py-10"><a href={`/artifacts/${artifact.slug}/embed/`}>Open {artifact.title}</a></p>
+  </noscript>
+</BaseLayout>
+
+<script>
+  // The artifact fills the viewport under the header.
+  const header = document.querySelector<HTMLElement>(".site-header");
+  const setHeaderHeight = () =>
+    header && document.documentElement.style.setProperty("--header-h", `${header.offsetHeight}px`);
+  setHeaderHeight();
+  window.addEventListener("resize", setHeaderHeight);
+
+  // Keep the artifact in step with the top bar's light/dark toggle.
+  const frame = document.querySelector<HTMLIFrameElement>("iframe[data-artifact-app]");
+  const theme = () => (document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+  if (frame) {
+    const send = () => frame.contentWindow?.postMessage({ type: "lfd-theme", theme: theme() }, location.origin);
+    frame.addEventListener("load", send);
+    frame.src = `${frame.dataset.src}&theme=${theme()}`;
+    new MutationObserver(send).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  }
+</script>

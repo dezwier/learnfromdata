@@ -27,8 +27,8 @@ The homepage has two card grids. Each card links to its own page.
 - CycleTravels, Learn from AI and Accounting use drawn preview screens from `scripts/make-placeholder-screens.py` (`python3 scripts/make-placeholder-screens.py`). When real screenshots exist, put them in `public/work/<app>/`, update `shots`, and drop `placeholderShots`.
 
 **Artifacts** are listed in [`src/lib/artifacts.ts`](src/lib/artifacts.ts). A card opens the artifact full screen at `/artifacts/<slug>/`.
-- `npm run dev` and `npm run build` first run `scripts/sync-artifacts.mjs`. It copies `../artifacts/<slug>/` into `public/artifacts/<slug>/` (git-ignored) and wraps the page fragment into a full document.
-- The full-screen page follows the theme chosen on the site and has a slim link back to the homepage. An `?embed=1` mode (auto-height iframe) is still available.
+- `npm run dev` and `npm run build` first run `scripts/sync-artifacts.mjs`. It copies `../artifacts/<slug>/` into `public/artifacts/<slug>/embed/` (git-ignored) and wraps the page fragment into a full document.
+- `/artifacts/<slug>/` (`src/pages/artifacts/[slug].astro`) keeps the site top bar and fills the rest of the screen with the artifact in an iframe from `/artifacts/<slug>/embed/`. The artifact follows the top bar's theme toggle and scrolls on its own, so its sticky controls still work.
 - Card thumbnails are screenshots: run `npx astro preview --port 4329`, then `python3 scripts/shoot-artifact-thumbs.py` (needs Playwright with Chrome).
 - To add an artifact, add its folder under `artifacts/`, its slug to `ARTIFACTS` in the sync script and to `SHOTS` in the thumbnail script, and an entry in `src/lib/artifacts.ts`.
 

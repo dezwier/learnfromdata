@@ -25,7 +25,7 @@ async def main():
         for slug, selector in SHOTS.items():
             for theme in ("light", "dark"):
                 page = await browser.new_page(viewport={"width": 1100, "height": 900}, device_scale_factor=1.5)
-                await page.goto(f"{BASE}/artifacts/{slug}/?theme={theme}", wait_until="networkidle")
+                await page.goto(f"{BASE}/artifacts/{slug}/embed/?theme={theme}", wait_until="networkidle")
                 await page.wait_for_timeout(2500)
                 target = page.locator(selector).first
                 await target.scroll_into_view_if_needed()

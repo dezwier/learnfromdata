@@ -1,0 +1,33 @@
+---
+import type { Artifact } from "../lib/artifacts";
+
+interface Props {
+  artifact: Artifact;
+}
+
+const { artifact } = Astro.props;
+const href = `/artifacts/${artifact.slug}/`;
+---
+
+<article class="artifact-card">
+  <div class="artifact-thumb" aria-hidden="true">
+    <img alt="" class="artifact-thumb-light" loading="lazy" src={artifact.thumb.light} />
+    <img alt="" class="artifact-thumb-dark" loading="lazy" src={artifact.thumb.dark} />
+  </div>
+  <div class="artifact-card-body">
+    <p class="artifact-topic">{artifact.topic}</p>
+    <h3 class="artifact-name">
+      <a class="artifact-link" href={href}>{artifact.title}</a>
+    </h3>
+    <p class="artifact-blurb">{artifact.blurb}</p>
+    <div class="artifact-card-foot">
+      <ul class="artifact-meta">
+        {artifact.facts.map((fact) => <li><strong>{fact.value}</strong> {fact.label}</li>)}
+      </ul>
+      <span aria-hidden="true" class="app-more">
+        Open
+        <svg fill="none" viewBox="0 0 16 16"><path d="M3.5 8h9M8.5 4l4 4-4 4" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"></path></svg>
+      </span>
+    </div>
+  </div>
+</article>

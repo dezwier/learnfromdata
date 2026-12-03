@@ -1,0 +1,58 @@
+---
+import StoreButtons from "./StoreButtons.astro";
+import { STATUS_LABEL, type App } from "../lib/apps";
+
+interface Props {
+  app: App;
+}
+
+const { app } = Astro.props;
+const [first, second] = app.shots;
+const hasStores = app.status !== "dev";
+---
+
+<article class="app-card" style={`--tint:${app.tint}`}>
+  <div class={`app-stage app-stage-${app.frame}`} aria-hidden="true">
+    {
+      app.frame === "phone" ? (
+        <>
+          <span class="app-phone app-phone-back">
+            <img alt="" loading="lazy" src={second?.src ?? first.src} />
+          </span>
+          <span class="app-phone app-phone-front">
+            <img alt="" loading="lazy" src={first.src} />
+          </span>
+        </>
+      ) : (
+        <span class="app-browser">
+          <img alt="" loading="lazy" src={first.src} />
+        </span>
+      )
+    }
+  </div>
+  <div class="app-body">
+    <div class="app-title-row">
+      <img alt="" class="app-logo" src={app.logo} />
+      <h3 class="app-name">
+        <a class="app-link" href={app.href}>{app.name}</a>
+      </h3>
+      <span class={`app-status app-status-${app.status}`}>{STATUS_LABEL[app.status]}</span>
+    </div>
+    <p class="app-tagline">{app.tagline}</p>
+    <div class="app-foot">
+      {
+        hasStores ? (
+          <div class="app-badges">
+            <StoreButtons appStoreUrl={app.appStoreUrl} playStoreUrl={app.playStoreUrl} />
+          </div>
+        ) : (
+          <span class="app-platform">{app.platform}</span>
+        )
+      }
+      <span aria-hidden="true" class="app-more">
+        Details
+        <svg fill="none" viewBox="0 0 16 16"><path d="M3.5 8h9M8.5 4l4 4-4 4" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"></path></svg>
+      </span>
+    </div>
+  </div>
+</article>

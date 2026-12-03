@@ -1,0 +1,77 @@
+---
+// Detail pages for apps without a hand-built page (Talivo and Mesozoica have their own).
+import BaseLayout from "../layouts/BaseLayout.astro";
+import PhoneStrip from "../components/PhoneStrip.astro";
+import PromoGrid from "../components/PromoGrid.astro";
+import ShotLightbox from "../components/ShotLightbox.astro";
+import StoreButtons from "../components/StoreButtons.astro";
+import { apps, STATUS_LABEL, type App } from "../lib/apps";
+import { CONTACT_EMAIL } from "../lib/stores";
+
+export function getStaticPaths() {
+  return apps
+    .filter((app) => app.href === `/${app.slug}`)
+    .filter((app) => app.slug !== "talivo" && app.slug !== "mesozoica")
+    .map((app) => ({ params: { app: app.slug }, props: { app } }));
+}
+
+interface Props {
+  app: App;
+}
+
+const { app } = Astro.props;
+---
+
+<BaseLayout title={app.name} description={app.tagline}>
+  <a class="back-link" href="/#apps">
+    <svg aria-hidden="true" fill="none" viewBox="0 0 16 16"><path d="M12.5 8h-9M7.5 4l-4 4 4 4" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"></path></svg>
+    All apps
+  </a>
+
+  <section class="pb-10" style={`--tint:${app.tint}`}>
+    <div class="flex flex-wrap items-center gap-3">
+      <p class="kicker">{app.platform}</p>
+      <span class={`app-status app-status-inline app-status-${app.status}`}>{STATUS_LABEL[app.status]}</span>
+    </div>
+    <div class="mt-4 flex flex-wrap items-center gap-4">
+      <img alt="" class="product-logo" src={app.logo} />
+      <h1 class="font-serif text-5xl leading-[1.05] tracking-tight md:text-7xl">{app.name}</h1>
+    </div>
+    <p class="mt-6 max-w-2xl text-xl leading-relaxed">{app.tagline}</p>
+    {app.intro?.map((paragraph) => <p class="mt-4 max-w-2xl text-lg leading-relaxed text-[var(--muted)]">{paragraph}</p>)}
+    {
+      app.status !== "dev" ? (
+        <div class="mt-6">
+          <StoreButtons appStoreUrl={app.appStoreUrl} playStoreUrl={app.playStoreUrl} />
+        </div>
+      ) : null
+    }
+  </section>
+
+  {
+    app.frame === "phone" ? (
+      <PhoneStrip gallery={app.slug} shots={app.shots} />
+    ) : (
+      <div class="browser-shots">
+        {app.shots.map((shot) => (
+          <figure class="browser-shot">
+            <img alt={shot.alt} loading="lazy" src={shot.src} />
+          </figure>
+        ))}
+      </div>
+    )
+  }
+  {app.placeholderShots ? <p class="shots-note">Preview screens. Real screenshots follow when the app ships.</p> : null}
+
+  {app.features ? <PromoGrid blocks={app.features} /> : null}
+
+  <section class="detail-cta">
+    <h2 class="font-serif text-3xl tracking-tight md:text-4xl">Interested?</h2>
+    <p class="mt-3 max-w-2xl text-lg leading-relaxed text-[var(--muted)]">
+      {app.name} is {STATUS_LABEL[app.status].toLowerCase()}. For early access or feedback, write to
+      <a class="text-[var(--gold)] underline-offset-4 hover:underline" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
+    </p>
+  </section>
+
+  {app.frame === "phone" ? <ShotLightbox galleries={{ [app.slug]: app.shots }} /> : null}
+</BaseLayout>

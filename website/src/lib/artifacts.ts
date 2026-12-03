@@ -1,27 +1,26 @@
 // Standalone data pages from ../artifacts/<slug>/, copied into public/artifacts/ at build
-// time by scripts/sync-artifacts.mjs and served at /artifacts/<slug>/.
+// time by scripts/sync-artifacts.mjs and served full screen at /artifacts/<slug>/.
+// Thumbnails: python3 scripts/shoot-artifact-thumbs.py (needs a running preview server).
 export type Artifact = {
   slug: string;
+  topic: string;
   title: string;
-  summary: string;
+  blurb: string;
   facts: { value: string; label: string }[];
-  sources: string;
-  /** Height used before the embedded page reports its own. */
-  initialHeight: number;
+  thumb: { light: string; dark: string };
 };
 
 export const artifacts: Artifact[] = [
   {
     slug: "budget",
+    topic: "Public finance",
     title: "European government budgets",
-    summary:
-      "Where the money comes from and where it goes, for every EU country plus Norway, Iceland, Switzerland and the UK. Pick a country and a category, then compare it with its neighbours over thirty years and across the map.",
+    blurb:
+      "Where the money comes from and where it goes, for 31 European countries. Compare a category with the neighbours over thirty years, and across the map.",
     facts: [
-      { value: "31", label: "countries + EU-27" },
-      { value: "1995–2026", label: "years, incl. forecast" },
-      { value: "26", label: "categories" },
+      { value: "31", label: "countries" },
+      { value: "1995–2026", label: "" },
     ],
-    sources: "Eurostat government finance statistics and European Commission AMECO forecast",
-    initialHeight: 1500,
+    thumb: { light: "/work/artifacts/budget-light.jpg", dark: "/work/artifacts/budget-dark.jpg" },
   },
 ];

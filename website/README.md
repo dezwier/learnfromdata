@@ -17,15 +17,20 @@ cd website
 npm run build
 ```
 
-## Artifacts section
+## Homepage: apps and artifacts
 
-The homepage "Artifacts" section embeds each page listed in [`src/lib/artifacts.ts`](src/lib/artifacts.ts) in an iframe. `npm run dev` and `npm run build` first run `scripts/sync-artifacts.mjs`. That script copies `../artifacts/<slug>/` into `public/artifacts/<slug>/` (which is git-ignored) and wraps the page fragment into a full document with a small embed bridge:
+The homepage has two card grids. Each card links to its own page.
 
-- `?embed=1` blends the page background into the card.
-- The page reports its height to the host, so the iframe has no inner scrollbar.
-- The page follows the site's light/dark toggle through `postMessage`.
+**Apps** are listed in [`src/lib/apps.ts`](src/lib/apps.ts): name, status (`live`, `soon`, `dev`), tint colour, screenshots and store links.
+- Talivo and Mesozoica have hand-built pages (`src/pages/talivo`, `src/pages/mesozoica`). Every other app gets a generated detail page from `src/pages/[app].astro`, using its `intro` and `features`.
+- To add an app, add an entry and a logo in `public/work/logos/`.
+- CycleTravels, Learn from AI and Accounting use drawn preview screens from `scripts/make-placeholder-screens.py` (`python3 scripts/make-placeholder-screens.py`). When real screenshots exist, put them in `public/work/<app>/`, update `shots`, and drop `placeholderShots`.
 
-To add an artifact, add its folder under `artifacts/`, its slug to `ARTIFACTS` in the sync script, and an entry in `src/lib/artifacts.ts`.
+**Artifacts** are listed in [`src/lib/artifacts.ts`](src/lib/artifacts.ts). A card opens the artifact full screen at `/artifacts/<slug>/`.
+- `npm run dev` and `npm run build` first run `scripts/sync-artifacts.mjs`. It copies `../artifacts/<slug>/` into `public/artifacts/<slug>/` (git-ignored) and wraps the page fragment into a full document.
+- The full-screen page follows the theme chosen on the site and has a slim link back to the homepage. An `?embed=1` mode (auto-height iframe) is still available.
+- Card thumbnails are screenshots: run `npx astro preview --port 4329`, then `python3 scripts/shoot-artifact-thumbs.py` (needs Playwright with Chrome).
+- To add an artifact, add its folder under `artifacts/`, its slug to `ARTIFACTS` in the sync script and to `SHOTS` in the thumbnail script, and an entry in `src/lib/artifacts.ts`.
 
 ## Store links
 

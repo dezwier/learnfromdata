@@ -23,14 +23,30 @@ if (!fs.existsSync(srcRoot)) {
 const bridge = `<style>
 :root.lfd-embed{--bg:light-dark(#fffaf2,#12110e);--soft:light-dark(#f6efe3,#1b1915);--rule:light-dark(#e9dfcf,#2a2620)}
 :root.lfd-embed body{background:transparent}
+.lfd-back{display:flex;align-items:center;gap:8px;padding:10px max(5vw,16px);font:500 13px/1.4 Inter,system-ui,sans-serif;color:var(--mut);background:var(--bg);border-bottom:1px solid var(--rule);text-decoration:none}
+.lfd-back:hover{color:var(--ink)}
+.lfd-back b{font-weight:600;color:var(--ink)}
 </style>
 <script>
 (() => {
   const params = new URLSearchParams(location.search);
   const root = document.documentElement;
-  const theme = params.get("theme");
+  let theme = params.get("theme");
+  if (!theme) {
+    try { theme = localStorage.getItem("lfd-theme"); } catch (e) {}
+  }
   if (theme === "light" || theme === "dark") root.dataset.theme = theme;
-  if (params.get("embed") !== "1" || window.parent === window) return;
+  if (params.get("embed") !== "1" || window.parent === window) {
+    // Full-screen page: a slim way back to the site.
+    document.addEventListener("DOMContentLoaded", () => {
+      const back = document.createElement("a");
+      back.className = "lfd-back";
+      back.href = "/#artifacts";
+      back.innerHTML = "<span aria-hidden=\\"true\\">←</span><b>Learn from Data</b><span>Artifacts</span>";
+      document.body.prepend(back);
+    });
+    return;
+  }
   root.classList.add("lfd-embed");
   const host = location.origin;
   window.addEventListener("message", (e) => {
@@ -64,6 +80,7 @@ function wrap(fragment) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <style>body{margin:0}[hidden]{display:none!important}img{max-width:100%}</style>
 ${head.trim()}
 ${bridge}

@@ -1,179 +1,60 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
-import StoreButtons from "../components/StoreButtons.astro";
-import PhoneStrip from "../components/PhoneStrip.astro";
-import ShotLightbox from "../components/ShotLightbox.astro";
-import {
-  STUDIO_NAME,
-  MESOZOICA_APP_STORE_URL,
-  MESOZOICA_PLAY_STORE_URL,
-  TALIVO_APP_STORE_URL,
-  TALIVO_PLAY_STORE_URL,
-  TALIVO_SITE_URL,
-  MESOZOICA_SITE_URL,
-} from "../lib/stores";
-import { mesozoicaShots, talivoShots } from "../lib/work";
+import AppCard from "../components/AppCard.astro";
+import ArtifactCard from "../components/ArtifactCard.astro";
+import { STUDIO_NAME } from "../lib/stores";
+import { apps } from "../lib/apps";
 import { artifacts } from "../lib/artifacts";
+
+const shippingCount = apps.filter((app) => app.status !== "dev").length;
+const buildingCount = apps.length - shippingCount;
 ---
 
 <BaseLayout
   title="Learn from Data"
-  description="Studio for applied AI products and data — Talivo, Mesozoica, and interactive data artifacts."
+  description="Studio for apps and data artifacts built with generative AI and machine learning: Talivo, Mesozoica, CycleTravels and more."
 >
-  <section class="pb-16">
-    <p class="kicker mb-5">Studio</p>
-    <h1 class="font-serif text-5xl leading-[1.05] tracking-tight md:text-7xl">
-      Learn from Data
-    </h1>
-    <p class="mt-6 max-w-xl text-lg leading-relaxed text-[var(--muted)]">
-      Mobile applications and interactive data artifacts.<br />
-      Generative AI and Machine Learning.
+  <section class="home-hero">
+    <p class="kicker mb-4">Studio</p>
+    <h1 class="font-serif text-5xl leading-[1.05] tracking-tight md:text-6xl">Learn from Data</h1>
+    <p class="mt-5 max-w-xl text-lg leading-relaxed text-[var(--muted)]">
+      Apps and data artifacts, built with generative AI and machine learning.
     </p>
-    <p class="mt-3 max-w-xl text-lg leading-relaxed text-[color-mix(in_srgb,var(--muted)_58%,transparent)]">
+    <p class="mt-2 max-w-xl text-lg leading-relaxed text-[color-mix(in_srgb,var(--muted)_58%,transparent)]">
       {STUDIO_NAME}
     </p>
   </section>
 
-  <div class="rule mb-14"></div>
-
-  <section id="talivo" class="scroll-mt-24 pb-20">
-    <div class="mb-8 grid gap-8 md:grid-cols-[auto_minmax(0,1fr)] md:items-start">
-      <p class="work-index">01</p>
+  <section id="apps" class="home-section scroll-mt-24">
+    <div class="home-section-head">
       <div>
-        <p class="kicker mb-3">Product</p>
-        <div class="flex flex-wrap items-center gap-4">
-          <img alt="" class="product-logo" src="/work/logos/talivo-mark.png" />
-          <h2 class="font-serif text-4xl tracking-tight md:text-5xl">Talivo</h2>
-        </div>
-        <p class="mt-4 max-w-2xl text-lg leading-relaxed text-[var(--muted)]">
-          Learn any language with cards from your own world. Capture a moment, keep the pronunciation,
-          and review with spaced repetition — 115+ languages, including Latin and Sanskrit, across 30 scripts.
-        </p>
-        <div class="mt-6">
-          <StoreButtons
-            appStoreUrl={TALIVO_APP_STORE_URL}
-            playStoreUrl={TALIVO_PLAY_STORE_URL}
-            siteHref={TALIVO_SITE_URL}
-            siteLabel="Talivo site"
-            siteMark="/work/logos/talivo-mark.png"
-          />
-        </div>
+        <p class="kicker mb-2">Mobile and web</p>
+        <h2 class="font-serif text-4xl tracking-tight md:text-5xl">Apps</h2>
       </div>
+      <p class="home-section-note">
+        {shippingCount} in the stores or on their way, {buildingCount} in the workshop
+      </p>
     </div>
-    <PhoneStrip gallery="talivo" shots={talivoShots} />
+    <div class="card-grid">
+      {apps.map((app) => <AppCard app={app} />)}
+    </div>
   </section>
 
-  <section id="mesozoica" class="scroll-mt-24 pb-20">
-    <div class="mb-8 grid gap-8 md:grid-cols-[auto_minmax(0,1fr)] md:items-start">
-      <p class="work-index">02</p>
+  <section id="artifacts" class="home-section scroll-mt-24">
+    <div class="home-section-head">
       <div>
-        <p class="kicker mb-3">Product</p>
-        <div class="flex flex-wrap items-center gap-4">
-          <img alt="" class="product-logo" src="/work/logos/mesozoica-mark.png" />
-          <h2 class="font-serif text-4xl tracking-tight md:text-5xl">Mesozoica</h2>
-        </div>
-        <p class="mt-4 max-w-2xl text-lg leading-relaxed text-[var(--muted)]">
-          Find fossils where you walk. A location-based paleontology game: real and generated field sites,
-          museum-grade dinosaur and fossil catalogs, tools, and a scientifically grounded collection.
-        </p>
-        <div class="mt-6">
-          <StoreButtons
-            appStoreUrl={MESOZOICA_APP_STORE_URL}
-            playStoreUrl={MESOZOICA_PLAY_STORE_URL}
-            siteHref={MESOZOICA_SITE_URL}
-            siteLabel="Mesozoica site"
-            siteMark="/work/logos/mesozoica-mark.png"
-          />
-        </div>
+        <p class="kicker mb-2">Data</p>
+        <h2 class="font-serif text-4xl tracking-tight md:text-5xl">Artifacts</h2>
+      </div>
+      <p class="home-section-note">Interactive pages on open, official data</p>
+    </div>
+    <div class="card-grid">
+      {artifacts.map((artifact) => <ArtifactCard artifact={artifact} />)}
+      <div class="ghost-card">
+        <span class="ghost-mark" aria-hidden="true"></span>
+        <p class="ghost-title">More on the way</p>
+        <p class="ghost-body">New artifacts appear here as they are published.</p>
       </div>
     </div>
-    <PhoneStrip gallery="mesozoica" shots={mesozoicaShots} />
   </section>
-
-  <section id="artifacts" class="scroll-mt-24 pb-20">
-    <div class="mb-10 grid gap-8 md:grid-cols-[auto_minmax(0,1fr)] md:items-start">
-      <p class="work-index">03</p>
-      <div>
-        <p class="kicker mb-3">Artifacts</p>
-        <h2 class="font-serif text-4xl tracking-tight md:text-5xl">Data you can explore</h2>
-        <p class="mt-4 max-w-2xl text-lg leading-relaxed text-[var(--muted)]">
-          Interactive pages built on open, official data and refreshed from the source. Use them right here,
-          or open one full screen.
-        </p>
-      </div>
-    </div>
-    {
-      artifacts.map((artifact) => (
-        <article class="artifact" id={`artifact-${artifact.slug}`}>
-          <div class="grid gap-8 md:grid-cols-[auto_minmax(0,1fr)]">
-          <p aria-hidden="true" class="work-index invisible hidden md:block">03</p>
-          <div class="artifact-head">
-            <div>
-              <h3 class="font-serif text-3xl tracking-tight md:text-4xl">{artifact.title}</h3>
-              <p class="artifact-summary">{artifact.summary}</p>
-            </div>
-            <dl class="artifact-facts">
-              {artifact.facts.map((fact) => (
-                <div>
-                  <dt>{fact.label}</dt>
-                  <dd>{fact.value}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-          </div>
-          <div class="artifact-window">
-            <div class="artifact-bar">
-              <span class="artifact-path">
-                <span aria-hidden="true" class="artifact-live"></span>
-                learnfromdata.ai/artifacts/{artifact.slug}
-              </span>
-              <a class="artifact-open" href={`/artifacts/${artifact.slug}/`} rel="noopener" target="_blank">
-                Open full screen <span aria-hidden="true">↗</span>
-              </a>
-            </div>
-            <iframe
-              class="artifact-frame"
-              data-artifact-frame
-              data-src={`/artifacts/${artifact.slug}/?embed=1`}
-              loading="lazy"
-              style={`height:${artifact.initialHeight}px`}
-              title={artifact.title}
-            ></iframe>
-            <noscript>
-              <p class="artifact-noscript">
-                <a href={`/artifacts/${artifact.slug}/`}>Open {artifact.title}</a>
-              </p>
-            </noscript>
-          </div>
-          <p class="artifact-source">Source: {artifact.sources}.</p>
-        </article>
-      ))
-    }
-  </section>
-
-  <ShotLightbox galleries={{ talivo: talivoShots, mesozoica: mesozoicaShots }} />
 </BaseLayout>
-
-<script>
-  // Embedded artifacts: follow the site theme and size each iframe to its content.
-  const frames = [...document.querySelectorAll<HTMLIFrameElement>("iframe[data-artifact-frame]")];
-  const currentTheme = () => (document.documentElement.dataset.theme === "dark" ? "dark" : "light");
-  const sendTheme = (frame: HTMLIFrameElement) =>
-    frame.contentWindow?.postMessage({ type: "lfd-theme", theme: currentTheme() }, location.origin);
-
-  for (const frame of frames) {
-    frame.addEventListener("load", () => sendTheme(frame));
-    frame.src = `${frame.dataset.src}&theme=${currentTheme()}`;
-  }
-  new MutationObserver(() => frames.forEach(sendTheme)).observe(document.documentElement, {
-    attributes: true,
-    attributeFilter: ["data-theme"],
-  });
-  window.addEventListener("message", (event) => {
-    if (event.origin !== location.origin || event.data?.type !== "lfd-height") return;
-    const frame = frames.find((f) => f.contentWindow === event.source);
-    const height = Number(event.data.height);
-    if (frame && height > 200) frame.style.height = `${height}px`;
-  });
-</script>

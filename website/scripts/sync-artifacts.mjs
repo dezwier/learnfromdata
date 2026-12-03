@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const srcRoot = path.resolve(here, "../../artifacts");
 const outRoot = path.resolve(here, "../public/artifacts");
-const ARTIFACTS = ["budget"];
+const ARTIFACTS = ["budget", "neural-net"];
 const ASSETS = [".json", ".csv", ".png", ".svg", ".jpg", ".webp"];
 
 if (!fs.existsSync(srcRoot)) {
@@ -76,6 +76,13 @@ const bridge = `<style>
 </script>`;
 
 function wrap(fragment) {
+  // Newer artifacts are complete documents: only add the favicon and the embed bridge.
+  if (/^\s*<!doctype html/i.test(fragment)) {
+    return fragment.replace(
+      /<\/head>/i,
+      `<link rel="icon" href="/favicon.svg" type="image/svg+xml">\n${bridge}\n</head>`,
+    );
+  }
   // Everything up to the first </style> (title, meta, font links, styles) goes in <head>.
   const cut = fragment.indexOf("</style>");
   const head = cut >= 0 ? fragment.slice(0, cut + 8) : "";

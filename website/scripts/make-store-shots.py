@@ -37,6 +37,27 @@ APPS = {
             ("IMG_6494.PNG", "05-rides", "Every ride, synced and sorted"),
         ],
     },
+    "learnfromai": {
+        "logo": "/Users/desiredewaele/git/learnfromai/flutter/assets/branding/splash_mark_dark.png",
+        "logo_mode": "color",
+        "blocks": [
+            (0, 0, W, 780, "#2b394c"),
+            (0, 0, 165, 780, "#22303f"),
+            (0, 780, W, H, "#141a23"),
+            (575, 780, W, 1260, "#23362f"),
+            (0, 1200, 290, H, "#1b2431"),
+        ],
+        "shots": [
+            ("IMG_6503.PNG", "01-universe", "Every topic on one living map"),
+            ("IMG_6504.PNG", "02-lesson", "Learn one idea at a time"),
+            ("IMG_6505.PNG", "03-check", "Quick checks that make it stick"),
+            ("IMG_6495.PNG", "04-explore", "From dinosaurs to diapers"),
+            ("IMG_6497.PNG", "05-learn", "Lessons on what matters to you"),
+            ("IMG_6498.PNG", "06-feedback", "Know right away why it's right"),
+            ("IMG_6496.PNG", "07-review", "Remember it for good"),
+            ("IMG_6502.PNG", "08-profile", "See what you are learning about"),
+        ],
+    },
 }
 
 
@@ -87,7 +108,12 @@ def compose(cfg, src, title):
     grad = Image.linear_gradient("L").resize((W, H)).point(lambda v: int(v * 0.35))
     canvas = Image.composite(Image.new("RGB", (W, H), "#0d1512"), canvas, grad)
 
-    mark = white_mark(cfg["logo"], 74)
+    if cfg.get("logo_mode") == "color":
+        mark = Image.open(cfg["logo"]).convert("RGBA")
+        mark = mark.crop(mark.getbbox())
+        mark.thumbnail((78, 78), Image.LANCZOS)
+    else:
+        mark = white_mark(cfg["logo"], 74)
     canvas.paste(mark, ((W - mark.width) // 2, 52), mark)
 
     d = ImageDraw.Draw(canvas)

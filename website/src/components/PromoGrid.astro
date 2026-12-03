@@ -1,0 +1,21 @@
+---
+import type { PromoBlock } from "../lib/products";
+
+interface Props {
+  blocks: PromoBlock[];
+}
+
+const { blocks } = Astro.props;
+---
+
+<div class="promo-grid">
+  {
+    blocks.map((block) => (
+      <article class="promo-card">
+        <p class="kicker">{block.kicker}</p>
+        <h2 class="promo-title">{block.title}</h2>
+        <p class="promo-body">{block.body}</p>
+      </article>
+    ))
+  }
+</div>

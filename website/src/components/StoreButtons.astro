@@ -1,0 +1,58 @@
+---
+interface Props {
+  appStoreUrl?: string;
+  playStoreUrl?: string;
+  siteHref?: string;
+  siteLabel?: string;
+  siteMark?: string;
+}
+
+const { appStoreUrl = "", playStoreUrl = "", siteHref = "", siteLabel = "", siteMark = "" } = Astro.props;
+---
+
+<div class="store-row">
+  {
+    appStoreUrl ? (
+      <a class="store-badge" href={appStoreUrl} rel="noreferrer" target="_blank" aria-label="Download on the App Store">
+        <img alt="" src="/badges/app-store.svg" />
+      </a>
+    ) : (
+      <span class="store-badge store-badge-soon" aria-disabled="true" title="Coming soon">
+        <img alt="Download on the App Store, coming soon" src="/badges/app-store.svg" />
+        <span class="soon-pill">Coming soon</span>
+      </span>
+    )
+  }
+  {
+    playStoreUrl ? (
+      <a class="store-badge" href={playStoreUrl} rel="noreferrer" target="_blank" aria-label="Get it on Google Play">
+        <img alt="" src="/badges/google-play.svg" />
+      </a>
+    ) : (
+      <span class="store-badge store-badge-soon" aria-disabled="true" title="Coming soon">
+        <img alt="Get it on Google Play, coming soon" src="/badges/google-play.svg" />
+        <span class="soon-pill">Coming soon</span>
+      </span>
+    )
+  }
+  {
+    siteHref ? (
+      <a class="site-btn" href={siteHref}>
+        {siteMark ? <img alt="" class="site-btn-mark" src={siteMark} /> : null}
+        <span class="site-btn-copy">
+          <span class="site-btn-kicker">Visit the</span>
+          <span class="site-btn-name">{siteLabel}</span>
+        </span>
+        <svg aria-hidden="true" class="site-btn-arrow" fill="none" viewBox="0 0 16 16">
+          <path
+            d="M3.5 8h9M8.5 4l4 4-4 4"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.6"
+          ></path>
+        </svg>
+      </a>
+    ) : null
+  }
+</div>

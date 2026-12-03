@@ -2,7 +2,6 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 import AppCard from "../components/AppCard.astro";
 import ArtifactCard from "../components/ArtifactCard.astro";
-import { STUDIO_NAME } from "../lib/stores";
 import { apps } from "../lib/apps";
 import { artifacts } from "../lib/artifacts";
 
@@ -14,17 +13,6 @@ const buildingCount = apps.length - shippingCount;
   title="Learn from Data"
   description="Studio for apps and data artifacts built with generative AI and machine learning: Talivo, Mesozoica, CycleTravels and more."
 >
-  <section class="home-hero">
-    <p class="kicker mb-4">Studio</p>
-    <h1 class="font-serif text-5xl leading-[1.05] tracking-tight md:text-6xl">Learn from Data</h1>
-    <p class="mt-5 max-w-xl text-lg leading-relaxed text-[var(--muted)]">
-      Apps and data artifacts, built with generative AI and machine learning.
-    </p>
-    <p class="mt-2 max-w-xl text-lg leading-relaxed text-[color-mix(in_srgb,var(--muted)_58%,transparent)]">
-      {STUDIO_NAME}
-    </p>
-  </section>
-
   <section id="apps" class="home-section scroll-mt-24">
     <div class="home-section-head">
       <div>

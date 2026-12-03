@@ -101,11 +101,39 @@ a {
   text-decoration: none;
 }
 
+.brand-title {
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: 1.85rem;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.brand-by {
+  align-self: flex-end;
+  margin-bottom: 0.2rem;
+  padding-left: 0.7rem;
+  border-left: 1px solid var(--line);
+  color: color-mix(in srgb, var(--muted) 75%, transparent);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+  .brand-title {
+    font-size: 1.5rem;
+  }
+
+  .brand-by {
+    display: none;
+  }
+}
+
 .brand-mark {
   display: block;
   flex-shrink: 0;
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 2.4rem;
+  height: 2.4rem;
   border-radius: 0.52rem;
   object-fit: cover;
 }
@@ -830,6 +858,11 @@ a {
 .home-section {
   padding: 2.5rem 0 1.5rem;
   border-top: 1px solid var(--line);
+}
+
+.home-section:first-child {
+  padding-top: 0.5rem;
+  border-top: 0;
 }
 
 .home-section + .home-section {

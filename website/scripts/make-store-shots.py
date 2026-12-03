@@ -111,19 +111,21 @@ def compose(cfg, src, title):
     if cfg.get("logo_mode") == "color":
         mark = Image.open(cfg["logo"]).convert("RGBA")
         mark = mark.crop(mark.getbbox())
-        mark.thumbnail((78, 78), Image.LANCZOS)
+        mark.thumbnail((54, 54), Image.LANCZOS)
     else:
-        mark = white_mark(cfg["logo"], 74)
-    canvas.paste(mark, ((W - mark.width) // 2, 52), mark)
+        mark = white_mark(cfg["logo"], 54)
+    # Same vertical rhythm as the Talivo/Mesozoica shots: mark ~58-108, headline ink
+    # ~145-250, phone from 295 (about 45px clear above the phone).
+    canvas.paste(mark, ((W - mark.width) // 2, 56), mark)
 
     d = ImageDraw.Draw(canvas)
     fnt = font(54)
     lines = wrap(d, title, fnt, 640)
-    y = 148
+    y = 132
     for line in lines:
         tw = d.textlength(line, font=fnt)
         d.text(((W - tw) / 2, y), line, font=fnt, fill="#f3efe6")
-        y += 64
+        y += 62
 
     x, y0, pw, ph = PHONE
     # shadow

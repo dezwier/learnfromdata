@@ -1,5 +1,10 @@
-# Studio-only local Docker. Production uses the combined service:
-# deploy/learnfromdata-site/railway.toml (repo root as Railway root directory).
+# learnfromdata.ai on Railway.
+# Service settings: repo dezwier/learnfromdata, root directory /website,
+# config file path /website/railway.toml.
 [build]
 builder = "DOCKERFILE"
 dockerfilePath = "Dockerfile"
+watchPatterns = ["/website/**"]
+
+[deploy]
+healthcheckPath = "/health"

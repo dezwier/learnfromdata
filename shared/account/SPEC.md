@@ -119,7 +119,7 @@ Not part of the contract, and in none of the apps any more: password hashes, `/a
 
 | App | Sign-in | Account tab | Backend contract |
 | --- | --- | --- | --- |
-| Talivo | **On `lfd_account`.** Password, Google, Apple | Spec | Spec. `user.password` holds old SHA-256 hashes until `api/scripts/import_firebase_users.py` has run, then is dropped. The admin web has no login: the learnfromdata gateway signs its calls |
+| Talivo | **On `lfd_account`.** Password, Google, Apple | Spec | Spec. The admin web has no login: the learnfromdata gateway signs its calls |
 | Mesozoica | **On `lfd_account`.** Password, Google, Apple | Spec; Apple-only accounts see no email or password fields until they link a password (App Store guideline 4) | Spec |
 | Encyclopia | **On `lfd_account`.** Password, Google, Apple (Google and Apple need enabling in Firebase) | Spec | Spec |
 | Cycle Travels | **On `lfd_account`.** Password, Google, Apple (iOS) | Spec; tabs App, Profile, Account, Integrations | Spec. Existing passwords were imported into Firebase (uid = profile id); the hash column is gone |

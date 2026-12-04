@@ -1,8 +1,9 @@
 ---
 import type { ProductId } from "../lib/products";
+import { CONTACT_EMAIL } from "../lib/stores";
 
 interface Props {
-  product: ProductId;
+  product: ProductId | "cycletravels";
   current?: string;
 }
 
@@ -19,7 +20,16 @@ const links =
         { href: "/talivo/delete-data", label: "Delete data" },
         { href: "/talivo#contact", label: "Contact" },
       ]
-    : [
+    : product === "cycletravels"
+      ? [
+          { href: "/cycletravels", label: "Cycle Travels" },
+          { href: "/cycletravels/privacy", label: "Privacy" },
+          { href: "/cycletravels/terms", label: "Terms" },
+          { href: "/cycletravels/delete-account", label: "Delete account" },
+          { href: "/cycletravels/delete-data", label: "Delete data" },
+          { href: `mailto:${CONTACT_EMAIL}`, label: "Contact" },
+        ]
+      : [
         { href: "/mesozoica", label: "Mesozoica" },
         { href: "/mesozoica/privacy", label: "Privacy" },
         { href: "/mesozoica/terms", label: "Terms" },

@@ -118,7 +118,7 @@ Not part of the contract: password hashes, `/auth/login`, `/auth/register`, `/au
 | Talivo | **On `lfd_account`.** Password, Google, Apple | Spec | Spec; legacy `/auth/link*`, `/auth/all-data`, `/auth/account` kept for app 1.4.1 until `min_app_version` passes it |
 | Mesozoica | **On `lfd_account`.** Password, Google, Apple | Spec; Apple-only accounts see no email or password fields until they link a password (App Store guideline 4) | Spec |
 | Encyclopia | **On `lfd_account`.** Password, Google, Apple (Google and Apple need enabling in Firebase) | Spec | Spec |
-| Cycle Travels | Own password hashes, no Firebase | Profile only | needs Firebase |
+| Cycle Travels | **On `lfd_account`.** Password, Google, Apple (iOS) | Spec; tabs App, Profile, Account, Integrations | Spec; existing passwords imported into Firebase by `backend/scripts/import_firebase_users.py` (uid = profile id) |
 
 Update this table as each app moves onto `lfd_account`.
 

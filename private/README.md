@@ -17,7 +17,7 @@ a login check. Old `learnfromdata.ai/private/...` links redirect there.
 
 First entry **All apps**: Railway usage and cost of every app together (CPU, memory, volumes,
 egress over 24 hours, 7 or 30 days; cost so far and projected), from `platform/`. Then
-learnfromdata.ai itself and each app, with two views: **Admin** and **Usage** (`#usage`).
+learnfromdata.ai itself and each app, with two views: **Usage** (the default) and **Admin** (`#admin`).
 
 `private.learnfromdata.ai/admin/<app>/` (page `website/src/pages/private/admin/[app].astro`, list
 `adminApps` in `website/src/lib/private.ts`) shows the site's top bar, a switcher over the studio's

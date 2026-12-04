@@ -59,6 +59,7 @@ APPS = [
         "path": "/admin/",
         "topic": "Studio",
         "blurb": "Every app in one place: Railway usage and cost across all of them, and each app's own admin.",
+        "thumb": {"light": "/thumbs/admin-light.jpg", "dark": "/thumbs/admin-dark.jpg"},
     },
 ]
 

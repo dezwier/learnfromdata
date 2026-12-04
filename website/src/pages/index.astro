@@ -85,7 +85,10 @@ import { artifacts } from "../lib/artifacts";
         more.innerHTML = "Open " + arrow;
         foot.append(more);
         body.append(el("p", "artifact-topic", "Private · " + app.topic), title, el("p", "artifact-blurb", app.blurb), foot);
-        card.append(el("span", "app-status app-card-status app-status-private", "Only you"), thumb, body);
+        const badge = el("span", "app-status app-card-status app-status-private");
+        badge.innerHTML = lock;
+        badge.append("Only you");
+        card.append(badge, thumb, body);
         ghost.before(card);
       }
     }));

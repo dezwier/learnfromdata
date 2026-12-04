@@ -1,8 +1,8 @@
 ---
 // Admin, under the standard top bar: a switcher over "All apps" and each of the studio's apps.
 // - All apps (/admin/all/): Railway usage and cost of every app together.
-// - An app (/admin/<slug>/): two views, its own Admin (its admin UI, proxied by nginx at
-//   /admin/<slug>/app/, or a placeholder while it has none) and its Usage (#usage).
+// - An app (/admin/<slug>/): two views, its Usage (the default) and its own Admin (#admin: its
+//   admin UI, proxied by nginx at /admin/<slug>/app/, or a placeholder while it has none).
 // Usage comes from private/platform, proxied at /admin/usage/app/. nginx serves these pages at
 // private.learnfromdata.ai/admin/<slug>/, behind the login. See adminApps in src/lib/private.ts.
 import BaseLayout from "../../../layouts/BaseLayout.astro";
@@ -25,8 +25,6 @@ const { app } = Astro.props;
 const slug = app?.slug ?? overview.slug;
 const title = app ? `${app.name} admin` : "All apps";
 const usageSrc = app ? `/admin/usage/app/?embed=1&app=${app.slug}` : "/admin/usage/app/?embed=1";
-// Admin first when the app has a real one, Usage first otherwise.
-const startView = app?.live ? "admin" : "usage";
 ---
 
 <BaseLayout fill noindex privatePath={`/admin/${slug}/`} title={`${title} · Learn from Data`}>
@@ -46,14 +44,14 @@ const startView = app?.live ? "admin" : "usage";
       </div>
       {app && !app.usageOnly && (
         <div aria-label="View" class="admin-views" role="tablist">
-          <a class="admin-view" data-view="admin" href="#admin" role="tab">Admin</a>
           <a class="admin-view" data-view="usage" href="#usage" role="tab">Usage</a>
+          <a class="admin-view" data-view="admin" href="#admin" role="tab">Admin</a>
         </div>
       )}
     </div>
   </nav>
 
-  <div class="admin-body" data-start={startView}>
+  <div class="admin-body">
     {app && !app.usageOnly && (
       <div class="admin-pane" data-pane="admin" hidden>
         {app.live ? (
@@ -108,12 +106,19 @@ const startView = app?.live ? "admin" : "usage";
     attributeFilter: ["data-theme"],
   });
 
-  const body = document.querySelector<HTMLElement>(".admin-body");
+  // On a phone the apps scroll sideways: bring the current one into view.
+  const current = document.querySelector<HTMLElement>(".admin-switch-app[aria-current='page']");
+  const strip = current?.parentElement;
+  if (current && strip && strip.scrollWidth > strip.clientWidth) {
+    const gap = current.getBoundingClientRect().left - strip.getBoundingClientRect().left;
+    strip.scrollLeft += gap - (strip.clientWidth - current.offsetWidth) / 2;
+  }
+
   const panes = [...document.querySelectorAll<HTMLElement>(".admin-pane")];
   const tabs = [...document.querySelectorAll<HTMLAnchorElement>(".admin-view")];
   const show = () => {
     const asked = location.hash.slice(1);
-    const view = panes.some((p) => p.dataset.pane === asked) ? asked : body?.dataset.start || "usage";
+    const view = panes.some((p) => p.dataset.pane === asked) ? asked : "usage";
     const pane = panes.find((p) => p.dataset.pane === view) ?? panes[0];
     for (const p of panes) p.hidden = p !== pane;
     for (const t of tabs) t.setAttribute("aria-selected", String(t.dataset.view === pane.dataset.pane));
@@ -126,6 +131,8 @@ const startView = app?.live ? "admin" : "usage";
 
 <style>
   .admin-switch {
+    width: 100%;
+    min-width: 0;
     border-bottom: 1px solid var(--line);
     background: var(--bg);
   }
@@ -137,11 +144,16 @@ const startView = app?.live ? "admin" : "usage";
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
-    overflow-x: auto;
   }
   .admin-switch-apps {
     display: flex;
     gap: 0.25rem;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .admin-switch-apps::-webkit-scrollbar {
+    display: none;
   }
   .admin-switch-app {
     display: inline-flex;
@@ -191,6 +203,37 @@ const startView = app?.live ? "admin" : "usage";
     background: var(--surface-raised);
     color: var(--ink);
     box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+  }
+  /* Phones: the view toggle on its own full-width row, the apps as a swipeable strip. */
+  @media (max-width: 720px) {
+    .admin-switch-inner {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.55rem;
+      padding: 0.6rem 0;
+    }
+    .admin-switch-apps {
+      padding: 0 1rem;
+      scroll-padding: 0 1rem;
+      scroll-snap-type: x proximity;
+      mask-image: linear-gradient(to right, transparent 0, #000 1rem, #000 calc(100% - 1.5rem), transparent 100%);
+    }
+    .admin-switch-app {
+      scroll-snap-align: start;
+      padding: 0.4rem 0.8rem;
+      border-color: var(--line);
+    }
+    .admin-switch-app[aria-current="page"] {
+      border-color: var(--gold);
+    }
+    .admin-views {
+      margin: 0 1rem;
+    }
+    .admin-view {
+      flex: 1;
+      text-align: center;
+      padding: 0.4rem 0.8rem;
+    }
   }
   .admin-body,
   .admin-pane {

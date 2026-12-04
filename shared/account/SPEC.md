@@ -1,0 +1,130 @@
+# Account spec
+
+What every app (Talivo, Mesozoica, Cycle Travels, Encyclopia, and any new one) does for sign-in, the account, the profile and app settings. Each app keeps its own look. The behaviour below is the same everywhere.
+
+The shared Flutter code is the [`lfd_account`](flutter/) package in this folder. The backend contract is in [Backend](#backend).
+
+## Principles
+
+1. **Firebase Auth holds every credential.** Passwords, Google and Apple live only in Firebase. The app database never stores a password hash or a list of linked providers.
+2. **The app talks to Firebase for credentials.** Linking, unlinking, changing the password and changing the email happen in the client through `lfd_account`. The backend is not involved.
+3. **The backend owns app data.** It turns a Firebase ID token into an app session, deletes the user's data, and deletes the account (app rows and the Firebase user).
+4. **At least one sign-in method remains.** Unlinking the last method is not offered.
+
+## Sign-in methods
+
+| Method | Where | Firebase provider |
+| --- | --- | --- |
+| Email and password | all apps, all platforms | `password` |
+| Google | all apps, all platforms | `google.com` |
+| Apple | apps published on iOS, shown on iOS, macOS and web | `apple.com` |
+
+Firebase project setting: **one account per email address** (the default). Each app has its own Firebase project; never share one between apps.
+
+## Sign-in screen
+
+| Action | Behaviour |
+| --- | --- |
+| Sign in with email | Firebase email/password sign-in, then the session exchange. |
+| Create account with email | Firebase creates the user, then the session exchange creates the app user. |
+| Forgot password | Firebase sends a reset email. The screen always says "If an account exists, we sent a link", so it does not reveal who is registered. |
+| Continue with Google / Apple | One button signs in or creates the account. Native picker on Android and iOS, popup on web. Cancelling is silent. |
+| Email already used by another method | Message: "This email already has an account. Sign in with your original method, then link {provider} in Account settings." |
+
+## Settings sheet
+
+One sheet, opened from the profile screen or drawer, with three tabs in this order: **App**, **Profile**, **Account**. An app may add its own tabs after these (for example Integrations in Cycle Travels).
+
+### App tab
+
+| Setting | Values | Stored |
+| --- | --- | --- |
+| Appearance | Device, Light, Dark (default Device) | on the device |
+| App-specific settings | for example map style, AI provider, languages | app decides |
+| Legal links | Privacy policy, Terms, Account deletion policy | links |
+| Sign out | ends the Firebase and the app session | |
+
+### Profile tab
+
+| Field | Rules |
+| --- | --- |
+| Photo | upload (square-cropped JPEG) or remove |
+| Full name | optional, up to 100 characters |
+| Username | required, 3 to 30 characters, `a-z 0-9 _ .`, unique; checked as you type (debounced 500 ms) |
+| App-specific fields | for example bio and location in Cycle Travels |
+
+Saved with one Save button through the app's own profile endpoint.
+
+### Account tab
+
+Sections in this order.
+
+**Email.** Shows the current email. Changing it asks for the current password when the account has one (otherwise it re-confirms with Google or Apple), then Firebase sends a confirmation link to the new address. The email changes only when that link is opened; the app syncs it on the next session exchange. Message: "We sent a confirmation link to {email}."
+
+**Password.**
+
+| State | Shows | Action |
+| --- | --- | --- |
+| Account has a password | Current password, New password, Confirm | Re-authenticate with the current password, then update it in Firebase. |
+| Account has no password (Google or Apple only) | New password, Confirm | Re-confirm with Google or Apple, then link a password to the account's email. |
+
+Passwords need at least 8 characters.
+
+**Sign-in methods.** One row per method the app supports: Password, Google, Apple (iOS apps). Each row shows Linked or Not linked with one button.
+
+| Row state | Button |
+| --- | --- |
+| Not linked | **Link**: Google and Apple run their sign-in and link to this account; Password scrolls to the Password section. |
+| Linked, other methods remain | **Unlink**, after a confirm dialog. |
+| Linked, the only method | No button; a hint says "Link another method before removing this one." |
+
+If the Google or Apple account already belongs to another user: "This {provider} account is already used by another account."
+
+**Danger zone.**
+
+| Action | Confirm | Effect |
+| --- | --- | --- |
+| Delete data | type `DELETE DATA` | Deletes everything the user created in this app (progress, content, uploads). The account, sign-in methods and profile stay. |
+| Delete account | type `DELETE` | Deletes all app data, the profile, the photo and the Firebase user. Signs out everywhere. Cannot be undone. |
+
+Paid subscriptions (Talivo) are shown above the Email section and are not part of this spec.
+
+### Re-authentication
+
+Firebase requires a recent sign-in for email, password and link changes. `lfd_account` handles this: it uses the current password when the user typed one, otherwise it re-confirms with Google or Apple, and retries once. Cancelling the re-confirmation cancels the change.
+
+## Backend
+
+Every backend implements these. New apps use these exact paths. Existing apps may keep older paths as aliases while old app versions are still in use.
+
+| Method and path | Auth | Does |
+| --- | --- | --- |
+| `POST /auth/firebase` `{id_token}` | none | Verifies the Firebase ID token. Finds the user by Firebase uid, creating it if new. Syncs email from the token. Returns the app session and user. |
+| `DELETE /account/data` | session | Deletes the user's app data and keeps the account. 204. |
+| `DELETE /account` | session | Deletes all app rows and files for the user, then the Firebase user through the Admin SDK. 204. |
+
+Rules for `POST /auth/firebase`:
+
+- The uid is the identity. Never match users by email.
+- A new uid whose email already belongs to another user returns 409 `{"code": "email_in_use"}`. This only happens when Firebase allows several accounts per email; it should not happen with the recommended setting.
+- Email from the token overwrites the stored email when it is verified. This is how an email change reaches the app.
+
+Not part of the contract: password hashes, `/auth/login`, `/auth/register`, `/auth/link/*`, `/auth/linked-accounts`, unlinked-provider lists. Apps that still have them keep them only for old clients and remove them once nobody uses them.
+
+## Status
+
+| App | Sign-in | Account tab | Backend contract |
+| --- | --- | --- | --- |
+| Talivo | Firebase: password, Google, Apple | Password and email changes write the app DB, not Firebase; password cannot be linked | legacy `/auth/*` paths |
+| Mesozoica | Firebase: password, Google, Apple | Same code lineage as Talivo | legacy `/auth/*` paths |
+| Encyclopia | Firebase: password only | Email and password; no linking, no delete | `/auth/firebase`, `/me` |
+| Cycle Travels | Own password hashes, no Firebase | Profile only | needs Firebase |
+
+Update this table as each app moves onto `lfd_account`.
+
+## Adding a new app
+
+1. Create a Firebase project; enable Email/Password, Google, and Apple if the app ships on iOS.
+2. Add `lfd_account` (see [flutter/README.md](flutter/README.md)) and implement its `AccountBackend` (four short methods calling your API).
+3. Implement the three backend endpoints above.
+4. Build the settings sheet with the three tabs, wired to `AccountController`.

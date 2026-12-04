@@ -56,11 +56,21 @@ import { artifacts } from "../lib/artifacts";
         '<svg fill="none" viewBox="0 0 16 16"><path d="M3.5 8h9M8.5 4l4 4-4 4" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"></path></svg>';
       for (const app of apps) {
         const card = el("article", "artifact-card private-card");
-        const thumb = el("div", "artifact-thumb private-thumb");
+        const thumb = el("div", app.thumb ? "artifact-thumb" : "artifact-thumb private-thumb");
         thumb.setAttribute("aria-hidden", "true");
-        const mark = el("span", "private-mark");
-        mark.innerHTML = lock;
-        thumb.append(mark, el("span", "private-thumb-name", app.name));
+        if (app.thumb) {
+          // Screenshots with real data: served by the login service, only when signed in.
+          for (const theme of ["light", "dark"]) {
+            const img = el("img", `artifact-thumb-${theme}`);
+            img.alt = "";
+            img.src = app.thumb[theme];
+            thumb.append(img);
+          }
+        } else {
+          const mark = el("span", "private-mark");
+          mark.innerHTML = lock;
+          thumb.append(mark, el("span", "private-thumb-name", app.name));
+        }
         const body = el("div", "artifact-card-body");
         const title = el("h3", "artifact-name");
         const link = el("a", "artifact-link", app.name);

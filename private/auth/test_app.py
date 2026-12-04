@@ -135,3 +135,21 @@ def test_index_redirects_to_login_when_signed_out(client):
     r = client.get("/private/", follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == "/private/login"
     assert r.headers["cache-control"] == "no-store"
+
+
+def test_json_login_for_the_top_bar(client):
+    h = {**ORIGIN, "accept": "application/json"}
+    r = client.post("/private/login", data={"password": "nope nope nope", "code": "123456"}, headers=h)
+    assert r.status_code == 401 and r.json() == {"ok": False, "error": "Wrong password or code."}
+    r = client.post("/private/login", data={"password": "correct horse battery", "code": code_now()}, headers=h)
+    assert r.status_code == 200 and r.json() == {"ok": True}
+    assert client.get("/private/session").json()["signedIn"] is True
+
+
+def test_thumbs_only_when_signed_in(client, tmp_path, monkeypatch):
+    (tmp_path / "a.jpg").write_bytes(b"jpg")
+    monkeypatch.setattr(auth, "THUMBS", tmp_path)
+    assert client.get("/private/thumbs/a.jpg").status_code == 404
+    login(client)
+    assert client.get("/private/thumbs/a.jpg").content == b"jpg"
+    assert client.get("/private/thumbs/..%2Fapp.py").status_code == 404

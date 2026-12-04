@@ -39,7 +39,7 @@ async function api(path, opts) {
   const res = await fetch(path.replace(/^\//, ""), opts);
   // Online, an expired session sends requests to the login page: go there.
   if (res.redirected && new URL(res.url).pathname.endsWith("/private/login")) {
-    location.href = res.url;
+    (window.top || window).location.href = res.url;
     throw new Error("Signed out");
   }
   const body = await res.json().catch(() => ({}));

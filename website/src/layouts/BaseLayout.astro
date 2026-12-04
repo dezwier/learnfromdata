@@ -14,6 +14,8 @@ interface Props {
   product?: "studio" | "talivo" | "mesozoica";
   /** Full-screen app view (artifacts): main fills the viewport under the header, no footer. */
   fill?: boolean;
+  /** Keep the page out of search engines (private pages). */
+  noindex?: boolean;
 }
 
 const {
@@ -21,6 +23,7 @@ const {
   description = "Learn from Data — applied AI products and teaching.",
   product = "studio",
   fill = false,
+  noindex = false,
 } = Astro.props;
 const site = Astro.site ?? new URL("https://learnfromdata.ai");
 const canonicalUrl = new URL(Astro.url.pathname, site).href;
@@ -38,6 +41,7 @@ const ogImageUrl = new URL(og.path, site).href;
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
     <title>{title}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonicalUrl} />
@@ -79,16 +83,59 @@ const ogImageUrl = new URL(og.path, site).href;
       window.lfdSession = fetch("/private/session", { credentials: "same-origin", cache: "no-store" })
         .then((r) => (r.ok ? r.json() : { signedIn: false, apps: [] }))
         .catch(() => ({ signedIn: false, apps: [] }));
-      document.addEventListener("DOMContentLoaded", () =>
+      document.addEventListener("DOMContentLoaded", () => {
+        const login = document.getElementById("nav-login");
+        const logout = document.getElementById("nav-logout");
         window.lfdSession.then((session) => {
-          const login = document.getElementById("nav-login");
-          const logout = document.getElementById("nav-logout");
           if (session.signedIn && login && logout) {
             login.hidden = true;
             logout.hidden = false;
           }
-        }),
-      );
+        });
+
+        // "Log in" opens a small box under the top bar instead of leaving the page.
+        const pop = document.getElementById("login-pop");
+        const form = document.getElementById("login-form");
+        const error = document.getElementById("login-error");
+        if (!login || !pop || !form || !error) return;
+        const setOpen = (open) => {
+          pop.hidden = !open;
+          login.setAttribute("aria-expanded", String(open));
+          if (open) document.getElementById("login-pw")?.focus();
+        };
+        login.setAttribute("aria-haspopup", "dialog");
+        login.addEventListener("click", (e) => {
+          e.preventDefault();
+          setOpen(pop.hidden);
+        });
+        document.addEventListener("keydown", (e) => e.key === "Escape" && !pop.hidden && setOpen(false));
+        document.addEventListener("click", (e) => {
+          if (!pop.hidden && !pop.contains(e.target) && !login.contains(e.target)) setOpen(false);
+        });
+        form.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const button = form.querySelector("button");
+          button.disabled = true;
+          error.hidden = true;
+          try {
+            const r = await fetch("/private/login", {
+              method: "POST",
+              body: new FormData(form),
+              headers: { Accept: "application/json" },
+              credentials: "same-origin",
+            });
+            const body = await r.json().catch(() => ({}));
+            if (r.ok && body.ok) return location.reload();
+            error.textContent = body.error || "Could not log in.";
+          } catch {
+            error.textContent = "Could not reach the server.";
+          }
+          error.hidden = false;
+          button.disabled = false;
+          form.elements.code.value = "";
+          form.elements.code.focus();
+        });
+      });
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -150,6 +197,17 @@ const ogImageUrl = new URL(og.path, site).href;
             </button>
           </div>
         </nav>
+        <div aria-label="Log in" class="login-pop" hidden id="login-pop" role="dialog">
+          <form id="login-form">
+            <p class="login-pop-title">Log in</p>
+            <label for="login-pw">Password</label>
+            <input autocomplete="current-password" id="login-pw" name="password" required type="password" />
+            <label for="login-code">Authenticator code</label>
+            <input autocomplete="one-time-code" id="login-code" inputmode="numeric" maxlength="7" name="code" pattern="[0-9 ]{6,7}" required />
+            <p class="login-pop-error" hidden id="login-error" role="alert"></p>
+            <button type="submit">Log in</button>
+          </form>
+        </div>
       </div>
     </header>
     <button

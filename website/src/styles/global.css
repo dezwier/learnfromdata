@@ -1238,6 +1238,82 @@ a {
   font-family: inherit;
 }
 
+.login-pop {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 1.5rem;
+  z-index: 40;
+  width: min(20rem, calc(100vw - 2rem));
+  padding: 1.1rem 1.15rem 1.2rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface-raised);
+  box-shadow: 0 24px 60px -28px color-mix(in srgb, var(--ink) 55%, transparent);
+}
+
+.login-pop[hidden] {
+  display: none;
+}
+
+.login-pop form {
+  display: flex;
+  flex-direction: column;
+}
+
+.login-pop-title {
+  margin: 0 0 0.35rem;
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: 1.5rem;
+  line-height: 1.1;
+}
+
+.login-pop label {
+  margin: 0.7rem 0 0.3rem;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.login-pop input {
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+}
+
+.login-pop input:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+}
+
+.login-pop button {
+  margin-top: 1rem;
+  padding: 0.65rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: var(--ink);
+  color: var(--bg);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+}
+
+.login-pop button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.login-pop-error {
+  margin: 0.7rem 0 0;
+  color: #b42318;
+  font-size: 0.85rem;
+}
+
+:root[data-theme="dark"] .login-pop-error {
+  color: #ff8a80;
+}
+
 .private-thumb {
   display: flex;
   flex-direction: column;

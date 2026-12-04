@@ -1,0 +1,39 @@
+---
+// A private app inside the site chrome, like the artifacts: the standard top bar, and the
+// app (proxied by nginx at /private/<slug>/app/, after the login check) filling the rest.
+// nginx also puts this page itself behind the login.
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { privateApps } from "../../lib/private";
+
+export function getStaticPaths() {
+  return privateApps.map((app) => ({ params: { slug: app.slug }, props: { app } }));
+}
+
+interface Props {
+  app: { slug: string; title: string };
+}
+
+const { app } = Astro.props;
+---
+
+<BaseLayout fill noindex title={`${app.title} · Learn from Data`}>
+  <iframe class="artifact-app" data-artifact-app data-src={`/private/${app.slug}/app/?embed=1`} title={app.title}></iframe>
+</BaseLayout>
+
+<script>
+  // Same as the artifacts: fill the viewport under the header, follow the light/dark toggle.
+  const header = document.querySelector<HTMLElement>(".site-header");
+  const setHeaderHeight = () =>
+    header && document.documentElement.style.setProperty("--header-h", `${header.offsetHeight}px`);
+  setHeaderHeight();
+  window.addEventListener("resize", setHeaderHeight);
+
+  const frame = document.querySelector<HTMLIFrameElement>("iframe[data-artifact-app]");
+  const theme = () => (document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+  if (frame) {
+    const send = () => frame.contentWindow?.postMessage({ type: "lfd-theme", theme: theme() }, location.origin);
+    frame.addEventListener("load", send);
+    frame.src = `${frame.dataset.src}&theme=${theme()}${location.hash}`;
+    new MutationObserver(send).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  }
+</script>

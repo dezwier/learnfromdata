@@ -7,7 +7,7 @@ Features the apps (Talivo, Mesozoica, Encyclopia, Cycle Travels) have in common,
 | 1 | Sign-in, account management, deletion | all | [`account/`](account/): spec and `lfd_account` (Flutter) | Done in all four apps: `lfd_account` for Flutter, `lfd-account` for the FastAPI backends |
 | 2 | LLM usage: provider calls, retries, tokens and cost per user, limits | Talivo, Mesozoica, Encyclopia | — | To do |
 | 3 | App settings: theme, language (the App tab) | all | — | To do |
-| 4 | Force update (`min_app_version`) | Talivo | — | To do; every app needs it to retire old endpoints |
+| 4 | Force update (`min_app_version`) | all | [`app_update/`](app_update/): spec and `lfd_app_update` (Flutter) | Done in all four apps |
 | 5 | Push notifications: device tokens, preferences, sending | Talivo, Mesozoica | — | To do |
 | 6 | Feedback and content reports | Talivo, Mesozoica, Encyclopia | — | To do |
 | 7 | Crash reporting (Sentry) | Talivo, Encyclopia | — | To do |
@@ -17,4 +17,4 @@ Features the apps (Talivo, Mesozoica, Encyclopia, Cycle Travels) have in common,
 
 Not shared until a second app needs them: subscriptions and in-app purchases, analytics.
 
-Suggested order: finish 1, then 2, then 3 and 4 together.
+Suggested order: 2, then 7, then 3.

@@ -1,0 +1,27 @@
+# Force update
+
+Every app can stop old versions from running, so a backend can retire endpoints that old versions still call.
+
+## Backend
+
+`GET {api}/config/app-version`, public (no session, no key beyond what every request of the app already sends):
+
+```json
+{"min_app_version": "1.4.0"}
+```
+
+- `min_app_version`: the oldest version that may run, `x.y.z`. Empty or `0.0.0` blocks nothing.
+- Where the value lives is up to the app: an admin setting (Talivo) or the `MIN_APP_VERSION` env var (Mesozoica, Cycle Travels, Encyclopia). Default: block nothing.
+- Raise it only once the new version is live in both stores; a store review can take days.
+
+## App
+
+The Flutter package [`lfd_app_update`](flutter/) does the rest:
+
+- It compares the installed version (`version:` in `pubspec.yaml`, without the build number) with `min_app_version`, number by number: `1.3.9 < 1.4.0`, and `1.4` equals `1.4.0`.
+- It checks at launch and each time the app comes back to the foreground.
+- While the installed version is older, a full-screen "Update required" page covers the app, and its button opens the App Store or Google Play.
+- It fails open: no network, a server error or a missing endpoint blocks nothing. Only a successful answer can block.
+- Web builds are never blocked; they are always current.
+
+To force an update: ship version x.y.z to both stores, wait until both have it live, then set `min_app_version` to x.y.z.

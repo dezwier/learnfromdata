@@ -1,24 +1,23 @@
 import time
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from fastapi.testclient import TestClient
 
 import app as auth
 
-SECRET = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
 KEY = "test-session-key"
+CLIENT_ID = "client-123.apps.googleusercontent.com"
+ADMIN = "dewaele.desire@gmail.com"
 ORIGIN = {"origin": "https://testserver", "host": "testserver"}
 
 
 @pytest.fixture(autouse=True)
 def configured(monkeypatch):
-    monkeypatch.setenv("PRIVATE_PASSWORD_HASH", auth.hash_password("correct horse battery", n=2**10))
-    monkeypatch.setenv("PRIVATE_TOTP_SECRET", SECRET)
     monkeypatch.setenv("PRIVATE_SESSION_KEY", KEY)
-    auth.codes.last_counter = -1
-    auth.limiter.by_ip.clear()
-    auth.limiter.all.clear()
-    monkeypatch.setattr(auth.time, "sleep", lambda s: None)
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", CLIENT_ID)
+    monkeypatch.setenv("GOOGLE_CLIENT_SECRET", "secret")
+    monkeypatch.setenv("PRIVATE_ADMINS", ADMIN)
 
 
 @pytest.fixture
@@ -26,130 +25,101 @@ def client():
     return TestClient(auth.app, base_url="https://testserver")
 
 
-def code_now(offset=0):
-    return auth.totp(SECRET, int(time.time() // 30) + offset)
+def claims(real_nonce, email=ADMIN, over=None):
+    return {"iss": "https://accounts.google.com", "aud": CLIENT_ID, "exp": time.time() + 600, "nonce": real_nonce,
+            "email": email, "email_verified": True, "given_name": "Desiré", **(over or {})}
 
 
-def login(client, password="correct horse battery", code=None, next="/private/accounting/"):
-    return client.post(
-        "/private/login", data={"password": password, "code": code or code_now(), "next": next},
-        headers=ORIGIN, follow_redirects=False,
-    )
+def sign_in(client, monkeypatch, email=ADMIN, next="/private/accounting/", over=None):
+    r = client.get("/private/login", params={"next": next}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"].startswith(auth.GOOGLE_AUTH)
+    q = parse_qs(urlsplit(r.headers["location"]).query)
+    assert q["redirect_uri"] == ["https://learnfromdata.ai/private/auth/google/callback"]
+    monkeypatch.setattr(auth, "exchange_code", lambda code: claims(q["nonce"][0], email, over))
+    return client.get(auth.CALLBACK, params={"code": "c", "state": q["state"][0]}, follow_redirects=False)
 
 
-def test_totp_matches_rfc6238_vector():
-    # RFC 6238 appendix B, SHA-1, T = 59 s: 94287082 -> last 6 digits
-    assert auth.totp(base64_secret(b"12345678901234567890"), 1) == "287082"
-
-
-def base64_secret(raw):
-    import base64
-
-    return base64.b32encode(raw).decode()
-
-
-def test_password_hash_roundtrip():
-    stored = auth.hash_password("pw-123456789", n=2**10)
-    assert auth.check_password("pw-123456789", stored)
-    assert not auth.check_password("pw-12345678", stored)
-    assert not auth.check_password("x", "garbage")
-
-
-def test_check_is_401_without_session(client):
-    assert client.get("/private/_check").status_code == 401
-
-
-def test_login_sets_session_and_check_passes(client):
-    r = login(client)
+def test_admin_signs_in_and_gets_the_private_apps(client, monkeypatch):
+    r = sign_in(client, monkeypatch)
     assert r.status_code == 303 and r.headers["location"] == "/private/accounting/"
-    cookie = r.headers["set-cookie"]
-    for flag in ("HttpOnly", "Secure", "SameSite=strict", "Path=/private"):
-        assert flag.lower() in cookie.lower()
+    cookie = r.headers["set-cookie"].lower()
+    for flag in ("httponly", "secure", "samesite=lax", "path=/private"):
+        assert flag in cookie
     assert client.get("/private/_check").status_code == 204
-    assert client.get("/private/").status_code == 200
+    s = client.get("/private/session").json()
+    assert s["signedIn"] and s["admin"] and s["name"] == "Desiré" and s["apps"][0]["href"] == "/private/accounting/"
 
 
-def test_wrong_password_or_code_fails(client):
-    assert login(client, password="nope nope nope").status_code == 401
-    assert login(client, code="000000" if code_now() != "000000" else "111111").status_code == 401
+def test_anyone_can_sign_in_but_sees_no_private_apps(client, monkeypatch):
+    sign_in(client, monkeypatch, email="someone@example.com", next="/")
+    s = client.get("/private/session").json()
+    assert s["signedIn"] and not s["admin"] and s["apps"] == []
+    assert client.get("/private/_check").status_code == 403
+    assert client.get("/private/").status_code == 403
+
+
+def test_signed_out(client):
+    assert client.get("/private/_check").status_code == 401
+    assert client.get("/private/session").json() == {"signedIn": False, "admin": False, "apps": []}
+    r = client.get("/private/", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"].startswith("/private/login")
+
+
+@pytest.mark.parametrize("over", [
+    {"aud": "someone-else"}, {"iss": "https://evil.example"}, {"email_verified": False},
+    {"exp": 1}, {"nonce": "wrong"},
+])
+def test_bad_id_tokens_are_refused(client, monkeypatch, over):
+    assert sign_in(client, monkeypatch, over=over).status_code == 400
     assert client.get("/private/_check").status_code == 401
 
 
-def test_code_cannot_be_reused(client):
-    code = code_now()
-    assert login(client, code=code).status_code == 303
-    client.cookies.clear()
-    assert login(client, code=code).status_code == 401
+def test_state_must_match(client, monkeypatch):
+    client.get("/private/login", follow_redirects=False)
+    monkeypatch.setattr(auth, "exchange_code", lambda code: pytest.fail("must not exchange"))
+    assert client.get(auth.CALLBACK, params={"code": "c", "state": "forged"}).status_code == 400
 
 
-def test_rate_limit_blocks_after_five_failures(client):
-    for _ in range(auth.IP_FAILS):
-        login(client, password="wrong wrong wrong")
-    assert login(client).status_code == 429
+def test_callback_without_login_cookie_is_refused(client):
+    assert client.get(auth.CALLBACK, params={"code": "c", "state": "x"}).status_code == 400
 
 
-def test_next_must_stay_on_this_site(client):
-    for bad in ("https://evil.example/", "//evil.example/", "elsewhere", "/private/\\evil", "/private//x", "javascript:x"):
-        assert auth.safe_next(bad) == "/private/"
+def test_next_must_stay_on_this_site():
+    for bad in ("https://evil.example/", "//evil.example/", "elsewhere", "/private/\\evil", "/a//b", "javascript:x"):
+        assert auth.safe_next(bad) == "/"
     assert auth.safe_next("/#artifacts") == "/#artifacts"
-    assert login(client, next="https://evil.example/").headers["location"] == "/private/"
-    assert login(client, next="/#artifacts", code=code_now(1)).headers["location"] == "/#artifacts"
 
 
-def test_session_lists_apps_only_when_signed_in(client):
-    assert client.get("/private/session").json() == {"signedIn": False, "apps": []}
-    login(client)
-    body = client.get("/private/session").json()
-    assert body["signedIn"] and body["apps"][0]["href"] == "/private/accounting/"
-
-
-def test_logout_returns_to_next(client):
-    login(client)
+def test_logout(client, monkeypatch):
+    sign_in(client, monkeypatch)
+    assert client.post("/private/logout", data={"next": "/x"}, headers={"origin": "https://evil.example"}).status_code == 403
     r = client.post("/private/logout", data={"next": "/"}, headers=ORIGIN, follow_redirects=False)
     assert r.headers["location"] == "/"
     assert client.get("/private/session").json()["signedIn"] is False
 
 
-def test_cross_origin_post_is_refused(client):
-    r = client.post(
-        "/private/login", data={"password": "x", "code": "1"},
-        headers={"origin": "https://evil.example"}, follow_redirects=False,
-    )
-    assert r.status_code == 403
+def test_sealed_cookies_expire_and_resist_tampering():
+    token = auth.seal(KEY, {"e": ADMIN}, 3600, now=1000)
+    assert auth.unseal(KEY, token, now=1000)["e"] == ADMIN
+    assert auth.unseal(KEY, token, now=1000 + 3601) is None
+    assert auth.unseal("other", token, now=1000) is None
+    mac = token.split(".")[1]
+    forged = auth.b64(b'{"e":"x@y.z","x":99999999999}')
+    assert auth.unseal(KEY, f"{forged}.{mac}", now=1000) is None
 
 
-def test_expired_or_tampered_session_is_rejected():
-    token = auth.make_session(KEY, hours=1, now=1000)
-    assert auth.valid_session(KEY, token, now=1000)
-    assert not auth.valid_session(KEY, token, now=1000 + 3601)
-    assert not auth.valid_session("other-key", token, now=1000)
-    assert not auth.valid_session(KEY, token[:-2] + "xx", now=1000)
-
-
-def test_unconfigured_server_refuses_login(client, monkeypatch):
-    monkeypatch.delenv("PRIVATE_TOTP_SECRET")
-    assert login(client).status_code == 503
-
-
-def test_index_redirects_to_login_when_signed_out(client):
-    r = client.get("/private/", follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == "/private/login"
-    assert r.headers["cache-control"] == "no-store"
-
-
-def test_json_login_for_the_top_bar(client):
-    h = {**ORIGIN, "accept": "application/json"}
-    r = client.post("/private/login", data={"password": "nope nope nope", "code": "123456"}, headers=h)
-    assert r.status_code == 401 and r.json() == {"ok": False, "error": "Wrong password or code."}
-    r = client.post("/private/login", data={"password": "correct horse battery", "code": code_now()}, headers=h)
-    assert r.status_code == 200 and r.json() == {"ok": True}
-    assert client.get("/private/session").json()["signedIn"] is True
-
-
-def test_thumbs_only_when_signed_in(client, tmp_path, monkeypatch):
+def test_thumbs_only_for_admins(client, tmp_path, monkeypatch):
     (tmp_path / "a.jpg").write_bytes(b"jpg")
     monkeypatch.setattr(auth, "THUMBS", tmp_path)
     assert client.get("/private/thumbs/a.jpg").status_code == 404
-    login(client)
+    sign_in(client, monkeypatch, email="someone@example.com", next="/")
+    assert client.get("/private/thumbs/a.jpg").status_code == 404
+    client.cookies.clear()
+    sign_in(client, monkeypatch)
     assert client.get("/private/thumbs/a.jpg").content == b"jpg"
     assert client.get("/private/thumbs/..%2Fapp.py").status_code == 404
+
+
+def test_not_configured(client, monkeypatch):
+    monkeypatch.delenv("GOOGLE_CLIENT_ID")
+    assert client.get("/private/login").status_code == 503

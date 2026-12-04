@@ -9,7 +9,7 @@ Home for [learnfromdata.ai](https://learnfromdata.ai) and the data artifacts pub
 | [`artifacts/budget/`](artifacts/budget/) | European government budgets explorer (revenue and spending by category, 1995–2026). |
 | [`artifacts/neural-net/`](artifacts/neural-net/) | Interactive explainer of how a neural network learns: live training, one neuron, layers as matrix multiplication, backpropagation. |
 | [`artifacts/israel-palestine/`](artifacts/israel-palestine/) | Palestine and Israel, 1917–2026: timeline, land shares on real maps, the toll of each war, settlement growth. |
-| [`private/`](private/) | Apps only I can open at `/private/`, behind a password + authenticator login (`private/auth/`). First one: `private/accounting/` (Yuki books). |
+| [`private/`](private/) | Apps only I can open at `/private/`, behind Sign in with Google (`private/auth/`). First one: `private/accounting/` (Yuki books). |
 
 ## Website
 

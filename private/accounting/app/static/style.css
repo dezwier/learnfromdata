@@ -29,6 +29,7 @@
   --bg: #07080b; --card: #12110e; --fg: #f3eee4; --muted: #9b9488; --line: #24221d; --soft: #1c1a16;
 }
 :root.lfd-embed header { padding-left: var(--pad); padding-right: var(--pad); }
+:root.lfd-embed #company { display: none; } /* the site's top bar already names the page */
 :root.lfd-embed main { padding-left: var(--pad); padding-right: var(--pad); }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--fg); }

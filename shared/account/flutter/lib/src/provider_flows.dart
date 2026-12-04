@@ -22,11 +22,11 @@ abstract class ProviderFlows {
   Future<void> signOut();
 }
 
-/// Native Google and Apple sheets on mobile, Firebase popups on web.
+/// Google: native sheet on Android and iOS, Firebase popup on web. Android
+/// needs the Google *web* client id as [googleServerClientId].
 ///
-/// Android and iOS need the Google *web* client id as [googleServerClientId]
-/// so Google returns an ID token Firebase accepts. Apple uses the native sheet
-/// on iOS and macOS, and Firebase's web flow elsewhere.
+/// Apple: native sheet on iOS and macOS only. Web and Android would need an
+/// Apple Services ID set up in Apple and Firebase, so Apple is unavailable there.
 class FirebaseProviderFlows implements ProviderFlows {
   FirebaseProviderFlows({String? googleServerClientId})
       : _googleServerClientId =
@@ -54,7 +54,7 @@ class FirebaseProviderFlows implements ProviderFlows {
       case SignInMethod.google:
         return true;
       case SignInMethod.apple:
-        return kIsWeb || !_nativeApple || await SignInWithApple.isAvailable();
+        return _nativeApple && await SignInWithApple.isAvailable();
     }
   }
 
@@ -63,7 +63,6 @@ class FirebaseProviderFlows implements ProviderFlows {
         method,
         popup: (provider) => auth.signInWithPopup(provider),
         native: (credential) => auth.signInWithCredential(credential),
-        webFlow: (provider) => auth.signInWithProvider(provider),
       );
 
   @override
@@ -71,7 +70,6 @@ class FirebaseProviderFlows implements ProviderFlows {
         method,
         popup: (provider) => user.linkWithPopup(provider),
         native: (credential) => user.linkWithCredential(credential),
-        webFlow: (provider) => user.linkWithProvider(provider),
       );
 
   @override
@@ -79,7 +77,6 @@ class FirebaseProviderFlows implements ProviderFlows {
         method,
         popup: (provider) => user.reauthenticateWithPopup(provider),
         native: (credential) => user.reauthenticateWithCredential(credential),
-        webFlow: (provider) => user.reauthenticateWithProvider(provider),
       );
 
   @override
@@ -96,17 +93,15 @@ class FirebaseProviderFlows implements ProviderFlows {
     SignInMethod method, {
     required Future<UserCredential> Function(AuthProvider) popup,
     required Future<UserCredential> Function(AuthCredential) native,
-    required Future<UserCredential> Function(AuthProvider) webFlow,
   }) async {
     try {
       if (method == SignInMethod.password) {
         throw ArgumentError('Password is not a provider flow');
       }
-      final provider = method == SignInMethod.google
-          ? (GoogleAuthProvider()..addScope('email'))
-          : (AppleAuthProvider()..addScope('email')..addScope('name'));
-      if (kIsWeb) return await popup(provider);
-      if (method == SignInMethod.apple && !_nativeApple) return await webFlow(provider);
+      if (method == SignInMethod.apple && !_nativeApple) {
+        throw UnsupportedError('Sign in with Apple needs iOS or macOS');
+      }
+      if (kIsWeb) return await popup(GoogleAuthProvider()..addScope('email'));
 
       final credential = method == SignInMethod.google
           ? await _googleCredential()

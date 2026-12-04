@@ -68,8 +68,8 @@ Every failure is an `AccountException` with an `error` code (to localize) and an
 ## Platform setup
 
 - **Google on Android and iOS:** pass the OAuth *web* client id as `googleServerClientId`. Android needs the app's SHA-1 in Firebase; iOS needs the reversed client id URL scheme in `Info.plist`.
-- **Google and Apple on web:** Firebase popups. Add the site's domain under Firebase → Authentication → Settings → Authorized domains.
-- **Apple:** native sheet on iOS and macOS (enable the Sign in with Apple capability), Firebase web flow on Android and web.
+- **Apple:** native sheet on iOS and macOS only (add the Sign in with Apple entitlement). `isAvailable(SignInMethod.apple)` is false on Android and web; hide the button there.
+- **Google on web:** Firebase popup; add the site's domain under Firebase → Authentication → Settings → Authorized domains.
 
 ## Test
 

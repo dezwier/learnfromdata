@@ -30,6 +30,9 @@
 }
 :root.lfd-embed header { padding-left: var(--pad); padding-right: var(--pad); }
 :root.lfd-embed #company { display: none; } /* the site's top bar already names the page */
+/* ...and without the name, the brand box is empty (unless the administration picker shows):
+   drop it, or the header's gap leaves a blank space before the tabs. */
+:root.lfd-embed .brand:not(:has(select:not([hidden]))) { display: none; }
 :root.lfd-embed main { padding-left: var(--pad); padding-right: var(--pad); }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--fg); }

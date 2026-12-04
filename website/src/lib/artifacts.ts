@@ -35,4 +35,16 @@ export const artifacts: Artifact[] = [
     ],
     thumb: { light: "/work/artifacts/neural-net-light.jpg", dark: "/work/artifacts/neural-net-dark.jpg" },
   },
+  {
+    slug: "israel-palestine",
+    topic: "History",
+    title: "Israel and Palestine: a century in numbers",
+    blurb:
+      "A timeline of the major events since 1917, how the land has been divided from the 1947 UN plan to today, and the toll of every war on both sides.",
+    facts: [
+      { value: "1917–2026", label: "" },
+      { value: "48", label: "events" },
+    ],
+    thumb: { light: "/work/artifacts/israel-palestine-light.jpg", dark: "/work/artifacts/israel-palestine-dark.jpg" },
+  },
 ];

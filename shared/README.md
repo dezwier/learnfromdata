@@ -1,0 +1,19 @@
+# Shared across apps
+
+Features the apps (Talivo, Mesozoica, Encyclopia, Cycle Travels) have in common, and whether they are shared yet. When an app moves onto shared code, delete the app's own version of it.
+
+| # | Feature | Apps that have it | Shared as | Status |
+| --- | --- | --- | --- | --- |
+| 1 | Sign-in, account management, deletion | all | [`account/`](account/): spec and `lfd_account` (Flutter) | Encyclopia, Talivo done; Mesozoica, Cycle Travels in progress. Backend: spec only, a shared Python package is still to do |
+| 2 | LLM usage: provider calls, retries, tokens and cost per user, limits | Talivo, Mesozoica, Encyclopia | — | To do |
+| 3 | App settings: theme, language (the App tab) | all | — | To do |
+| 4 | Force update (`min_app_version`) | Talivo | — | To do; every app needs it to retire old endpoints |
+| 5 | Push notifications: device tokens, preferences, sending | Talivo, Mesozoica | — | To do |
+| 6 | Feedback and content reports | Talivo, Mesozoica, Encyclopia | — | To do |
+| 7 | Crash reporting (Sentry) | Talivo, Encyclopia | — | To do |
+| 8 | Admin behind the learnfromdata.ai login | Talivo, Mesozoica | — | Write down as a pattern |
+| 9 | Media storage (R2) | Talivo, Cycle Travels | — | To do |
+
+Not shared until a second app needs them: subscriptions and in-app purchases, analytics.
+
+Suggested order: finish 1, then 2, then 3 and 4 together.

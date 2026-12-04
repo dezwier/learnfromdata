@@ -7,3 +7,61 @@ export const PRIVATE_ORIGIN = "https://private.learnfromdata.ai";
 // that to the service). The homepage lists them among the web apps only when signed in (from
 // PRIVATE_ORIGIN/session).
 export const privateApps = [{ slug: "accounting", title: "Accounting" }];
+
+// ---- Admin: one private app with a switcher over the studio's apps, at PRIVATE_ORIGIN/admin/<slug>/.
+// Each app's admin UI lives in that app's own repo, next to its API, and runs as its own Railway
+// service; nginx shows it at /admin/<slug>/app/ and forwards its API calls (/admin/<slug>/api/...)
+// to the app's API with a gateway key, after the same Google login as everything here. An app
+// without an admin UI yet gets a placeholder page listing what is planned.
+// To add one: build its admin with VITE_ADMIN_GATEWAY-style gateway mode (see talivo/admin-web,
+// src/lib/gateway.ts), give its API an admin gateway key (talivo/api, app/core/security.py), add
+// its locations to the private server in nginx.conf, then set `live: true` here.
+export interface AdminApp {
+  slug: string;
+  name: string;
+  logo: string;
+  /** Its admin UI is deployed behind the gateway. */
+  live: boolean;
+  /** One line on what the admin covers (or will). */
+  summary: string;
+  /** Placeholder only: what exists to build on, and what is planned. */
+  exists?: string[];
+  planned?: string[];
+}
+
+export const adminApps: AdminApp[] = [
+  {
+    slug: "talivo",
+    name: "Talivo",
+    logo: "/work/logos/talivo-mark.png",
+    live: true,
+    summary: "Cards, learning, guides, users, reports, config and ops.",
+  },
+  {
+    slug: "mesozoica",
+    name: "Mesozoica",
+    logo: "/work/logos/mesozoica-mark.png",
+    live: false,
+    summary: "Game config, players and content.",
+    exists: ["Admin API: game config documents with revisions (/admin/game-config), for is_admin users."],
+    planned: ["Game config editor with revision history", "Player and usage overview", "Ops: jobs and workers"],
+  },
+  {
+    slug: "encyclopia",
+    name: "Encyclopia",
+    logo: "/work/logos/encyclopia-mark.png",
+    live: false,
+    summary: "Topics, content quality and ranking.",
+    exists: ["Admin API: delete content, ranking job settings and runs."],
+    planned: ["Content browser with moderation", "Ranking runs and settings", "Learner usage overview"],
+  },
+  {
+    slug: "cycletravels",
+    name: "Cycle Travels",
+    logo: "/work/logos/cycletravels-mark.png",
+    live: false,
+    summary: "Routes, forums and users.",
+    exists: ["No admin API yet."],
+    planned: ["Admin API with a gateway key", "Users and forum moderation", "Route and exploration stats"],
+  },
+];

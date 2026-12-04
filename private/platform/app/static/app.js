@@ -212,10 +212,10 @@ function render() {
   drawCharts();
 }
 
-// ---- OpenAI (admin only): per app from each app's own record (shared lfd-llm).
+// ---- OpenAI: per app from each app's own record (shared lfd-llm). Public and admin.
 async function loadLlm(fresh = false) {
   const section = $("#llm");
-  if (!data || data.scope !== "admin") {
+  if (!data) {
     section.hidden = true;
     return;
   }

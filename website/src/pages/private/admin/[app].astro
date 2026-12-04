@@ -1,79 +1,127 @@
 ---
-// Admin for one of the studio's apps: the standard top bar, a switcher over the apps, and the
-// app's admin UI (proxied by nginx at /admin/<slug>/app/, after the login check) or, while it
-// has none, a placeholder. nginx serves this page at private.learnfromdata.ai/admin/<slug>/,
-// also behind the login. See adminApps in src/lib/private.ts.
+// Admin, under the standard top bar: a switcher over "All apps" and each of the studio's apps.
+// - All apps (/admin/all/): Railway usage and cost of every app together.
+// - An app (/admin/<slug>/): two views, its own Admin (its admin UI, proxied by nginx at
+//   /admin/<slug>/app/, or a placeholder while it has none) and its Usage (#usage).
+// Usage comes from private/platform, proxied at /admin/usage/app/. nginx serves these pages at
+// private.learnfromdata.ai/admin/<slug>/, behind the login. See adminApps in src/lib/private.ts.
 import BaseLayout from "../../../layouts/BaseLayout.astro";
 import { adminApps, type AdminApp } from "../../../lib/private";
 
+const overview = { slug: "all", name: "All apps" };
+
 export function getStaticPaths() {
-  return adminApps.map((app) => ({ params: { app: app.slug }, props: { app } }));
+  return [
+    { params: { app: "all" }, props: { app: null } },
+    ...adminApps.map((app) => ({ params: { app: app.slug }, props: { app } })),
+  ];
 }
 
 interface Props {
-  app: AdminApp;
+  app: AdminApp | null;
 }
 
 const { app } = Astro.props;
+const slug = app?.slug ?? overview.slug;
+const title = app ? `${app.name} admin` : "All apps";
+const usageSrc = app ? `/admin/usage/app/?embed=1&app=${app.slug}` : "/admin/usage/app/?embed=1";
+// Admin first when the app has a real one, Usage first otherwise.
+const startView = app?.live ? "admin" : "usage";
 ---
 
-<BaseLayout fill noindex privatePath={`/admin/${app.slug}/`} title={`${app.name} admin · Learn from Data`}>
+<BaseLayout fill noindex privatePath={`/admin/${slug}/`} title={`${title} · Learn from Data`}>
   <nav aria-label="Apps" class="admin-switch">
     <div class="admin-switch-inner">
-      <span class="admin-switch-label">Admin</span>
       <div class="admin-switch-apps">
+        <a aria-current={!app ? "page" : undefined} class="admin-switch-app" href="/admin/all/">
+          <span aria-hidden="true" class="admin-switch-all">▦</span>
+          <span>{overview.name}</span>
+        </a>
         {adminApps.map((a) => (
-          <a aria-current={a.slug === app.slug ? "page" : undefined} class="admin-switch-app" href={`/admin/${a.slug}/`}>
+          <a aria-current={a.slug === slug ? "page" : undefined} class="admin-switch-app" href={`/admin/${a.slug}/`}>
             <img alt="" src={a.logo} />
             <span>{a.name}</span>
-            {!a.live && <span class="admin-switch-soon">soon</span>}
           </a>
         ))}
       </div>
+      {app && !app.usageOnly && (
+        <div aria-label="View" class="admin-views" role="tablist">
+          <a class="admin-view" data-view="admin" href="#admin" role="tab">Admin</a>
+          <a class="admin-view" data-view="usage" href="#usage" role="tab">Usage</a>
+        </div>
+      )}
     </div>
   </nav>
-  {app.live ? (
-    <iframe class="artifact-app" data-admin-app data-src={`/admin/${app.slug}/app/?embed=1`} title={`${app.name} admin`}></iframe>
-  ) : (
-    <section class="admin-placeholder">
-      <img alt="" class="admin-placeholder-logo" src={app.logo} />
-      <p class="admin-placeholder-kicker">Admin · not built yet</p>
-      <h1>{app.name}</h1>
-      <p class="admin-placeholder-lead">{app.summary}</p>
-      <div class="admin-placeholder-cols">
-        <div>
-          <h2>There now</h2>
-          <ul>{app.exists?.map((line) => <li>{line}</li>)}</ul>
-        </div>
-        <div>
-          <h2>Planned</h2>
-          <ul>{app.planned?.map((line) => <li>{line}</li>)}</ul>
-        </div>
+
+  <div class="admin-body" data-start={startView}>
+    {app && !app.usageOnly && (
+      <div class="admin-pane" data-pane="admin" hidden>
+        {app.live ? (
+          <iframe class="artifact-app" data-frame data-src={`/admin/${app.slug}/app/?embed=1`} title={`${app.name} admin`}></iframe>
+        ) : (
+          <section class="admin-placeholder">
+            <img alt="" class="admin-placeholder-logo" src={app.logo} />
+            <p class="admin-placeholder-kicker">Admin · not built yet</p>
+            <h1>{app.name}</h1>
+            <p class="admin-placeholder-lead">{app.summary}</p>
+            <div class="admin-placeholder-cols">
+              <div>
+                <h2>There now</h2>
+                <ul>{app.exists?.map((line) => <li>{line}</li>)}</ul>
+              </div>
+              <div>
+                <h2>Planned</h2>
+                <ul>{app.planned?.map((line) => <li>{line}</li>)}</ul>
+              </div>
+            </div>
+            <p class="admin-placeholder-how">
+              It will plug in like Talivo's: an admin UI in the app's repo, built for the gateway; the app's API
+              trusting the gateway key; and its routes added here, behind the same sign-in. Its Railway usage and
+              cost are already under <a href="#usage">Usage</a>.
+            </p>
+          </section>
+        )}
       </div>
-      <p class="admin-placeholder-how">
-        It will plug in like Talivo's: an admin UI in the app's repo, built for the gateway; the app's API
-        trusting the gateway key; and its routes added here, behind the same sign-in.
-      </p>
-    </section>
-  )}
+    )}
+    <div class="admin-pane" data-pane="usage" hidden>
+      <iframe class="artifact-app" data-frame data-src={usageSrc} title={`${title}: usage`}></iframe>
+    </div>
+  </div>
 </BaseLayout>
 
 <script>
-  // Same as the artifacts: fill the viewport under the header (and switcher), follow the theme.
+  // Fill the viewport under the header and switcher; follow the theme; switch Admin / Usage by
+  // the URL hash, loading each frame the first time it is shown.
   const header = document.querySelector<HTMLElement>(".site-header");
   const setHeaderHeight = () =>
     header && document.documentElement.style.setProperty("--header-h", `${header.offsetHeight}px`);
   setHeaderHeight();
   window.addEventListener("resize", setHeaderHeight);
 
-  const frame = document.querySelector<HTMLIFrameElement>("iframe[data-admin-app]");
   const theme = () => (document.documentElement.dataset.theme === "dark" ? "dark" : "light");
-  if (frame) {
-    const send = () => frame.contentWindow?.postMessage({ type: "lfd-theme", theme: theme() }, location.origin);
-    frame.addEventListener("load", send);
-    frame.src = `${frame.dataset.src}&theme=${theme()}`;
-    new MutationObserver(send).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-  }
+  const frames = [...document.querySelectorAll<HTMLIFrameElement>("iframe[data-frame]")];
+  const send = (frame: HTMLIFrameElement) =>
+    frame.contentWindow?.postMessage({ type: "lfd-theme", theme: theme() }, location.origin);
+  for (const frame of frames) frame.addEventListener("load", () => send(frame));
+  new MutationObserver(() => frames.forEach(send)).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-theme"],
+  });
+
+  const body = document.querySelector<HTMLElement>(".admin-body");
+  const panes = [...document.querySelectorAll<HTMLElement>(".admin-pane")];
+  const tabs = [...document.querySelectorAll<HTMLAnchorElement>(".admin-view")];
+  const show = () => {
+    const asked = location.hash.slice(1);
+    const view = panes.some((p) => p.dataset.pane === asked) ? asked : body?.dataset.start || "usage";
+    const pane = panes.find((p) => p.dataset.pane === view) ?? panes[0];
+    for (const p of panes) p.hidden = p !== pane;
+    for (const t of tabs) t.setAttribute("aria-selected", String(t.dataset.view === pane.dataset.pane));
+    const frame = pane.querySelector<HTMLIFrameElement>("iframe[data-frame]");
+    if (frame && !frame.src) frame.src = `${frame.dataset.src}&theme=${theme()}`;
+  };
+  window.addEventListener("hashchange", show);
+  show();
 </script>
 
 <style>
@@ -87,13 +135,9 @@ const { app } = Astro.props;
     padding: 0.6rem 1.5rem;
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 1rem;
     overflow-x: auto;
-  }
-  .admin-switch-label {
-    color: var(--muted-2);
-    font-size: 0.85rem;
-    flex-shrink: 0;
   }
   .admin-switch-apps {
     display: flex;
@@ -124,14 +168,42 @@ const { app } = Astro.props;
     height: 1.15rem;
     border-radius: 0.3rem;
   }
-  .admin-switch-soon {
-    font-size: 0.7rem;
+  .admin-switch-all {
+    font-size: 1rem;
+    line-height: 1;
+  }
+  .admin-views {
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 10px;
+    background: var(--surface-mid);
+    flex-shrink: 0;
+  }
+  .admin-view {
+    padding: 0.3rem 0.8rem;
+    border-radius: 8px;
     color: var(--muted);
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    padding: 0 0.4rem;
+    font-size: 0.88rem;
+    text-decoration: none;
+  }
+  .admin-view[aria-selected="true"] {
+    background: var(--surface-raised);
+    color: var(--ink);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+  }
+  .admin-body,
+  .admin-pane {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .admin-pane[hidden] {
+    display: none;
   }
   .admin-placeholder {
+    width: 100%;
     max-width: 52rem;
     margin: 0 auto;
     padding: 3rem 1.5rem 4rem;
@@ -187,5 +259,8 @@ const { app } = Astro.props;
     margin-top: 2rem;
     color: var(--muted);
     font-size: 0.88rem;
+  }
+  .admin-placeholder-how a {
+    color: var(--gold);
   }
 </style>

@@ -1,0 +1,20 @@
+# Platform: usage and cost on Railway
+
+What every app uses on Railway (CPU, memory, volumes, egress) and what it costs, shown in the
+Admin at `private.learnfromdata.ai/admin/all/` (all apps) and under each app's **Usage** view.
+
+- Railway service `private-platform` (root `/private/platform`), no public domain. The website's
+  nginx proxies `/admin/usage/app/` to it after the Google login, with `X-Private-Gate`.
+- Reads Railway's public GraphQL API with `RAILWAY_API_TOKEN` (a workspace token, set by hand in
+  the Railway dashboard, never in git). Queries only; the client refuses mutations. Cached 5 min.
+- Which project and services make up each app: `app/apps.py`. Prices: `app/pricing.py` (estimates;
+  "Billed so far" is Railway's own figure for the workspace).
+- Charts: Chart.js 4.5.1 (MIT), vendored in `app/static/` so the private origin loads no third-party script.
+
+Variables: `RAILWAY_API_TOKEN`, `PRIVATE_GATE_SECRET` (references `private-accounting`'s), `PORT=8080`.
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt pytest httpx
+RAILWAY_API_TOKEN=... .venv/bin/uvicorn app.main:app --port 8000   # no gate locally
+.venv/bin/pytest -q
+```

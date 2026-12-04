@@ -5,7 +5,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Accounting</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@380;500;600&display=swap">
 <link rel="stylesheet" href="static/style.css">
+<script>
+// Inside learnfromdata.ai the page sits in an iframe under the site's top bar (?embed=1):
+// follow the site's theme (?theme=, the saved choice, and live changes from the top bar).
+(() => {
+  const root = document.documentElement;
+  const params = new URLSearchParams(location.search);
+  let theme = params.get("theme");
+  if (!theme) { try { theme = localStorage.getItem("lfd-theme"); } catch (e) {} }
+  if (theme === "light" || theme === "dark") root.dataset.theme = theme;
+  if (params.get("embed") === "1" && window.parent !== window) {
+    root.classList.add("lfd-embed");
+    window.addEventListener("message", (e) => {
+      if (e.origin !== location.origin || !e.data || e.data.type !== "lfd-theme") return;
+      if (e.data.theme === "light" || e.data.theme === "dark") root.dataset.theme = e.data.theme;
+    });
+  }
+})();
+</script>
 </head>
 <body>
 <header>

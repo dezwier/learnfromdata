@@ -21,13 +21,16 @@ import os
 import secrets
 import struct
 import time
+from pathlib import Path
 from collections import defaultdict, deque
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Form, Request
-from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 
 COOKIE = "lfd_private"
+# Card images of the private apps (screenshots with real data): served only when signed in.
+THUMBS = Path(__file__).resolve().parent / "thumbs"
 PREFIX = "/private"
 # Private apps: listed on /private/, and on the homepage among the web apps once signed in
 # (via /private/session). Each also needs its own nginx location in website/nginx.conf.
@@ -37,6 +40,7 @@ APPS = [
         "href": f"{PREFIX}/accounting/",
         "topic": "Finance",
         "blurb": "The company books from Yuki: income and expenses, bank, invoices, and checks on what needs action.",
+        "thumb": {"light": f"{PREFIX}/thumbs/accounting-light.jpg", "dark": f"{PREFIX}/thumbs/accounting-dark.jpg"},
     },
 ]
 
@@ -245,15 +249,23 @@ def login_form(request: Request, next: str = "") -> Response:
 
 @app.post(f"{PREFIX}/login")
 def login(request: Request, password: str = Form(""), code: str = Form(""), next: str = Form("")) -> Response:
+    """The login page posts a form and gets a redirect; the top bar's login box asks for JSON."""
     target = safe_next(next)
+    wants_json = "application/json" in request.headers.get("accept", "")
+
+    def fail(message: str, status: int) -> Response:
+        if wants_json:
+            return JSONResponse({"ok": False, "error": message}, status_code=status)
+        return login_page(target, message, status)
+
     if not same_origin(request):
         return PlainTextResponse("Forbidden", status_code=403)
     pw_hash, secret, key = env("PRIVATE_PASSWORD_HASH"), env("PRIVATE_TOTP_SECRET"), env("PRIVATE_SESSION_KEY")
     if not (pw_hash and secret and key):
-        return login_page(target, "Login is not configured on the server.", 503)
+        return fail("Login is not configured on the server.", 503)
     ip = client_ip(request)
     if limiter.blocked(ip):
-        return login_page(target, "Too many attempts. Try again later.", 429)
+        return fail("Too many attempts. Try again later.", 429)
     # One message for both cases, so the answer does not reveal which one was wrong.
     # The code is only checked (and used up) after a right password.
     pw_ok = check_password(password, pw_hash)
@@ -261,8 +273,8 @@ def login(request: Request, password: str = Form(""), code: str = Form(""), next
     if not (pw_ok and code_ok):
         limiter.fail(ip)
         time.sleep(0.4)
-        return login_page(target, "Wrong password or code.", 401)
-    response = RedirectResponse(target, status_code=303)
+        return fail("Wrong password or code.", 401)
+    response: Response = JSONResponse({"ok": True}) if wants_json else RedirectResponse(target, status_code=303)
     hours = float(env("PRIVATE_SESSION_HOURS", "12") or 12)
     response.set_cookie(
         COOKIE, make_session(key, hours), max_age=int(hours * 3600), path=PREFIX,
@@ -277,6 +289,14 @@ def session(request: Request) -> JSONResponse:
     if signed_in(request):
         return JSONResponse({"signedIn": True, "apps": APPS})
     return JSONResponse({"signedIn": False, "apps": []})
+
+
+@app.get(f"{PREFIX}/thumbs/{{name}}")
+def thumb(request: Request, name: str) -> Response:
+    path = THUMBS / name
+    if not signed_in(request) or path.parent != THUMBS or not path.is_file():
+        return Response(status_code=404)
+    return FileResponse(path)
 
 
 @app.post(f"{PREFIX}/logout")

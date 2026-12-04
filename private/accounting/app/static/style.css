@@ -5,13 +5,31 @@
   font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: 15px;
 }
+/* Dark: the site's theme (data-theme, set from ?theme= or the site's saved choice), else the system's. */
+:root[data-theme="dark"] {
+  --bg: #141413; --card: #1d1d1b; --fg: #edece8; --muted: #9b9a94; --line: #30302d; --soft: #252523;
+  --accent: #7cc4ad; --accent-soft: #23372f; --bar: #5fae95;
+  --neg: #ec8f7e; --neg-soft: #3a2420; --warn: #e2b452; --warn-soft: #382f1b;
+}
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme]) {
     --bg: #141413; --card: #1d1d1b; --fg: #edece8; --muted: #9b9a94; --line: #30302d; --soft: #252523;
     --accent: #7cc4ad; --accent-soft: #23372f; --bar: #5fae95;
     --neg: #ec8f7e; --neg-soft: #3a2420; --warn: #e2b452; --warn-soft: #382f1b;
   }
 }
+/* Inside learnfromdata.ai (/private/accounting/): the site's colours, and the same content
+   width as its top bar (.header-inner: 80rem with 1.5rem padding). */
+:root.lfd-embed {
+  --bg: #f3eee6; --card: #fffaf2; --fg: #1a1612; --muted: #6a635a; --line: #e2d9cb; --soft: #ebe4d8;
+  --pad: max(1.5rem, calc((100% - 77rem) / 2));
+  font-family: Outfit, Inter, system-ui, sans-serif;
+}
+:root.lfd-embed[data-theme="dark"] {
+  --bg: #07080b; --card: #12110e; --fg: #f3eee4; --muted: #9b9488; --line: #24221d; --soft: #1c1a16;
+}
+:root.lfd-embed header { padding-left: var(--pad); padding-right: var(--pad); }
+:root.lfd-embed main { padding-left: var(--pad); padding-right: var(--pad); }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--fg); }
 .muted { color: var(--muted); font-weight: 400; }

@@ -6,6 +6,7 @@ WORKDIR /srv
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app.py .
+COPY thumbs/ thumbs/
 
 ENV PYTHONUNBUFFERED=1
 # "::" listens on IPv6 and IPv4, as Railway private networking needs.

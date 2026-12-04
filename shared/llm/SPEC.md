@@ -27,7 +27,7 @@ retries, or `SpendLimitReached`) means stop, don't retry in a loop; `LLMError` i
 | --- | --- |
 | `OPENAI_API_KEY` | required; one key for all apps |
 | `OPENAI_MODEL` | `gpt-5-mini` |
-| `OPENAI_IMAGE_MODEL`, `OPENAI_IMAGE_SIZE`, `OPENAI_IMAGE_QUALITY` | `gpt-image-1-mini`, `1024x1024`, `low` |
+| `OPENAI_IMAGE_MODEL`, `OPENAI_IMAGE_SIZE`, `OPENAI_IMAGE_QUALITY` | `gpt-image-2.5-flare`, `1024x1024`, `low` |
 | `OPENAI_TRANSCRIBE_MODEL` | `gpt-4o-mini-transcribe` |
 | `OPENAI_EMBEDDING_MODEL` | `text-embedding-3-small` |
 | `LLM_DAILY_LIMIT_USD` | none; when set, calls stop for the rest of the UTC day once reached |
@@ -36,7 +36,8 @@ retries, or `SpendLimitReached`) means stop, don't retry in a loop; `LLMError` i
 ## Usage
 
 - Table `lfd_llm_usage` in the app's own database, one row per call: time, feature, model,
-  user, input / cached / output tokens, images, audio seconds, USD. The app creates it in a
+  user, input / cached / output tokens, images, audio seconds, USD. Account deletion calls
+  `UsageStore.forget_user(id)` (rows stay, the user id goes). The app creates it in a
   migration with `usage_table(MetaData()).create(bind, checkfirst=True)`.
 - Cost is an estimate from `lfd_llm/pricing.py` (OpenAI's list prices). A model missing there
   is billed high on purpose; add it when you switch models.

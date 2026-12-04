@@ -117,7 +117,7 @@ Not part of the contract: password hashes, `/auth/login`, `/auth/register`, `/au
 | --- | --- | --- | --- |
 | Talivo | Firebase: password, Google, Apple | Password and email changes write the app DB, not Firebase; password cannot be linked | legacy `/auth/*` paths |
 | Mesozoica | Firebase: password, Google, Apple | Same code lineage as Talivo | legacy `/auth/*` paths |
-| Encyclopia | Firebase: password only | Email and password; no linking, no delete | `/auth/firebase`, `/me` |
+| Encyclopia | **On `lfd_account`.** Password, Google, Apple (Google and Apple need enabling in Firebase) | Spec | Spec |
 | Cycle Travels | Own password hashes, no Firebase | Profile only | needs Firebase |
 
 Update this table as each app moves onto `lfd_account`.

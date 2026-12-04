@@ -102,8 +102,12 @@ class AccountController extends ChangeNotifier {
   /// Returns whether the user is signed in afterwards. Without a Firebase user
   /// any app session is dropped. When Firebase or the backend refuses (user
   /// deleted or disabled, [AccountException] from [AccountBackend.signedIn]),
-  /// it signs out. Offline or a server error keeps the current session.
-  Future<bool> refreshSession() async {
+  /// it signs out. Offline, a server error or no answer within [timeout]
+  /// keeps the current session, so a slow network never blocks launch.
+  Future<bool> refreshSession({Duration timeout = const Duration(seconds: 8)}) =>
+      _refreshSession().timeout(timeout, onTimeout: () => true);
+
+  Future<bool> _refreshSession() async {
     final user = _auth.currentUser;
     if (user == null) {
       await _backend.signedOut();

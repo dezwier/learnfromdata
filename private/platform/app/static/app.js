@@ -16,6 +16,7 @@ const css = (name) => getComputedStyle(document.documentElement).getPropertyValu
 
 let range = localStorage.getItem("lfd-usage-range") || "7d";
 let data = null;
+let llm = null;
 const charts = {};
 
 async function load(fresh = false) {
@@ -31,6 +32,7 @@ async function load(fresh = false) {
     if (!res.ok) throw new Error(body.detail || `HTTP ${res.status}`);
     data = body;
     render();
+    loadLlm(fresh);
   } catch (err) {
     $("#error").textContent = `Could not load Railway data: ${err.message}`;
     $("#error").hidden = false;
@@ -210,6 +212,132 @@ function render() {
   drawCharts();
 }
 
+// ---- OpenAI (admin only): per app from each app's own record (shared lfd-llm).
+async function loadLlm(fresh = false) {
+  const section = $("#llm");
+  if (!data || data.scope !== "admin") {
+    section.hidden = true;
+    return;
+  }
+  try {
+    const res = await fetch(`api/llm?range=${range}${fresh ? "&fresh=1" : ""}`, { redirect: "manual" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    llm = await res.json();
+  } catch (err) {
+    llm = null;
+    section.hidden = false;
+    $("#llm-error").textContent = `Could not load OpenAI usage: ${err.message}`;
+    $("#llm-error").hidden = false;
+    return;
+  }
+  renderLlm();
+}
+
+const int = (v) => (v == null ? "–" : v.toLocaleString());
+const usd = (v) => (v == null ? "–" : v < 1 ? `$${v.toFixed(3)}` : v < 100 ? `$${v.toFixed(2)}` : `$${v.toFixed(0)}`);
+
+function llmApps() {
+  return ONLY ? llm.apps.filter((a) => a.slug === ONLY) : llm.apps;
+}
+
+function renderLlm() {
+  const apps = llmApps();
+  const section = $("#llm");
+  section.hidden = apps.length === 0;
+  if (!apps.length) return;
+  const err = $("#llm-error");
+  err.hidden = !llm.errors.length;
+  err.textContent = llm.errors.length ? `Some apps could not be read: ${llm.errors.join("; ")}` : "";
+  const total = apps.reduce((s, a) => s + a.costUsd, 0);
+  const days = llm.days.length;
+  const kpis = $("#llm-kpis");
+  kpis.replaceChildren(
+    kpi("OpenAI cost", usd(total), days === 1 ? "today (UTC)" : `last ${days} days (UTC)`),
+    kpi("Per day", usd(total / days), "average"),
+    kpi("Calls", int(apps.reduce((s, a) => s + a.calls, 0)), "requests to OpenAI"),
+    kpi("Tokens", int(apps.reduce((s, a) => s + a.tokens, 0)), "input + output"),
+    kpi("Images", int(apps.reduce((s, a) => s + a.images, 0)), "generated"),
+  );
+  $("#llm-chart-title").textContent = ONLY ? "Cost per day, by feature" : "Cost per day, by app";
+  $("#llm-range").textContent = `${llm.days[0]} – ${llm.days[llm.days.length - 1]}`;
+
+  const table = $("#llm-table");
+  table.replaceChildren();
+  const head = el("tr");
+  for (const h of ["Feature", "Model", "Calls", "Input tokens", "Cached", "Output tokens", "Images", "Audio", "Cost"]) head.append(el("th", "", h));
+  table.append(el("thead"));
+  table.tHead.append(head);
+  const body = el("tbody");
+  for (const a of apps) {
+    if (!ONLY) {
+      const tr = el("tr", "app-row");
+      const td = el("td");
+      td.colSpan = 8;
+      const dot = el("span", "dot");
+      dot.style.background = a.color;
+      td.append(dot, el("span", "", a.name));
+      tr.append(td, el("td", "num", usd(a.costUsd)));
+      body.append(tr);
+    }
+    if (!a.breakdown.length) {
+      const tr = el("tr");
+      const td = el("td", "muted", "No calls in this range");
+      td.colSpan = 9;
+      tr.append(td);
+      body.append(tr);
+    }
+    for (const r of a.breakdown) {
+      const tr = el("tr");
+      tr.append(
+        el("td", "", r.feature),
+        el("td", "muted", r.model),
+        el("td", "num", int(r.calls)),
+        el("td", "num", int(r.input_tokens)),
+        el("td", "num", int(r.cached_tokens)),
+        el("td", "num", int(r.output_tokens)),
+        el("td", "num", r.images ? int(r.images) : "–"),
+        el("td", "num", r.audio_seconds ? `${Math.round(r.audio_seconds / 60)} min` : "–"),
+        el("td", "num", usd(r.cost_usd)),
+      );
+      body.append(tr);
+    }
+  }
+  table.append(body);
+  drawLlmChart();
+}
+
+function drawLlmChart() {
+  const apps = llmApps();
+  if (!apps.length) return;
+  const ink = css("--muted"), grid = css("--line");
+  const bars = ONLY
+    ? Object.entries(apps[0].dailyByFeature).map(([f, pts], i) => ({ label: f, color: SERVICE_COLORS[i % SERVICE_COLORS.length], pts }))
+    : apps.map((a) => ({ label: a.name, color: a.color, pts: a.daily }));
+  const label = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString([], { day: "numeric", month: "short", timeZone: "UTC" });
+  charts.llm?.destroy();
+  charts.llm = new Chart(document.getElementById("c-llm"), {
+    type: "bar",
+    data: {
+      labels: llm.days.map(label),
+      datasets: bars.map((b) => ({ label: b.label, data: b.pts.map(([, v]) => v), backgroundColor: b.color, borderRadius: 3 })),
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      interaction: { mode: "index", intersect: false },
+      scales: {
+        x: { stacked: true, ticks: { color: ink, maxTicksLimit: 10 }, grid: { display: false } },
+        y: { stacked: true, beginAtZero: true, ticks: { color: ink, callback: (v) => `$${v}` }, grid: { color: grid } },
+      },
+      plugins: {
+        legend: { labels: { color: ink, boxWidth: 10, boxHeight: 10 } },
+        tooltip: { callbacks: { label: (item) => ` ${item.dataset.label}: ${usd(item.parsed.y)}` } },
+      },
+    },
+  });
+}
+
 for (const b of document.querySelectorAll("#ranges button")) {
   b.classList.toggle("active", b.dataset.range === range);
   b.addEventListener("click", () => {
@@ -220,5 +348,8 @@ for (const b of document.querySelectorAll("#ranges button")) {
   });
 }
 $("#refresh").addEventListener("click", () => load(true));
-window.addEventListener("lfd-theme", () => data && drawCharts());
+window.addEventListener("lfd-theme", () => {
+  if (data) drawCharts();
+  if (llm) drawLlmChart();
+});
 load();

@@ -201,3 +201,60 @@ def test_one_project_failing_leaves_the_others_and_totals_are_reused():
     first = Flaky.calls
     data.collect(Flaky(), "24h", now=NOW)
     assert Flaky.calls == first  # billing-period totals came from the cache
+
+
+# ---- OpenAI usage per app (app/llm.py)
+
+from app import llm  # noqa: E402
+
+LLM_ROWS = {
+    "talivo": [
+        {"day": "2026-12-03", "feature": "lemma", "model": "gpt-5-mini", "calls": 10, "input_tokens": 1000,
+         "cached_tokens": 400, "output_tokens": 200, "images": 0, "audio_seconds": 0, "cost_usd": 0.5},
+        {"day": "2026-12-04", "feature": "concept_image", "model": "gpt-image-2.5-flare", "calls": 2,
+         "input_tokens": 0, "cached_tokens": 0, "output_tokens": 0, "images": 2, "audio_seconds": 0, "cost_usd": 0.02},
+        {"day": "2026-11-01", "feature": "lemma", "model": "gpt-5-mini", "calls": 99, "cost_usd": 9},  # out of range
+    ],
+    "mesozoica": [],
+}
+
+
+def fake_get(seen):
+    def get(url, headers):
+        seen.append((url, headers))
+        if "api-production" in url:
+            raise llm.UsageError("HTTP 502")
+        slug = "talivo" if "archipelago" in url else "mesozoica"
+        return LLM_ROWS[slug]
+    return get
+
+
+def test_collect_llm_totals_per_app_feature_and_day():
+    seen = []
+    out = llm.collect_llm("7d", key="k", get=fake_get(seen), now=NOW)
+    assert all(h == {"X-Usage-Key": "k"} for _, h in seen)
+    assert all(u.endswith("/api/v1/internal/llm-usage?days=7") for u, _ in seen)
+    assert [a["slug"] for a in out["apps"]] == ["talivo", "mesozoica", "encyclopia"]  # apps without an API skipped
+    talivo = out["apps"][0]
+    assert talivo["costUsd"] == 0.52 and talivo["calls"] == 12 and talivo["images"] == 2
+    assert out["days"][-1] == "2026-12-04" and len(out["days"]) == 7
+    assert talivo["daily"][-2:] == [["2026-12-03", 0.5], ["2026-12-04", 0.02]]
+    assert talivo["breakdown"][0]["feature"] == "lemma"
+    assert list(talivo["dailyByFeature"]) == ["lemma", "concept_image"]
+    assert out["errors"] == ["Encyclopia: HTTP 502"]
+
+
+def test_collect_llm_without_key_reads_nothing():
+    seen = []
+    out = llm.collect_llm("24h", key="", get=fake_get(seen), now=NOW)
+    assert seen == [] and out["errors"] == ["LFD_USAGE_KEY is not set"]
+
+
+def test_llm_endpoint_is_admin_only(monkeypatch):
+    monkeypatch.setattr(main, "GATE_SECRET", "")
+    monkeypatch.setattr(main, "collect_llm", lambda r: {"range": r, "days": [], "apps": [], "errors": []})
+    main._llm_cache.clear()
+    c = TestClient(main.app)
+    assert c.get("/api/llm?range=7d").status_code == 404
+    assert c.get("/api/llm?range=7d", headers={"x-usage-scope": "admin"}).json()["range"] == "7d"
+    assert c.get("/api/llm?range=1y", headers={"x-usage-scope": "admin"}).status_code == 400

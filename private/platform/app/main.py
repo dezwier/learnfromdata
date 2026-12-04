@@ -4,6 +4,8 @@ Runs as the private service `private-platform`: no public domain; the website's 
 at private.learnfromdata.ai/admin/usage/app/ after the Google login, with X-Private-Gate.
 Reads Railway's public API with RAILWAY_API_TOKEN (queries only), cached for a few minutes.
 
+Also OpenAI usage and cost per app (/api/llm, admin only), read from each app (app/llm.py).
+
 Also public, at learnfromdata.ai/usage/app/: nginx's private server marks its requests with
 X-Usage-Scope: admin; every other request gets public_view() (no bill, no ids, private services
 as one row) and never forces a fresh fetch, so visitors cannot drive calls to Railway.
@@ -19,6 +21,7 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from .data import RANGES, collect, public_view
+from .llm import collect_llm
 from .railway import Railway, RailwayError
 
 ROOT = Path(__file__).resolve().parent
@@ -79,3 +82,24 @@ def usage(request: Request, range: str = "7d", fresh: bool = False) -> JSONRespo
                 raise HTTPException(502, str(e) if admin else "Railway could not be read") from e
             _cache[range] = (time.time(), data)
     return JSONResponse({**data, "scope": "admin"} if admin else public_view(data))
+
+
+_llm_cache: dict[str, tuple[float, dict]] = {}
+
+
+@app.get("/api/llm")
+def llm_usage(request: Request, range: str = "7d", fresh: bool = False) -> JSONResponse:
+    """OpenAI usage per app, feature and model. Admin only: the public page does not show it."""
+    if not is_admin(request):
+        raise HTTPException(404)
+    if range not in RANGES:
+        raise HTTPException(400, "range must be one of " + ", ".join(RANGES))
+    with _lock:
+        hit = _llm_cache.get(range)
+        ttl = RETRY_SECONDS if hit and hit[1]["errors"] else CACHE_SECONDS
+        if hit and not fresh and time.time() - hit[0] < ttl:
+            return JSONResponse(hit[1])
+    data = collect_llm(range)
+    with _lock:
+        _llm_cache[range] = (time.time(), data)
+    return JSONResponse(data)

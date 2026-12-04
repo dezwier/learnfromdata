@@ -34,12 +34,13 @@ function h(tag, props = {}, ...children) {
 const amountCell = (v, extra = "") => h("td", { class: `num ${v < 0 ? "neg" : ""} ${extra}` }, money(v));
 
 // ---- api -----------------------------------------------------------------
-// Paths are relative ("api/..."), so the app works at / locally and at /private/accounting/ online.
+// Paths are relative ("api/..."), so the app works at / locally and at /accounting/app/ online.
 async function api(path, opts) {
-  const res = await fetch(path.replace(/^\//, ""), opts);
-  // Online, an expired session sends requests to the login page: go there.
-  if (res.redirected && new URL(res.url).pathname.endsWith("/private/login")) {
-    (window.top || window).location.href = res.url;
+  const res = await fetch(path.replace(/^\//, ""), { ...opts, redirect: "manual" });
+  // Online, an expired session answers with a redirect to the login: reload the page around
+  // the app, which nginx then sends through Google sign-in.
+  if (res.type === "opaqueredirect") {
+    (window.top || window).location.reload();
     throw new Error("Signed out");
   }
   const body = await res.json().catch(() => ({}));

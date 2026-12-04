@@ -1,16 +1,19 @@
-"""Sign in with Google for learnfromdata.ai, and the gate in front of /private/.
+"""Sign in with Google for learnfromdata.ai, and the gate in front of the private apps.
 
-Anyone can sign in with a Google account. Private apps are only for the addresses in
-PRIVATE_ADMINS: the website's nginx asks /private/_check (auth_request) before every
+Everything private lives on its own origin, private.learnfromdata.ai, so no page of the
+public site can ever read it (the browser's same-origin rule). The session cookie is set
+there only. Anyone can sign in with a Google account; private apps are only for the
+addresses in PRIVATE_ADMINS: the website's nginx asks /_check (auth_request) before every
 request to a private app, and only proxies it on when this service answers 204.
 
 Configuration (Railway variables on the private-auth service):
   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET  OAuth client (Google Cloud Console, type "Web application",
-                                          redirect URI <PUBLIC_ORIGIN>/private/auth/google/callback)
+                                          redirect URI <PUBLIC_ORIGIN>/auth/google/callback)
   PRIVATE_SESSION_KEY    random key that signs the cookies; change it to sign everyone out
   PRIVATE_ADMINS         comma-separated Google addresses with access to the private apps
   PRIVATE_SESSION_HOURS  session length, default 12
-  PUBLIC_ORIGIN          default https://learnfromdata.ai
+  PUBLIC_ORIGIN          this service's origin, default https://private.learnfromdata.ai
+  SITE_ORIGIN            the public site, default https://learnfromdata.ai
 """
 
 from __future__ import annotations
@@ -34,23 +37,22 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTex
 
 COOKIE = "lfd_session"
 STATE_COOKIE = "lfd_oauth"
-PREFIX = "/private"
-CALLBACK = f"{PREFIX}/auth/google/callback"
+CALLBACK = "/auth/google/callback"
 GOOGLE_AUTH = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN = "https://oauth2.googleapis.com/token"
 GOOGLE_ISSUERS = ("accounts.google.com", "https://accounts.google.com")
 DEFAULT_ADMINS = "dewaele.desire@gmail.com"
 # Card images of the private apps (screenshots with real data): served to admins only.
 THUMBS = Path(__file__).resolve().parent / "thumbs"
-# Private apps: listed on /private/, and on the homepage among the web apps for admins
-# (via /private/session). Each also needs its own nginx locations in website/nginx.conf.
+# Private apps: shown on the public homepage among the web apps, for admins only (via
+# /session). Each also needs its own nginx locations in website/nginx.conf.
 APPS = [
     {
         "name": "Accounting",
-        "href": f"{PREFIX}/accounting/",
+        "path": "/accounting/",
         "topic": "Finance",
         "blurb": "The company books from Yuki: income and expenses, bank, invoices, and checks on what needs action.",
-        "thumb": {"light": f"{PREFIX}/thumbs/accounting-light.jpg", "dark": f"{PREFIX}/thumbs/accounting-dark.jpg"},
+        "thumb": {"light": "/thumbs/accounting-light.jpg", "dark": "/thumbs/accounting-dark.jpg"},
     },
 ]
 
@@ -64,7 +66,30 @@ def admins() -> set[str]:
 
 
 def origin() -> str:
-    return env("PUBLIC_ORIGIN", "https://learnfromdata.ai").rstrip("/")
+    return env("PUBLIC_ORIGIN", "https://private.learnfromdata.ai").rstrip("/")
+
+
+def site() -> str:
+    return env("SITE_ORIGIN", "https://learnfromdata.ai").rstrip("/")
+
+
+def site_origins() -> set[str]:
+    """Origins of the public site, which may ask /session (CORS) and send people to log in or out."""
+    host = urlsplit(site()).netloc
+    return {site(), f"https://www.{host}"}
+
+
+def allowed_origins() -> set[str]:
+    return site_origins() | {origin()}
+
+
+def apps_for_page() -> list[dict]:
+    """The apps with absolute links, for the public homepage."""
+    return [
+        {**{k: v for k, v in a.items() if k not in ("path", "thumb")}, "href": origin() + a["path"],
+         "thumb": {t: origin() + p for t, p in a["thumb"].items()}}
+        for a in APPS
+    ]
 
 
 # -- signed cookies ---------------------------------------------------------
@@ -157,27 +182,30 @@ def is_admin(u: dict | None) -> bool:
     return bool(u) and str(u.get("e", "")).lower() in admins()
 
 
-def safe_next(target: str | None, default: str = "/") -> str:
-    """Only send people on to a page of this site (a path, never another host)."""
-    if not target:
+def safe_next(target: str | None, default: str | None = None) -> str:
+    """Only send people on to a page of learnfromdata.ai or of this origin, never elsewhere."""
+    default = default or site() + "/"
+    if not target or "\\" in target or any(c in target for c in "\r\n\t"):
         return default
     parts = urlsplit(target)
-    if parts.scheme or parts.netloc or not target.startswith("/") or "\\" in target or "//" in target:
+    if not parts.scheme and not parts.netloc:
+        if not target.startswith("/") or target.startswith("//"):
+            return default
+        return origin() + target
+    if parts.scheme != "https" or f"https://{parts.netloc}" not in allowed_origins() or "//" in parts.path:
         return default
     return target
 
 
-def same_origin(request: Request) -> bool:
-    origin_header = request.headers.get("origin")
-    if not origin_header or origin_header == "null":
-        return origin_header is None
-    host = request.headers.get("x-forwarded-host") or request.headers.get("host", "")
-    return urlsplit(origin_header).netloc == host
+def known_origin(request: Request) -> bool:
+    """POSTs only from this origin or the public site (browsers always send Origin on POST)."""
+    return request.headers.get("origin") in allowed_origins()
 
 
 def cookie_args(max_age: int) -> dict:
-    # Lax, not Strict: the session must already count on the redirect back from Google.
-    return dict(max_age=max_age, path=PREFIX, secure=True, httponly=True, samesite="lax")
+    # Host-only (no Domain), so learnfromdata.ai itself never receives it. Lax, not Strict:
+    # the session must already count on the redirect back from Google.
+    return dict(max_age=max_age, path="/", secure=True, httponly=True, samesite="lax")
 
 
 PAGE = """<!doctype html>
@@ -193,11 +221,11 @@ h1{{font:400 30px/1.1 Georgia,serif;margin:0 0 14px}}p{{color:var(--muted)}}a{{c
 ul{{list-style:none;padding:0;margin:0}}li+li{{border-top:1px solid var(--line)}}
 li a{{display:block;padding:14px 0;color:var(--ink);text-decoration:none}}li a b{{display:block;font-weight:600}}li a span{{color:var(--muted);font-size:14px}}
 li a:hover b{{color:var(--gold)}}
-</style></head><body><main><p class="k">Learn from Data</p>{body}<p><a href="/">← learnfromdata.ai</a></p></main></body></html>"""
+</style></head><body><main><p class="k">Learn from Data</p>{body}<p><a href="{site}/">← learnfromdata.ai</a></p></main></body></html>"""
 
 
 def page(title: str, body: str, status: int = 200) -> HTMLResponse:
-    return HTMLResponse(PAGE.format(title=html.escape(title), body=body), status_code=status)
+    return HTMLResponse(PAGE.format(title=html.escape(title), body=body, site=site()), status_code=status)
 
 
 @app.get("/health")
@@ -205,14 +233,14 @@ def health() -> PlainTextResponse:
     return PlainTextResponse("ok")
 
 
-@app.get(f"{PREFIX}/_check")
+@app.get("/_check")
 def check(request: Request) -> Response:
     """For nginx: 204 for admins, 401 when signed out, 403 when signed in without access."""
     u = user(request)
     return Response(status_code=204 if is_admin(u) else 403 if u else 401)
 
 
-@app.get(f"{PREFIX}/login")
+@app.get("/login")
 def login(request: Request, next: str = "") -> Response:
     target = safe_next(next)
     key, client_id = env("PRIVATE_SESSION_KEY"), env("GOOGLE_CLIENT_ID")
@@ -239,7 +267,7 @@ def login(request: Request, next: str = "") -> Response:
 def callback(request: Request, code: str = "", state: str = "", error: str = "") -> Response:
     key = env("PRIVATE_SESSION_KEY")
     pending = unseal(key, request.cookies.get(STATE_COOKIE))
-    failed = page("Log in", '<h1>Log in failed</h1><p>Google sign-in did not complete. <a href="/private/login">Try again</a>.</p>', 400)
+    failed = page("Log in", '<h1>Log in failed</h1><p>Google sign-in did not complete. <a href="/login">Try again</a>.</p>', 400)
     if error or not code or not pending or not hmac.compare_digest(state, str(pending.get("s", ""))):
         return failed
     try:
@@ -252,30 +280,40 @@ def callback(request: Request, code: str = "", state: str = "", error: str = "")
     session = {"e": claims["email"].lower(), "n": claims.get("given_name") or claims.get("name") or ""}
     response = RedirectResponse(safe_next(pending.get("t")), status_code=303)
     response.set_cookie(COOKIE, seal(key, session, hours * 3600), **cookie_args(int(hours * 3600)))
-    response.delete_cookie(STATE_COOKIE, path=PREFIX, secure=True, httponly=True, samesite="lax")
+    response.delete_cookie(STATE_COOKIE, path="/", secure=True, httponly=True, samesite="lax")
     return response
 
 
-@app.get(f"{PREFIX}/session")
+@app.get("/session")
 def session(request: Request) -> JSONResponse:
-    """For the website's top bar and homepage: who is signed in, and which private apps they see."""
+    """For the public site's top bar and homepage (a CORS request from learnfromdata.ai):
+    who is signed in, and which private apps they see. Only this endpoint allows CORS."""
     u = user(request)
     if not u:
-        return JSONResponse({"signedIn": False, "admin": False, "apps": []})
-    admin = is_admin(u)
-    return JSONResponse({"signedIn": True, "name": u.get("n", ""), "email": u["e"], "admin": admin, "apps": APPS if admin else []})
-
-
-@app.post(f"{PREFIX}/logout")
-def logout(request: Request, next: str = Form("")) -> Response:
-    if not same_origin(request):
-        return PlainTextResponse("Forbidden", status_code=403)
-    response = RedirectResponse(safe_next(next), status_code=303)
-    response.delete_cookie(COOKIE, path=PREFIX, secure=True, httponly=True, samesite="lax")
+        body = {"signedIn": False, "admin": False, "apps": []}
+    else:
+        admin = is_admin(u)
+        body = {"signedIn": True, "name": u.get("n", ""), "email": u["e"], "admin": admin,
+                "apps": apps_for_page() if admin else []}
+    response = JSONResponse(body)
+    asker = request.headers.get("origin", "")
+    if asker in site_origins():
+        response.headers["Access-Control-Allow-Origin"] = asker
+        response.headers["Access-Control-Allow-Credentials"] = "true"
+    response.headers["Vary"] = "Origin"
     return response
 
 
-@app.get(f"{PREFIX}/thumbs/{{name}}")
+@app.post("/logout")
+def logout(request: Request, next: str = Form("")) -> Response:
+    if not known_origin(request):
+        return PlainTextResponse("Forbidden", status_code=403)
+    response = RedirectResponse(safe_next(next), status_code=303)
+    response.delete_cookie(COOKIE, path="/", secure=True, httponly=True, samesite="lax")
+    return response
+
+
+@app.get("/thumbs/{name}")
 def thumb(request: Request, name: str) -> Response:
     path = THUMBS / name
     if not is_admin(user(request)) or path.parent != THUMBS or not path.is_file():
@@ -283,15 +321,9 @@ def thumb(request: Request, name: str) -> Response:
     return FileResponse(path)
 
 
-@app.get(f"{PREFIX}/")
-def index(request: Request) -> Response:
+@app.get("/denied")
+def denied(request: Request) -> Response:
     u = user(request)
     if not u:
-        return RedirectResponse(f"{PREFIX}/login?next={PREFIX}/", status_code=303)
-    if not is_admin(u):
-        return page("Private", f"<h1>Private</h1><p>Signed in as {html.escape(u['e'])}. There are no private apps for this account.</p>", 403)
-    items = "".join(
-        f'<li><a href="{html.escape(a["href"])}"><b>{html.escape(a["name"])}</b><span>{html.escape(a["blurb"])}</span></a></li>'
-        for a in APPS
-    )
-    return page("Private", f"<h1>Private apps</h1><ul>{items}</ul>")
+        return RedirectResponse("/login", status_code=303)
+    return page("Private", f"<h1>Private</h1><p>Signed in as {html.escape(u['e'])}. There are no private apps for this account.</p>", 403)

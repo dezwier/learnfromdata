@@ -1,7 +1,7 @@
 ---
 // A private app inside the site chrome, like the artifacts: the standard top bar, and the
-// app (proxied by nginx at /private/<slug>/app/, after the login check) filling the rest.
-// nginx also puts this page itself behind the login.
+// app (proxied by nginx at /<slug>/app/, after the login check) filling the rest. nginx serves
+// this page at private.learnfromdata.ai/<slug>/, also behind the login.
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { privateApps } from "../../lib/private";
 
@@ -16,8 +16,8 @@ interface Props {
 const { app } = Astro.props;
 ---
 
-<BaseLayout fill noindex title={`${app.title} · Learn from Data`}>
-  <iframe class="artifact-app" data-artifact-app data-src={`/private/${app.slug}/app/?embed=1`} title={app.title}></iframe>
+<BaseLayout fill noindex privatePath={`/${app.slug}/`} title={`${app.title} · Learn from Data`}>
+  <iframe class="artifact-app" data-artifact-app data-src={`/${app.slug}/app/?embed=1`} title={app.title}></iframe>
 </BaseLayout>
 
 <script>

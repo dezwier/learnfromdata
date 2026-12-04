@@ -7,6 +7,7 @@ import {
   LINKEDIN_URL,
   STUDIO_NAME,
 } from "../lib/stores";
+import { PRIVATE_ORIGIN } from "../lib/private";
 
 interface Props {
   title: string;
@@ -16,6 +17,8 @@ interface Props {
   fill?: boolean;
   /** Keep the page out of search engines (private pages). */
   noindex?: boolean;
+  /** Served from PRIVATE_ORIGIN (a private app): links to the site become absolute. */
+  privatePath?: string;
 }
 
 const {
@@ -24,9 +27,12 @@ const {
   product = "studio",
   fill = false,
   noindex = false,
+  privatePath,
 } = Astro.props;
 const site = Astro.site ?? new URL("https://learnfromdata.ai");
-const canonicalUrl = new URL(Astro.url.pathname, site).href;
+const canonicalUrl = privatePath ? PRIVATE_ORIGIN + privatePath : new URL(Astro.url.pathname, site).href;
+// Pages on the private origin link back to the public site.
+const home = privatePath ? site.origin : "";
 const ogImageByProduct = {
   studio: { path: "/og/studio.jpg", alt: "Learn from Data" },
   talivo: { path: "/og/talivo.jpg", alt: "Talivo" },
@@ -77,19 +83,21 @@ const ogImageUrl = new URL(og.path, site).href;
         }
       })();
     </script>
-    <script is:inline>
-      // Signed in (Google)? Asked early; the top bar then offers "Log out", and pages can read
-      // the private apps from window.lfdSession (the homepage adds them to the web apps; only
-      // the addresses in PRIVATE_ADMINS get any).
-      window.lfdSession = fetch("/private/session", { credentials: "same-origin", cache: "no-store" })
+    <script is:inline define:vars={{ privateOrigin: PRIVATE_ORIGIN, onPrivate: Boolean(privatePath), siteHome: `${site.origin}/` }}>
+      // Signed in (Google)? Asked early, from the private origin (the session cookie lives only
+      // there); the top bar then offers "Log out", and pages can read the private apps from
+      // window.lfdSession (the homepage adds them to the web apps; only PRIVATE_ADMINS get any).
+      window.lfdSession = fetch(`${privateOrigin}/session`, { credentials: "include", cache: "no-store" })
         .then((r) => (r.ok ? r.json() : { signedIn: false, admin: false, apps: [] }))
         .catch(() => ({ signedIn: false, admin: false, apps: [] }));
       document.addEventListener("DOMContentLoaded", () => {
         const login = document.getElementById("nav-login");
         const logout = document.getElementById("nav-logout");
         // Sign in with Google, then come back to this page.
-        const here = location.pathname + location.hash;
-        if (login) login.href = `/private/login?next=${encodeURIComponent(here)}`;
+        if (login) login.href = `${privateOrigin}/login?next=${encodeURIComponent(location.href)}`;
+        // Log out back to this page, or to the site's homepage from a private app.
+        const next = logout?.querySelector("input[name=next]");
+        if (next) next.value = onPrivate ? siteHome : location.href;
         window.lfdSession.then((session) => {
           if (session.signedIn && login && logout) {
             login.hidden = true;
@@ -108,6 +116,10 @@ const ogImageUrl = new URL(og.path, site).href;
     <script is:inline>
       (() => {
         try {
+          // A link from the public site carries its theme (?theme=), since the private
+          // origin has its own storage.
+          const asked = new URLSearchParams(location.search).get("theme");
+          if (asked === "light" || asked === "dark") localStorage.setItem("lfd-theme", asked);
           const saved = localStorage.getItem("lfd-theme");
           const theme = saved === "light" || saved === "dark" ? saved : "light";
           document.documentElement.setAttribute("data-theme", theme);
@@ -120,7 +132,7 @@ const ogImageUrl = new URL(og.path, site).href;
   <body id="top">
     <header class="site-header sticky top-0 z-30 border-b border-[var(--line)]">
       <div class="header-inner">
-        <a class="brand" href="/#top">
+        <a class="brand" href={`${home}/#top`}>
           <img alt="" class="brand-mark" src="/work/logos/lfd-mark.png" />
           <span class="brand-title">Learn from Data</span>
           <span class="brand-by">{STUDIO_NAME}</span>
@@ -138,11 +150,11 @@ const ogImageUrl = new URL(og.path, site).href;
           <span aria-hidden="true" class="nav-toggle-bar"></span>
         </button>
         <nav class="site-nav" id="site-nav">
-          <a class="nav-link nav-section" href="/#apps">Mobile Apps</a>
-          <a class="nav-link nav-section" href="/#artifacts">Web Apps</a>
-          <a class="nav-link nav-auth" href="/private/login" id="nav-login">Log in</a>
-          <form action="/private/logout" class="nav-logout" hidden id="nav-logout" method="post">
-            <input name="next" type="hidden" value="/" />
+          <a class="nav-link nav-section" href={`${home}/#apps`}>Mobile Apps</a>
+          <a class="nav-link nav-section" href={`${home}/#artifacts`}>Web Apps</a>
+          <a class="nav-link nav-auth" href={`${PRIVATE_ORIGIN}/login`} id="nav-login">Log in</a>
+          <form action={`${PRIVATE_ORIGIN}/logout`} class="nav-logout" hidden id="nav-logout" method="post">
+            <input name="next" type="hidden" value={`${site.origin}/`} />
             <button class="nav-link nav-auth" type="submit">Log out</button>
           </form>
           <div class="theme-toggle-wrap">

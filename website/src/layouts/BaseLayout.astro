@@ -73,6 +73,23 @@ const ogImageUrl = new URL(og.path, site).href;
         }
       })();
     </script>
+    <script is:inline>
+      // Signed in to /private/? Asked early; the top bar then offers "Log out", and pages can
+      // read the private apps from window.lfdSession (the homepage adds them to the web apps).
+      window.lfdSession = fetch("/private/session", { credentials: "same-origin", cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : { signedIn: false, apps: [] }))
+        .catch(() => ({ signedIn: false, apps: [] }));
+      document.addEventListener("DOMContentLoaded", () =>
+        window.lfdSession.then((session) => {
+          const login = document.getElementById("nav-login");
+          const logout = document.getElementById("nav-logout");
+          if (session.signedIn && login && logout) {
+            login.hidden = true;
+            logout.hidden = false;
+          }
+        }),
+      );
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -114,6 +131,11 @@ const ogImageUrl = new URL(og.path, site).href;
         <nav class="site-nav" id="site-nav">
           <a class="nav-link" href="/#apps">Mobile Apps</a>
           <a class="nav-link" href="/#artifacts">Web Apps</a>
+          <a class="nav-link" href="/private/login?next=/%23artifacts" id="nav-login">Log in</a>
+          <form action="/private/logout" class="nav-logout" hidden id="nav-logout" method="post">
+            <input name="next" type="hidden" value="/" />
+            <button class="nav-link" type="submit">Log out</button>
+          </form>
           <div class="theme-toggle-wrap">
             <span class="theme-toggle-label" id="theme-toggle-label">Light</span>
             <button

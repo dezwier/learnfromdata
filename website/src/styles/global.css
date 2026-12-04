@@ -1220,6 +1220,70 @@ a {
   line-height: 1.55;
 }
 
+/* Private apps: added on the homepage by script, only when signed in to /private/. */
+.nav-logout {
+  display: contents;
+}
+
+.nav-logout[hidden],
+.nav-link[hidden] {
+  display: none;
+}
+
+.nav-logout button {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.private-thumb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+  background:
+    radial-gradient(120% 90% at 50% 0%, var(--gold-dim), transparent 70%),
+    repeating-linear-gradient(135deg, transparent 0 14px, color-mix(in srgb, var(--gold) 6%, transparent) 14px 15px),
+    var(--surface-mid);
+}
+
+.private-mark {
+  display: grid;
+  place-items: center;
+  width: 4.2rem;
+  height: 4.2rem;
+  border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
+  border-radius: 1.1rem;
+  background: var(--surface-raised);
+  color: var(--gold);
+  box-shadow: 0 18px 40px -26px color-mix(in srgb, var(--ink) 60%, transparent);
+  transition: transform 0.5s ease;
+}
+
+.private-mark svg {
+  width: 1.9rem;
+  height: 1.9rem;
+}
+
+.artifact-card:hover .private-mark {
+  transform: scale(1.06);
+}
+
+.private-thumb-name {
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: 1.5rem;
+  color: var(--ink);
+}
+
+.app-card-status.app-status-private {
+  z-index: 3;
+  background: color-mix(in srgb, var(--surface-raised) 88%, transparent);
+  color: var(--gold);
+}
+
 .ghost-card {
   display: flex;
   flex-direction: column;

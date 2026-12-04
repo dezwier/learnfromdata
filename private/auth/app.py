@@ -25,13 +25,19 @@ from collections import defaultdict, deque
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Form, Request
-from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 
 COOKIE = "lfd_private"
 PREFIX = "/private"
-# Private apps listed on /private/. Each also needs its own nginx location in website/nginx.conf.
+# Private apps: listed on /private/, and on the homepage among the web apps once signed in
+# (via /private/session). Each also needs its own nginx location in website/nginx.conf.
 APPS = [
-    ("Accounting", f"{PREFIX}/accounting/", "Yuki books: income and expenses, bank, invoices, checks."),
+    {
+        "name": "Accounting",
+        "href": f"{PREFIX}/accounting/",
+        "topic": "Finance",
+        "blurb": "The company books from Yuki: income and expenses, bank, invoices, and checks on what needs action.",
+    },
 ]
 
 IP_FAILS, IP_WINDOW = 5, 15 * 60  # per address: 5 wrong tries per 15 minutes
@@ -164,13 +170,13 @@ def signed_in(request: Request) -> bool:
     return valid_session(env("PRIVATE_SESSION_KEY"), request.cookies.get(COOKIE))
 
 
-def safe_next(target: str | None) -> str:
-    """Only send people on to a page under /private/ on this site."""
+def safe_next(target: str | None, default: str = f"{PREFIX}/") -> str:
+    """Only send people on to a page of this site (a path, never another host)."""
     if not target:
-        return f"{PREFIX}/"
+        return default
     parts = urlsplit(target)
-    if parts.scheme or parts.netloc or not target.startswith(f"{PREFIX}/") or "\\" in target or "//" in target:
-        return f"{PREFIX}/"
+    if parts.scheme or parts.netloc or not target.startswith("/") or "\\" in target or "//" in target:
+        return default
     return target
 
 
@@ -197,7 +203,7 @@ input:focus{{outline:2px solid var(--gold);outline-offset:1px}}
 button{{margin-top:20px;width:100%;font:inherit;font-weight:600;padding:12px;border:0;border-radius:10px;background:var(--ink);color:var(--bg);cursor:pointer}}
 .err{{color:var(--bad);font-size:14px;margin:12px 0 0}}ul{{list-style:none;padding:0;margin:0}}li+li{{border-top:1px solid var(--line)}}
 li a{{display:block;padding:14px 0;color:var(--ink);text-decoration:none}}li a b{{display:block;font-weight:600}}li a span{{color:var(--muted);font-size:14px}}
-li a:hover b{{color:var(--gold)}}.out{{margin-top:18px}}.out button{{background:none;color:var(--muted);border:1px solid var(--line)}}
+li a:hover b{{color:var(--gold)}}.back{{margin:18px 0 0;font-size:14px;text-align:center}}.back a{{color:var(--muted);text-decoration:none}}.back a:hover{{color:var(--ink)}}.out{{margin-top:18px}}.out button{{background:none;color:var(--muted);border:1px solid var(--line)}}
 </style></head><body><main>{body}</main></body></html>"""
 
 
@@ -214,7 +220,8 @@ def login_page(next_url: str, error: str = "", status: int = 200) -> HTMLRespons
 <input type="hidden" name="next" value="{html.escape(next_url)}">
 <label for="pw">Password</label><input id="pw" name="password" type="password" autocomplete="current-password" required autofocus>
 <label for="code">Authenticator code</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{{6,7}}" maxlength="7" required>
-{err}<button type="submit">Sign in</button></form>""",
+{err}<button type="submit">Sign in</button></form>
+<p class="back"><a href="/">← learnfromdata.ai</a></p>""",
         status,
     )
 
@@ -264,11 +271,19 @@ def login(request: Request, password: str = Form(""), code: str = Form(""), next
     return response
 
 
+@app.get(f"{PREFIX}/session")
+def session(request: Request) -> JSONResponse:
+    """For the website's top bar and homepage: am I signed in, and which private apps are there."""
+    if signed_in(request):
+        return JSONResponse({"signedIn": True, "apps": APPS})
+    return JSONResponse({"signedIn": False, "apps": []})
+
+
 @app.post(f"{PREFIX}/logout")
-def logout(request: Request) -> Response:
+def logout(request: Request, next: str = Form("")) -> Response:
     if not same_origin(request):
         return PlainTextResponse("Forbidden", status_code=403)
-    response = RedirectResponse(f"{PREFIX}/login", status_code=303)
+    response = RedirectResponse(safe_next(next, f"{PREFIX}/login"), status_code=303)
     response.delete_cookie(COOKIE, path=PREFIX, secure=True, httponly=True, samesite="strict")
     return response
 
@@ -278,8 +293,8 @@ def index(request: Request) -> Response:
     if not signed_in(request):
         return RedirectResponse(f"{PREFIX}/login", status_code=303)
     items = "".join(
-        f'<li><a href="{href}"><b>{html.escape(name)}</b><span>{html.escape(blurb)}</span></a></li>'
-        for name, href, blurb in APPS
+        f'<li><a href="{html.escape(a["href"])}"><b>{html.escape(a["name"])}</b><span>{html.escape(a["blurb"])}</span></a></li>'
+        for a in APPS
     )
     return page(
         "Private",

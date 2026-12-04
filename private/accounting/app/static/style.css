@@ -22,7 +22,7 @@
    width as its top bar (.header-inner: 80rem with 1.5rem padding). */
 :root.lfd-embed {
   --bg: #f3eee6; --card: #fffaf2; --fg: #1a1612; --muted: #6a635a; --line: #e2d9cb; --soft: #ebe4d8;
-  --pad: max(1.5rem, calc((100% - 77rem) / 2));
+  --pad: max(1.5rem, calc((100% - 80rem) / 2 + 1.5rem));
   font-family: Outfit, Inter, system-ui, sans-serif;
 }
 :root.lfd-embed[data-theme="dark"] {

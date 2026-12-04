@@ -10,10 +10,10 @@
 /* VOICE everyday learning: a patient explainer you play with, precise like a good textbook figure
    IDEA the lab bench: a small network on the table, opened up layer by layer with every number visible
    PICTURE the live network itself, weights as coloured lines, each neuron a tiny map of what it detects, beside the decision map it produces
-   COLOUR white or warm-black night ground, black ink; gold for positive weights and class 1, red for negative and class 0
+   COLOUR white or ink-blue night ground, black ink; ultramarine for positive weights and class 1, orange for negative and class 0
    TYPE Spectral 500 for headings and big figures, Inter for text and every number
    LAYOUT laptop: controls row, then network wide left and map + loss right; 720px: network full width, map and loss side by side; phone: stacked */
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0c0c);--ink:light-dark(#111,#f3efe6);--mut:light-dark(#5e5856,#a59d96);--rule:light-dark(#e7e2dc,#2a2422);--soft:light-dark(#f5f2ee,#1a1615);--pos:light-dark(#b8860b,#e8bf4a);--neg:light-dark(#c8102e,#ff4d55)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d0e18);--ink:light-dark(#14110f,#eeeef4);--mut:light-dark(#5f5b57,#9a9cb0);--rule:light-dark(#e6e3df,#262838);--soft:light-dark(#f5f3f0,#161826);--pos:light-dark(#1d2bd8,#7f8cff);--neg:light-dark(#e2521d,#ff8a50)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -124,7 +124,7 @@ svg.dim .e:not(.hl){opacity:.12}
 <body>
 <header class="band top"><div class="wrap">
 <h1>How a neural network learns</h1>
-<p class="lede">A small network is learning, right now, to tell gold dots from red ones. Below, we open it up: each neuron is a weighted sum, each layer is one matrix multiplication, and learning means nudging every weight a little bit downhill.</p>
+<p class="lede">A small network is learning, right now, to tell blue dots from orange ones. Below, we open it up: each neuron is a weighted sum, each layer is one matrix multiplication, and learning means nudging every weight a little bit downhill.</p>
 </div></header>
 
 <section class="band" id="playground" style="padding-top:8px"><div class="wrap">
@@ -142,7 +142,7 @@ svg.dim .e:not(.hl){opacity:.12}
   <div>
     <div class="layers" style="margin-top:12px">Hidden layers <button id="lminus" aria-label="Remove a hidden layer">−</button><b id="nl">2</b><button id="lplus" aria-label="Add a hidden layer">+</button></div>
     <div class="fig" id="net"></div>
-    <p class="hint">Lines are weights: gold is positive, red is negative, and thicker lines are bigger weights. Each square is a neuron, showing how strongly it fires at every point of the plane. Click a line to follow that weight in the sections below.</p>
+    <p class="hint">Lines are weights: blue is positive, orange is negative, and thicker lines are bigger weights. Each square is a neuron, showing how strongly it fires at every point of the plane. Click a line to follow that weight in the sections below.</p>
   </div>
   <div class="outbox">
     <div>
@@ -399,7 +399,7 @@ function drawLoss(){
 const cell=(v,r,extra='')=>`<span class="c${extra}" ${r!=null?`data-r="${r}"`:''} style="background:color-mix(in srgb,var(--${v<0?'neg':'pos'}) ${Math.round(clamp(Math.abs(v)/2.5,0,1)*55)}%,transparent)">${fmt(v)}</span>`;
 const matH=(rows,rowAttr,hl)=>`<span class="mat" style="grid-template-columns:repeat(${rows[0].length},auto)">${rows.map((row,j)=>row.map(v=>cell(v,rowAttr?j:null,hl===j?' hlr':'')).join('')).join('')}</span>`;
 const col=(v,rowAttr,hl)=>matH(v.map(x=>[x]),rowAttr,hl);
-const pointLine=p=>`Example <b>(${fmt(p.x[0])}, ${fmt(p.x[1])})</b><span><i class="dot" style="background:var(--${p.y?'pos':'neg'})"></i>label y = <b>${p.y}</b> (${p.y?'gold':'red'})</span>`;
+const pointLine=p=>`Example <b>(${fmt(p.x[0])}, ${fmt(p.x[1])})</b><span><i class="dot" style="background:var(--${p.y?'pos':'neg'})"></i>label y = <b>${p.y}</b> (${p.y?'blue':'orange'})</span>`;
 function renderMat(){
   const L=S.W.length;S.tab=Math.min(S.tab,L-1);const l=S.tab;
   $('tabs').innerHTML=S.W.map((w,k)=>`<button data-t="${k}" aria-pressed="${k===l}">${k===L-1?'Output':'Layer '+(k+1)}: ${w[0].length} → ${w.length}</button>`).join('');

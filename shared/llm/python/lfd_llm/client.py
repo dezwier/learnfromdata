@@ -21,7 +21,7 @@ from .usage import UsageStore, day_start
 logger = logging.getLogger(__name__)
 
 DEFAULT_MODEL = "gpt-5-mini"
-DEFAULT_IMAGE_MODEL = "gpt-image-1-mini"
+DEFAULT_IMAGE_MODEL = "gpt-image-2.5-flare"  # gpt-image-1 was shut down in Oct 2026
 DEFAULT_TRANSCRIBE_MODEL = "gpt-4o-mini-transcribe"
 DEFAULT_EMBEDDING_MODEL = "text-embedding-3-small"
 
@@ -247,7 +247,10 @@ class LLM:
             messages = self.messages(prompt, system=system or "Reply with one valid JSON object only.",
                                      images=images)
         else:
-            messages = prompt
+            messages = list(prompt)
+        if not any("json" in str(m.get("content", "")).lower() for m in messages):
+            # OpenAI's JSON mode refuses requests whose messages never mention JSON.
+            messages.insert(0, {"role": "system", "content": "Reply with one valid JSON object only."})
         last: Exception | None = None
         total: Usage | None = None
         for _ in range(max(1, attempts)):

@@ -9,7 +9,7 @@ import logging
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import (
-    BigInteger, Column, DateTime, Float, Index, Integer, MetaData, String, Table, func, insert, select,
+    BigInteger, Column, DateTime, Float, Index, Integer, MetaData, String, Table, func, insert, select, update,
 )
 from sqlalchemy.engine import Engine
 
@@ -75,6 +75,11 @@ class UsageStore:
                 ))
         except Exception as exc:  # a lost row must never fail the call it records
             logger.warning("LLM usage not recorded (%s %s): %s", usage.feature, usage.model, exc)
+
+    def forget_user(self, user_id: object) -> None:
+        """Account deletion: keep the cost rows, drop who made them."""
+        with self.engine.begin() as conn:
+            conn.execute(update(self.table).where(self.table.c.user_id == str(user_id)).values(user_id=None))
 
     def spent_usd(self, since: datetime, *, user_id: object | None = None) -> float:
         t = self.table

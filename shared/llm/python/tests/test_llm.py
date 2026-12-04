@@ -91,6 +91,14 @@ def test_invalid_json_is_retried_once_then_fails(store):
     assert store.daily(1)[0]["calls"] == 2  # both calls were paid for
 
 
+def test_json_mode_messages_always_mention_json():
+    fake = FakeOpenAI([chat_response('{"a": 1}')])
+    LLM(app="t", client=fake).json("Name a colour", system="You are terse.", feature="f")
+    messages = fake.calls[0]["messages"]
+    assert any("json" in str(m["content"]).lower() for m in messages)
+    assert messages[-1]["content"] == "Name a colour"
+
+
 def test_older_models_get_temperature_and_max_tokens():
     fake = FakeOpenAI([chat_response("hi")])
     LLM(app="t", client=fake).text("hi", feature="f", model="gpt-4o-mini", temperature=0.2,
@@ -159,3 +167,11 @@ def test_usage_router(store):
     closed = FastAPI()
     closed.include_router(usage_router(store, app="x", key=""))
     assert TestClient(closed).get("/internal/llm-usage").status_code == 404
+
+
+def test_forget_user_keeps_cost(store):
+    store.record(Usage(feature="f", model="m", user_id="7", cost_usd=1.0))
+    store.forget_user(7)
+    since = datetime(2000, 1, 1, tzinfo=timezone.utc)
+    assert store.tokens(since, user_id=7) == 0
+    assert store.spent_usd(since) == 1.0

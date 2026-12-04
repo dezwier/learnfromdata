@@ -80,6 +80,11 @@ def test_prices():
     assert cost("NETWORK_RX_GB", 10) == 0
 
 
+@pytest.fixture(autouse=True)
+def fresh_totals():
+    data._totals.clear()
+
+
 def test_collect_splits_the_shared_project_by_service():
     out = data.collect(FakeRailway(), "7d", now=NOW)
     apps = {a["slug"]: a for a in out["apps"]}
@@ -119,3 +124,24 @@ def test_client_refuses_mutations_and_needs_a_token():
         Railway("").query("{ me { id } }")
     with pytest.raises(RailwayError):
         Railway("t").query("mutation { serviceDelete(id: \"x\") }")
+
+
+def test_one_project_failing_leaves_the_others_and_totals_are_reused():
+    class Flaky(FakeRailway):
+        calls = 0
+
+        def usage(self, project_id, measurements, start, end):
+            Flaky.calls += 1
+            return super().usage(project_id, measurements, start, end)
+
+        def metrics(self, project_id, measurements, start, end, step):
+            if project_id == MESO:
+                raise RailwayError("Too many usage queries are running at once.")
+            return super().metrics(project_id, measurements, start, end, step)
+
+    out = data.collect(Flaky(), "7d", now=NOW)
+    assert out["errors"] == ["ideal-enchantment: Too many usage queries are running at once."]
+    assert {a["slug"]: a["monthCost"] for a in out["apps"]}["talivo"] == pytest.approx(3)
+    first = Flaky.calls
+    data.collect(Flaky(), "24h", now=NOW)
+    assert Flaky.calls == first  # billing-period totals came from the cache

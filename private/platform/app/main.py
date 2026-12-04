@@ -20,6 +20,7 @@ from .railway import Railway, RailwayError
 ROOT = Path(__file__).resolve().parent
 GATE_SECRET = os.getenv("PRIVATE_GATE_SECRET", "")
 CACHE_SECONDS = 300
+RETRY_SECONDS = 30  # a partial result (a project failed) is kept only briefly
 
 app = FastAPI(title="Platform", docs_url=None, redoc_url=None, openapi_url=None)
 
@@ -58,7 +59,8 @@ def usage(range: str = "7d", fresh: bool = False) -> JSONResponse:
         raise HTTPException(400, "range must be one of " + ", ".join(RANGES))
     with _lock:
         hit = _cache.get(range)
-        if hit and not fresh and time.time() - hit[0] < CACHE_SECONDS:
+        ttl = RETRY_SECONDS if hit and hit[1]["errors"] else CACHE_SECONDS
+        if hit and not fresh and time.time() - hit[0] < ttl:
             return JSONResponse(hit[1])
         try:
             data = collect(railway(), range)

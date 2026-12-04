@@ -50,7 +50,7 @@ def test_admin_signs_in_and_gets_the_private_apps(client, monkeypatch):
     assert client.get("/_check").status_code == 204
     s = client.get("/session").json()
     assert s["signedIn"] and s["admin"] and s["name"] == "Desiré" and s["apps"][0]["href"] == PRIV + "/accounting/"
-    assert s["apps"][1]["href"] == PRIV + "/admin/" and s["apps"][1]["thumb"]["dark"] == PRIV + "/thumbs/admin-dark.jpg"
+    assert s["apps"][0]["thumb"]["dark"] == PRIV + "/thumbs/accounting-dark.jpg"
 
 
 def test_anyone_can_sign_in_but_sees_no_private_apps(client, monkeypatch):

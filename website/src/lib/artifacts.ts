@@ -10,6 +10,8 @@ export type Artifact = {
   title: string;
   blurb: string;
   thumb: { light: string; dark: string };
+  /** A page of the site itself rather than an artifact (no /artifacts/<slug>/ page). */
+  href?: string;
 };
 
 export const artifacts: Artifact[] = [
@@ -36,5 +38,20 @@ export const artifacts: Artifact[] = [
     blurb:
       "A timeline of the major events since 1917, how the land has been divided from the 1947 UN plan to today, and the toll of every war on both sides.",
     thumb: { light: "/work/artifacts/israel-palestine-light.jpg", dark: "/work/artifacts/israel-palestine-dark.jpg" },
+  },
+];
+
+// Pages of the site shown among the web apps, after the artifacts.
+// Thumbnails: screenshots of the public view (learnfromdata.ai/usage/app/?theme=...), never the
+// private one, which shows Railway's bill.
+export const sitePages: Artifact[] = [
+  {
+    slug: "usage",
+    topic: "Studio",
+    title: "What the apps run on",
+    blurb:
+      "Live CPU, memory, storage and traffic of every app in the studio on Railway, and what each one costs this month.",
+    thumb: { light: "/work/artifacts/usage-light.jpg", dark: "/work/artifacts/usage-dark.jpg" },
+    href: "/usage/all/",
   },
 ];

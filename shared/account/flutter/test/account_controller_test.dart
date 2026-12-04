@@ -210,6 +210,43 @@ void main() {
       verify(() => auth.signOut()).called(1);
     });
 
+    test('refresh at launch exchanges a fresh token for a new session', () async {
+      when(() => user.getIdToken(true)).thenAnswer((_) async => 'fresh-token');
+      expect(await controller.refreshSession(), isTrue);
+      verify(() => backend.signedIn('fresh-token')).called(1);
+      verifyNever(() => auth.signOut());
+    });
+
+    test('refresh without a Firebase user drops the app session', () async {
+      when(() => auth.currentUser).thenReturn(null);
+      expect(await controller.refreshSession(), isFalse);
+      verify(() => backend.signedOut()).called(1);
+    });
+
+    test('refresh signs out when Firebase no longer knows the user', () async {
+      when(() => user.getIdToken(true)).thenThrow(fb('user-not-found'));
+      expect(await controller.refreshSession(), isFalse);
+      verify(() => auth.signOut()).called(1);
+      verify(() => backend.signedOut()).called(1);
+    });
+
+    test('refresh signs out when the backend refuses', () async {
+      when(() => user.getIdToken(true)).thenAnswer((_) async => 'fresh-token');
+      when(() => backend.signedIn(any()))
+          .thenThrow(const AccountException(AccountError.emailInUse, 'taken'));
+      expect(await controller.refreshSession(), isFalse);
+      verify(() => backend.signedOut()).called(1);
+    });
+
+    test('refresh keeps the session when offline', () async {
+      when(() => user.getIdToken(true)).thenThrow(fb('network-request-failed'));
+      expect(await controller.refreshSession(), isTrue);
+      when(() => user.getIdToken(true)).thenAnswer((_) async => 'fresh-token');
+      when(() => backend.signedIn(any())).thenThrow(StateError('api down'));
+      expect(await controller.refreshSession(), isTrue);
+      verifyNever(() => auth.signOut());
+    });
+
     test('password reset does not reveal unknown emails', () async {
       when(() => auth.sendPasswordResetEmail(email: 'who@example.com')).thenThrow(fb('user-not-found'));
       await controller.sendPasswordReset('who@example.com');

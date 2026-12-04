@@ -50,6 +50,8 @@ final account = AccountController(
 
 Leave `SignInMethod.apple` out for apps that are not on iOS.
 
+At every launch, once the controller exists, call `await account.refreshSession()` before the first API call. It trades a fresh Firebase token for a new app session (sessions last 7 days, SPEC.md Session) and returns whether the user is signed in. `signedIn` should throw `AccountException` when the backend refuses the token, so the app signs out; other errors count as offline.
+
 ## Use it from the UI
 
 | Screen | Calls |

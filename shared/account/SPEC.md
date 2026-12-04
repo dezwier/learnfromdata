@@ -93,6 +93,10 @@ Paid subscriptions (Talivo) are shown above the Email section and are not part o
 
 Firebase requires a recent sign-in for email, password and link changes. `lfd_account` handles this: it uses the current password when the user typed one, otherwise it re-confirms with Google or Apple, and retries once. Cancelling the re-confirmation cancels the change.
 
+## Session
+
+The app session the backend hands out lasts 7 days. At every launch the app calls `AccountController.refreshSession()`, which trades a fresh Firebase ID token for a new session: someone using the app stays signed in, a stolen session expires within a week, and an email change reaches the app. If Firebase no longer knows the user or the backend refuses, the app signs out. Offline it keeps the current session.
+
 ## Backend
 
 Every backend implements these. New apps use these exact paths. Existing apps may keep older paths as aliases while old app versions are still in use.
@@ -109,16 +113,16 @@ Rules for `POST /auth/firebase`:
 - Any other new uid whose email already belongs to a user returns 409 `{"code": "email_in_use"}`.
 - Email from the token overwrites the stored email when it is verified and no other user has it. This is how an email change reaches the app.
 
-Not part of the contract: password hashes, `/auth/login`, `/auth/register`, `/auth/link/*`, `/auth/linked-accounts`, unlinked-provider lists. Apps that still have them keep them only for old clients and remove them once nobody uses them.
+Not part of the contract, and in none of the apps any more: password hashes, `/auth/login`, `/auth/register`, `/auth/link/*`, `/auth/linked-accounts`, unlinked-provider lists.
 
 ## Status
 
 | App | Sign-in | Account tab | Backend contract |
 | --- | --- | --- | --- |
-| Talivo | **On `lfd_account`.** Password, Google, Apple | Spec | Spec; legacy `/auth/link*`, `/auth/all-data`, `/auth/account` kept for app 1.4.1 until `min_app_version` passes it |
+| Talivo | **On `lfd_account`.** Password, Google, Apple | Spec | Spec. `user.password` holds old SHA-256 hashes until `api/scripts/import_firebase_users.py` has run, then is dropped. The admin web has no login: the learnfromdata gateway signs its calls |
 | Mesozoica | **On `lfd_account`.** Password, Google, Apple | Spec; Apple-only accounts see no email or password fields until they link a password (App Store guideline 4) | Spec |
 | Encyclopia | **On `lfd_account`.** Password, Google, Apple (Google and Apple need enabling in Firebase) | Spec | Spec |
-| Cycle Travels | **On `lfd_account`.** Password, Google, Apple (iOS) | Spec; tabs App, Profile, Account, Integrations | Spec; existing passwords imported into Firebase by `backend/scripts/import_firebase_users.py` (uid = profile id) |
+| Cycle Travels | **On `lfd_account`.** Password, Google, Apple (iOS) | Spec; tabs App, Profile, Account, Integrations | Spec. Existing passwords were imported into Firebase (uid = profile id); the hash column is gone |
 
 Update this table as each app moves onto `lfd_account`.
 

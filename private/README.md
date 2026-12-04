@@ -10,6 +10,26 @@ a login check. Old `learnfromdata.ai/private/...` links redirect there.
 | --- | --- | --- |
 | `auth/` | `private-auth` | `private.learnfromdata.ai/login`, `/logout`, `/session`, `/denied` |
 | `accounting/` | `private-accounting` | `private.learnfromdata.ai/accounting/` |
+| (talivo repo, `admin-web/`) | `admin-web` | `private.learnfromdata.ai/admin/talivo/` |
+
+## Admin: one switcher over every app
+
+`private.learnfromdata.ai/admin/<app>/` (page `website/src/pages/private/admin/[app].astro`, list
+`adminApps` in `website/src/lib/private.ts`) shows the site's top bar, a switcher over the studio's
+apps, and that app's admin UI in an iframe, or a placeholder (what exists, what is planned) while
+it has none. Each admin UI stays in its own app's repo, next to the API it drives.
+
+- The UI is built in gateway mode (Talivo: `admin-web/src/lib/gateway.ts`, `VITE_ADMIN_GATEWAY=1`):
+  no login screen, no token or API key in the bundle, API calls to the same origin, site theme.
+- nginx serves it at `/admin/<app>/app/` and forwards `/admin/<app>/api/` (and `/assets/`) to the
+  app's API, after the login check, dropping the browser's own credentials and adding the API's
+  client key and an **admin gateway key**. Writes must come from the private origin.
+- The API trusts that key as one admin user (Talivo: `ADMIN_GATEWAY_KEY` and
+  `ADMIN_GATEWAY_USER_EMAIL` on `FastAPI backend`, see `api/app/core/security.py`).
+  `learnfromdata-web` references them as `TALIVO_ADMIN_GATEWAY_KEY` / `TALIVO_API_CLIENT_KEY`.
+
+To bring the next app in (Mesozoica, Encyclopia, Cycle Travels), do the same three things in
+its repo and in `nginx.conf`, then set `live: true` in `adminApps`.
 
 ## Who gets in
 

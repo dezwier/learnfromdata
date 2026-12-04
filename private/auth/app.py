@@ -54,6 +54,12 @@ APPS = [
         "blurb": "The company books from Yuki: income and expenses, bank, invoices, and checks on what needs action.",
         "thumb": {"light": "/thumbs/accounting-light.jpg", "dark": "/thumbs/accounting-dark.jpg"},
     },
+    {
+        "name": "Admin",
+        "path": "/admin/",
+        "topic": "Studio",
+        "blurb": "Admin for every app, with a switcher: Talivo now; Mesozoica, Encyclopia and Cycle Travels to come.",
+    },
 ]
 
 
@@ -87,7 +93,7 @@ def apps_for_page() -> list[dict]:
     """The apps with absolute links, for the public homepage."""
     return [
         {**{k: v for k, v in a.items() if k not in ("path", "thumb")}, "href": origin() + a["path"],
-         "thumb": {t: origin() + p for t, p in a["thumb"].items()}}
+         "thumb": {t: origin() + p for t, p in a["thumb"].items()} if a.get("thumb") else None}
         for a in APPS
     ]
 

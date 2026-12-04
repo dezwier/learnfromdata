@@ -1,0 +1,191 @@
+---
+// Admin for one of the studio's apps: the standard top bar, a switcher over the apps, and the
+// app's admin UI (proxied by nginx at /admin/<slug>/app/, after the login check) or, while it
+// has none, a placeholder. nginx serves this page at private.learnfromdata.ai/admin/<slug>/,
+// also behind the login. See adminApps in src/lib/private.ts.
+import BaseLayout from "../../../layouts/BaseLayout.astro";
+import { adminApps, type AdminApp } from "../../../lib/private";
+
+export function getStaticPaths() {
+  return adminApps.map((app) => ({ params: { app: app.slug }, props: { app } }));
+}
+
+interface Props {
+  app: AdminApp;
+}
+
+const { app } = Astro.props;
+---
+
+<BaseLayout fill noindex privatePath={`/admin/${app.slug}/`} title={`${app.name} admin · Learn from Data`}>
+  <nav aria-label="Apps" class="admin-switch">
+    <div class="admin-switch-inner">
+      <span class="admin-switch-label">Admin</span>
+      <div class="admin-switch-apps">
+        {adminApps.map((a) => (
+          <a aria-current={a.slug === app.slug ? "page" : undefined} class="admin-switch-app" href={`/admin/${a.slug}/`}>
+            <img alt="" src={a.logo} />
+            <span>{a.name}</span>
+            {!a.live && <span class="admin-switch-soon">soon</span>}
+          </a>
+        ))}
+      </div>
+    </div>
+  </nav>
+  {app.live ? (
+    <iframe class="artifact-app" data-admin-app data-src={`/admin/${app.slug}/app/?embed=1`} title={`${app.name} admin`}></iframe>
+  ) : (
+    <section class="admin-placeholder">
+      <img alt="" class="admin-placeholder-logo" src={app.logo} />
+      <p class="admin-placeholder-kicker">Admin · not built yet</p>
+      <h1>{app.name}</h1>
+      <p class="admin-placeholder-lead">{app.summary}</p>
+      <div class="admin-placeholder-cols">
+        <div>
+          <h2>There now</h2>
+          <ul>{app.exists?.map((line) => <li>{line}</li>)}</ul>
+        </div>
+        <div>
+          <h2>Planned</h2>
+          <ul>{app.planned?.map((line) => <li>{line}</li>)}</ul>
+        </div>
+      </div>
+      <p class="admin-placeholder-how">
+        It will plug in like Talivo's: an admin UI in the app's repo, built for the gateway; the app's API
+        trusting the gateway key; and its routes added here, behind the same sign-in.
+      </p>
+    </section>
+  )}
+</BaseLayout>
+
+<script>
+  // Same as the artifacts: fill the viewport under the header (and switcher), follow the theme.
+  const header = document.querySelector<HTMLElement>(".site-header");
+  const setHeaderHeight = () =>
+    header && document.documentElement.style.setProperty("--header-h", `${header.offsetHeight}px`);
+  setHeaderHeight();
+  window.addEventListener("resize", setHeaderHeight);
+
+  const frame = document.querySelector<HTMLIFrameElement>("iframe[data-admin-app]");
+  const theme = () => (document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+  if (frame) {
+    const send = () => frame.contentWindow?.postMessage({ type: "lfd-theme", theme: theme() }, location.origin);
+    frame.addEventListener("load", send);
+    frame.src = `${frame.dataset.src}&theme=${theme()}`;
+    new MutationObserver(send).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  }
+</script>
+
+<style>
+  .admin-switch {
+    border-bottom: 1px solid var(--line);
+    background: var(--bg);
+  }
+  .admin-switch-inner {
+    max-width: 80rem;
+    margin: 0 auto;
+    padding: 0.6rem 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    overflow-x: auto;
+  }
+  .admin-switch-label {
+    color: var(--muted-2);
+    font-size: 0.85rem;
+    flex-shrink: 0;
+  }
+  .admin-switch-apps {
+    display: flex;
+    gap: 0.25rem;
+  }
+  .admin-switch-app {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.35rem 0.75rem;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    color: var(--muted);
+    font-size: 0.9rem;
+    white-space: nowrap;
+    text-decoration: none;
+  }
+  .admin-switch-app:hover {
+    color: var(--ink);
+  }
+  .admin-switch-app[aria-current="page"] {
+    color: var(--ink);
+    border-color: var(--gold);
+    background: var(--gold-dim);
+  }
+  .admin-switch-app img {
+    width: 1.15rem;
+    height: 1.15rem;
+    border-radius: 0.3rem;
+  }
+  .admin-switch-soon {
+    font-size: 0.7rem;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 0 0.4rem;
+  }
+  .admin-placeholder {
+    max-width: 52rem;
+    margin: 0 auto;
+    padding: 3rem 1.5rem 4rem;
+    overflow-y: auto;
+  }
+  .admin-placeholder-logo {
+    width: 3rem;
+    height: 3rem;
+    border-radius: 0.8rem;
+  }
+  .admin-placeholder-kicker {
+    margin: 1.25rem 0 0.25rem;
+    color: var(--gold);
+    font-size: 0.75rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+  .admin-placeholder h1 {
+    margin: 0;
+    font-family: "Instrument Serif", Georgia, serif;
+    font-weight: 400;
+    font-size: 2.6rem;
+    line-height: 1.1;
+  }
+  .admin-placeholder-lead {
+    color: var(--muted);
+    margin: 0.5rem 0 2rem;
+  }
+  .admin-placeholder-cols {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    gap: 1rem;
+  }
+  .admin-placeholder-cols > div {
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    background: var(--surface-raised);
+    padding: 1.1rem 1.25rem;
+  }
+  .admin-placeholder h2 {
+    margin: 0 0 0.6rem;
+    font-size: 0.95rem;
+    font-weight: 600;
+  }
+  .admin-placeholder ul {
+    margin: 0;
+    padding-left: 1.1rem;
+    color: var(--muted);
+    font-size: 0.92rem;
+    line-height: 1.6;
+  }
+  .admin-placeholder-how {
+    margin-top: 2rem;
+    color: var(--muted);
+    font-size: 0.88rem;
+  }
+</style>

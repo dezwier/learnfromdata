@@ -902,6 +902,15 @@ a {
   white-space: nowrap;
 }
 
+.app-more-inline {
+  margin-left: 0.3rem;
+  vertical-align: baseline;
+}
+
+.app-more-inline svg {
+  align-self: center;
+}
+
 .app-more svg {
   width: 1rem;
   height: 1rem;
@@ -1149,38 +1158,6 @@ a {
   line-height: 1.55;
 }
 
-.app-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-top: auto;
-  padding-top: 0.35rem;
-}
-
-.app-badges {
-  position: relative;
-  z-index: 3;
-}
-
-.app-badges .store-row {
-  gap: 0.5rem;
-}
-
-.app-badges .store-badge img {
-  height: 2.15rem;
-}
-
-.app-badges .soon-pill {
-  font-size: 0.55rem;
-}
-
-.app-platform {
-  color: var(--muted);
-  font-size: 0.88rem;
-}
-
 /* ------------------------------------------------------------------ Artifact cards */
 .artifact-thumb {
   position: relative;
@@ -1243,31 +1220,6 @@ a {
   color: var(--muted);
   font-size: 0.98rem;
   line-height: 1.55;
-}
-
-.artifact-card-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-top: auto;
-  padding-top: 0.35rem;
-}
-
-.artifact-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem 1rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  color: var(--muted);
-  font-size: 0.88rem;
-}
-
-.artifact-meta strong {
-  color: var(--ink);
-  font-weight: 600;
 }
 
 .ghost-card {

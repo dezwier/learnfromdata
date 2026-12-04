@@ -16,6 +16,8 @@ PRIVATE_GATE_SECRET=${PRIVATE_GATE_SECRET:-}
 TALIVO_API_UPSTREAM=${TALIVO_API_UPSTREAM:-https://archipelago-production.up.railway.app}
 TALIVO_API_CLIENT_KEY=${TALIVO_API_CLIENT_KEY:-}
 TALIVO_ADMIN_GATEWAY_KEY=${TALIVO_ADMIN_GATEWAY_KEY:-}
+# Tree of Dinosaurs (/dino-tree/): Mesozoica's public API, read and cached by nginx.
+MESOZOICA_API_UPSTREAM=${MESOZOICA_API_UPSTREAM:-https://mesozoica-production.up.railway.app}
 
 CONF=/etc/nginx/conf.d/default.conf
 sed -i "s/listen 80;/listen $PORT;/; s/listen \[::\]:80;/listen [::]:$PORT;/" "$CONF"
@@ -24,5 +26,6 @@ sed -i "s#__PRIVATE_AUTH_UPSTREAM__#$PRIVATE_AUTH_UPSTREAM#g; s#__ACCOUNTING_UPS
 sed -i "s#__PRIVATE_GATE_SECRET__#$PRIVATE_GATE_SECRET#g" "$CONF"
 sed -i "s#__TALIVO_API_UPSTREAM__#$TALIVO_API_UPSTREAM#g; s#__TALIVO_API_CLIENT_KEY__#$TALIVO_API_CLIENT_KEY#g" "$CONF"
 sed -i "s#__TALIVO_ADMIN_GATEWAY_KEY__#$TALIVO_ADMIN_GATEWAY_KEY#g" "$CONF"
+sed -i "s#__MESOZOICA_API_UPSTREAM__#$MESOZOICA_API_UPSTREAM#g" "$CONF"
 
 exec nginx -g "daemon off;"

@@ -1,0 +1,1401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tree of Dinosaurs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<style>
+/* VOICE a museum guide who loves the subject: plain words, one wonder per sentence, numbers from the data
+   IDEA every dinosaur genus Mesozoica knows, on one family tree laid against deep time
+   PICTURE branches running left to right through the Triassic, Jurassic and Cretaceous, each genus a bar for the
+           time it lived, ending in its portrait; a fan for the whole family at once; the rise and fall as one stacked area
+   COLOUR warm paper or night soil; one colour per great lineage (theropods ember, sauropods teal, ornithopods leaf,
+          armoured violet, horned and dome-headed rose, early dinosaurs stone), the same in every view;
+          the periods as faint bands behind
+   TYPE Spectral for headings and genus names (italic), Inter for everything else
+   LAYOUT laptop: sticky filter bar, tree full width, a drawer for each genus; phone: chips scroll sideways, drawer becomes a sheet
+   DATA live from Mesozoica's catalogue (/dino-tree/api/ is cached by nginx, and the browser keeps its own copy) */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f2e9,#0d0f0c);--ink:light-dark(#1b1813,#ece8df);--mut:light-dark(#6b655b,#9d988d);
+--rule:light-dark(#e2dacb,#262a21);--soft:light-dark(#eee7d8,#161913);--card:light-dark(#fffdf8,#13160f);
+--tri:light-dark(#f1e4f1,#211722);--jur:light-dark(#e0eef0,#12201f);--cre:light-dark(#e6efd9,#161f12);
+--acc:light-dark(#9a3412,#fb923c);
+--theropods:light-dark(#c2410c,#fb8a4c);--sauropods:light-dark(#0f766e,#2dd4bf);--ornithopods:light-dark(#4d7c0f,#a3d63a);
+--armoured:light-dark(#6d28d9,#a78bfa);--horned:light-dark(#be185d,#f472b6);--early:light-dark(#6b7280,#a8a29e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.55 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:Spectral,Georgia,serif;font-weight:600;letter-spacing:-.01em;margin:0}
+a{color:inherit}
+button{font:inherit;color:inherit}
+.band{padding:0 max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.mut{color:var(--mut)}
+i.gn,.gn{font-family:Spectral,Georgia,serif;font-style:italic;font-weight:500}
+
+/* hero */
+.hero{padding-top:56px;padding-bottom:28px;overflow:hidden}
+.kicker{font:600 12px/1 Inter,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--acc)}
+.hero h1{font-size:clamp(44px,8vw,92px);line-height:.95;margin:14px 0 18px}
+.hero .lead{font-size:clamp(16px,2vw,19px);max-width:640px;color:var(--mut);margin:0}
+.stats{display:flex;flex-wrap:wrap;gap:28px 44px;margin:28px 0 8px}
+.stat b{display:block;font:600 clamp(28px,4vw,40px)/1 Spectral,serif;color:var(--ink)}
+.stat span{font-size:13px;color:var(--mut)}
+.river{margin:34px calc(-1 * max(5vw,16px)) 0;display:grid;gap:12px;-webkit-mask:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);mask:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+.river-row{display:flex;gap:12px;width:max-content;animation:drift 160s linear infinite}
+.river-row.rev{animation-direction:reverse;animation-duration:190s}
+.river:hover .river-row{animation-play-state:paused}
+@keyframes drift{to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.river-row{animation:none}}
+.river button{all:unset;cursor:pointer;flex:none;width:132px;height:132px;border-radius:14px;overflow:hidden;background:var(--soft);position:relative;transition:transform .25s}
+.river button:hover{transform:translateY(-4px) scale(1.03)}
+.river img{width:100%;height:100%;object-fit:cover;display:block}
+.river button span{position:absolute;left:0;right:0;bottom:0;padding:18px 9px 7px;font:italic 500 14px/1.1 Spectral,serif;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.62))}
+
+/* filter bar */
+.bar{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--rule);padding:10px max(5vw,16px)}
+.bar .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.seg{display:inline-flex;background:var(--soft);border-radius:999px;padding:3px}
+.seg button{border:0;background:none;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:500;color:var(--mut);cursor:pointer;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;max-width:100%}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--rule);background:none;border-radius:999px;padding:5px 10px;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;color:var(--mut)}
+.chip .dot{width:9px;height:9px;border-radius:50%;background:currentColor}
+.chip[aria-pressed=true]{border-color:currentColor;color:var(--ink);background:var(--card)}
+.chip[aria-pressed=true].g-theropods,.chip[aria-pressed=true].g-sauropods,.chip[aria-pressed=true].g-ornithopods,.chip[aria-pressed=true].g-armoured,.chip[aria-pressed=true].g-horned,.chip[aria-pressed=true].g-early{color:inherit}
+.chip.grp .lbl{color:var(--ink)}
+.chips.some .chip.grp[aria-pressed=false] .lbl{color:var(--mut)}
+.chips.some .chip.grp[aria-pressed=false] .dot{opacity:.3}
+select,.search input{font:inherit;font-size:13px;color:var(--ink);background:var(--card);border:1px solid var(--rule);border-radius:999px;padding:6px 12px}
+select{padding-right:8px;cursor:pointer;max-width:150px}
+.search{position:relative;margin-left:auto}
+.search input{width:170px;padding-left:30px}
+.search svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--mut)}
+.count{font-size:13px;color:var(--mut);white-space:nowrap}
+.count b{color:var(--ink);font-weight:600}
+.linkbtn{border:0;background:none;padding:0;font-size:13px;color:var(--acc);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.sugg{position:absolute;right:0;top:calc(100% + 6px);width:280px;max-height:340px;overflow:auto;background:var(--card);border:1px solid var(--rule);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.18);padding:4px;display:none}
+.sugg.open{display:block}
+.sugg button{all:unset;box-sizing:border-box;display:flex;gap:10px;align-items:center;width:100%;padding:6px 8px;border-radius:8px;cursor:pointer}
+.sugg button:hover,.sugg button.on{background:var(--soft)}
+.sugg img,.sugg .ph{width:30px;height:30px;border-radius:50%;object-fit:cover;flex:none}
+.sugg small{display:block;color:var(--mut);font-size:12px}
+
+/* sections */
+section{padding-top:56px;padding-bottom:24px}
+.sec-head{display:flex;flex-wrap:wrap;align-items:end;gap:12px 24px;margin-bottom:18px}
+.sec-head h2{font-size:clamp(28px,3.6vw,40px)}
+.sec-head p{margin:6px 0 0;color:var(--mut);max-width:640px}
+.sec-head .tools{margin-left:auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.btn{border:1px solid var(--rule);background:var(--card);border-radius:999px;padding:6px 13px;font-size:13px;font-weight:500;cursor:pointer}
+.btn:hover{border-color:var(--mut)}
+.legend{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;font-size:13px;color:var(--mut);margin:0 0 12px}
+.legend .chips{flex-wrap:wrap}
+.chip.grp .dot{width:14px;height:6px;border-radius:3px}
+.approx-key{display:inline-flex;align-items:center;gap:6px}
+.approx-key i{width:16px;height:6px;border-radius:3px;background:var(--mut);opacity:.45}
+.legend-hint{font-size:12.5px;color:var(--mut)}
+
+/* tree */
+.treebox{position:relative;border:1px solid var(--rule);border-radius:16px;background:var(--card);overflow:clip}
+.axis{position:sticky;top:var(--barh,56px);z-index:5;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border-bottom:1px solid var(--rule)}
+.axis svg{display:block}
+#tree svg,#fan svg{display:block;user-select:none;-webkit-user-select:none}
+.tree text{font-size:12px;fill:var(--ink)}
+.tree .lnk{fill:none;stroke:currentColor;stroke-width:1.6;stroke-opacity:.5;transition:stroke-opacity .2s,stroke-width .2s}
+.tree .bar-r{fill:currentColor;opacity:.9}
+.tree .bar-r.approx{opacity:.38}
+.tree .leaf,.tree .wedge,.tree .inode{cursor:pointer;transition:opacity .2s}
+.tree .leaf .nm{font:italic 500 14px Spectral,serif;fill:var(--ink)}
+.tree .leaf .sub{font-size:11px;fill:var(--mut)}
+.tree .wedge path{fill:currentColor;fill-opacity:.2;stroke:currentColor;stroke-opacity:.55;stroke-width:1.2;transition:fill-opacity .2s}
+.tree .wedge:hover path{fill-opacity:.34}
+.tree .wedge .nm{font:600 13.5px Inter,sans-serif;fill:var(--ink)}
+.tree .wedge .sub{font-size:12px;fill:var(--mut)}
+.tree .inode circle{fill:var(--card);stroke:currentColor;stroke-width:1.6}
+.tree .inode:hover circle{fill:currentColor}
+.tree .clab{font:600 10.5px Inter,sans-serif;letter-spacing:.04em;text-transform:uppercase;fill:var(--mut);paint-order:stroke;stroke:var(--card);stroke-width:4px;stroke-linejoin:round;pointer-events:none}
+svg .pph{fill:currentColor;fill-opacity:.16}
+svg .pphT{font:600 10px Inter,sans-serif;fill:currentColor;text-anchor:middle}
+svg .ring{fill:none;stroke:var(--card);stroke-width:2}
+.tree.hovering .lnk{stroke-opacity:.14}
+.tree.hovering .leaf,.tree.hovering .wedge{opacity:.32}
+.tree.hovering .lnk.hl{stroke-opacity:1;stroke-width:2.6}
+.tree.hovering .hl{opacity:1}
+.tree.cursor .leaf.off,.tree.cursor .wedge.off{opacity:.18}
+.tree .flash .nm{animation:flash 1.6s ease 2}
+@keyframes flash{50%{fill:var(--acc)}}
+.cursorline{stroke:var(--acc);stroke-width:1.5;stroke-dasharray:4 3}
+.cursortag{font:600 11px Inter,sans-serif;fill:var(--acc)}
+.ext line{stroke:var(--mut);stroke-width:1;stroke-dasharray:2 4;opacity:.7}
+.ext text{font:600 10.5px Inter,sans-serif;fill:var(--mut);letter-spacing:.03em}
+.axis text{font-size:11px;fill:var(--mut)}
+.axis .per{font:600 12px Spectral,serif;fill:var(--ink)}
+.empty{padding:70px 20px;text-align:center;color:var(--mut)}
+.loading{padding:90px 20px;text-align:center;color:var(--mut)}
+.loading .bone{width:46px;height:46px;margin:0 auto 14px;border-radius:50%;border:3px solid var(--rule);border-top-color:var(--acc);animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#fan{display:none;position:relative}
+#fan .fanhint{position:absolute;left:14px;bottom:12px;font-size:12px;color:var(--mut);pointer-events:none}
+.fan .lnk{fill:none;stroke:currentColor;stroke-opacity:.42;stroke-width:1}
+.fan .tip{stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.fan .tip.approx{stroke-opacity:.4}
+.fan .lf{cursor:pointer}
+.fan .lf:hover .tip{stroke-width:4}
+.fan .ringc{fill:none;stroke:var(--rule);stroke-width:1}
+.fan .ringc.ext{stroke:var(--mut);stroke-dasharray:3 4}
+.fan .ringt{font:600 10.5px Inter,sans-serif;fill:var(--mut);letter-spacing:.04em}
+.fan .garc{fill:currentColor;fill-opacity:.85}
+.fan .glab{font:600 13px Spectral,serif;fill:var(--ink)}
+.fan .lname{font:italic 500 11px Spectral,serif;fill:var(--ink)}
+
+/* tooltip */
+.tip-card{position:fixed;z-index:60;pointer-events:none;background:var(--card);border:1px solid var(--rule);border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.2);padding:10px;display:none;gap:10px;align-items:center;max-width:320px}
+.tip-card.on{display:flex}
+.tip-card img,.tip-card .ph{width:64px;height:64px;border-radius:10px;object-fit:cover;flex:none;background:var(--soft)}
+.tip-card b{font:italic 500 17px/1.2 Spectral,serif;display:block}
+.tip-card small{display:block;color:var(--mut);font-size:12px;line-height:1.4}
+
+/* placeholder portrait */
+.ph{display:grid;place-items:center;background:color-mix(in srgb,currentColor 16%,var(--card));color:inherit;font:600 15px Spectral,serif}
+
+/* panel */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.28);z-index:70;opacity:0;pointer-events:none;transition:opacity .25s}
+.scrim.on{opacity:1;pointer-events:auto}
+.panel{position:fixed;z-index:80;top:0;right:0;bottom:0;width:min(440px,100vw);background:var(--card);border-left:1px solid var(--rule);box-shadow:-20px 0 60px rgba(0,0,0,.18);transform:translateX(105%);transition:transform .35s cubic-bezier(.2,.8,.2,1);overflow-y:auto;overscroll-behavior:contain}
+.panel.on{transform:none}
+.panel .x{position:absolute;top:12px;right:12px;z-index:2;width:36px;height:36px;border-radius:50%;border:0;background:color-mix(in srgb,var(--card) 80%,transparent);backdrop-filter:blur(6px);cursor:pointer;font-size:20px;line-height:1}
+.p-img{position:relative;aspect-ratio:4/3.4;background:var(--soft);overflow:hidden}
+.p-img img{width:100%;height:100%;object-fit:cover;display:block}
+.p-img.wiki img{object-fit:contain;padding:10px}
+.p-img .ph{width:100%;height:100%;font-size:72px}
+.p-img .credit{position:absolute;right:8px;bottom:8px;font-size:11px;padding:3px 8px;border-radius:999px;background:rgba(0,0,0,.5);color:#fff}
+.p-body{padding:20px 22px 34px}
+.p-grp{font:600 11.5px Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.p-body h3{font:italic 500 40px/1.05 Spectral,serif;margin:6px 0 4px}
+.p-when{color:var(--mut);font-size:14px}
+.mini{margin:14px 0 4px}
+.mini svg{display:block;width:100%}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:12px 18px;margin:18px 0;padding:14px 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.facts div small{display:block;font-size:11.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.08em}
+.facts div b{font-weight:500}
+.facts .wide{grid-column:1/-1}
+.p-desc{font:400 17px/1.55 Spectral,Georgia,serif;margin:0 0 16px}
+.p-sub{font:600 12px Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);margin:22px 0 8px}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px 2px;font-size:13px}
+.crumbs button{border:0;background:var(--soft);border-radius:6px;padding:3px 8px;cursor:pointer}
+.crumbs button:hover{background:color-mix(in srgb,var(--acc) 18%,var(--soft))}
+.crumbs span{color:var(--mut);padding:3px 1px}
+.peers{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.peer{all:unset;cursor:pointer;text-align:center;font:italic 500 12.5px/1.2 Spectral,serif}
+.peer img,.peer .ph{width:100%;aspect-ratio:1;border-radius:12px;object-fit:cover;display:block;margin-bottom:4px;background:var(--soft);transition:transform .2s}
+.peer:hover img,.peer:hover .ph{transform:scale(1.05)}
+.p-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}
+.p-actions a,.p-actions button{text-decoration:none}
+@media (max-width:700px){
+  .panel{top:auto;left:0;width:100%;max-height:88vh;border-left:0;border-top:1px solid var(--rule);border-radius:18px 18px 0 0;transform:translateY(105%)}
+  .p-img{aspect-ratio:16/10}
+  .search{margin-left:0;flex:1}.search input{width:100%}
+  .bar{position:static}
+  .grid{grid-template-columns:1fr 1fr;gap:10px}
+  .hero{padding-top:34px}
+  .river button{width:104px;height:104px}
+}
+
+/* history */
+.hist{border:1px solid var(--rule);border-radius:16px;background:var(--card);padding:14px 14px 18px}
+.hist svg{display:block;width:100%}
+.hist .area{stroke:var(--card);stroke-width:.6}
+.hist .ann line{stroke:var(--mut);stroke-dasharray:2 3}
+.hist .ann text{font-size:11.5px;fill:var(--mut)}
+.hist .ann text b,.hist .ann .t1{font-weight:600;fill:var(--ink)}
+.hist .yax text,.hist .xax text{font-size:11px;fill:var(--mut)}
+.hist .yax line{stroke:var(--rule)}
+.scrub{display:flex;align-items:center;gap:14px;margin:10px 4px 0;flex-wrap:wrap}
+.scrub input[type=range]{flex:1;min-width:200px;accent-color:var(--acc)}
+.play{width:40px;height:40px;border-radius:50%;border:0;background:var(--acc);color:var(--card);cursor:pointer;display:grid;place-items:center;flex:none}
+.readout{font:600 22px/1.1 Spectral,serif;min-width:230px}
+.readout small{display:block;font:400 13px Inter,sans-serif;color:var(--mut)}
+.alive{display:flex;gap:10px;overflow-x:auto;padding:14px 2px 4px;scrollbar-width:thin}
+.alive .peer{flex:none;width:86px}
+.note{font-size:13px;color:var(--mut);margin:12px 4px 0;max-width:820px}
+
+/* gallery */
+.era{margin:28px 0 8px;display:flex;align-items:baseline;gap:12px}
+.era h3{font-size:24px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.card{all:unset;cursor:pointer;border-radius:14px;overflow:hidden;background:var(--soft);display:block;position:relative;transition:transform .25s,box-shadow .25s}
+.card:hover{transform:translateY(-4px);box-shadow:0 16px 34px rgba(0,0,0,.16)}
+.card img,.card .ph{width:100%;aspect-ratio:3/4;object-fit:cover;display:block}
+.card .cap{position:absolute;left:0;right:0;bottom:0;padding:34px 12px 10px;background:linear-gradient(transparent,rgba(0,0,0,.72));color:#fff}
+.card .cap b{display:block;font:italic 500 18px/1.1 Spectral,serif}
+.card .cap small{font-size:11.5px;opacity:.85}
+.card .gdot{position:absolute;top:10px;left:10px;width:10px;height:10px;border-radius:50%;background:currentColor;box-shadow:0 0 0 2px rgba(255,255,255,.7)}
+
+footer{padding:40px max(5vw,16px) 60px;color:var(--mut);font-size:13px}
+footer .wrap{border-top:1px solid var(--rule);padding-top:18px}
+footer p{margin:6px 0}
+.err{padding:60px 20px;text-align:center}
+/* lineage colours last, so the all:unset buttons above keep them */
+.g-theropods{color:var(--theropods)}.g-sauropods{color:var(--sauropods)}.g-ornithopods{color:var(--ornithopods)}
+.g-armoured{color:var(--armoured)}.g-horned{color:var(--horned)}.g-early{color:var(--early)}
+</style>
+</head>
+<body>
+
+<header class="band hero">
+  <div class="wrap">
+    <div class="kicker">Natural history · 235 to 66 million years ago</div>
+    <h1>Tree of Dinosaurs</h1>
+    <p class="lead">Every dinosaur genus in Mesozoica's catalogue on one family tree, set against deep time. Follow a branch from the first small runners of the Triassic to the giants of the Cretaceous, and to the one line that never died out.</p>
+    <div class="stats" id="stats"></div>
+    <div class="river" id="river" aria-label="Mesozoica's dinosaur art"></div>
+  </div>
+</header>
+
+<nav class="bar" id="bar" aria-label="Filters">
+  <div class="wrap">
+    <div class="seg" id="preset" role="group" aria-label="Which genera">
+      <button data-v="known" aria-pressed="true" title="Genera with a picture, a known size and a known diet">Best known</button>
+      <button data-v="art" aria-pressed="false" title="Genera Mesozoica has painted">Mesozoica art</button>
+      <button data-v="all" aria-pressed="false">All genera</button>
+    </div>
+    <div class="chips" id="eras" role="group" aria-label="Periods"></div>
+    <select id="diet" aria-label="Diet"></select>
+    <select id="size" aria-label="Size"></select>
+    <span class="count" id="count"></span>
+    <button class="linkbtn" id="reset" hidden>Reset</button>
+    <div class="search">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+      <input id="q" type="search" placeholder="Find a dinosaur" autocomplete="off" aria-label="Find a dinosaur">
+      <div class="sugg" id="sugg" role="listbox"></div>
+    </div>
+  </div>
+</nav>
+
+<main>
+  <section class="band" id="tree-sec">
+    <div class="wrap">
+      <div class="sec-head">
+        <div>
+          <h2>The family tree</h2>
+          <p>Time runs left to right. Each bar is the span a genus lived, ending in its portrait. Shaded wedges are whole families folded up: open one to see who is inside.</p>
+        </div>
+        <div class="tools">
+          <div class="seg" id="view" role="group" aria-label="View">
+            <button data-v="time" aria-pressed="true">Through time</button>
+            <button data-v="fan" aria-pressed="false">The whole family</button>
+          </div>
+          <button class="btn" id="expand">Open all</button>
+          <button class="btn" id="tidy">Fold up</button>
+        </div>
+      </div>
+      <div class="legend"><div class="chips" id="groups" role="group" aria-label="Lineages"></div><span class="approx-key"><i></i>faded bar: age from the period named</span></div>
+      <div class="treebox">
+        <div id="tree"><div class="loading"><div class="bone"></div>Digging up the catalogue…</div></div>
+        <div id="fan"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="history">
+    <div class="wrap">
+      <div class="sec-head">
+        <div>
+          <h2>Rise and fall</h2>
+          <p>How many genera were alive at each moment, by lineage. Drag through time to meet who was around, and see them light up on the tree.</p>
+        </div>
+      </div>
+      <div class="hist">
+        <svg id="histsvg" height="320" aria-label="Genera alive over time"></svg>
+        <div class="scrub">
+          <button class="play" id="play" aria-label="Play through time"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg></button>
+          <div class="readout" id="readout"></div>
+          <input type="range" id="scrub" min="-235" max="-66" step="0.5" value="-150" aria-label="Moment in time">
+          <button class="btn" id="showtree">Show on the tree</button>
+        </div>
+        <div class="alive" id="alive"></div>
+        <p class="note">These are counts of named genera, not of all the animals that lived. The Late Cretaceous looks crowded partly because its rocks are well exposed and well searched, in North America, Mongolia and China.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="gallery">
+    <div class="wrap">
+      <div class="sec-head">
+        <div>
+          <h2>Mesozoica's art</h2>
+          <p>The genera Mesozoica has painted, from oldest to youngest.</p>
+        </div>
+      </div>
+      <div id="gal"></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Data: the <a href="/mesozoica">Mesozoica</a> catalogue, built from Wikipedia's taxoboxes and articles. Portraits: Mesozoica's own art where it has some, otherwise the article's image on Wikimedia Commons. Ages come from each article, or from the stage or period it names.</p>
+    <p>Lineages follow each article's classification, so a few genera with disputed places may sit oddly. <span id="fresh"></span></p>
+  </div>
+</footer>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><clipPath id="cc" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5"/></clipPath></defs></svg>
+<div class="tip-card" id="tip"></div>
+<div class="scrim" id="scrim"></div>
+<aside class="panel" id="panel" aria-label="Genus" aria-hidden="true"></aside>
+
+<script>
+(() => {
+"use strict";
+// ---------- constants ----------
+const MZ = "https://mesozoica-production.up.railway.app";
+const PROXY = "/dino-tree/api/dinosaurs?offset=";          // nginx, cached (website/nginx.conf)
+const DIRECT = MZ + "/api/v1/dinosaurs?mode=catalog&sort=name&limit=500&offset=";
+const CACHE_KEY = "dino-tree:v1", FRESH_MS = 12 * 3600e3;
+const T_END = 66, T_START = 252;
+
+const PERIODS = [
+  { key: "Triassic", from: 251.9, to: 201.4 },
+  { key: "Jurassic", from: 201.4, to: 143.1 },
+  { key: "Cretaceous", from: 143.1, to: 66 },
+];
+const EPOCHS = { "early triassic": [251.9, 247.2], "middle triassic": [247.2, 237], "late triassic": [237, 201.4],
+  "early jurassic": [201.4, 174.7], "middle jurassic": [174.7, 161.5], "late jurassic": [161.5, 143.1],
+  "early cretaceous": [143.1, 100.5], "middle cretaceous": [113, 89.8], "late cretaceous": [100.5, 66] };
+const STAGES = { induan: [251.9, 251.2], olenekian: [251.2, 247.2], anisian: [247.2, 242], ladinian: [242, 237], carnian: [237, 227],
+  norian: [227, 208.5], rhaetian: [208.5, 201.4], hettangian: [201.4, 199.5], sinemurian: [199.5, 192.9], pliensbachian: [192.9, 184.2],
+  toarcian: [184.2, 174.7], aalenian: [174.7, 170.9], bajocian: [170.9, 168.2], bathonian: [168.2, 165.3], callovian: [165.3, 161.5],
+  oxfordian: [161.5, 154.8], kimmeridgian: [154.8, 149.2], tithonian: [149.2, 143.1], berriasian: [143.1, 137.7], valanginian: [137.7, 132.6],
+  hauterivian: [132.6, 126.5], barremian: [126.5, 121.4], aptian: [121.4, 113], albian: [113, 100.5], cenomanian: [100.5, 93.9],
+  turonian: [93.9, 89.8], coniacian: [89.8, 86.3], santonian: [86.3, 83.6], campanian: [83.6, 72.1], maastrichtian: [72.1, 66] };
+
+const GROUPS = [
+  { key: "theropods", label: "Theropods", match: ["Theropoda"], blurb: "Two-legged hunters, from Coelophysis to Tyrannosaurus, and the line that became birds." },
+  { key: "sauropods", label: "Sauropods", match: ["Sauropodomorpha"], blurb: "Long necks, long tails: the largest animals ever to walk on land." },
+  { key: "ornithopods", label: "Ornithopods", match: ["Ornithopoda"], blurb: "Beaked plant-eaters, including the duck-billed hadrosaurs that roamed in herds." },
+  { key: "armoured", label: "Armoured", match: ["Thyreophora"], blurb: "Plates, spikes and clubs: stegosaurs and ankylosaurs." },
+  { key: "horned", label: "Horns & domes", match: ["Marginocephalia", "Ceratopsia", "Pachycephalosauria"], blurb: "Frills and horns (ceratopsians) and thick domed skulls (pachycephalosaurs)." },
+  { key: "early", label: "Early & other", match: [], blurb: "Early dinosaurs and genera whose place is uncertain." },
+];
+const GROUP = Object.fromEntries(GROUPS.map((g) => [g.key, g]));
+const DIETS = [["", "Any diet"], ["herbivore", "Plant-eaters"], ["carnivore", "Meat-eaters"], ["omnivore", "Omnivores"], ["piscivore", "Fish-eaters"], ["insectivore", "Insect-eaters"]];
+const SIZES = [["", "Any size"], ["s", "Up to 2 m"], ["m", "2 to 6 m"], ["l", "6 to 15 m"], ["xl", "Giants, over 15 m"]];
+const sizeOf = (m) => (m == null ? null : m < 2 ? "s" : m < 6 ? "m" : m < 15 ? "l" : "xl");
+
+// ---------- small helpers ----------
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const fmtMa = (t) => (t >= 10 ? Math.round(t) : +t.toFixed(1)).toLocaleString("en");
+const nf = (n) => n.toLocaleString("en");
+const eraOf = (t) => (t > 201.4 ? "Triassic" : t > 143.1 ? "Jurassic" : "Cretaceous");
+function epochOf(t) {
+  for (const [k, [a, b]] of Object.entries(EPOCHS)) if (k !== "middle cretaceous" && t <= a && t >= b) return k.replace(/\b\w/g, (c) => c.toUpperCase());
+  return t < 66 ? "Cenozoic" : "Triassic";
+}
+
+// ---------- images ----------
+let viaProxy = true;
+function imgSrc(g, w) {
+  const u = g.img;
+  if (!u) return null;
+  if (g.art) {
+    const m = u.match(/\/media\/dinosaurs\/(.+)$/);
+    return viaProxy && m ? `/dino-tree/img/${w}/${m[1]}` : u;
+  }
+  const m = u.match(/^https:\/\/upload\.wikimedia\.org\/wikipedia\/(commons|en)\/(\w)\/(\w\w)\/([^/?#]+)$/);
+  if (m && !/\.(tiff?|pdf|djvu)$/i.test(m[4])) {
+    const W = { 120: 120, 240: 250, 480: 500, 960: 960 }[w] || 250;
+    const suf = /\.svg$/i.test(m[4]) ? ".png" : "";
+    return `https://upload.wikimedia.org/wikipedia/${m[1]}/thumb/${m[2]}/${m[3]}/${m[4]}/${W}px-${m[4]}${suf}`;
+  }
+  return u;
+}
+// <img> with a fallback to the original file, then to a lettered placeholder.
+function portrait(g, w, cls = "") {
+  const src = imgSrc(g, w);
+  const ph = `<div class="ph ${cls} g-${g.group}">${esc(initials(g.name))}</div>`;
+  if (!src) return ph;
+  return `<img class="${cls}" src="${esc(src)}" data-orig="${esc(g.img)}" alt="" loading="lazy" decoding="async" onerror="window.__dinoImgErr(this)">`;
+}
+window.__dinoImgErr = (img) => {
+  const orig = img.dataset.orig;
+  if (orig && img.src !== orig && !img.dataset.tried) { img.dataset.tried = 1; img.src = orig; return; }
+  const d = document.createElement("div");
+  d.className = "ph " + img.className;
+  d.textContent = "?";
+  img.replaceWith(d);
+};
+const initials = (n) => n.replace(/[^A-Za-z]/g, "").slice(0, 2);
+
+// ---------- data: fetch with caches ----------
+async function fetchPages(base, onProgress) {
+  const get = async (o) => {
+    const r = await fetch(base + o, { credentials: "omit" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const j = await r.json();
+    if (!Array.isArray(j.items)) throw new Error("bad payload");
+    return j;
+  };
+  const first = await get(0);
+  onProgress?.(first.items.length, first.total);
+  const offs = [];
+  for (let o = 500; o < first.total; o += 500) offs.push(o);
+  let got = first.items.length;
+  const rest = await Promise.all(offs.map((o) => get(o).then((j) => { got += j.items.length; onProgress?.(got, first.total); return j; })));
+  return [first, ...rest].flatMap((j) => j.items);
+}
+const SLIM = ["id", "name", "wikipedia_title", "birth", "death", "period", "diet_type", "length", "mass", "location", "short_description", "cladogram", "main_image_url"];
+async function loadCatalogue(onProgress) {
+  let cached = null;
+  try { cached = JSON.parse(localStorage.getItem(CACHE_KEY) || "null"); } catch (e) {}
+  const fresh = async () => {
+    let items, via = true;
+    try { items = await fetchPages(PROXY, onProgress); }
+    catch (e) { via = false; items = await fetchPages(DIRECT, onProgress); }
+    const slim = items.map((it) => Object.fromEntries(SLIM.map((k) => [k, it[k]])));
+    const rec = { t: Date.now(), via, items: slim };
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify(rec)); } catch (e) {}
+    return rec;
+  };
+  if (cached && cached.items?.length) {
+    if (Date.now() - cached.t > FRESH_MS) fresh().catch(() => {}); // refresh quietly for the next visit
+    return cached;
+  }
+  return fresh();
+}
+
+// ---------- data: clean up ----------
+function parsePeriod(raw) {
+  if (!raw) return null;
+  let s = raw.toLowerCase().replace(/upper/g, "late").replace(/lower/g, "early").replace(/[–—]/g, "-").replace(/\s+/g, " ").trim();
+  const num = s.match(/^(\d+(?:\.\d+)?)\s*(?:-\s*(\d+(?:\.\d+)?))?$/);
+  if (num) {
+    const a = +num[1], b = num[2] ? +num[2] : +num[1];
+    if (a > 60 && a < 260) return [Math.max(a, b) + (num[2] ? 0 : 1), Math.min(a, b) - (num[2] ? 0 : 1)];
+  }
+  const found = Object.keys(STAGES).filter((k) => s.includes(k));
+  if (found.length) {
+    let hi = Math.max(...found.map((k) => STAGES[k][0])), lo = Math.min(...found.map((k) => STAGES[k][1]));
+    if (found.length === 1) {
+      const mid = (hi + lo) / 2;
+      if (new RegExp("(early|earliest)[- ]*" + found[0]).test(s)) lo = mid;
+      else if (new RegExp("(late|latest)[- ]*" + found[0]).test(s)) hi = mid;
+    }
+    return [hi, lo];
+  }
+  for (const [k, v] of Object.entries(EPOCHS)) if (s.includes(k)) return v.slice();
+  const ml = s.match(/(early|middle|late)[- ]+(?:to[- ]+)?(?:early|middle|late)?[- ]*(triassic|jurassic|cretaceous)/);
+  if (ml) return EPOCHS[ml[1] + " " + ml[2]]?.slice() ?? null;
+  for (const p of PERIODS) if (s.includes(p.key.toLowerCase())) return [p.from, p.to];
+  return null;
+}
+function cleanClade(v) {
+  const s = String(v).replace(/[†?]/g, "").replace(/\(.*?\)/g, "").replace(/\[.*?\]/g, "").trim();
+  const w = s.split(/\s+/)[0] || "";
+  if (!w || /^incertae$/i.test(w) || !/^[A-Z][a-z]+$/.test(w)) return null;
+  return w;
+}
+function lineageOf(c, name) {
+  const out = [];
+  let on = false;
+  for (const [k, v] of Object.entries(c || {})) {
+    if (k.startsWith("species") || k.startsWith("genus")) break;
+    if (!on && /Dinosauria/.test(String(v))) on = true;
+    if (!on) continue;
+    const n = cleanClade(v);
+    if (n && n !== name && out[out.length - 1] !== n) out.push(n);
+  }
+  return out[0] === "Dinosauria" ? out : null;
+}
+const num = (x) => +String(x).replace(",", ".");
+function parseLength(s) {
+  if (!s) return null;
+  const m = String(s).toLowerCase().match(/(\d+(?:[.,]\d+)?)(?:\s*(?:-|–|to)\s*(\d+(?:[.,]\d+)?))?\s*(cm|mm|m|metres?|meters?|ft|feet|foot)\b/);
+  if (!m) return null;
+  let v = m[2] ? (num(m[1]) + num(m[2])) / 2 : num(m[1]);
+  const u = m[3];
+  if (u === "cm") v /= 100; else if (u === "mm") v /= 1000; else if (/^f/.test(u)) v *= 0.3048;
+  return v > 0 && v < 80 ? v : null;
+}
+function parseMass(s) {
+  if (!s) return null;
+  const m = String(s).toLowerCase().replace(/,(?=\d{3})/g, "").match(/(\d+(?:\.\d+)?)(?:\s*(?:-|–|to)\s*(\d+(?:\.\d+)?))?\s*(t|tonnes?|tons?|metric tons?|kg|kilograms?|g|grams?|lbs?|pounds?)\b/);
+  if (!m) return null;
+  let v = m[2] ? (+m[1] + +m[2]) / 2 : +m[1];
+  const u = m[3];
+  if (/^t/.test(u) || /metric/.test(u)) v *= 1000; else if (/^g/.test(u)) v /= 1000; else if (/^(lb|pound)/.test(u)) v *= 0.4536;
+  return v;
+}
+function normDiet(d) {
+  const s = String(d || "").toLowerCase();
+  if (s.includes("omni")) return "omnivore";
+  if (s.includes("herbi")) return "herbivore";
+  if (s.includes("carni")) return "carnivore";
+  if (s.includes("pisc")) return "piscivore";
+  if (s.includes("insect")) return "insectivore";
+  return null;
+}
+const fmtLen = (m) => (m == null ? null : m < 1 ? `${Math.round(m * 100)} cm` : `${m < 10 ? +m.toFixed(1) : Math.round(m)} m`);
+const fmtMass = (kg) => (kg == null ? null : kg >= 1000 ? `${+(kg / 1000).toFixed(kg < 10000 ? 1 : 0)} t` : kg >= 1 ? `${Math.round(kg)} kg` : `${Math.round(kg * 1000)} g`);
+
+function prepare(items) {
+  const out = [];
+  for (const it of items) {
+    const name = String(it.name || "").trim();
+    if (!name) continue;
+    const lineage = lineageOf(it.cladogram, name);
+    if (!lineage) continue;
+    const birdLine = lineage.includes("Aves");
+    let b = it.birth, d = it.death, approx = false;
+    const okRange = b != null && d != null && b >= d && b <= 252 && (d >= 66 || birdLine) && b > 66 && (birdLine || b - d <= 35);
+    if (!okRange) {
+      const p = parsePeriod(it.period);
+      if (p) { [b, d] = p; approx = true; }
+      else if (b != null && b > 66 && b <= 252) { d = Math.max(66, b - 3); approx = true; }
+      else { b = d = null; }
+    }
+    if (b != null && b === d) { b += 0.6; d -= 0.6; }
+    const group = (GROUPS.find((g) => g.match.some((m) => lineage.includes(m))) || GROUP.early).key;
+    const lenM = parseLength(it.length);
+    out.push({
+      id: it.id, name: name === "Bird" ? "Birds" : name, wiki: it.wikipedia_title || name,
+      birth: b, death: d, approx, survivor: birdLine && d != null && d < 66,
+      period: it.period, diet: normDiet(it.diet_type), lenM, massKg: parseMass(it.mass),
+      location: it.location, desc: it.short_description, img: it.main_image_url || null,
+      art: /\/media\/dinosaurs\//.test(it.main_image_url || ""), lineage, group,
+    });
+  }
+  return out;
+}
+
+// One parent per clade, even where articles disagree: the parent most often given,
+// preferring the more specific (deeper) of the common answers.
+function resolveParents(genera) {
+  const cand = new Map(), depth = new Map();
+  for (const g of genera) g.lineage.forEach((n, i) => {
+    const d = depth.get(n) || [0, 0]; d[0] += i; d[1]++; depth.set(n, d);
+    if (i === 0) return;
+    const p = g.lineage[i - 1];
+    const m = cand.get(n) || new Map();
+    m.set(p, (m.get(p) || 0) + 1);
+    cand.set(n, m);
+  });
+  const avgDepth = (n) => { const d = depth.get(n); return d ? d[0] / d[1] : 0; };
+  const parent = new Map();
+  for (const [n, m] of cand) {
+    const max = Math.max(...m.values());
+    const best = [...m].filter(([, c]) => c >= Math.max(1, max * 0.25)).sort((a, b) => avgDepth(b[0]) - avgDepth(a[0]) || b[1] - a[1])[0][0];
+    parent.set(n, best);
+  }
+  const pathTo = (n) => {
+    const chain = [n], seen = new Set([n]);
+    let c = n;
+    while (parent.has(c)) {
+      c = parent.get(c);
+      if (seen.has(c)) break;
+      seen.add(c); chain.unshift(c);
+    }
+    return chain[0] === "Dinosauria" ? chain : null;
+  };
+  for (const g of genera) g.path = pathTo(g.lineage[g.lineage.length - 1]) || g.lineage;
+}
+
+// ---------- state ----------
+let ALL = [], BYID = new Map(), BYNAME = new Map(), DATED = [];
+const DEFAULT = { set: "known", eras: [], groups: [], diet: "", size: "" };
+const S = { ...DEFAULT, view: "time", cursor: null };
+let expanded = null; // ids of clades the reader opened; null = fold up automatically
+
+function readHash() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  S.set = ["known", "art", "all"].includes(p.get("set")) ? p.get("set") : "known";
+  S.eras = (p.get("era") || "").split(",").filter((e) => PERIODS.some((x) => x.key === e));
+  S.groups = (p.get("group") || "").split(",").filter((g) => GROUP[g]);
+  S.diet = DIETS.some(([v]) => v && v === p.get("diet")) ? p.get("diet") : "";
+  S.size = SIZES.some(([v]) => v && v === p.get("size")) ? p.get("size") : "";
+  S.view = p.get("view") === "fan" ? "fan" : "time";
+  return p.get("g");
+}
+function writeHash(open) {
+  const p = new URLSearchParams();
+  if (S.set !== "known") p.set("set", S.set);
+  if (S.eras.length) p.set("era", S.eras.join(","));
+  if (S.groups.length) p.set("group", S.groups.join(","));
+  if (S.diet) p.set("diet", S.diet);
+  if (S.size) p.set("size", S.size);
+  if (S.view !== "time") p.set("view", S.view);
+  if (open) p.set("g", open);
+  const h = p.toString();
+  history.replaceState(null, "", h ? "#" + h : location.pathname + location.search);
+}
+const isFiltered = () => S.set !== DEFAULT.set || S.eras.length || S.groups.length || S.diet || S.size;
+
+function filtered() {
+  return DATED.filter((g) => {
+    if (S.set === "art" && !g.art) return false;
+    if (S.set === "known" && !(g.img && g.lenM != null && g.diet) && !g.survivor) return false;
+    if (S.eras.length && !S.eras.some((e) => { const p = PERIODS.find((x) => x.key === e); return g.birth > p.to && g.death < p.from; })) return false;
+    if (S.groups.length && !S.groups.includes(g.group)) return false;
+    if (S.diet && g.diet !== S.diet) return false;
+    if (S.size && sizeOf(g.lenM) !== S.size) return false;
+    return true;
+  });
+}
+
+// ---------- tree ----------
+function buildTree(list) {
+  const root = { id: "Dinosauria", name: "Dinosauria", kids: new Map() };
+  for (const g of list) {
+    let n = root;
+    for (const c of g.path.slice(1)) {
+      let k = n.kids.get(c);
+      if (!k) { k = { id: c, name: c, kids: new Map() }; n.kids.set(c, k); }
+      n = k;
+    }
+    n.kids.set("#" + g.id, { id: "#" + g.id, leaf: true, g, name: g.name });
+  }
+  // A clade with a single branch adds nothing to the picture: hand its place to that branch.
+  // (Applied to the root too, so a filtered tree starts at the last common ancestor.)
+  const fin = (n, parent) => {
+    if (n.leaf) { n.parent = parent; return n; }
+    let kids = [...n.kids.values()];
+    const also = [];
+    while (kids.length === 1 && !kids[0].leaf) { also.push(n.name); n = kids[0]; kids = [...n.kids.values()]; }
+    if (also.length) n.also = also;
+    if (kids.length === 1 && parent) { kids[0].parent = parent; return kids[0]; }
+    n.parent = parent;
+    n.children = kids.map((k) => fin(k, n));
+    return n;
+  };
+  const r = fin(root, null);
+  const stats = (n) => {
+    if (n.leaf) { n.count = 1; n.t = n.g.birth; n.tEnd = n.g.death; n.groupKey = n.g.group; return; }
+    n.children.forEach(stats);
+    n.count = d3.sum(n.children, (c) => c.count);
+    n.t = Math.min(T_START - 4, d3.max(n.children, (c) => c.t + (c.leaf ? 0.8 : 1.6)));
+    n.tEnd = d3.min(n.children, (c) => c.tEnd);
+    const gc = d3.rollup(n.children, (v) => d3.sum(v, (c) => c.count), (c) => c.groupKey);
+    n.groupKey = [...gc].sort((a, b) => b[1] - a[1])[0][0];
+    // ladderize: small branches on top, then older first
+    n.children.sort((a, b) => a.count - b.count || b.t - a.t);
+  };
+  stats(r);
+  return r;
+}
+const leavesOf = (n) => (n.leaf ? [n] : n.children.flatMap(leavesOf));
+function showcase(n, k = 3) {
+  return leavesOf(n).map((l) => l.g).filter((g) => g.img).sort((a, b) => b.art - a.art || (b.lenM || 0) - (a.lenM || 0)).slice(0, k);
+}
+
+let TREE = null, VIS = [];
+function autoFold(root, budget) {
+  const open = new Set([root.id]);
+  let rows = root.children.length;
+  const heap = [...root.children.filter((c) => !c.leaf)];
+  while (heap.length) {
+    heap.sort((a, b) => b.count - a.count);
+    const n = heap.shift();
+    if (rows + n.children.length - 1 > budget) continue;
+    open.add(n.id);
+    rows += n.children.length - 1;
+    heap.push(...n.children.filter((c) => !c.leaf));
+  }
+  return open;
+}
+
+// ---------- tree view: through time ----------
+const ROW = 32;
+let X = null, W = 0, LABEL_W = 0;
+const tip = $("#tip");
+
+function makeScale(width, tmax) {
+  LABEL_W = width < 640 ? 150 : 280;
+  const stub = 34;
+  const lin = d3.scaleLinear().domain([tmax, T_END]).range([18, width - LABEL_W - stub]);
+  const f = (t) => (t >= T_END ? lin(t) : lin(T_END) + Math.min(1, (T_END - t) / T_END) * stub);
+  f.lin = lin;
+  return f;
+}
+function linkPath(px, py, cx, cy) {
+  const r = Math.min(8, Math.abs(cy - py), Math.max(0, cx - px));
+  const s = cy > py ? 1 : -1;
+  return `M${px},${py}V${cy - s * r}Q${px},${cy} ${px + r},${cy}H${cx}`;
+}
+
+function renderTree(focusId) {
+  const box = $("#tree");
+  if (!TREE) { box.innerHTML = `<div class="empty">No genera match these filters. <button class="linkbtn" data-reset>Clear filters</button></div>`; return; }
+  ensureExpanded();
+  const rows = [];
+  const walk = (n, depth) => {
+    n.open = !n.leaf && expanded.has(n.id);
+    n.depth = depth;
+    if (n.leaf || !n.open) { n.y = rows.length * ROW + ROW / 2 + 8; rows.push(n); return; }
+    n.children.forEach((c) => walk(c, depth + 1));
+    n.y = (n.children[0].y + n.children[n.children.length - 1].y) / 2;
+  };
+  walk(TREE, 0);
+  VIS = [];
+  const coll = (n) => { VIS.push(n); if (n.open) n.children.forEach(coll); };
+  coll(TREE);
+
+  W = box.clientWidth || 900;
+  const tmax = Math.min(T_START, TREE.t + 3);
+  X = makeScale(W, tmax);
+  const H = rows.length * ROW + 22;
+
+  let svg = d3.select(box).select("svg.tree");
+  if (svg.empty()) {
+    box.innerHTML = "";
+    const ax = d3.select(box).append("div").attr("class", "axis").append("svg").attr("height", 46);
+    svg = d3.select(box).append("svg").attr("class", "tree");
+    svg.append("g").attr("class", "bands");
+    svg.append("g").attr("class", "ext");
+    svg.append("g").attr("class", "links");
+    svg.append("g").attr("class", "nodes");
+    svg.append("g").attr("class", "cur");
+  }
+  svg.attr("width", W).attr("height", H).attr("viewBox", `0 0 ${W} ${H}`);
+  drawAxis(d3.select(box).select(".axis svg"), W);
+
+  // period bands and extinctions
+  svg.select(".bands").selectAll("rect").data(PERIODS).join("rect")
+    .attr("x", (p) => X(Math.min(p.from, tmax))).attr("width", (p) => Math.max(0, X(p.to) - X(Math.min(p.from, tmax))))
+    .attr("y", 0).attr("height", H).attr("fill", (p) => `var(--${p.key.slice(0, 3).toLowerCase()})`).attr("opacity", 0.55);
+  const ext = svg.select(".ext").selectAll("g").data([[201.4, "End-Triassic extinction"], [66, "Asteroid · 66 Ma"]]).join((e) => {
+    const g = e.append("g"); g.append("line"); g.append("text"); return g;
+  });
+  ext.select("line").attr("x1", (d) => X(d[0])).attr("x2", (d) => X(d[0])).attr("y1", 0).attr("y2", H);
+  ext.select("text").attr("x", (d) => X(d[0]) - 5).attr("y", H - 8).attr("text-anchor", "end").text((d) => d[1]);
+
+  const dur = 480;
+  const byId = new Map(VIS.map((n) => [n.id, n]));
+  const from = (n) => { let p = n.parent; while (p && !byId.has(p.id)) p = p.parent; return p; };
+  const childX = (n) => (n.leaf ? X(n.g.birth) : X(n.t));
+
+  // links: one per visible non-root node, keyed by the child
+  const links = VIS.filter((n) => n.parent);
+  svg.select(".links").selectAll("path").data(links, (n) => n.id).join(
+    (e) => e.append("path").attr("class", (n) => "lnk g-" + n.groupKey)
+      .attr("d", (n) => { const p = n.parent, y0 = p.y0 ?? p.y; return linkPath(X(p.t), y0, X(p.t), y0); }),
+    (u) => u.attr("class", (n) => "lnk g-" + n.groupKey),
+    (x) => x.transition().duration(dur).attr("opacity", 0).remove(),
+  ).transition().duration(dur).attr("d", (n) => linkPath(X(n.parent.t), n.parent.y, childX(n), n.y));
+
+  const nodes = svg.select(".nodes").selectAll("g.n").data(VIS, (n) => n.id).join(
+    (e) => e.append("g").attr("class", "n").attr("opacity", 0)
+      .attr("transform", (n) => { const p = from(n); return `translate(0,${p ? p.y0 ?? p.y : n.y})`; }),
+    (u) => u,
+    (x) => x.transition().duration(dur).attr("opacity", 0).remove(),
+  );
+  nodes.each(function (n) { drawNode(d3.select(this), n); });
+  nodes.transition().duration(dur).attr("opacity", 1).attr("transform", (n) => `translate(0,${n.y})`);
+  VIS.forEach((n) => (n.y0 = n.y));
+  svg.attr("class", "tree" + (S.cursor != null ? " cursor" : ""));
+  drawCursor();
+  if (focusId) {
+    const n = byId.get(focusId);
+    if (n) setTimeout(() => {
+      const r = svg.node().getBoundingClientRect();
+      window.scrollTo({ top: scrollY + r.top + n.y - innerHeight / 2, behavior: "smooth" });
+      nodes.filter((d) => d.id === focusId).classed("flash", false).each(function () { void this.getBBox(); }).classed("flash", true);
+    }, dur);
+  }
+}
+
+function drawAxis(ax, width) {
+  ax.attr("width", width).attr("viewBox", `0 0 ${width} 46`);
+  const tmax = X.lin.domain()[0];
+  ax.selectAll("*").remove();
+  for (const p of PERIODS) {
+    const a = X(Math.min(p.from, tmax)), b = X(p.to);
+    if (b - a < 4) continue;
+    ax.append("rect").attr("x", a).attr("width", b - a).attr("y", 0).attr("height", 22).attr("fill", `var(--${p.key.slice(0, 3).toLowerCase()})`);
+    ax.append("text").attr("class", "per").attr("x", (a + b) / 2).attr("y", 16).attr("text-anchor", "middle").text(b - a > 70 ? p.key : p.key.slice(0, 3) + ".");
+  }
+  const ticks = X.lin.ticks(width < 640 ? 5 : 10).filter((t) => t >= T_END && t <= tmax);
+  ticks.forEach((t) => {
+    ax.append("line").attr("x1", X(t)).attr("x2", X(t)).attr("y1", 22).attr("y2", 27).attr("stroke", "var(--mut)");
+    ax.append("text").attr("x", X(t)).attr("y", 40).attr("text-anchor", "middle").text(t + (t === ticks[0] ? " Ma" : ""));
+  });
+  ax.append("text").attr("x", X(0) + 2).attr("y", 40).attr("text-anchor", "start").text("today →").attr("font-size", 10.5);
+  ax.style("cursor", "crosshair").on("click", (ev) => {
+    const [mx] = d3.pointer(ev);
+    const t = X.lin.invert(mx);
+    if (t >= T_END && t <= tmax) setCursor(t, true);
+  });
+}
+
+function drawNode(g, n) {
+  const kind = n.leaf ? "leaf" : n.open ? "inode" : "wedge";
+  g.attr("class", `n ${kind} g-${n.groupKey}`);
+  const sig = `${kind}|${W}|${X.lin.domain()[0]}|${n.count}|${n.t}`;
+  if (g.attr("data-sig") === sig) return;
+  g.selectAll("*").remove();
+  g.attr("data-sig", sig);
+  if (kind === "leaf") {
+    const d = n.g, x0 = X(d.birth), x1 = X(d.death);
+    g.selectAll("rect.bar-r").data([0]).join("rect").attr("class", "bar-r" + (d.approx ? " approx" : ""))
+      .attr("x", x0).attr("y", -3.5).attr("height", 7).attr("rx", 3.5).attr("width", Math.max(5, x1 - x0));
+    const cx = x1 + 17;
+    portraitSvg(g, d, cx, 0, 13);
+    g.selectAll("text.nm").data([0]).join("text").attr("class", "nm").attr("x", cx + 19).attr("y", 1).attr("dy", ".32em").text(d.name);
+    const sub = [fmtLen(d.lenM), d.survivor ? "still with us" : null].filter(Boolean).join(" · ");
+    g.selectAll("text.sub").data(sub && W > 640 ? [sub] : []).join("text").attr("class", "sub")
+      .attr("y", 1).attr("dy", ".32em").text((s) => s)
+      .attr("x", function () { const t = g.select("text.nm").node(); return cx + 19 + (t ? t.getComputedTextLength() : 60) + 8; });
+    g.on("pointerenter", (ev) => { hoverLine(n, true); showTip(ev, d); })
+      .on("pointermove", moveTip).on("pointerleave", () => { hoverLine(n, false); hideTip(); })
+      .on("click", () => openPanel(d));
+  } else if (kind === "wedge") {
+    const x0 = X(n.t), x1 = Math.max(x0 + 24, X(n.tEnd)), h = ROW * 0.38;
+    g.selectAll("path").data([0]).join("path").attr("d", `M${x0},0L${x1},${-h}L${x1},${h}Z`);
+    const shows = showcase(n, W < 640 ? 1 : 3);
+    shows.forEach((d, i) => portraitSvg(g, d, x1 + 16 + i * 15, 0, 12, "pt"));
+    const tx = x1 + 16 + Math.max(0, shows.length - 1) * 15 + 20;
+    g.selectAll("text.nm").data([0]).join("text").attr("class", "nm").attr("x", tx).attr("y", 1).attr("dy", ".32em").text(n.name);
+    g.selectAll("text.sub").data([0]).join("text").attr("class", "sub").attr("y", 1).attr("dy", ".32em")
+      .text(`${n.count} genera`).attr("x", function () { const t = g.select("text.nm").node(); return tx + (t ? t.getComputedTextLength() : 60) + 8; });
+    g.on("pointerenter", (ev) => { hoverLine(n, true); showCladeTip(ev, n); }).on("pointermove", moveTip)
+      .on("pointerleave", () => { hoverLine(n, false); hideTip(); })
+      .on("click", () => { hideTip(); hoverLine(n, false); toggle(n, true); });
+  } else {
+    g.selectAll("circle").data([0]).join("circle").attr("cx", X(n.t)).attr("cy", 0).attr("r", 4.5);
+    const show = n.count >= 3 && n.parent;
+    g.selectAll("text.clab").data(show ? [n.name] : []).join("text").attr("class", "clab")
+      .attr("x", X(n.t) + 7).attr("y", -7).text((s) => s);
+    g.on("pointerenter", (ev) => showCladeTip(ev, n, true)).on("pointermove", moveTip).on("pointerleave", hideTip)
+      .on("click", () => { hideTip(); if (n.parent) toggle(n, false); });
+  }
+}
+function portraitSvg(g, d, cx, cy, r, cls = "pp") {
+  const pg = g.append("g").attr("class", cls + " g-" + d.group);
+  const src = imgSrc(d, 120);
+  if (src) {
+    const im = pg.append("image").attr("href", src).attr("x", cx - r).attr("y", cy - r).attr("width", 2 * r).attr("height", 2 * r)
+      .attr("preserveAspectRatio", "xMidYMid slice").attr("clip-path", "url(#cc)");
+    im.on("error", function () {
+      if (!this.dataset.tried) { this.dataset.tried = 1; this.setAttribute("href", d.img); }
+      else d3.select(this).remove();
+    });
+    pg.insert("circle", "image").attr("class", "pph").attr("cx", cx).attr("cy", cy).attr("r", r);
+  } else {
+    pg.append("circle").attr("class", "pph").attr("cx", cx).attr("cy", cy).attr("r", r);
+    pg.append("text").attr("class", "pphT").attr("x", cx).attr("y", cy).attr("dy", ".35em").text(initials(d.name));
+  }
+  pg.append("circle").attr("class", "ring").attr("cx", cx).attr("cy", cy).attr("r", r);
+  if (cls === "pp") pg.raise();
+}
+function toggle(n, open) {
+  if (open) expanded.add(n.id); else expanded.delete(n.id);
+  // opening a clade that holds a single sub-clade opens that one too
+  if (open) { let c = n; while (c.children && c.children.length === 1 && !c.children[0].leaf) { c = c.children[0]; expanded.add(c.id); } }
+  renderTree();
+}
+function hoverLine(n, on) {
+  const svg = d3.select("#tree svg.tree");
+  svg.classed("hovering", on);
+  if (!on) { svg.selectAll(".hl").classed("hl", false); return; }
+  const ids = new Set();
+  for (let c = n; c; c = c.parent) ids.add(c.id);
+  svg.selectAll(".lnk").classed("hl", (d) => ids.has(d.id));
+  svg.selectAll("g.n").classed("hl", (d) => d.id === n.id);
+}
+
+function drawCursor() {
+  const svg = d3.select("#tree svg.tree");
+  if (svg.empty() || !X) return;
+  const H = +svg.attr("height");
+  const t = S.cursor;
+  svg.classed("cursor", t != null);
+  svg.selectAll("g.n").classed("off", (n) => t != null && !(n.leaf ? n.g.birth >= t && n.g.death <= t : n.t >= t && n.tEnd <= t));
+  const c = svg.select(".cur").selectAll("g").data(t == null ? [] : [t]).join((e) => {
+    const g = e.append("g"); g.append("line").attr("class", "cursorline"); g.append("text").attr("class", "cursortag"); return g;
+  });
+  c.select("line").attr("x1", X(t)).attr("x2", X(t)).attr("y1", 0).attr("y2", H);
+  c.select("text").attr("x", X(t) + 6).attr("y", 14).text(t != null ? `${fmtMa(t)} million years ago  ✕` : "");
+  c.on("click", () => setCursor(null));
+  c.style("cursor", "pointer");
+}
+
+// ---------- tree view: the whole family (radial) ----------
+function renderFan() {
+  const box = $("#fan");
+  box.innerHTML = "";
+  if (!TREE) { box.innerHTML = `<div class="empty">No genera match these filters.</div>`; return; }
+  const size = Math.min(box.clientWidth || 900, 980, Math.max(520, innerHeight - 90));
+  const leaves = leavesOf(TREE);
+  const n = leaves.length;
+  const R = size / 2 - (n <= 160 ? 130 : 112);
+  const r0 = Math.max(16, R * 0.07);
+  const tmax = Math.min(T_START, TREE.t + 3);
+  const rad = d3.scaleLinear().domain([tmax, T_END]).range([r0, R]);
+  const rr = (t) => (t >= T_END ? rad(t) : R + 14);
+  const gap = n > 8 ? 0.06 : 0.6;
+  leaves.forEach((l, i) => (l.a = gap / 2 + (i + 0.5) / n * (2 * Math.PI - gap)));
+  const setA = (nd) => { if (nd.leaf) return nd.a; const as = nd.children.map(setA); nd.a = (as[0] + as[as.length - 1]) / 2; nd.a0 = as[0]; nd.a1 = as[as.length - 1]; return nd.a; };
+  setA(TREE);
+  const pt = (a, r) => [Math.sin(a) * r, -Math.cos(a) * r];
+
+  const svg = d3.select(box).append("svg").attr("class", "fan").attr("width", box.clientWidth).attr("height", size)
+    .attr("viewBox", `${-box.clientWidth / 2} ${-size / 2} ${box.clientWidth} ${size}`);
+  const g = svg.append("g");
+  svg.call(d3.zoom().scaleExtent([0.6, 12]).on("zoom", (ev) => g.attr("transform", ev.transform)));
+  // period rings
+  for (const [t, lab, cls] of [[201.4, "End-Triassic · 201 Ma", "ext"], [143.1, "Jurassic / Cretaceous · 145 Ma", ""], [66, "Asteroid · 66 Ma", "ext"]]) {
+    if (t > tmax) continue;
+    g.append("circle").attr("class", "ringc " + cls).attr("r", rad(t));
+    g.append("text").attr("class", "ringt").attr("y", -rad(t) - 4).attr("text-anchor", "middle").text(lab);
+  }
+  // lineage arcs on the rim
+  const arc = d3.arc();
+  const grpSpans = [];
+  leaves.forEach((l, i) => {
+    const last = grpSpans[grpSpans.length - 1];
+    if (last && last.key === l.g.group) last.a1 = l.a; else grpSpans.push({ key: l.g.group, a0: l.a, a1: l.a });
+  });
+  const half = (2 * Math.PI - gap) / n / 2;
+  const rimR = R + (n <= 160 ? 104 : 28);
+  grpSpans.forEach((s) => {
+    g.append("path").attr("class", "garc g-" + s.key)
+      .attr("d", arc({ innerRadius: rimR, outerRadius: rimR + 7, startAngle: s.a0 - half, endAngle: s.a1 + half }));
+    if (s.a1 - s.a0 > 0.25) {
+      const am = (s.a0 + s.a1) / 2, [x, y] = pt(am, rimR + 20);
+      g.append("text").attr("class", "glab").attr("x", x).attr("y", y).attr("dy", ".35em")
+        .attr("text-anchor", Math.abs(Math.sin(am)) < 0.2 ? "middle" : Math.sin(am) > 0 ? "start" : "end").text(GROUP[s.key].label);
+    }
+  });
+  // links
+  const all = [];
+  const coll = (nd) => { all.push(nd); if (!nd.leaf) nd.children.forEach(coll); };
+  coll(TREE);
+  const linkG = g.append("g");
+  all.filter((d) => d.parent).forEach((d) => {
+    const p = d.parent, pr = rad(p.t), cr = d.leaf ? rad(d.g.birth) : rad(d.t);
+    const [ax, ay] = pt(p.a, pr), [bx, by] = pt(d.a, pr), [cx, cy] = pt(d.a, cr);
+    const sweep = d.a > p.a ? 1 : 0, large = Math.abs(d.a - p.a) > Math.PI ? 1 : 0;
+    linkG.append("path").attr("class", "lnk g-" + d.groupKey).attr("d", `M${ax},${ay}A${pr},${pr} 0 ${large} ${sweep} ${bx},${by}L${cx},${cy}`);
+  });
+  // tips
+  const tipsG = g.append("g");
+  leaves.forEach((l) => {
+    const d = l.g, [x0, y0] = pt(l.a, rad(d.birth)), [x1, y1] = pt(l.a, rr(d.death));
+    const lg = tipsG.append("g").attr("class", "lf g-" + d.group);
+    lg.append("line").attr("class", "tip" + (d.approx ? " approx" : "")).attr("x1", x0).attr("y1", y0).attr("x2", x1).attr("y2", y1);
+    if (n <= 160) {
+      const deg = l.a * 180 / Math.PI - 90, flip = l.a > Math.PI;
+      const [lx, ly] = pt(l.a, R + 22);
+      lg.append("text").attr("class", "lname").attr("transform", `translate(${lx},${ly}) rotate(${flip ? deg + 180 : deg})`)
+        .attr("text-anchor", flip ? "end" : "start").attr("dy", ".32em").text(d.name);
+    }
+    if (d.art && n <= 700) {
+      const [px, py] = pt(l.a, rr(d.death) + 9);
+      portraitSvg(lg, d, px, py, n <= 160 ? 8 : 6);
+    }
+    lg.on("pointerenter", (ev) => showTip(ev, d)).on("pointermove", moveTip).on("pointerleave", hideTip).on("click", () => openPanel(d));
+  });
+  // centre label
+  g.append("text").attr("text-anchor", "middle").attr("dy", ".35em").attr("class", "ringt").text(n > 60 ? "" : "Dinosauria");
+  const hint = document.createElement("div");
+  hint.className = "fanhint";
+  hint.textContent = `${nf(n)} genera · the centre is the first dinosaur, the rim is the asteroid · scroll or pinch to zoom`;
+  box.appendChild(hint);
+}
+
+// ---------- tooltip ----------
+function showTip(ev, d) {
+  const when = `${fmtMa(d.birth)}${d.survivor ? " Ma to today" : `–${fmtMa(d.death)} Ma`}`;
+  tip.innerHTML = `${portrait(d, 120)}<div><b>${esc(d.name)}</b><small>${esc(epochOf((d.birth + d.death) / 2))} · ${when}</small><small>${esc([d.diet && dietLabel(d.diet), fmtLen(d.lenM)].filter(Boolean).join(" · "))}</small></div>`;
+  tip.classList.add("on");
+  moveTip(ev);
+}
+function showCladeTip(ev, n, open) {
+  const shows = showcase(n, 1)[0];
+  tip.innerHTML = `${shows ? portrait(shows, 120) : ""}<div><b style="font-style:normal">${esc(n.name)}</b><small>${n.count} genera · ${fmtMa(n.t)}–${fmtMa(n.tEnd)} Ma</small><small>${open ? (n.parent ? "Click to fold up" : "") : "Click to open"}</small></div>`;
+  tip.classList.add("on");
+  moveTip(ev);
+}
+function moveTip(ev) {
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = ev.clientX + 16, y = ev.clientY + 16;
+  if (x + w > innerWidth - 8) x = ev.clientX - w - 16;
+  if (y + h > innerHeight - 8) y = ev.clientY - h - 16;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+const hideTip = () => tip.classList.remove("on");
+const dietLabel = (d) => ({ herbivore: "Plant-eater", carnivore: "Meat-eater", omnivore: "Omnivore", piscivore: "Fish-eater", insectivore: "Insect-eater" })[d] || d;
+
+// ---------- genus panel ----------
+const panel = $("#panel"), scrim = $("#scrim");
+let current = null;
+function regionWords(s) {
+  return new Set((String(s || "").match(/\b[A-Z][a-z]{3,}(?:\s[A-Z][a-z]+)?/g) || []).filter((w) => !/^(Late|Early|Middle|Formation|Group|Member|Province|State|County|Basin|Possible|Northern|Southern|Eastern|Western|Central)$/.test(w)));
+}
+function openPanel(d) {
+  current = d;
+  hideTip();
+  const G = GROUP[d.group];
+  const when = d.survivor ? `${fmtMa(d.birth)} million years ago to today` : `${fmtMa(d.birth)} to ${fmtMa(d.death)} million years ago`;
+  const big = imgSrc(d, 480), big2 = imgSrc(d, 960);
+  const imgHtml = big ? `<img src="${esc(big)}" ${big2 && big2 !== big ? `srcset="${esc(big)} 1x, ${esc(big2)} 2x"` : ""} data-orig="${esc(d.img)}" alt="${esc(d.name)}" onerror="window.__dinoImgErr(this)">` : `<div class="ph g-${d.group}">${esc(initials(d.name))}</div>`;
+  const facts = [
+    ["Diet", d.diet ? dietLabel(d.diet) : null],
+    ["Length", fmtLen(d.lenM)],
+    ["Weight", fmtMass(d.massKg)],
+    ["Period", d.period || epochOf((d.birth + d.death) / 2)],
+  ].filter(([, v]) => v);
+  // relatives: the others in its closest clade; neighbours: overlapping in time and sharing a place name
+  const clade = d.path[d.path.length - 1];
+  const rel = DATED.filter((o) => o !== d && o.path[o.path.length - 1] === clade).sort((a, b) => !!b.img - !!a.img || b.art - a.art).slice(0, 8);
+  const mine = regionWords(d.location);
+  const nb = DATED.filter((o) => o !== d && o.birth > d.death && o.death < d.birth && !rel.includes(o))
+    .map((o) => ({ o, s: [...regionWords(o.location)].filter((w) => mine.has(w)).length * 3 + (o.img ? 1 : 0) + (o.art ? 1 : 0) }))
+    .sort((a, b) => b.s - a.s).slice(0, 8).map((x) => x.o);
+  const peers = (arr) => `<div class="peers">${arr.map((o) => `<button class="peer" data-id="${o.id}">${portrait(o, 240)}${esc(o.name)}</button>`).join("")}</div>`;
+  panel.innerHTML = `
+    <button class="x" aria-label="Close">×</button>
+    <div class="p-img ${d.art ? "" : "wiki"}">${imgHtml}${d.img ? `<span class="credit">${d.art ? "Mesozoica" : "Wikimedia Commons"}</span>` : ""}</div>
+    <div class="p-body">
+      <div class="p-grp g-${d.group}">${esc(G.label)}</div>
+      <h3>${esc(d.name)}</h3>
+      <div class="p-when">${when}${d.approx ? " (from the period named)" : ""}</div>
+      <div class="mini">${miniTimeline(d)}</div>
+      ${d.desc ? `<p class="p-desc">${esc(d.desc)}</p>` : ""}
+      <div class="facts">${facts.map(([k, v]) => `<div><small>${k}</small><b>${esc(v)}</b></div>`).join("")}${d.location ? `<div class="wide"><small>Found in</small><b>${esc(d.location)}</b></div>` : ""}</div>
+      <div class="p-sub">Lineage</div>
+      <div class="crumbs">${d.path.map((c, i) => `${i ? "<span>›</span>" : ""}<button data-clade="${esc(c)}">${esc(c)}</button>`).join("")}</div>
+      ${rel.length ? `<div class="p-sub">Closest relatives · ${esc(clade)}</div>${peers(rel)}` : ""}
+      ${nb.length ? `<div class="p-sub">Lived at the same time${mine.size ? ", nearby first" : ""}</div>${peers(nb)}` : ""}
+      <div class="p-actions">
+        <button class="btn" data-find>Show on the tree</button>
+        <a class="btn" href="https://en.wikipedia.org/wiki/${encodeURIComponent(d.wiki.replace(/ /g, "_"))}" target="_blank" rel="noopener">Read on Wikipedia ↗</a>
+      </div>
+    </div>`;
+  panel.scrollTop = 0;
+  panel.classList.add("on"); scrim.classList.add("on");
+  panel.setAttribute("aria-hidden", "false");
+  writeHash(d.name);
+}
+function closePanel() {
+  panel.classList.remove("on"); scrim.classList.remove("on");
+  panel.setAttribute("aria-hidden", "true");
+  current = null;
+  writeHash();
+}
+function miniTimeline(d) {
+  const w = 380, x = d3.scaleLinear().domain([252, 66]).range([2, w - 22]);
+  const xx = (t) => (t >= 66 ? x(t) : w - 2);
+  let s = `<svg viewBox="0 0 ${w} 34" height="34">`;
+  for (const p of PERIODS) s += `<rect x="${x(p.from)}" width="${x(p.to) - x(p.from)}" y="0" height="18" fill="var(--${p.key.slice(0, 3).toLowerCase()})"/><text x="${(x(p.from) + x(p.to)) / 2}" y="30" text-anchor="middle" font-size="10.5" fill="var(--mut)">${p.key}</text>`;
+  s += `<rect class="g-${d.group}" x="${x(d.birth)}" width="${Math.max(4, xx(d.death) - x(d.birth))}" y="4" height="10" rx="5" fill="currentColor"${d.approx ? ' opacity=".5"' : ""}/></svg>`;
+  return s;
+}
+panel.addEventListener("click", (e) => {
+  if (e.target.closest(".x")) return closePanel();
+  const p = e.target.closest("[data-id]");
+  if (p) return openPanel(BYID.get(+p.dataset.id));
+  const c = e.target.closest("[data-clade]");
+  if (c) return revealClade(c.dataset.clade);
+  if (e.target.closest("[data-find]")) return revealGenus(current);
+});
+scrim.addEventListener("click", closePanel);
+addEventListener("keydown", (e) => { if (e.key === "Escape" && panel.classList.contains("on")) closePanel(); });
+
+function ensureVisible(test, label) {
+  // genus or clade hidden by the filters: widen to everything first
+  if (!TREE || !findNode(TREE, test)) {
+    Object.assign(S, { ...DEFAULT, set: "all", view: S.view });
+    syncControls();
+    rebuild(false);
+  }
+  return findNode(TREE, test);
+}
+function ensureExpanded() {
+  if (!expanded && TREE) expanded = autoFold(TREE, Math.max(26, Math.min(56, Math.round(innerHeight / ROW * 1.25))));
+}
+function findNode(n, test) {
+  if (test(n)) return n;
+  if (n.leaf) return null;
+  for (const c of n.children) { const f = findNode(c, test); if (f) return f; }
+  return null;
+}
+function revealGenus(d) {
+  if (!d || d.birth == null) return;
+  closePanel();
+  setView("time");
+  const n = ensureVisible((x) => x.leaf && x.g === d);
+  if (!n) return;
+  ensureExpanded();
+  for (let p = n.parent; p; p = p.parent) expanded.add(p.id);
+  renderTree(n.id);
+}
+function revealClade(name) {
+  closePanel();
+  setView("time");
+  const n = ensureVisible((x) => !x.leaf && (x.name === name || (x.also || []).includes(name)));
+  if (!n) return;
+  ensureExpanded();
+  for (let p = n; p; p = p.parent) expanded.add(p.id);
+  renderTree(n.id);
+}
+
+// ---------- filters ----------
+function buildControls() {
+  $("#eras").innerHTML = PERIODS.map((p) => `<button class="chip" data-era="${p.key}" aria-pressed="false">${p.key}</button>`).join("");
+  $("#groups").innerHTML = GROUPS.map((g) => `<button class="chip grp g-${g.key}" data-group="${g.key}" aria-pressed="false" title="${esc(g.blurb)} Click to show only these."><span class="dot"></span><span class="lbl">${g.label}</span></button>`).join("");
+  $("#diet").innerHTML = DIETS.map(([v, l]) => `<option value="${v}">${l}</option>`).join("");
+  $("#size").innerHTML = SIZES.map(([v, l]) => `<option value="${v}">${l}</option>`).join("");
+  $("#preset").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { S.set = b.dataset.v; rebuild(); } });
+  $("#eras").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; S.eras = toggleIn(S.eras, b.dataset.era); rebuild(); });
+  $("#groups").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; S.groups = toggleIn(S.groups, b.dataset.group); rebuild(); });
+  $("#diet").addEventListener("change", (e) => { S.diet = e.target.value; rebuild(); });
+  $("#size").addEventListener("change", (e) => { S.size = e.target.value; rebuild(); });
+  $("#reset").addEventListener("click", () => { Object.assign(S, { ...DEFAULT }); rebuild(); });
+  document.addEventListener("click", (e) => { if (e.target.closest("[data-reset]")) { Object.assign(S, { ...DEFAULT }); rebuild(); } });
+  $("#view").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) setView(b.dataset.v, true); });
+  $("#expand").addEventListener("click", () => {
+    if (S.view !== "time") setView("time");
+    const all = new Set();
+    const w = (n) => { if (!n.leaf) { all.add(n.id); n.children.forEach(w); } };
+    if (TREE) w(TREE);
+    expanded = all; renderTree();
+  });
+  $("#tidy").addEventListener("click", () => { if (S.view !== "time") setView("time"); expanded = null; renderTree(); });
+}
+const toggleIn = (arr, v) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
+function syncControls() {
+  document.querySelectorAll("#preset button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === S.set));
+  document.querySelectorAll("#eras button").forEach((b) => b.setAttribute("aria-pressed", S.eras.includes(b.dataset.era)));
+  document.querySelectorAll("#groups button").forEach((b) => b.setAttribute("aria-pressed", S.groups.includes(b.dataset.group)));
+  $("#groups").classList.toggle("some", S.groups.length > 0);
+  document.querySelectorAll("#view button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === S.view));
+  $("#diet").value = S.diet; $("#size").value = S.size;
+  $("#reset").hidden = !isFiltered();
+  $("#expand").hidden = $("#tidy").hidden = S.view !== "time";
+}
+function rebuild(render = true) {
+  const list = filtered();
+  TREE = list.length ? buildTree(list) : null;
+  expanded = null;
+  $("#count").innerHTML = `<b>${nf(list.length)}</b> of ${nf(DATED.length)} genera`;
+  syncControls();
+  writeHash(current?.name);
+  if (render) renderView();
+}
+function renderView() {
+  $("#tree").style.display = S.view === "time" ? "" : "none";
+  $("#fan").style.display = S.view === "fan" ? "block" : "none";
+  if (S.view === "time") renderTree(); else renderFan();
+}
+function setView(v, render = true) {
+  if (S.view === v) return;
+  S.view = v;
+  syncControls();
+  writeHash(current?.name);
+  if (render) renderView();
+}
+
+// ---------- search ----------
+function setupSearch() {
+  const q = $("#q"), box = $("#sugg");
+  let hits = [], sel = 0;
+  const show = () => {
+    const s = q.value.trim().toLowerCase();
+    if (!s) { box.classList.remove("open"); return; }
+    hits = ALL.filter((g) => g.name.toLowerCase().includes(s))
+      .sort((a, b) => (a.name.toLowerCase().indexOf(s) - b.name.toLowerCase().indexOf(s)) || !!b.img - !!a.img || a.name.localeCompare(b.name)).slice(0, 9);
+    sel = 0;
+    box.innerHTML = hits.length ? hits.map((g, i) => `<button role="option" class="${i === 0 ? "on" : ""} g-${g.group}" data-id="${g.id}">${portrait(g, 120)}<span><span class="gn" style="color:var(--ink)">${esc(g.name)}</span><small>${esc(g.birth != null ? epochOf((g.birth + g.death) / 2) : g.period || "")} · ${esc(GROUP[g.group].label)}</small></span></button>`).join("")
+      : `<div class="mut" style="padding:10px">No genus by that name</div>`;
+    box.classList.add("open");
+  };
+  q.addEventListener("input", show);
+  q.addEventListener("focus", show);
+  q.addEventListener("keydown", (e) => {
+    if (!box.classList.contains("open")) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      sel = (sel + (e.key === "ArrowDown" ? 1 : -1) + hits.length) % hits.length;
+      box.querySelectorAll("button").forEach((b, i) => b.classList.toggle("on", i === sel));
+    } else if (e.key === "Enter" && hits[sel]) { pick(hits[sel]); } else if (e.key === "Escape") box.classList.remove("open");
+  });
+  box.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) pick(BYID.get(+b.dataset.id)); });
+  document.addEventListener("click", (e) => { if (!e.target.closest(".search")) box.classList.remove("open"); });
+  const pick = (g) => { box.classList.remove("open"); q.value = ""; q.blur(); openPanel(g); };
+}
+
+// ---------- history ----------
+let histX = null;
+function renderHistory() {
+  const svg = d3.select("#histsvg");
+  const width = svg.node().clientWidth || 900, height = 320;
+  const m = { l: 40, r: 14, t: 26, b: 26 };
+  svg.attr("viewBox", `0 0 ${width} ${height}`).selectAll("*").remove();
+  const ts = d3.range(240, 65.5, -1);
+  const rows = ts.map((t) => {
+    const r = { t };
+    GROUPS.forEach((g) => (r[g.key] = 0));
+    return r;
+  });
+  for (const g of DATED) {
+    if (g.survivor) continue;
+    for (const r of rows) if (g.birth >= r.t && g.death <= r.t) r[g.group]++;
+  }
+  const stack = d3.stack().keys(GROUPS.map((g) => g.key)).order(d3.stackOrderNone)(rows);
+  const x = d3.scaleLinear().domain([240, 66]).range([m.l, width - m.r]);
+  histX = x;
+  const y = d3.scaleLinear().domain([0, d3.max(stack[stack.length - 1], (d) => d[1]) * 1.12]).nice().range([height - m.b, m.t]);
+  for (const p of PERIODS) svg.append("rect").attr("x", x(Math.min(240, p.from))).attr("width", x(p.to) - x(Math.min(240, p.from))).attr("y", m.t - 22).attr("height", height - m.b - m.t + 22).attr("fill", `var(--${p.key.slice(0, 3).toLowerCase()})`).attr("opacity", 0.6);
+  for (const p of PERIODS) svg.append("text").attr("x", (x(Math.min(240, p.from)) + x(p.to)) / 2).attr("y", m.t - 8).attr("text-anchor", "middle").attr("font-family", "Spectral,serif").attr("font-weight", 600).attr("font-size", 13).attr("fill", "var(--ink)").text(p.key);
+  const ya = svg.append("g").attr("class", "yax");
+  y.ticks(4).forEach((v) => { ya.append("line").attr("x1", m.l).attr("x2", width - m.r).attr("y1", y(v)).attr("y2", y(v)); ya.append("text").attr("x", m.l - 6).attr("y", y(v)).attr("dy", ".32em").attr("text-anchor", "end").text(v); });
+  const area = d3.area().x((d) => x(d.data.t)).y0((d) => y(d[0])).y1((d) => y(d[1])).curve(d3.curveBasis);
+  svg.append("g").selectAll("path").data(stack).join("path").attr("class", (s) => "area g-" + s.key).attr("fill", "currentColor").attr("fill-opacity", 0.82).attr("d", area)
+    .append("title").text((s) => GROUP[s.key].label);
+  const xa = svg.append("g").attr("class", "xax");
+  x.ticks(width < 640 ? 5 : 9).forEach((t) => xa.append("text").attr("x", x(t)).attr("y", height - 8).attr("text-anchor", "middle").text(t + " Ma"));
+  const total = (t) => { const r = rows.find((r) => r.t === Math.round(t)); return r ? GROUPS.reduce((s, g) => s + r[g.key], 0) : 0; };
+  let anns = [[231, "First dinosaurs", "small and two-legged"], [201.4, "End-Triassic extinction", "rivals vanish"], [150, "Age of giants", "Brachiosaurus, Diplodocus"], [66, "Asteroid", "all but the birds"]];
+  if (width < 640) anns = [[201.4, "End-Triassic", "extinction"], [66, "Asteroid", "all but the birds"]];
+  const an = svg.append("g").attr("class", "ann");
+  anns.forEach(([t, a, b], i) => {
+    const yy = Math.min(y(total(t)) - 10, height - m.b - 60);
+    const top = m.t + 8 + (i % 2) * 30;
+    an.append("line").attr("x1", x(t)).attr("x2", x(t)).attr("y1", top + 18).attr("y2", Math.max(top + 18, yy));
+    const anchor = t > 225 ? "start" : t < 80 ? "end" : "middle";
+    const tx = x(t) + (anchor === "start" ? -2 : anchor === "end" ? 2 : 0);
+    an.append("text").attr("class", "t1").attr("x", tx).attr("y", top).attr("text-anchor", anchor).text(a);
+    an.append("text").attr("x", tx).attr("y", top + 13).attr("text-anchor", anchor).text(b);
+  });
+  svg.append("g").attr("class", "hcur");
+  svg.on("click", (ev) => { const [mx] = d3.pointer(ev); const t = x.invert(mx); if (t <= 240 && t >= 66) setScrub(t); });
+  drawHistCursor();
+}
+function drawHistCursor() {
+  const svg = d3.select("#histsvg");
+  if (!histX) return;
+  const t = scrubT;
+  const g = svg.select(".hcur").selectAll("line").data([t]).join("line").attr("class", "cursorline")
+    .attr("x1", histX(t)).attr("x2", histX(t)).attr("y1", 4).attr("y2", 296);
+}
+let scrubT = 150, playing = null;
+function setScrub(t, fromPlay) {
+  scrubT = Math.max(66, Math.min(235, t));
+  $("#scrub").value = -scrubT;
+  const alive = DATED.filter((g) => g.birth >= scrubT && g.death <= scrubT && !g.survivor);
+  $("#readout").innerHTML = `${fmtMa(scrubT)} million years ago<small>${esc(epochOf(scrubT))} · ${nf(alive.length)} genera alive</small>`;
+  const shown = alive.slice().sort((a, b) => b.art - a.art || !!b.img - !!a.img || (b.lenM || 0) - (a.lenM || 0)).slice(0, 28);
+  $("#alive").innerHTML = shown.map((o) => `<button class="peer" data-id="${o.id}">${portrait(o, 240)}${esc(o.name)}</button>`).join("")
+    + (alive.length > shown.length ? `<div class="mut" style="align-self:center;flex:none;font-size:13px;padding:0 10px">and ${nf(alive.length - shown.length)} more</div>` : "");
+  drawHistCursor();
+  if (S.cursor != null) { S.cursor = scrubT; drawCursor(); }
+  if (!fromPlay && playing) stopPlay();
+}
+function setCursor(t, scroll) {
+  S.cursor = t;
+  if (t != null) setScrub(t);
+  if (S.view !== "time") setView("time"); else drawCursor();
+  $("#showtree").textContent = t != null ? "Clear from the tree" : "Show on the tree";
+}
+function stopPlay() {
+  clearInterval(playing); playing = null;
+  $("#play").innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>`;
+}
+function setupHistory() {
+  $("#scrub").addEventListener("input", (e) => setScrub(-e.target.value));
+  $("#alive").addEventListener("click", (e) => { const b = e.target.closest("[data-id]"); if (b) openPanel(BYID.get(+b.dataset.id)); });
+  $("#showtree").addEventListener("click", () => {
+    if (S.cursor != null) return setCursor(null);
+    setCursor(scrubT);
+    $("#tree-sec").scrollIntoView({ behavior: "smooth" });
+  });
+  $("#play").addEventListener("click", () => {
+    if (playing) return stopPlay();
+    if (scrubT <= 67) setScrub(235, true);
+    $("#play").innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>`;
+    playing = setInterval(() => { if (scrubT <= 66) return stopPlay(); setScrub(scrubT - 0.5, true); }, 70);
+  });
+}
+
+// ---------- hero and gallery ----------
+function renderHero() {
+  const art = ALL.filter((g) => g.art);
+  const pick = art.length >= 12 ? art : ALL.filter((g) => g.img).slice(0, 40);
+  const shuffled = d3.shuffle(pick.slice());
+  const half = Math.ceil(shuffled.length / 2);
+  const row = (arr, rev) => `<div class="river-row${rev ? " rev" : ""}">${[...arr, ...arr].map((g) => `<button data-id="${g.id}" title="${esc(g.name)}">${portrait(g, 240)}<span>${esc(g.name)}</span></button>`).join("")}</div>`;
+  $("#river").innerHTML = row(shuffled.slice(0, half)) + row(shuffled.slice(half), true);
+  $("#river").onclick = (e) => { const b = e.target.closest("[data-id]"); if (b) openPanel(BYID.get(+b.dataset.id)); };
+  const span = d3.max(DATED, (g) => g.birth) - 66;
+  $("#stats").innerHTML = [
+    [nf(ALL.length), "genera in the catalogue"],
+    [nf(new Set(ALL.flatMap((g) => g.path)).size), "named branches"],
+    [Math.round(span), "million years"],
+    [nf(art.length), "painted by Mesozoica"],
+  ].map(([a, b]) => `<div class="stat"><b>${a}</b><span>${b}</span></div>`).join("");
+}
+function renderGallery() {
+  const art = DATED.filter((g) => g.art).sort((a, b) => b.birth - a.birth);
+  if (!art.length) { $("#gallery").hidden = true; return; }
+  const by = d3.group(art, (g) => eraOf((g.birth + g.death) / 2));
+  $("#gal").innerHTML = PERIODS.filter((p) => by.has(p.key)).map((p) => `
+    <div class="era"><h3>${p.key}</h3><span class="mut">${fmtMa(p.from)}–${fmtMa(p.to)} million years ago · ${by.get(p.key).length}</span></div>
+    <div class="grid">${by.get(p.key).map((g) => `<button class="card g-${g.group}" data-id="${g.id}">${portrait(g, 480)}<span class="gdot"></span><span class="cap"><b>${esc(g.name)}</b><small>${esc([epochOf((g.birth + g.death) / 2), fmtLen(g.lenM)].filter(Boolean).join(" · "))}</small></span></button>`).join("")}</div>`).join("");
+  $("#gal").onclick = (e) => { const b = e.target.closest("[data-id]"); if (b) openPanel(BYID.get(+b.dataset.id)); };
+}
+
+// ---------- start ----------
+function setBarH() {
+  const bar = $("#bar");
+  document.documentElement.style.setProperty("--barh", (getComputedStyle(bar).position === "sticky" ? bar.offsetHeight : 0) + "px");
+}
+async function start() {
+  if (!window.d3) { $("#tree").innerHTML = `<div class="err">The charting library did not load. Check your connection and reload.</div>`; return; }
+  buildControls();
+  setupSearch();
+  setupHistory();
+  const openName = readHash();
+  syncControls();
+  setBarH();
+  addEventListener("resize", setBarH);
+  let rec;
+  try {
+    rec = await loadCatalogue((got, total) => {
+      const l = $("#tree .loading");
+      if (l) l.lastChild.textContent = `Digging up the catalogue… ${nf(got)} of ${nf(total)}`;
+    });
+  } catch (e) {
+    $("#tree").innerHTML = `<div class="err"><b>The catalogue is out of reach right now.</b><br><span class="mut">Mesozoica's server did not answer. Try again in a minute.</span></div>`;
+    return;
+  }
+  viaProxy = rec.via !== false;
+  ALL = prepare(rec.items);
+  resolveParents(ALL);
+  ALL.forEach((g) => { BYID.set(g.id, g); BYNAME.set(g.name, g); });
+  DATED = ALL.filter((g) => g.birth != null);
+  $("#fresh").textContent = `Catalogue as of ${new Date(rec.t).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}; ${nf(ALL.length - DATED.length)} genera have no known age and are left off the tree.`;
+  renderHero();
+  rebuild();
+  renderHistory();
+  setScrub(150);
+  renderGallery();
+  if (openName && BYNAME.has(openName)) openPanel(BYNAME.get(openName));
+  let rw = innerWidth;
+  addEventListener("resize", () => {
+    if (Math.abs(innerWidth - rw) < 30) return;
+    rw = innerWidth;
+    clearTimeout(start.t);
+    start.t = setTimeout(() => { renderView(); renderHistory(); }, 200);
+  });
+}
+start();
+})();
+</script>
+</body>
+</html>

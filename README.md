@@ -9,6 +9,7 @@ Home for [learnfromdata.ai](https://learnfromdata.ai) and the data artifacts pub
 | [`artifacts/budget/`](artifacts/budget/) | European government budgets explorer (revenue and spending by category, 1995–2026). |
 | [`artifacts/neural-net/`](artifacts/neural-net/) | Interactive explainer of how a neural network learns: live training, one neuron, layers as matrix multiplication, backpropagation. |
 | [`artifacts/israel-palestine/`](artifacts/israel-palestine/) | Palestine and Israel, 1917–2026: timeline, land shares on real maps, the toll of each war, settlement growth. |
+| [`artifacts/dino-tree/`](artifacts/dino-tree/) | Tree of Dinosaurs: Mesozoica's whole catalogue as a family tree through time, a radial overview, the rise and fall by lineage, and Mesozoica's art. Reads Mesozoica's public API live, through a cache in the site's nginx (`/dino-tree/`). |
 | [`shared/`](shared/) | What the apps have in common, and what is shared yet ([`shared/README.md`](shared/README.md)). |
 | [`shared/account/`](shared/account/) | The account spec every app follows ([`SPEC.md`](shared/account/SPEC.md)) and `lfd_account`, the shared Flutter package for sign-in, linking, password, email and deletion. |
 | [`private/`](private/) | Apps only I can open at `private.learnfromdata.ai`, behind Sign in with Google (`private/auth/`). First one: `private/accounting/` (Yuki books). |

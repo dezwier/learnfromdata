@@ -4,6 +4,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import PhoneStrip from "../components/PhoneStrip.astro";
 import PromoGrid from "../components/PromoGrid.astro";
 import ShotLightbox from "../components/ShotLightbox.astro";
+import LegalNav from "../components/LegalNav.astro";
 import StoreButtons from "../components/StoreButtons.astro";
 import { apps, STATUS_LABEL, type App } from "../lib/apps";
 import { CONTACT_EMAIL } from "../lib/stores";
@@ -72,6 +73,14 @@ const { app } = Astro.props;
       <a class="text-[var(--gold)] underline-offset-4 hover:underline" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
     </p>
   </section>
+
+  {
+    app.slug === "cycletravels" ? (
+      <div class="mt-10">
+        <LegalNav product="cycletravels" current="/cycletravels" />
+      </div>
+    ) : null
+  }
 
   {app.frame === "phone" ? <ShotLightbox galleries={{ [app.slug]: app.shots }} /> : null}
 </BaseLayout>

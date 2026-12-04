@@ -105,9 +105,9 @@ Every backend implements these. New apps use these exact paths. Existing apps ma
 
 Rules for `POST /auth/firebase`:
 
-- The uid is the identity. Never match users by email.
-- A new uid whose email already belongs to another user returns 409 `{"code": "email_in_use"}`. This only happens when Firebase allows several accounts per email; it should not happen with the recommended setting.
-- Email from the token overwrites the stored email when it is verified. This is how an email change reaches the app.
+- The uid is the identity. Users are not matched by email, with one exception: a user created before the app moved to Firebase (no uid stored yet) is claimed by a new uid when the token's email is verified and equal to theirs. The uid is stored and the user signs in to their existing account.
+- Any other new uid whose email already belongs to a user returns 409 `{"code": "email_in_use"}`.
+- Email from the token overwrites the stored email when it is verified and no other user has it. This is how an email change reaches the app.
 
 Not part of the contract: password hashes, `/auth/login`, `/auth/register`, `/auth/link/*`, `/auth/linked-accounts`, unlinked-provider lists. Apps that still have them keep them only for old clients and remove them once nobody uses them.
 

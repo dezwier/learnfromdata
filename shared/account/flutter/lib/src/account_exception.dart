@@ -39,6 +39,7 @@ class AccountException implements Exception {
           'The email or password is wrong.',
         );
       case 'weak-password':
+      case 'password-does-not-meet-requirements':
         return const AccountException(
           AccountError.weakPassword,
           'Use at least $minPasswordLength characters.',

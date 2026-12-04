@@ -45,7 +45,8 @@ DEFAULT_ADMINS = "dewaele.desire@gmail.com"
 # Card images of the private apps (screenshots with real data): served to admins only.
 THUMBS = Path(__file__).resolve().parent / "thumbs"
 # Private apps: shown on the public homepage among the web apps, for admins only (via
-# /session). Each also needs its own nginx locations in website/nginx.conf.
+# /session). Each also needs its own nginx locations in website/nginx.conf. (The admin is reached
+# from the public Usage card instead: learnfromdata.ai/usage/, whose Admin toggle admins see.)
 APPS = [
     {
         "name": "Accounting",
@@ -53,13 +54,6 @@ APPS = [
         "topic": "Finance",
         "blurb": "The company books from Yuki: income and expenses, bank, invoices, and checks on what needs action.",
         "thumb": {"light": "/thumbs/accounting-light.jpg", "dark": "/thumbs/accounting-dark.jpg"},
-    },
-    {
-        "name": "Admin",
-        "path": "/admin/",
-        "topic": "Studio",
-        "blurb": "Every app in one place: Railway usage and cost across all of them, and each app's own admin.",
-        "thumb": {"light": "/thumbs/admin-light.jpg", "dark": "/thumbs/admin-dark.jpg"},
     },
 ]
 

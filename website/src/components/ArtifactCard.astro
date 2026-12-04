@@ -6,7 +6,7 @@ interface Props {
 }
 
 const { artifact } = Astro.props;
-const href = `/artifacts/${artifact.slug}/`;
+const href = artifact.href ?? `/artifacts/${artifact.slug}/`;
 ---
 
 <article class="artifact-card">

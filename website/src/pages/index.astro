@@ -3,7 +3,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import AppCard from "../components/AppCard.astro";
 import ArtifactCard from "../components/ArtifactCard.astro";
 import { apps } from "../lib/apps";
-import { artifacts } from "../lib/artifacts";
+import { artifacts, sitePages } from "../lib/artifacts";
 ---
 
 <BaseLayout
@@ -30,7 +30,7 @@ import { artifacts } from "../lib/artifacts";
       </div>
     </div>
     <div class="card-grid">
-      {artifacts.map((artifact) => <ArtifactCard artifact={artifact} />)}
+      {[...artifacts, ...sitePages].map((artifact) => <ArtifactCard artifact={artifact} />)}
       <div class="ghost-card" id="web-apps-ghost">
         <span class="ghost-mark" aria-hidden="true"></span>
         <p class="ghost-title">More on the way</p>

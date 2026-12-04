@@ -211,6 +211,13 @@ a {
   font-weight: 500;
 }
 
+/* The section links only in the phone menu; on wide screens the homepage shows both sections. */
+@media (min-width: 768px) {
+  .nav-section {
+    display: none;
+  }
+}
+
 .nav-link:hover,
 .nav-link:focus-visible {
   color: var(--ink);

@@ -17,7 +17,7 @@ The shared Flutter code is the [`lfd_account`](flutter/) package in this folder.
 | --- | --- | --- |
 | Email and password | all apps, all platforms | `password` |
 | Google | all apps, all platforms | `google.com` |
-| Apple | apps published on iOS, shown on iOS, macOS and web | `apple.com` |
+| Apple | apps published on iOS, shown on iOS and macOS only | `apple.com` |
 
 Firebase project setting: **one account per email address** (the default). Each app has its own Firebase project; never share one between apps.
 

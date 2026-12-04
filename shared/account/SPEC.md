@@ -95,7 +95,7 @@ Firebase requires a recent sign-in for email, password and link changes. `lfd_ac
 
 ## Session
 
-The app session the backend hands out lasts 7 days. At every launch the app calls `AccountController.refreshSession()`, which trades a fresh Firebase ID token for a new session: someone using the app stays signed in, a stolen session expires within a week, and an email change reaches the app. If Firebase no longer knows the user or the backend refuses, the app signs out. Offline it keeps the current session.
+The app session the backend hands out lasts 7 days. The app renews it from Firebase, so someone using the app stays signed in, a stolen session expires within a week, and an email change reaches the app. Either at every launch with `AccountController.refreshSession()` (Talivo, Cycle Travels), or by re-exchanging a fresh Firebase ID token when the API answers 401 and retrying once (Mesozoica, Encyclopia). If Firebase no longer knows the user or the backend refuses, the app signs out. Offline it keeps the current session.
 
 ## Backend
 

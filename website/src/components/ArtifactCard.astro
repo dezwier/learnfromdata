@@ -19,12 +19,12 @@ const href = `/artifacts/${artifact.slug}/`;
     <h3 class="artifact-name">
       <a class="artifact-link" href={href}>{artifact.title}</a>
     </h3>
-    <p class="artifact-blurb">
-      {artifact.blurb}
-      <span aria-hidden="true" class="app-more app-more-inline">
+    <p class="artifact-blurb">{artifact.blurb}</p>
+    <div class="card-foot">
+      <span aria-hidden="true" class="app-more">
         Open
         <svg fill="none" viewBox="0 0 16 16"><path d="M3.5 8h9M8.5 4l4 4-4 4" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"></path></svg>
       </span>
-    </p>
+    </div>
   </div>
 </article>

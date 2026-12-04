@@ -902,13 +902,11 @@ a {
   white-space: nowrap;
 }
 
-.app-more-inline {
-  margin-left: 0.3rem;
-  vertical-align: baseline;
-}
-
-.app-more-inline svg {
-  align-self: center;
+.card-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: auto;
+  padding-top: 0.35rem;
 }
 
 .app-more svg {

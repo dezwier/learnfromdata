@@ -39,6 +39,14 @@ export const artifacts: Artifact[] = [
       "A timeline of the major events since 1917, how the land has been divided from the 1947 UN plan to today, and the toll of every war on both sides.",
     thumb: { light: "/work/artifacts/israel-palestine-light.jpg", dark: "/work/artifacts/israel-palestine-dark.jpg" },
   },
+  {
+    slug: "dino-tree",
+    topic: "Natural history",
+    title: "Tree of Dinosaurs",
+    blurb:
+      "Every dinosaur genus in Mesozoica's catalogue on one family tree, set against 170 million years. Open a family, meet who lived side by side, and watch them rise and fall.",
+    thumb: { light: "/work/artifacts/dino-tree-light.jpg", dark: "/work/artifacts/dino-tree-dark.jpg" },
+  },
 ];
 
 // Pages of the site shown among the web apps, after the artifacts.

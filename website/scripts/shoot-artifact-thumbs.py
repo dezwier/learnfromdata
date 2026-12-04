@@ -6,7 +6,7 @@ the page's own background to the card's shape (about 1.2 wide to 1 high).
 
 Needs Playwright with Chrome, Pillow, and a running site:
     npm run build && npx astro preview --port 4329
-    python3 scripts/shoot-artifact-thumbs.py [base_url]
+    python3 scripts/shoot-artifact-thumbs.py [base_url] [slug ...]
 Writes public/work/artifacts/<slug>-light.jpg and -dark.jpg.
 """
 import asyncio
@@ -18,27 +18,31 @@ from PIL import Image
 from playwright.async_api import async_playwright
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:4329"
+ONLY = set(sys.argv[2:])  # slugs to shoot; empty means all
 OUT = Path(__file__).resolve().parent.parent / "public" / "work" / "artifacts"
 ASPECT = 1.2  # card thumbnail width / height
 PAD = 22  # margin kept around the block
-# slug -> (page width to lay out at, selector of the block to shoot); widths chosen so each block is about card-shaped
+# slug -> (page width to lay out at, selector of the block to shoot[, URL hash]); widths chosen so each block is about card-shaped
 SHOTS = {
     "budget": (880, "#cat-title, .charts"),
     "neural-net": (1000, ".pg"),
     "israel-palestine": (1000, ".landgrid"),
+    "dino-tree": (1000, "#fan svg", "#view=fan"),
 }
 # sticky bars that would cover the shot, and text that would peek in at its edges
-HIDE = ".nav,.tl-ctl,#sources,#land .wrap > p{visibility:hidden!important}"
+HIDE = ".nav,.tl-ctl,#sources,#land .wrap > p,.fanhint{visibility:hidden!important}"
 
 
 async def main():
     OUT.mkdir(parents=True, exist_ok=True)
     async with async_playwright() as p:
         browser = await p.chromium.launch(channel="chrome")
-        for slug, (width, selector) in SHOTS.items():
+        for slug, (width, selector, *rest) in SHOTS.items():
+            if ONLY and slug not in ONLY:
+                continue
             for theme in ("light", "dark"):
                 page = await browser.new_page(viewport={"width": width, "height": 1400}, device_scale_factor=1.5)
-                await page.goto(f"{BASE}/artifacts/{slug}/embed/?theme={theme}", wait_until="networkidle")
+                await page.goto(f"{BASE}/artifacts/{slug}/embed/index.html?theme={theme}{rest[0] if rest else ''}", wait_until="networkidle")
                 await page.add_style_tag(content=HIDE)
                 await page.wait_for_timeout(3000)
                 boxes = [await el.bounding_box() for el in await page.locator(selector).all()]

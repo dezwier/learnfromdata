@@ -5,6 +5,10 @@ Admin at `private.learnfromdata.ai/admin/all/` (all apps) and under each app's *
 
 - Railway service `private-platform` (root `/private/platform`), no public domain. The website's
   nginx proxies `/admin/usage/app/` to it after the Google login, with `X-Private-Gate`.
+- Also public at `learnfromdata.ai/usage/` (nginx `/usage/app/`, public server). Only the private
+  server's proxy sends `X-Usage-Scope: admin`; every other request gets `public_view()` in
+  `app/data.py`: no bill, workspace or plan, no service ids, the private services of
+  learnfromdata.ai as one row, and `?fresh=1` ignored, so visitors only ever read the cache.
 - Reads Railway's public GraphQL API with `RAILWAY_API_TOKEN` (a workspace token, set by hand in
   the Railway dashboard, never in git). Queries only; the client refuses mutations. Cached 5 min.
 - Which project and services make up each app: `app/apps.py`. Prices: `app/pricing.py` (estimates;

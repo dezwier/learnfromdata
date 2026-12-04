@@ -130,7 +130,10 @@ function render() {
   // The billing period comes from Railway (it follows the subscription, not the calendar month).
   const since = b.periodStart ? `since ${day(b.periodStart)}` : "this billing period";
   const until = b.periodEnd ? `${day(b.periodStart)} – ${day(b.periodEnd)}` : "the whole billing period";
-  if (!app) kpis.append(kpi("Billed so far", money(b.currentUsage), `Railway, ${since}, whole workspace`));
+  const admin = data.scope === "admin";
+  $("#refresh").hidden = !admin;
+  $("#billed-note").hidden = !admin;
+  if (!app && admin) kpis.append(kpi("Billed so far", money(b.currentUsage), `Railway, ${since}, whole workspace`));
   kpis.append(kpi(app ? "Cost so far" : "Apps so far", money(so), `${since}, estimated`));
   kpis.append(kpi("Projected", money(proj), `billing period ${until}`));
   const svcs = apps.flatMap((a) => a.services);

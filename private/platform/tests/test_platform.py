@@ -18,7 +18,9 @@ class FakeRailway:
     def projects(self, ids):
         return [
             {"id": LEARNFROMDATA_PROJECT, "name": "learnfromdata", "workspaceId": "w1",
-             "services": {"edges": [{"node": {"id": "web", "name": "learnfromdata-web"}}]},
+             "services": {"edges": [{"node": {"id": "web", "name": "learnfromdata-web"}},
+                                    {"node": {"id": "pa", "name": "private-auth"}},
+                                    {"node": {"id": "pacc", "name": "private-accounting"}}]},
              "environments": {"edges": [{"node": {"id": "prod0", "name": "production"}}]}},
             {"id": TALIVO_PROJECT, "name": "talivo", "workspaceId": "w1",
              "services": {"edges": [{"node": {"id": "api", "name": "FastAPI backend"}}]},
@@ -36,7 +38,11 @@ class FakeRailway:
     def metrics(self, project_id, measurements, start, end, step):
         if project_id == LEARNFROMDATA_PROJECT:
             return [{"measurement": "MEMORY_USAGE_GB", "tags": {"serviceId": "web", "environmentId": "prod0"},
-                     "values": [{"ts": 3600, "value": 0.1}, {"ts": 7200, "value": 0.2}]}]
+                     "values": [{"ts": 3600, "value": 0.1}, {"ts": 7200, "value": 0.2}]},
+                    {"measurement": "MEMORY_USAGE_GB", "tags": {"serviceId": "pa", "environmentId": "prod0"},
+                     "values": [{"ts": 3600, "value": 0.05}]},
+                    {"measurement": "MEMORY_USAGE_GB", "tags": {"serviceId": "pacc", "environmentId": "prod0"},
+                     "values": [{"ts": 3600, "value": 0.07}]}]
         if project_id == TALIVO_PROJECT:
             return [
                 {"measurement": "MEMORY_USAGE_GB", "tags": {"serviceId": "api", "environmentId": "prod"},
@@ -96,6 +102,7 @@ def test_collect_per_app():
     apps = {a["slug"]: a for a in out["apps"]}
     assert out["billing"]["currentUsage"] == 7.5 and out["billing"]["plan"] == "HOBBY"
     assert apps["learnfromdata"]["monthCost"] == pytest.approx(1)
+    assert {s["name"] for s in apps["learnfromdata"]["services"]} == {"learnfromdata-web", "private-auth", "private-accounting"}
     assert apps["talivo"]["monthCost"] == pytest.approx(3)
     # each project's own estimate
     assert apps["learnfromdata"]["projectedCost"] == pytest.approx(2)
@@ -123,6 +130,49 @@ def test_api_needs_the_gate_and_is_read_only(monkeypatch):
     assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
     assert c.get("/api/usage?range=1y", headers=gate).status_code == 400
     assert c.post("/api/usage", headers=gate).status_code == 405
+
+
+def test_public_view_hides_the_bill_ids_and_private_services(monkeypatch):
+    monkeypatch.setattr(main, "GATE_SECRET", "s3cret")
+    monkeypatch.setattr(main, "railway", lambda: FakeRailway())
+    main._cache.clear()
+    c = TestClient(main.app)
+    gate = {"x-private-gate": "s3cret"}
+    pub = c.get("/api/usage", headers=gate).json()
+    assert pub["scope"] == "public"
+    assert pub["billing"] == {"periodStart": "2026-12-01T00:00:00Z", "periodEnd": "2027-01-01T00:00:00Z"}
+    text = str(pub)
+    for secret in ("7.5", "HOBBY", "'ws'", "private-auth", "private-accounting", "'id'"):
+        assert secret not in text
+    lfd = next(a for a in pub["apps"] if a["slug"] == "learnfromdata")
+    assert [s["name"] for s in lfd["services"]] == ["learnfromdata-web", "Private apps"]
+    assert lfd["services"][1]["series"]["MEMORY_USAGE_GB"] == [[3600, pytest.approx(0.12)]]
+    assert lfd["monthCost"] == pytest.approx(1)  # app totals unchanged
+    talivo = next(a for a in pub["apps"] if a["slug"] == "talivo")
+    assert {s["name"] for s in talivo["services"]} == {"FastAPI backend"}
+
+    full = c.get("/api/usage", headers={**gate, "x-usage-scope": "admin"}).json()
+    assert full["scope"] == "admin" and full["billing"]["currentUsage"] == 7.5
+    assert "private-auth" in str(full)
+
+
+def test_only_admins_can_force_a_fresh_fetch(monkeypatch):
+    calls = []
+
+    class Counting(FakeRailway):
+        def projects(self, ids):
+            calls.append(1)
+            return super().projects(ids)
+
+    monkeypatch.setattr(main, "GATE_SECRET", "")
+    monkeypatch.setattr(main, "railway", lambda: Counting())
+    main._cache.clear()
+    c = TestClient(main.app)
+    for _ in range(3):
+        c.get("/api/usage?fresh=1")
+    assert len(calls) == 1
+    c.get("/api/usage?fresh=1", headers={"x-usage-scope": "admin"})
+    assert len(calls) == 2
 
 
 def test_client_refuses_mutations_and_needs_a_token():

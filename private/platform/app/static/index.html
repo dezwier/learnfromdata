@@ -41,7 +41,7 @@
         <button data-range="7d">7 days</button>
         <button data-range="30d">30 days</button>
       </div>
-      <button class="ghost" id="refresh" title="Fetch fresh numbers from Railway">Refresh</button>
+      <button class="ghost" id="refresh" hidden title="Fetch fresh numbers from Railway">Refresh</button>
     </div>
   </div>
   <p class="error" id="error" hidden></p>
@@ -65,8 +65,8 @@
     <div class="table-wrap"><table id="table"></table></div>
   </section>
   <p class="note">Costs are estimates from Railway's usage times its prices ($20 per vCPU-month, $10 per GB-month
-    of memory, $0.15 per GB-month of volume, $0.05 per GB egress). “Billed so far” is Railway's own figure for the
-    whole workspace; projections share each project's Railway estimate by use so far.</p>
+    of memory, $0.15 per GB-month of volume, $0.05 per GB egress).<span id="billed-note" hidden> “Billed so far” is Railway's own figure for the
+    whole workspace.</span> Projections share each project's Railway estimate by use so far.</p>
 </main>
 <script src="static/chart.umd.min.js"></script>
 <script src="static/app.js"></script>

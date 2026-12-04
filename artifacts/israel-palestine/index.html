@@ -10,11 +10,11 @@
 /* VOICE a calm, sourced record: no adjectives, every figure attributed, the numbers do the talking
    IDEA a ledger of land and lives, 1917 to now
    PICTURE the land shrinking on real maps, then a timeline where each round of violence carries its own two-bar toll
-   COLOUR paper white or night ink; red for Palestinians and Palestinian land, gold for Israelis and Israeli control, the same in every chart
+   COLOUR paper white or night ink; green for Palestinians and Palestinian land, indigo for Israelis and Israeli control, the same in every chart
    TYPE Spectral 500 for headings and big figures, Inter for text and numbers
    LAYOUT laptop: maps beside the land bars, timeline as a spine with cards; phone: everything stacked, sticky chips */
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0c0c);--ink:light-dark(#111,#f3efe6);--mut:light-dark(#5e5856,#a59d96);--rule:light-dark(#e7e2dc,#2a2422);--soft:light-dark(#f5f2ee,#1a1615);
---pal:light-dark(#c8102e,#ff4d55);--pal2:light-dark(#f2b3ba,#6e1c24);--isr:light-dark(#9c6f10,#e8bf4a);--isr2:light-dark(#f3e4b5,#4a3a14);--neu:light-dark(#b5ada6,#5a524d)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101114);--ink:light-dark(#16130f,#ecebe8);--mut:light-dark(#5f5a54,#a09d97);--rule:light-dark(#e6e2dc,#26272c);--soft:light-dark(#f6f4f0,#18191d);
+--pal:light-dark(#0b8a6f,#2bb592);--pal2:light-dark(#8fcdb9,#1c6b58);--isr:light-dark(#3b5bab,#7b97f0);--isr2:light-dark(#d3dbf1,#2c3456);--neu:light-dark(#b9b3aa,#55524d)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -70,7 +70,7 @@ a{color:inherit}
 .bar>div{border-radius:3px;position:relative;cursor:default;min-width:3px}
 .bar>div:first-child{border-radius:4px 3px 3px 4px}
 .bar>div:last-child{border-radius:3px 4px 4px 3px}
-.bar .lab{position:absolute;left:8px;top:50%;transform:translateY(-50%);font-size:13px;font-weight:600;color:light-dark(#fff,#0e0c0c);white-space:nowrap;pointer-events:none}
+.bar .lab{position:absolute;left:8px;top:50%;transform:translateY(-50%);font-size:13px;font-weight:600;color:light-dark(#fff,#101114);white-space:nowrap;pointer-events:none}
 .share .sub{font-size:13px;color:var(--mut);margin-top:6px}
 .share .sub b{color:var(--ink);font-weight:600}
 .callout{border-left:3px solid var(--pal);padding:4px 0 4px 16px;margin-top:6px}

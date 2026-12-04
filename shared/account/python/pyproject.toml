@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lfd-account"
+version = "0.1.0"
+description = "Backend side of the Learn from Data account spec: Firebase sign-in and account deletion"
+requires-python = ">=3.10"
+dependencies = ["firebase-admin>=6.0"]
+
+[tool.setuptools]
+packages = ["lfd_account"]

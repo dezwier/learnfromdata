@@ -96,6 +96,39 @@ class AccountController extends ChangeNotifier {
         return true;
       });
 
+  /// At app launch: trade a fresh Firebase ID token for a new app session, so
+  /// app sessions can be short-lived and email changes reach the app.
+  ///
+  /// Returns whether the user is signed in afterwards. Without a Firebase user
+  /// any app session is dropped. When Firebase or the backend refuses (user
+  /// deleted or disabled, [AccountException] from [AccountBackend.signedIn]),
+  /// it signs out. Offline or a server error keeps the current session.
+  Future<bool> refreshSession() async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      await _backend.signedOut();
+      return false;
+    }
+    final String? token;
+    try {
+      token = await user.getIdToken(true);
+    } on FirebaseAuthException catch (e) {
+      if (e.code == 'network-request-failed') return true;
+      await signOut();
+      return false;
+    }
+    if (token == null || token.isEmpty) return true;
+    try {
+      await _backend.signedIn(token);
+      return true;
+    } on AccountException {
+      await signOut();
+      return false;
+    } catch (_) {
+      return true;
+    }
+  }
+
   Future<void> signOut() async {
     await _flows.signOut();
     await _auth.signOut();

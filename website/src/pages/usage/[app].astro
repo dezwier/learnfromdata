@@ -1,0 +1,30 @@
+---
+// Public: Railway usage and cost of the studio's apps, at learnfromdata.ai/usage/<slug>/ (and
+// /usage/all/). Admins also get a link to the private admin. See src/components/AppsSwitcher.astro.
+import AppsSwitcher from "../../components/AppsSwitcher.astro";
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import { adminApps, type AdminApp } from "../../lib/private";
+
+export function getStaticPaths() {
+  return [
+    { params: { app: "all" }, props: { app: null } },
+    ...adminApps.map((app) => ({ params: { app: app.slug }, props: { app } })),
+  ];
+}
+
+interface Props {
+  app: AdminApp | null;
+}
+
+const { app } = Astro.props;
+const title = app ? `${app.name} usage` : "Usage of every app";
+---
+
+<BaseLayout
+  fill
+  noindex
+  description="What the studio's apps use on Railway (CPU, memory, volumes, egress) and what that costs."
+  title={`${title} · Learn from Data`}
+>
+  <AppsSwitcher app={app} mode="public" />
+</BaseLayout>

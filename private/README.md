@@ -11,7 +11,7 @@ a login check. Old `learnfromdata.ai/private/...` links redirect there.
 | `auth/` | `private-auth` | `private.learnfromdata.ai/login`, `/logout`, `/session`, `/denied` |
 | `accounting/` | `private-accounting` | `private.learnfromdata.ai/accounting/` |
 | (talivo repo, `admin-web/`) | `admin-web` | `private.learnfromdata.ai/admin/talivo/` |
-| `platform/` | `private-platform` | `private.learnfromdata.ai/admin/all/` and each app's Usage |
+| `platform/` | `private-platform` | `private.learnfromdata.ai/admin/all/` and each app's Usage; public view at `learnfromdata.ai/usage/` |
 
 ## Admin: one switcher over every app
 
@@ -19,8 +19,14 @@ First entry **All apps**: Railway usage and cost of every app together (CPU, mem
 egress over 24 hours, 7 or 30 days; cost so far and projected), from `platform/`. Then
 learnfromdata.ai itself and each app, with two views: **Usage** (the default) and **Admin** (`#admin`).
 
+**Usage is public** at `learnfromdata.ai/usage/<app>/` (and `/usage/all/`): the same switcher, Usage
+only, from the platform's public view (no Railway bill, workspace or plan, no service ids, the
+private services as one "Private apps" row, no Refresh). Signed in as an admin, it also shows the
+Usage / Admin toggle, whose Admin goes to the private page below. Railway's bill and every app's
+own admin stay behind the login.
+
 `private.learnfromdata.ai/admin/<app>/` (page `website/src/pages/private/admin/[app].astro`, list
-`adminApps` in `website/src/lib/private.ts`) shows the site's top bar, a switcher over the studio's
+`adminApps` in `website/src/lib/private.ts`, both pages from `website/src/components/AppsSwitcher.astro`) shows the site's top bar, a switcher over the studio's
 apps, and that app's admin UI in an iframe, or a placeholder (what exists, what is planned) while
 it has none. Each admin UI stays in its own app's repo, next to the API it drives.
 

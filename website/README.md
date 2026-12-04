@@ -48,7 +48,8 @@ Edit [`src/lib/stores.ts`](src/lib/stores.ts):
 | `/talivo`, `/talivo/privacy`, `/terms`, `/community`, `/delete-account`, `/delete-data`, `/talivo/contact` | this site |
 | `/mesozoica`, `/mesozoica/privacy`, `/terms`, `/delete-account`, `/delete-data`, `/mesozoica/contact` | this site |
 | `/artifacts/<slug>/` | standalone data pages from `../artifacts/<slug>/`, copied in at build time by `scripts/sync-artifacts.mjs` |
-| `/talivo/admin/` | proxied to the `admin-web` service (code in `dezwier/talivo/admin-web`) |
+| `/usage/<app>/`, `/usage/all/` | public Railway usage and cost per app; the page is this site, `/usage/app/` is proxied to `private-platform` (public view, see `../private/README.md`) |
+| `/talivo/admin/` | redirects to the private admin, `private.learnfromdata.ai/admin/talivo/` |
 | `/health` | nginx, returns `ok` |
 
 ### Service

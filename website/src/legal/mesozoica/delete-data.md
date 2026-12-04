@@ -1,8 +1,8 @@
 # Request data deletion
 
-Last updated: September 16, 2026
+Last updated: December 4, 2026
 
-This page explains how to remove selected Mesozoica progress while keeping your account so you can continue using the app.
+This page explains how to remove your Mesozoica progress while keeping your account so you can continue using the app.
 
 ## About Mesozoica
 
@@ -16,27 +16,28 @@ In the Mesozoica app:
 2. Open **Settings**.
 3. Open the **Account** tab.
 4. Tap **Delete data**.
-5. Choose the categories to remove (site progress, fossil progress, dinosaur progress, and/or skill XP).
-6. Confirm **Delete data**.
+5. Type **DELETE DATA** and tap **Delete data**.
 
-After confirmation, the selected content is removed immediately and cannot be undone. You must be signed in to complete this request.
+After confirmation, your progress is removed immediately and cannot be undone. You must be signed in to complete this request.
 
 ## What we delete
 
-When deleting data but keeping your account, Mesozoica removes the categories you select:
+When deleting data but keeping your account, Mesozoica removes all of your progress:
 
 - site progress linked to your account;
 - fossil progress linked to your account;
 - dinosaur progress linked to your account;
-- skill XP and career level, if you choose that option.
+- tools and tool sessions;
+- skill XP and career level;
+- walking distance.
 
 ## What we keep
 
 To let you sign in again, Mesozoica keeps your account identity:
 
-- email and username;
-- authentication method (password, Google, and/or Apple links);
-- remaining gameplay categories you did not select;
+- email, username and profile fields;
+- sign-in methods (password, Google, and/or Apple);
+- friends;
 - minimum account metadata needed for access and security.
 
 ## Other option

@@ -1,0 +1,121 @@
+from datetime import datetime, timezone
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import data, main
+from app.apps import SHARED_PROJECT, app_for
+from app.pricing import cost
+from app.railway import Railway, RailwayError
+
+MESO = "5d3b1c93-dc81-496e-96cb-dac829f0c673"
+NOW = datetime(2026, 12, 4, 12, tzinfo=timezone.utc)
+
+
+class FakeRailway:
+    """Two projects: the shared one (website + Talivo API) and Mesozoica."""
+
+    def projects(self, ids):
+        return [
+            {"id": SHARED_PROJECT, "name": "reliable-spontaneity", "workspaceId": "w1",
+             "services": {"edges": [{"node": {"id": "web", "name": "learnfromdata-web"}},
+                                    {"node": {"id": "api", "name": "FastAPI backend"}}]},
+             "environments": {"edges": [{"node": {"id": "prod", "name": "production"}},
+                                        {"node": {"id": "stage", "name": "staging"}}]}},
+            {"id": MESO, "name": "ideal-enchantment", "workspaceId": "w1",
+             "services": {"edges": [{"node": {"id": "meso", "name": "mesozoica"}}]},
+             "environments": {"edges": [{"node": {"id": "prod2", "name": "production"}}]}},
+        ]
+
+    def billing(self, workspace_id):
+        return {"name": "ws", "plan": "HOBBY",
+                "customer": {"currentUsage": 7.5, "billingPeriod": {"start": "2026-12-01T00:00:00Z", "end": "2027-01-01T00:00:00Z"}}}
+
+    def metrics(self, project_id, measurements, start, end, step):
+        if project_id == SHARED_PROJECT:
+            return [
+                {"measurement": "MEMORY_USAGE_GB", "tags": {"serviceId": "web", "environmentId": "prod"},
+                 "values": [{"ts": 3600, "value": 0.1}, {"ts": 7200, "value": 0.2}]},
+                {"measurement": "MEMORY_USAGE_GB", "tags": {"serviceId": "api", "environmentId": "prod"},
+                 "values": [{"ts": 3600, "value": 0.25}]},
+                {"measurement": "MEMORY_USAGE_GB", "tags": {"serviceId": "api", "environmentId": "stage"},
+                 "values": [{"ts": 3600, "value": 0.05}]},
+                {"measurement": "CPU_USAGE", "tags": {"serviceId": "gone", "environmentId": "prod"},
+                 "values": [{"ts": 3600, "value": 9}]},
+            ]
+        if project_id != MESO:
+            return []
+        return [{"measurement": "CPU_USAGE", "tags": {"serviceId": "meso", "environmentId": "prod2"},
+                 "values": [{"ts": 3600, "value": 0.01}]}]
+
+    def usage(self, project_id, measurements, start, end):
+        if project_id == SHARED_PROJECT:
+            return [{"measurement": "MEMORY_USAGE_GB", "value": 4320, "tags": {"serviceId": "web", "environmentId": "prod"}},  # $1
+                    {"measurement": "MEMORY_USAGE_GB", "value": 8640, "tags": {"serviceId": "api", "environmentId": "prod"}},  # $2
+                    {"measurement": "MEMORY_USAGE_GB", "value": 4320, "tags": {"serviceId": "api", "environmentId": "stage"}}]  # $1
+        if project_id != MESO:
+            return []
+        return [{"measurement": "CPU_USAGE", "value": 2160, "tags": {"serviceId": "meso", "environmentId": "prod2"}}]  # $1
+
+    def estimated_usage(self, project_id, measurements):
+        if project_id == SHARED_PROJECT:
+            return [{"measurement": "MEMORY_USAGE_GB", "estimatedValue": 34560}]  # $8
+        if project_id != MESO:
+            return []
+        return [{"measurement": "CPU_USAGE", "estimatedValue": 4320}]  # $2
+
+
+def test_services_map_to_apps():
+    assert app_for(SHARED_PROJECT, "learnfromdata-web").slug == "learnfromdata"
+    assert app_for(SHARED_PROJECT, "private-platform").slug == "learnfromdata"
+    assert app_for(SHARED_PROJECT, "ARQ worker user").slug == "talivo"
+    assert app_for(MESO, "anything").slug == "mesozoica"
+    assert app_for("other-project", "x") is None
+
+
+def test_prices():
+    assert cost("CPU_USAGE", 30 * 24 * 60) == pytest.approx(20)
+    assert cost("MEMORY_USAGE_GB", 30 * 24 * 60) == pytest.approx(10)
+    assert cost("NETWORK_TX_GB", 10) == pytest.approx(0.5)
+    assert cost("NETWORK_RX_GB", 10) == 0
+
+
+def test_collect_splits_the_shared_project_by_service():
+    out = data.collect(FakeRailway(), "7d", now=NOW)
+    apps = {a["slug"]: a for a in out["apps"]}
+    assert out["billing"]["currentUsage"] == 7.5 and out["billing"]["plan"] == "HOBBY"
+    assert apps["learnfromdata"]["monthCost"] == pytest.approx(1)
+    assert apps["talivo"]["monthCost"] == pytest.approx(3)
+    # the shared project's $8 estimate, shared 1:3 by use so far
+    assert apps["learnfromdata"]["projectedCost"] == pytest.approx(2)
+    assert apps["talivo"]["projectedCost"] == pytest.approx(6)
+    assert apps["mesozoica"]["projectedCost"] == pytest.approx(2)
+    # Talivo memory: production and staging summed per app, one row each per environment
+    assert apps["talivo"]["series"]["MEMORY_USAGE_GB"] == [[3600, pytest.approx(0.3)]]
+    assert {(s["name"], s["environment"], s["monthCost"]) for s in apps["talivo"]["services"]} == {
+        ("FastAPI backend", "production", 2), ("FastAPI backend", "staging", 1)}
+    assert "envKey" not in apps["talivo"]["services"][0]
+    # a deleted service's samples are left out
+    assert apps["talivo"]["series"]["CPU_USAGE"] == []
+    assert apps["encyclopia"]["services"] == [] and apps["encyclopia"]["monthCost"] == 0
+
+
+def test_api_needs_the_gate_and_is_read_only(monkeypatch):
+    monkeypatch.setattr(main, "GATE_SECRET", "s3cret")
+    monkeypatch.setattr(main, "railway", lambda: FakeRailway())
+    main._cache.clear()
+    c = TestClient(main.app)
+    assert c.get("/api/usage").status_code == 403
+    assert c.get("/health").text == "ok"
+    gate = {"x-private-gate": "s3cret"}
+    r = c.get("/api/usage?range=24h", headers=gate)
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
+    assert c.get("/api/usage?range=1y", headers=gate).status_code == 400
+    assert c.post("/api/usage", headers=gate).status_code == 405
+
+
+def test_client_refuses_mutations_and_needs_a_token():
+    with pytest.raises(RailwayError):
+        Railway("").query("{ me { id } }")
+    with pytest.raises(RailwayError):
+        Railway("t").query("mutation { serviceDelete(id: \"x\") }")

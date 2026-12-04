@@ -11,8 +11,13 @@ a login check. Old `learnfromdata.ai/private/...` links redirect there.
 | `auth/` | `private-auth` | `private.learnfromdata.ai/login`, `/logout`, `/session`, `/denied` |
 | `accounting/` | `private-accounting` | `private.learnfromdata.ai/accounting/` |
 | (talivo repo, `admin-web/`) | `admin-web` | `private.learnfromdata.ai/admin/talivo/` |
+| `platform/` | `private-platform` | `private.learnfromdata.ai/admin/all/` and each app's Usage |
 
 ## Admin: one switcher over every app
+
+First entry **All apps**: Railway usage and cost of every app together (CPU, memory, volumes,
+egress over 24 hours, 7 or 30 days; cost so far and projected), from `platform/`. Then
+learnfromdata.ai itself and each app, with two views: **Admin** and **Usage** (`#usage`).
 
 `private.learnfromdata.ai/admin/<app>/` (page `website/src/pages/private/admin/[app].astro`, list
 `adminApps` in `website/src/lib/private.ts`) shows the site's top bar, a switcher over the studio's

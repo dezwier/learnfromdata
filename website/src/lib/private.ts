@@ -8,7 +8,9 @@ export const PRIVATE_ORIGIN = "https://private.learnfromdata.ai";
 // PRIVATE_ORIGIN/session).
 export const privateApps = [{ slug: "accounting", title: "Accounting" }];
 
-// ---- Admin: one private app with a switcher over the studio's apps, at PRIVATE_ORIGIN/admin/<slug>/.
+// ---- Admin: one private app with a switcher over the studio's apps, at PRIVATE_ORIGIN/admin/<slug>/,
+// after an "All apps" overview at /admin/all/. Every app page has two views: its own Admin, and
+// Usage (Railway CPU, memory, volumes, egress and cost, from private/platform at /admin/usage/app/).
 // Each app's admin UI lives in that app's own repo, next to its API, and runs as its own Railway
 // service; nginx shows it at /admin/<slug>/app/ and forwards its API calls (/admin/<slug>/api/...)
 // to the app's API with a gateway key, after the same Google login as everything here. An app
@@ -22,6 +24,8 @@ export interface AdminApp {
   logo: string;
   /** Its admin UI is deployed behind the gateway. */
   live: boolean;
+  /** No admin of its own, only the usage view (learnfromdata.ai itself). */
+  usageOnly?: boolean;
   /** One line on what the admin covers (or will). */
   summary: string;
   /** Placeholder only: what exists to build on, and what is planned. */
@@ -30,6 +34,14 @@ export interface AdminApp {
 }
 
 export const adminApps: AdminApp[] = [
+  {
+    slug: "learnfromdata",
+    name: "learnfromdata.ai",
+    logo: "/work/logos/lfd-mark.png",
+    live: false,
+    usageOnly: true,
+    summary: "The website and the private apps.",
+  },
   {
     slug: "talivo",
     name: "Talivo",

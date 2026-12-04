@@ -1,0 +1,65 @@
+:root {
+  --bg: #f3eee6; --card: #fffaf2; --fg: #1a1612; --muted: #6a635a; --line: rgba(26, 22, 18, 0.12);
+  --soft: #ebe4d8; --gold: #8d5e12; --error: #b42318;
+  --pad: 32px;
+  color-scheme: light;
+  font-family: Outfit, Inter, system-ui, sans-serif;
+}
+:root[data-theme="dark"] {
+  --bg: #07080b; --card: #12110e; --fg: #f3eee4; --muted: #9b9488; --line: rgba(243, 238, 228, 0.1);
+  --soft: #1c1a16; --gold: #e8c37a; --error: #f87171;
+  color-scheme: dark;
+}
+/* Aligned with the site's top bar when embedded (px: the site's content width and padding). */
+:root.lfd-embed { --pad: max(24px, calc((100% - 1280px) / 2 + 24px)); }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-size: 15px; }
+body.loading main { opacity: 0.6; transition: opacity 0.2s; }
+main { padding: 24px var(--pad) 48px; }
+[hidden] { display: none !important; }
+.muted { color: var(--muted); }
+h1 { margin: 2px 0 0; font-size: 22px; font-weight: 500; letter-spacing: -0.01em; }
+h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.kicker { margin: 0; color: var(--gold); font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; }
+.bar { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between; margin-bottom: 20px; }
+.controls { display: flex; gap: 10px; align-items: center; }
+button { font: inherit; color: var(--fg); cursor: pointer; }
+.seg { display: flex; gap: 2px; background: var(--soft); padding: 3px; border-radius: 10px; }
+.seg button { border: 0; background: none; padding: 6px 12px; border-radius: 8px; color: var(--muted); }
+.seg button.active { background: var(--card); color: var(--fg); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
+.ghost { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 6px 12px; }
+.error { color: var(--error); margin: 0 0 16px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.kpi { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+.kpi p { margin: 0; }
+.kpi-label { color: var(--muted); font-size: 13px; }
+.kpi-value { font-size: 26px; font-weight: 500; margin: 4px 0 2px !important; letter-spacing: -0.01em; }
+.kpi-sub { color: var(--muted); font-size: 12px; }
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 16px; min-width: 0; }
+.panel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 12px; }
+.panel-head .muted { font-size: 13px; }
+.charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.charts .panel { margin-bottom: 0; }
+.charts { margin-bottom: 16px; }
+.chart { position: relative; height: 240px; }
+.cost-row { display: grid; grid-template-columns: minmax(110px, 180px) 1fr minmax(150px, auto); gap: 12px; align-items: center; padding: 6px 0; }
+.cost-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cost-track { position: relative; height: 12px; background: var(--soft); border-radius: 6px; overflow: hidden; }
+.cost-bar { position: absolute; inset: 0 auto 0 0; border-radius: 6px; }
+.cost-proj { opacity: 0.3; }
+.cost-val { color: var(--muted); font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12px; padding: 6px 10px; border-bottom: 1px solid var(--line); }
+td { padding: 7px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td.num, th:nth-child(n+3) { text-align: right; font-variant-numeric: tabular-nums; }
+.app-row td { font-weight: 600; background: var(--soft); }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; }
+.note { color: var(--muted); font-size: 12px; max-width: 760px; }
+@media (max-width: 900px) {
+  .charts { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .cost-row { grid-template-columns: 1fr; gap: 4px; }
+  .cost-val { text-align: left; }
+}

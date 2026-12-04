@@ -58,7 +58,7 @@ APPS = [
         "name": "Admin",
         "path": "/admin/",
         "topic": "Studio",
-        "blurb": "Admin for every app, with a switcher: Talivo now; Mesozoica, Encyclopia and Cycle Travels to come.",
+        "blurb": "Every app in one place: Railway usage and cost across all of them, and each app's own admin.",
     },
 ]
 

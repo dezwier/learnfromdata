@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Usage</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@380;500;600&display=swap">
+<link rel="stylesheet" href="static/style.css">
+<script>
+// Inside learnfromdata.ai the page sits in an iframe under the site's top bar (?embed=1):
+// follow the site's theme (?theme=, and live changes from the top bar).
+(() => {
+  const root = document.documentElement;
+  const params = new URLSearchParams(location.search);
+  const theme = params.get("theme");
+  root.dataset.theme = theme === "dark" ? "dark" : "light";
+  if (params.get("embed") === "1" && window.parent !== window) {
+    root.classList.add("lfd-embed");
+    window.addEventListener("message", (e) => {
+      if (e.origin !== location.origin || !e.data || e.data.type !== "lfd-theme") return;
+      if (e.data.theme === "light" || e.data.theme === "dark") {
+        root.dataset.theme = e.data.theme;
+        window.dispatchEvent(new Event("lfd-theme"));
+      }
+    });
+  }
+})();
+</script>
+</head>
+<body>
+<main>
+  <div class="bar">
+    <div>
+      <p class="kicker" id="kicker">Railway · all apps</p>
+      <h1 id="title">Usage and cost</h1>
+    </div>
+    <div class="controls">
+      <div class="seg" id="ranges" role="group" aria-label="Range">
+        <button data-range="24h">24 hours</button>
+        <button data-range="7d">7 days</button>
+        <button data-range="30d">30 days</button>
+      </div>
+      <button class="ghost" id="refresh" title="Fetch fresh numbers from Railway">Refresh</button>
+    </div>
+  </div>
+  <p class="error" id="error" hidden></p>
+
+  <section class="kpis" id="kpis"></section>
+
+  <section class="panel" id="costs-panel">
+    <div class="panel-head"><h2>Cost this billing period</h2><span class="muted" id="period"></span></div>
+    <div id="costs"></div>
+  </section>
+
+  <section class="charts">
+    <div class="panel"><div class="panel-head"><h2>CPU</h2><span class="muted">vCPU</span></div><div class="chart"><canvas id="c-CPU_USAGE"></canvas></div></div>
+    <div class="panel"><div class="panel-head"><h2>Memory</h2><span class="muted">GB</span></div><div class="chart"><canvas id="c-MEMORY_USAGE_GB"></canvas></div></div>
+    <div class="panel"><div class="panel-head"><h2>Volumes</h2><span class="muted">GB used</span></div><div class="chart"><canvas id="c-DISK_USAGE_GB"></canvas></div></div>
+    <div class="panel"><div class="panel-head"><h2>Egress</h2><span class="muted">GB</span></div><div class="chart"><canvas id="c-NETWORK_TX_GB"></canvas></div></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2 id="table-title">Services</h2><span class="muted" id="updated"></span></div>
+    <div class="table-wrap"><table id="table"></table></div>
+  </section>
+  <p class="note">Costs are estimates from Railway's usage times its prices ($20 per vCPU-month, $10 per GB-month
+    of memory, $0.15 per GB-month of volume, $0.05 per GB egress). “Billed so far” is Railway's own figure for the
+    whole workspace; projections share each project's Railway estimate by use so far.</p>
+</main>
+<script src="static/chart.umd.min.js"></script>
+<script src="static/app.js"></script>
+</body>
+</html>

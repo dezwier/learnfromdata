@@ -2,7 +2,7 @@
 // Full-screen artifact inside the site chrome: the standard top bar, and the artifact
 // (public/artifacts/<slug>/embed/, synced from ../artifacts/<slug>/) filling the rest.
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import { artifacts, type Artifact } from "../../lib/artifacts";
+import { artifacts, BUILD, type Artifact } from "../../lib/artifacts";
 
 export function getStaticPaths() {
   return artifacts.map((artifact) => ({ params: { slug: artifact.slug }, props: { artifact } }));
@@ -19,7 +19,7 @@ const { artifact } = Astro.props;
   <iframe
     class="artifact-app"
     data-artifact-app
-    data-src={`/artifacts/${artifact.slug}/embed/?embed=1`}
+    data-src={`/artifacts/${artifact.slug}/embed/?embed=1&v=${BUILD}`}
     title={artifact.title}
   ></iframe>
   <noscript>

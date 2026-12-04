@@ -33,6 +33,8 @@ app = FastAPI(title="Accounting (Yuki)", docs_url=None, redoc_url=None, openapi_
 # The service has no public domain; the header also shuts out other services on the
 # private network. Locally (no PRIVATE_GATE_SECRET set) the app stays open on 127.0.0.1.
 GATE_SECRET = os.getenv("PRIVATE_GATE_SECRET", "")
+# Changes only from the app's own pages (browsers send Origin with every POST/PUT/DELETE).
+PRIVATE_ORIGIN = os.getenv("PRIVATE_ORIGIN", "https://private.learnfromdata.ai")
 
 
 @app.middleware("http")
@@ -40,6 +42,8 @@ async def require_gate(request: Request, call_next):
     if request.url.path == "/health":  # Railway's healthcheck; reveals nothing
         return PlainTextResponse("ok")
     if GATE_SECRET and not hmac.compare_digest(request.headers.get("x-private-gate", ""), GATE_SECRET):
+        return PlainTextResponse("Forbidden", status_code=403)
+    if GATE_SECRET and request.method not in ("GET", "HEAD", "OPTIONS") and request.headers.get("origin") != PRIVATE_ORIGIN:
         return PlainTextResponse("Forbidden", status_code=403)
     return await call_next(request)
 

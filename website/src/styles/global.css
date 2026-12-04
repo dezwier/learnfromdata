@@ -1237,7 +1237,7 @@ a {
   line-height: 1.55;
 }
 
-/* Private apps: added on the homepage by script, only when signed in to /private/. */
+/* Private apps: added on the homepage by script, only when signed in (private.learnfromdata.ai). */
 .nav-logout {
   display: contents;
 }

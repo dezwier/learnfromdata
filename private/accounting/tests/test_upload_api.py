@@ -51,3 +51,17 @@ def test_gate_secret_required_when_set(monkeypatch):
     assert c.get("/api/config", headers={"x-private-gate": "wrong"}).status_code == 403
     assert c.get("/api/config", headers={"x-private-gate": "s3cret"}).status_code == 200
     assert c.get("/health").text == "ok"
+
+
+def test_changes_only_from_the_private_origin(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app import main
+
+    monkeypatch.setattr(main, "GATE_SECRET", "s3cret")
+    c = TestClient(main.app)
+    gate = {"x-private-gate": "s3cret"}
+    for origin in (None, "https://learnfromdata.ai", "https://evil.example"):
+        headers = {**gate, **({"origin": origin} if origin else {})}
+        assert c.post("/api/upload", headers=headers).status_code == 403
+    assert c.post("/api/upload", headers={**gate, "origin": main.PRIVATE_ORIGIN}).status_code != 403

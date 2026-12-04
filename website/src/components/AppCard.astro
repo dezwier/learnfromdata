@@ -36,12 +36,12 @@ const [first, second] = app.shots;
         <a class="app-link" href={app.href}>{app.name}</a>
       </h3>
     </div>
-    <p class="app-tagline">
-      {app.tagline}
-      <span aria-hidden="true" class="app-more app-more-inline">
+    <p class="app-tagline">{app.tagline}</p>
+    <div class="card-foot">
+      <span aria-hidden="true" class="app-more">
         Details
         <svg fill="none" viewBox="0 0 16 16"><path d="M3.5 8h9M8.5 4l4 4-4 4" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"></path></svg>
       </span>
-    </p>
+    </div>
   </div>
 </article>

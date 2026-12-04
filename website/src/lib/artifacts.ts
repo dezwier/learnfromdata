@@ -1,6 +1,9 @@
 // Standalone data pages from ../artifacts/<slug>/, copied into public/artifacts/ at build
 // time by scripts/sync-artifacts.mjs and served full screen at /artifacts/<slug>/.
 // Thumbnails: python3 scripts/shoot-artifact-thumbs.py (needs a running preview server).
+// Changes on every build: appended to artifact URLs so a deploy is never hidden by a cached copy.
+export const BUILD = Date.now().toString(36);
+
 export type Artifact = {
   slug: string;
   topic: string;

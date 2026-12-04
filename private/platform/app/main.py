@@ -3,6 +3,10 @@
 Runs as the private service `private-platform`: no public domain; the website's nginx shows it
 at private.learnfromdata.ai/admin/usage/app/ after the Google login, with X-Private-Gate.
 Reads Railway's public API with RAILWAY_API_TOKEN (queries only), cached for a few minutes.
+
+Also public, at learnfromdata.ai/usage/app/: nginx's private server marks its requests with
+X-Usage-Scope: admin; every other request gets public_view() (no bill, no ids, private services
+as one row) and never forces a fresh fetch, so visitors cannot drive calls to Railway.
 """
 import hmac
 import os
@@ -14,7 +18,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
-from .data import RANGES, collect
+from .data import RANGES, collect, public_view
 from .railway import Railway, RailwayError
 
 ROOT = Path(__file__).resolve().parent
@@ -53,18 +57,25 @@ def index() -> FileResponse:
     return FileResponse(ROOT / "static" / "index.html")
 
 
+def is_admin(request: Request) -> bool:
+    return request.headers.get("x-usage-scope", "") == "admin"
+
+
 @app.get("/api/usage")
-def usage(range: str = "7d", fresh: bool = False) -> JSONResponse:
+def usage(request: Request, range: str = "7d", fresh: bool = False) -> JSONResponse:
+    admin = is_admin(request)
+    fresh = fresh and admin
     if range not in RANGES:
         raise HTTPException(400, "range must be one of " + ", ".join(RANGES))
     with _lock:
         hit = _cache.get(range)
         ttl = RETRY_SECONDS if hit and hit[1]["errors"] else CACHE_SECONDS
         if hit and not fresh and time.time() - hit[0] < ttl:
-            return JSONResponse(hit[1])
-        try:
-            data = collect(railway(), range)
-        except RailwayError as e:
-            raise HTTPException(502, str(e)) from e
-        _cache[range] = (time.time(), data)
-        return JSONResponse(data)
+            data = hit[1]
+        else:
+            try:
+                data = collect(railway(), range)
+            except RailwayError as e:
+                raise HTTPException(502, str(e) if admin else "Railway could not be read") from e
+            _cache[range] = (time.time(), data)
+    return JSONResponse({**data, "scope": "admin"} if admin else public_view(data))

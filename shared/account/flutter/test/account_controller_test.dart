@@ -1,5 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/services.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lfd_account/lfd_account.dart';
 import 'package:mocktail/mocktail.dart';
@@ -226,12 +226,17 @@ void main() {
     });
   });
 
-  test('Android picker codes count as a cancelled Google sign-in', () {
+  test('only a cancelled Google sheet counts as cancelled', () {
     expect(
-      FirebaseProviderFlows.isGoogleCancellation(PlatformException(code: 'sign_in_failed', message: '12501: ')),
+      FirebaseProviderFlows.isGoogleCancellation(
+          const GoogleSignInException(code: GoogleSignInExceptionCode.canceled)),
       isTrue,
     );
-    expect(FirebaseProviderFlows.isGoogleCancellation(PlatformException(code: 'network_error')), isFalse);
+    expect(
+      FirebaseProviderFlows.isGoogleCancellation(
+          const GoogleSignInException(code: GoogleSignInExceptionCode.clientConfigurationError)),
+      isFalse,
+    );
   });
 }
 

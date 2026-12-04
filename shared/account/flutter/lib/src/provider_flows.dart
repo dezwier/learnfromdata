@@ -4,7 +4,6 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
@@ -30,14 +29,18 @@ abstract class ProviderFlows {
 /// on iOS and macOS, and Firebase's web flow elsewhere.
 class FirebaseProviderFlows implements ProviderFlows {
   FirebaseProviderFlows({String? googleServerClientId})
-      : _google = GoogleSignIn(
-          scopes: const ['email'],
-          serverClientId: kIsWeb || (googleServerClientId ?? '').isEmpty
-              ? null
-              : googleServerClientId,
-        );
+      : _googleServerClientId =
+            (googleServerClientId ?? '').isEmpty ? null : googleServerClientId;
 
-  final GoogleSignIn _google;
+  final String? _googleServerClientId;
+  Future<void>? _googleReady;
+
+  /// google_sign_in 7 must be initialized once before any other call.
+  Future<GoogleSignIn> _google() async {
+    _googleReady ??= GoogleSignIn.instance.initialize(serverClientId: _googleServerClientId);
+    await _googleReady;
+    return GoogleSignIn.instance;
+  }
 
   static bool get _nativeApple =>
       !kIsWeb &&
@@ -81,9 +84,9 @@ class FirebaseProviderFlows implements ProviderFlows {
 
   @override
   Future<void> signOut() async {
-    if (kIsWeb) return;
+    if (kIsWeb || _googleReady == null) return;
     try {
-      await _google.signOut();
+      await (await _google()).signOut();
     } catch (_) {
       // Nothing cached.
     }
@@ -118,32 +121,22 @@ class FirebaseProviderFlows implements ProviderFlows {
 
   Future<AuthCredential?> _googleCredential() async {
     try {
+      final google = await _google();
       // Always show the account picker, so linking can pick a different account.
       await signOut();
-      final account = await _google.signIn();
-      if (account == null) return null;
-      final auth = await account.authentication;
-      if ((auth.idToken ?? '').isEmpty) return null;
-      return GoogleAuthProvider.credential(idToken: auth.idToken, accessToken: auth.accessToken);
-    } on PlatformException catch (e) {
+      final account = await google.authenticate(scopeHint: const ['email']);
+      final idToken = account.authentication.idToken;
+      if (idToken == null || idToken.isEmpty) return null;
+      return GoogleAuthProvider.credential(idToken: idToken);
+    } on GoogleSignInException catch (e) {
       if (isGoogleCancellation(e)) return null;
       rethrow;
     }
   }
 
-  /// Android reports a closed picker in several ways (code 12501, or a
-  /// generic sign_in_failed); iOS uses sign_in_canceled.
   @visibleForTesting
-  static bool isGoogleCancellation(PlatformException e) {
-    final code = e.code.toLowerCase();
-    final message = (e.message ?? '').toLowerCase();
-    return code == GoogleSignIn.kSignInCanceledError ||
-        code.contains('cancel') ||
-        message.contains('cancel') ||
-        code.contains('12501') ||
-        message.contains('12501') ||
-        (code == 'sign_in_failed' && message.contains('signin failed'));
-  }
+  static bool isGoogleCancellation(GoogleSignInException e) =>
+      e.code == GoogleSignInExceptionCode.canceled;
 
   Future<AuthCredential?> _appleCredential() async {
     final rawNonce = _nonce();

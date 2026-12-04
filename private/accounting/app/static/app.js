@@ -1,0 +1,464 @@
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+
+function storeGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
+function storeSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
+
+const state = {
+  admin: storeGet("admin"),
+  tab: location.hash === "#rc" ? "bank"
+    : ["pnl", "bank", "invoices", "checks"].includes(location.hash.slice(1)) ? location.hash.slice(1) : storeGet("tab") || "pnl",
+  year: new Date().getFullYear(),
+  years: [],
+  pnl: null, bank: null, invoices: null, rc: null, checks: null, rcOpen: false,
+  bankFilter: "", invKind: "sales", invStatus: "",
+};
+
+// ---- formatting ----------------------------------------------------------
+const eur = new Intl.NumberFormat("nl-BE", { style: "currency", currency: "EUR" });
+const eur0 = new Intl.NumberFormat("nl-BE", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+const money = (v) => (v == null ? "–" : eur.format(v));
+const money0 = (v) => (v == null ? "–" : eur0.format(v));
+const fmtDate = (d) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString("nl-BE", { day: "numeric", month: "short", year: "numeric" }) : "");
+
+function h(tag, props = {}, ...children) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "class") e.className = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (v !== undefined && v !== null && v !== false) e.setAttribute(k, v);
+  }
+  for (const c of children.flat()) if (c !== null && c !== undefined) e.append(c instanceof Node ? c : String(c));
+  return e;
+}
+const amountCell = (v, extra = "") => h("td", { class: `num ${v < 0 ? "neg" : ""} ${extra}` }, money(v));
+
+// ---- api -----------------------------------------------------------------
+// Paths are relative ("api/..."), so the app works at / locally and at /private/accounting/ online.
+async function api(path, opts) {
+  const res = await fetch(path.replace(/^\//, ""), opts);
+  // Online, an expired session sends requests to the login page: go there.
+  if (res.redirected && new URL(res.url).pathname.endsWith("/private/login")) {
+    location.href = res.url;
+    throw new Error("Signed out");
+  }
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.detail || `HTTP ${res.status}`);
+  return body;
+}
+function showError(err) {
+  $("#error").hidden = !err;
+  if (err) $("#error").textContent = err.message || String(err);
+}
+async function guarded(fn) {
+  showError(null);
+  try { await fn(); } catch (e) { showError(e); }
+}
+
+// ---- tooltip -------------------------------------------------------------
+const tip = $("#tip");
+document.addEventListener("mousemove", (ev) => {
+  const t = ev.target.closest("[data-tip]");
+  if (!t) { tip.hidden = true; return; }
+  tip.textContent = t.dataset.tip;
+  tip.hidden = false;
+  tip.style.left = `${Math.min(ev.clientX + 12, innerWidth - tip.offsetWidth - 8)}px`;
+  tip.style.top = `${ev.clientY + 14}px`;
+});
+
+// ---- navigation ----------------------------------------------------------
+function showTab(tab) {
+  state.tab = tab;
+  storeSet("tab", tab);
+  history.replaceState(null, "", `#${tab}`);
+  $$("#tabs button").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
+  $$(".tab").forEach((s) => (s.hidden = s.id !== tab));
+  guarded(() => loaders[tab]());
+  // Keep the Checks badge current for the selected year, loading in the background.
+  if (tab !== "checks" && (!state.checks || state.checks.year !== state.year)) loadChecksBadge();
+}
+$$("#tabs button").forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
+
+function renderYears() {
+  const box = $("#years");
+  box.replaceChildren(...state.years.map((y) =>
+    h("button", { class: y === state.year ? "active" : "", onclick: () => { state.year = y; renderYears(); showTab(state.tab); } }, y)));
+}
+
+function chipGroup(sel, key, onChange) {
+  $$(`${sel} button`).forEach((b) => (b.onclick = () => {
+    state[key] = b.dataset.v;
+    $$(`${sel} button`).forEach((x) => x.classList.toggle("active", x === b));
+    onChange();
+  }));
+}
+
+$("#refresh").onclick = () => guarded(async () => {
+  await api("/api/refresh", { method: "POST" });
+  state.pnl = state.bank = state.invoices = state.rc = state.checks = null;
+  showTab(state.tab);
+});
+
+const loading = (sel) => $(sel).replaceChildren(h("div", { class: "empty" }, "Loading…"));
+
+// ---- 1. income & expenses -----------------------------------------------
+async function loadPnl() {
+  if (!state.pnl) {
+    loading("#p-table");
+    state.pnl = await api(`/api/${state.admin}/income-expenses`);
+  }
+  renderPnl();
+}
+
+function delta(cur, prev) {
+  if (prev == null || !prev) return "";
+  const pct = ((cur - prev) / Math.abs(prev)) * 100;
+  const arrow = pct >= 0 ? "▲" : "▼";
+  return `${arrow} ${Math.abs(pct).toFixed(0)}% vs ${state.year - 1}`;
+}
+
+function renderPnl() {
+  const p = state.pnl;
+  const y = String(state.year), prev = String(state.year - 1);
+  const t = p.totals;
+  $("#p-income").textContent = money0(t.income[y]);
+  $("#p-expenses").textContent = money0(t.expenses[y]);
+  $("#p-result").textContent = money0(t.result[y]);
+  $("#p-result").classList.toggle("neg", t.result[y] < 0);
+  // A running year is not comparable with a full previous year: show the previous total instead.
+  const ytd = state.year === new Date().getFullYear();
+  const sub = (cur, before) => (ytd ? `year to date · ${state.year - 1}: ${money0(before)}` : delta(cur, before));
+  $("#p-income-d").textContent = sub(t.income[y], t.income[prev]);
+  $("#p-expenses-d").textContent = sub(t.expenses[y], t.expenses[prev]);
+  $("#p-result-d").textContent = sub(t.result[y], t.result[prev]);
+
+  // Year-by-year table
+  const years = p.years;
+  // An extended first financial year (e.g. Dec 2020 – Dec 2021) is one column, labelled "2020–21".
+  const fy = p.firstYear;
+  const yearLabel = (yr) => (fy && yr === fy.year ? `${yr - 1}–${String(yr).slice(2)}` : yr);
+  const yearTip = (yr) => (fy && yr === fy.year ? `First financial year: ${fmtDate(fy.from)} – ${fmtDate(fy.to)}` : undefined);
+  const head = h("tr", {}, h("th", {}, ""), years.map((yr) =>
+    h("th", { class: `num ${String(yr) === y ? "sel" : ""}`, "data-tip": yearTip(yr) }, yearLabel(yr))));
+  const row = (cls, label, values, attrs = {}) =>
+    h("tr", { class: cls, ...attrs }, h("td", { class: "label", "data-tip": label }, label),
+      years.map((yr) => {
+        const v = values?.[yr];
+        return h("td", { class: `num ${String(yr) === y ? "sel" : ""} ${v < 0 ? "neg" : ""}` }, v ? money0(v) : (values ? "–" : ""));
+      }));
+  const body = h("tbody");
+  // A category row that expands into its accounts; a single-account category is a plain row.
+  const addGroup = (c) => {
+    if (c.accounts.length === 1 && c.category === "Revenue") { body.append(row("", c.category, c.years)); return; }
+    const subs = c.accounts.map((a) => row("sub", `${a.code} ${a.name}`, a.years, { hidden: true }));
+    const group = row("group", c.category, c.years, {
+      onclick: () => { group.classList.toggle("open"); subs.forEach((s) => (s.hidden = !s.hidden)); },
+    });
+    body.append(group, ...subs);
+  };
+  body.append(row("section", "Income"));
+  p.incomeGroups.forEach(addGroup);
+  body.append(row("total", "Total income", t.income));
+  body.append(row("section", "Expenses"));
+  p.expenses.forEach(addGroup);
+  body.append(row("total", "Total expenses", t.expenses));
+  body.append(row("result", "Result", t.result));
+  const ap = p.appropriation;
+  if (ap) {
+    body.append(row("section", "What happened to the profit (not part of the result)"));
+    body.append(row("appr", "Profit brought forward from earlier years", ap.broughtForward));
+    body.append(row("appr", "+ Result of the year", t.result));
+    ap.distributions.forEach((d) => {
+      const out = Object.fromEntries(Object.entries(d.years).map(([yr, v]) => [yr, -v]));
+      body.append(row("appr", `− ${d.name}`, out));
+    });
+    body.append(row("total", "= Profit carried forward", ap.carriedForward));
+  }
+  $("#p-table").replaceChildren(h("table", { class: "pnl" }, h("thead", {}, head), body));
+}
+
+// ---- 2. bank -------------------------------------------------------------
+const BANK_STATUS = {
+  unmatched: ["Unmatched", "bad"],
+  invoice: ["Matched to invoice", "good"],
+  booked: ["Booked directly", ""],
+  unknown: ["Unknown", "warn"],
+};
+
+async function loadBank() {
+  if (!state.bank || state.bank.year !== state.year) {
+    loading("#b-table");
+    state.bank = { year: state.year, ...(await api(`/api/${state.admin}/bank?year=${state.year}`)) };
+  }
+  renderBank();
+  if (state.rcOpen) await loadRc();
+}
+
+// Rekening courant breakdown (opens from the tile)
+$("#b-rc-tile").onclick = () => guarded(async () => {
+  state.rcOpen = !state.rcOpen;
+  $("#b-rc-tile").setAttribute("aria-expanded", state.rcOpen);
+  $("#b-rc-tile .more").textContent = state.rcOpen ? "hide ▴" : "details ▾";
+  $("#rc-card").hidden = !state.rcOpen;
+  if (state.rcOpen) await loadRc();
+});
+
+async function loadRc() {
+  if (!state.rc || state.rc.year !== state.year) {
+    loading("#rc-table");
+    state.rc = { year: state.year, ...(await api(`/api/${state.admin}/rekening-courant?year=${state.year}`)) };
+  }
+  const r = state.rc;
+  $("#rc-title").textContent = `${state.year} · ${r.accounts.map((a) => a.name).join(", ")}`;
+  const owed = (v) => h("td", { class: `num ${v < 0 ? "neg" : ""}` }, money(v));
+  const signed = (v) => h("td", { class: "num" }, `${v > 0 ? "+" : v < 0 ? "−" : ""}${money(Math.abs(v))}`);
+  const balanceLabel = (v) => (v > 0 ? "company owes you" : v < 0 ? "you owe the company" : "settled");
+  const head = h("tr", {}, h("th", {}, "Date"), h("th", {}, "Booking"), h("th", { class: "num" }, "Amount"));
+  const body = h("tbody", {},
+    h("tr", { class: "total" }, h("td", {}, fmtDate(`${state.year - 1}-12-31`)), h("td", {}, `Opening balance · ${balanceLabel(r.opening)}`), owed(r.opening)),
+    r.lines.map((l) => h("tr", {},
+      h("td", {}, fmtDate(l.date)),
+      h("td", { class: "desc", "data-tip": l.description }, l.description || (l.direction === "to_company" ? "You → company" : "Company → you")),
+      signed(l.amount))),
+    r.lines.length ? null : h("tr", {}, h("td", {}, ""), h("td", { class: "muted" }, "No bookings this year"), h("td", {}, "")),
+    h("tr", { class: "result" }, h("td", {}, fmtDate(r.asOf)), h("td", {}, `Balance · ${balanceLabel(r.closing)}`), owed(r.closing)));
+  $("#rc-table").replaceChildren(h("table", {}, h("thead", {}, head), body));
+
+  const box = $("#rc-suggest");
+  if (!r.suggestions.length) { box.replaceChildren(); return; }
+  const extra = r.suggestions.reduce((t, s) => t + s.amount, 0);
+  box.replaceChildren(h("div", { class: "notice" },
+    h("strong", {}, `${r.suggestions.length} unmatched bank line${r.suggestions.length > 1 ? "s" : ""} from you, not yet on the rekening courant`),
+    ` · if booked here the balance would be ${money(r.closing + extra)}`,
+    h("ul", {}, r.suggestions.map((s) => h("li", {}, `${fmtDate(s.date)} · ${money(s.amount)} · ${s.description}`)))));
+}
+
+function renderBank() {
+  const b = state.bank;
+  const bal = b.bank.reduce((t, x) => t + x.amount, 0);
+  $("#b-balance").textContent = money(bal);
+  $("#b-balance-d").textContent = `on ${fmtDate(b.asOf)}`;
+  const rc = b.rekeningCourant.reduce((t, x) => t + x.amount, 0);
+  $("#b-rc").textContent = money(Math.abs(rc));
+  // Credit (negative) balance on the RC account: the company owes the director.
+  $("#b-rc-d").textContent = !b.rekeningCourant.length ? "no RC account found"
+    : rc < 0 ? "the company owes you" : rc > 0 ? "you owe the company" : "settled";
+  $("#b-unmatched").textContent = b.unmatched.count;
+  $("#b-unmatched").classList.toggle("neg", b.unmatched.count > 0);
+  $("#b-unmatched-d").textContent = b.unmatched.count ? `${money(b.unmatched.total)} still to book` : "everything is booked";
+
+  const counts = { "": b.lines.length, ...b.counts };
+  $$("#b-filter button").forEach((btn) => (btn.querySelector("b").textContent = counts[btn.dataset.v] ?? 0));
+
+  const q = $("#b-search").value.toLowerCase();
+  const rows = b.lines.filter((l) => (!state.bankFilter || l.status === state.bankFilter)
+    && (!q || `${l.description} ${l.contact} ${l.bookedTo.map((x) => x.name).join(" ")}`.toLowerCase().includes(q)));
+  if (!rows.length) { $("#b-table").replaceChildren(h("div", { class: "empty" }, "Nothing here.")); return; }
+  const head = h("tr", {}, ["Date", "Status", "Counterparty", "Booked to", "Description"].map((c) => h("th", {}, c)), h("th", { class: "num" }, "Amount"));
+  const body = h("tbody", {}, rows.map((l) => {
+    const [label, cls] = BANK_STATUS[l.status];
+    const desc = l.description.replace(/\s+/g, " ");
+    return h("tr", {},
+      h("td", {}, fmtDate(l.date)),
+      h("td", {}, h("span", { class: `pill ${cls}` }, label)),
+      h("td", {}, l.contact),
+      h("td", {}, l.bookedTo.map((x) => x.name || x.code).join(", ")),
+      h("td", { class: "desc", "data-tip": desc }, l.summary),
+      amountCell(l.amount));
+  }));
+  $("#b-table").replaceChildren(h("table", {}, h("thead", {}, head), body));
+}
+chipGroup("#b-filter", "bankFilter", renderBank);
+$("#b-search").oninput = renderBank;
+
+// ---- 3. invoices ---------------------------------------------------------
+const INV_STATUS = {
+  paid: ["Paid", "good"],
+  open: ["Unpaid", "warn"],
+  partial: ["Partly paid", "warn"],
+  overdue: ["Overdue", "bad"],
+  pending: ["Not booked yet", ""],
+};
+
+async function loadInvoices() {
+  if (!state.invoices || state.invoices.year !== state.year) {
+    loading("#i-table");
+    state.invoices = { year: state.year, ...(await api(`/api/${state.admin}/invoices?year=${state.year}`)) };
+  }
+  renderInvoices();
+}
+
+function renderInvoices() {
+  const d = state.invoices;
+  const s = d.sales, p = d.purchase;
+  $("#i-sales").textContent = money0(s.total);
+  $("#i-sales-d").textContent = `${s.count} invoices`;
+  const openNote = (x) => `${x.unpaidCount} invoices`
+    + (x.pendingCount ? ` · ${x.pendingCount} not booked yet (${money0(x.pendingTotal)})` : "");
+  $("#i-sales-open").textContent = money0(s.unpaidTotal);
+  $("#i-sales-open-d").textContent = openNote(s);
+  $("#i-purchase").textContent = money0(p.total);
+  $("#i-purchase-d").textContent = `${p.count} invoices`;
+  $("#i-purchase-open").textContent = money0(p.unpaidTotal);
+  $("#i-purchase-open-d").textContent = openNote(p);
+  $$("#i-kind button").forEach((b) => (b.querySelector("b").textContent = d[b.dataset.v].count));
+
+  const q = $("#i-search").value.toLowerCase();
+  const match = (r) => {
+    const st = state.invStatus;
+    if (st === "unpaid" && !["open", "partial", "overdue"].includes(r.status)) return false;
+    if (st && st !== "unpaid" && r.status !== st) return false;
+    return !q || `${r.contact} ${r.description} ${r.reference}`.toLowerCase().includes(q);
+  };
+  const rows = d.invoices.filter((r) => r.kind === state.invKind && match(r));
+  if (!rows.length) { $("#i-table").replaceChildren(h("div", { class: "empty" }, "Nothing here.")); return; }
+  const head = h("tr", {},
+    ["Date", "Status", state.invKind === "sales" ? "Customer" : "Supplier", "Description", "Reference", "Due"].map((c) => h("th", {}, c)),
+    h("th", { class: "num" }, "Amount"), h("th", { class: "num" }, "Open"));
+  const body = h("tbody", {}, rows.map((r) => {
+    const [label, cls] = INV_STATUS[r.status];
+    return h("tr", {},
+      h("td", {}, fmtDate(r.date)),
+      h("td", {}, h("span", { class: `pill ${cls}` }, label)),
+      h("td", {}, r.contact || h("span", { class: "muted" }, "unknown")),
+      h("td", { class: "desc", "data-tip": r.description }, r.description),
+      h("td", {}, r.reference),
+      h("td", {}, fmtDate(r.dueDate)),
+      amountCell(r.amount),
+      h("td", { class: "num" }, r.open ? money(r.open) : "–"));
+  }));
+  $("#i-table").replaceChildren(h("table", {}, h("thead", {}, head), body));
+}
+chipGroup("#i-kind", "invKind", renderInvoices);
+chipGroup("#i-status", "invStatus", renderInvoices);
+$("#i-search").oninput = renderInvoices;
+
+// ---- 4. checks ------------------------------------------------------------
+async function loadChecks() {
+  if (!state.checks || state.checks.year !== state.year) {
+    loading("#c-list");
+    state.checks = { year: state.year, ...(await api(`/api/${state.admin}/checks?year=${state.year}`)) };
+  }
+  renderChecks();
+}
+
+async function loadChecksBadge() {
+  try {
+    state.checks = { year: state.year, ...(await api(`/api/${state.admin}/checks?year=${state.year}`)) };
+    updateChecksBadge();
+  } catch { /* the badge is optional */ }
+}
+
+function updateChecksBadge() {
+  const n = state.checks ? state.checks.checks.filter((c) => c.level === "action").length : 0;
+  $("#checks-count").textContent = n || "";
+}
+
+const CHECK_LEVEL = { action: ["To do", "bad"], info: ["Good to know", ""] };
+const SHOW_ITEMS = 6;
+
+function renderChecks() {
+  updateChecksBadge();
+  const list = state.checks.checks;
+  if (!list.length) {
+    $("#c-list").replaceChildren(h("div", { class: "check ok" },
+      h("header", {}, h("h3", {}, "Nothing to report ✓")), h("p", {}, "No issues found for this year.")));
+    return;
+  }
+  $("#c-list").replaceChildren(...list.map((c) => {
+    const [label, cls] = CHECK_LEVEL[c.level];
+    const tbody = h("tbody");
+    const fill = (all) => tbody.replaceChildren(...(all ? c.items : c.items.slice(0, SHOW_ITEMS)).map((it) =>
+      h("tr", {},
+        h("td", {}, fmtDate(it.date)),
+        h("td", { class: "desc", "data-tip": it.text }, it.text),
+        it.amount == null ? h("td") : amountCell(it.amount))));
+    fill(false);
+    const more = c.items.length > SHOW_ITEMS
+      ? h("button", { class: "ghost more", onclick: (ev) => { fill(true); ev.target.remove(); } }, `Show all ${c.items.length}`)
+      : null;
+    const details = c.items.length ? h("div", { class: "table" }, h("table", {}, tbody), more) : null;
+    return h("article", { class: `check ${c.level}` },
+      h("header", {},
+        h("span", { class: `pill ${cls}` }, label),
+        h("h3", {}, c.title),
+        c.amount == null ? null : h("span", { class: "num" }, money(Math.abs(c.amount)))),
+      h("p", {}, c.text),
+      details);
+  }));
+}
+
+const loaders = { pnl: loadPnl, bank: loadBank, invoices: loadInvoices, checks: loadChecks };
+
+// ---- upload (the only write to Yuki) -------------------------------------
+const PRIVATE_PAYMENT = 10; // "Privé betaald (onkosten nota)"
+const dlg = $("#upload");
+const uploadMsg = (text, cls) => {
+  const m = $("#upload-msg");
+  m.hidden = !text;
+  m.className = cls || "";
+  m.textContent = text || "";
+};
+$("#upload-open").onclick = async () => {
+  uploadMsg(null);
+  dlg.showModal();
+  const sel = $("#upload-method");
+  if (!sel.options.length) {
+    try {
+      const methods = await api("/api/payment-methods");
+      methods.forEach((m) => sel.add(new Option(m.name, m.id, false, m.id === PRIVATE_PAYMENT)));
+    } catch (e) { uploadMsg(e.message, "bad"); }
+  }
+};
+$("#upload-cancel").onclick = () => dlg.close();
+$("#upload-form").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const form = ev.target;
+  const btn = $("#upload-submit");
+  btn.disabled = true;
+  btn.textContent = "Uploading…";
+  uploadMsg(null);
+  try {
+    const res = await api(`/api/${state.admin}/upload`, { method: "POST", body: new FormData(form) });
+    uploadMsg(`Uploaded ${res.fileName} to Yuki.`, "ok");
+    form.reset();
+    $("#upload-method").value = PRIVATE_PAYMENT;
+    state.pnl = state.bank = state.invoices = state.rc = state.checks = null;
+  } catch (e) {
+    uploadMsg(e.message, "bad");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Upload";
+  }
+};
+
+// ---- boot ----------------------------------------------------------------
+(async function boot() {
+  await guarded(async () => {
+    const cfg = await api("/api/config");
+    if (!cfg.configured) throw new Error("YUKI_ACCESS_KEY is missing. Copy .env.example to .env, add your key and restart.");
+    const admins = await api("/api/administrations");
+    if (!admins.length) throw new Error("No administrations available for this access key.");
+    const pickAdmin = (id) => {
+      const a = admins.find((x) => x.id === id) || admins[0];
+      state.admin = a.id;
+      storeSet("admin", a.id);
+      $("#company").textContent = a.name;
+      const now = new Date().getFullYear();
+      state.years = Array.from({ length: now - a.startYear + 1 }, (_, i) => now - i);
+      state.pnl = state.bank = state.invoices = state.rc = state.checks = null;
+      renderYears();
+    };
+    const sel = $("#admin");
+    if (admins.length > 1) {
+      sel.hidden = false;
+      admins.forEach((a) => sel.add(new Option(a.name, a.id)));
+      sel.onchange = () => { pickAdmin(sel.value); showTab(state.tab); };
+    }
+    pickAdmin([state.admin, cfg.defaultAdministrationId].find((id) => admins.some((a) => a.id === id)));
+    sel.value = state.admin;
+    const openRc = location.hash === "#rc";
+    showTab(state.tab);
+    if (openRc) $("#b-rc-tile").click();
+  });
+})();

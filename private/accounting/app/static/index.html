@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta name="robots" content="noindex, nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accounting</title>
+<link rel="stylesheet" href="static/style.css">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1 id="company">Accounting</h1>
+    <select id="admin" aria-label="Administration" hidden></select>
+  </div>
+  <nav id="tabs">
+    <button data-tab="pnl" class="active">Income &amp; expenses</button>
+    <button data-tab="bank">Bank</button>
+    <button data-tab="invoices">Invoices</button>
+    <button data-tab="checks">Checks <b id="checks-count" class="badge"></b></button>
+  </nav>
+  <div class="year">
+    <div class="chips" id="years" aria-label="Year"></div>
+    <button id="refresh" class="ghost" title="Reload data from Yuki">↻</button>
+    <button id="upload-open" class="primary">＋ Upload receipt</button>
+  </div>
+</header>
+
+<dialog id="upload">
+  <form id="upload-form" method="dialog">
+    <h2>Upload a receipt to Yuki</h2>
+    <p class="muted">Goes to the purchase folder. Your accountant books it from there.</p>
+    <label>File <span class="muted">PDF or photo, max 15 MB</span>
+      <input type="file" name="file" accept=".pdf,.png,.jpg,.jpeg,.heic,.xml,.tif,.tiff" required>
+    </label>
+    <label>Amount incl. VAT (€)
+      <input type="number" name="amount" step="0.01" min="0.01" inputmode="decimal" required>
+    </label>
+    <label>Paid with
+      <select name="paymentMethod" id="upload-method"></select>
+    </label>
+    <label>Note for your accountant <span class="muted">optional</span>
+      <input type="text" name="remarks" maxlength="250" placeholder="e.g. paid privately, book via RC">
+    </label>
+    <div id="upload-msg" hidden></div>
+    <div class="actions">
+      <button type="button" class="ghost" id="upload-cancel">Cancel</button>
+      <button type="submit" class="primary" id="upload-submit">Upload</button>
+    </div>
+  </form>
+</dialog>
+
+<main>
+  <div id="error" class="error" hidden></div>
+
+  <!-- 1. Income & expenses -->
+  <section id="pnl" class="tab">
+    <div class="tiles">
+      <div class="tile"><span>Income</span><strong id="p-income">–</strong><small id="p-income-d"></small></div>
+      <div class="tile"><span>Expenses</span><strong id="p-expenses">–</strong><small id="p-expenses-d"></small></div>
+      <div class="tile"><span>Result</span><strong id="p-result">–</strong><small id="p-result-d"></small></div>
+    </div>
+    <div class="card">
+      <h2>Year by year</h2>
+      <p class="muted">Click a category (▸) to see its accounts. Dividends and carried-over profit (classes 69/79) are shown below the result, not in it.</p>
+      <div class="table" id="p-table"></div>
+    </div>
+  </section>
+
+  <!-- 2. Bank -->
+  <section id="bank" class="tab" hidden>
+    <div class="tiles">
+      <div class="tile"><span>Bank balance</span><strong id="b-balance">–</strong><small id="b-balance-d"></small></div>
+      <button class="tile clickable" id="b-rc-tile" aria-expanded="false">
+        <span>Rekening courant <em class="more">details ▾</em></span><strong id="b-rc">–</strong><small id="b-rc-d"></small>
+      </button>
+      <div class="tile"><span>Unmatched</span><strong id="b-unmatched">–</strong><small id="b-unmatched-d"></small></div>
+    </div>
+    <div class="card" id="rc-card" hidden>
+      <h2>Rekening courant <span class="muted" id="rc-title"></span></h2>
+      <p class="muted">Positive amounts increase what the company owes you; negative amounts are repayments to you or costs charged to you.</p>
+      <div class="table" id="rc-table"></div>
+      <div id="rc-suggest"></div>
+    </div>
+    <div class="card">
+      <div class="toolbar">
+        <div class="chips" id="b-filter">
+          <button data-v="" class="active">All <b></b></button>
+          <button data-v="unmatched">Unmatched <b></b></button>
+          <button data-v="invoice">Matched to invoice <b></b></button>
+          <button data-v="booked">Booked directly <b></b></button>
+        </div>
+        <input id="b-search" type="search" placeholder="Search">
+      </div>
+      <div class="table" id="b-table"></div>
+    </div>
+  </section>
+
+  <!-- 3. Invoices -->
+  <section id="invoices" class="tab" hidden>
+    <div class="tiles">
+      <div class="tile"><span>Sales invoices</span><strong id="i-sales">–</strong><small id="i-sales-d"></small></div>
+      <div class="tile"><span>Unpaid by customers</span><strong id="i-sales-open">–</strong><small id="i-sales-open-d"></small></div>
+      <div class="tile"><span>Purchase invoices</span><strong id="i-purchase">–</strong><small id="i-purchase-d"></small></div>
+      <div class="tile"><span>Unpaid to suppliers</span><strong id="i-purchase-open">–</strong><small id="i-purchase-open-d"></small></div>
+    </div>
+    <div class="card">
+      <div class="toolbar">
+        <div class="chips" id="i-kind">
+          <button data-v="sales" class="active">Sales <b></b></button>
+          <button data-v="purchase">Purchases <b></b></button>
+        </div>
+        <div class="chips" id="i-status">
+          <button data-v="" class="active">All</button>
+          <button data-v="unpaid">Unpaid</button>
+          <button data-v="overdue">Overdue</button>
+          <button data-v="paid">Paid</button>
+          <button data-v="pending">Not booked yet</button>
+        </div>
+        <input id="i-search" type="search" placeholder="Search">
+      </div>
+      <div class="table" id="i-table"></div>
+    </div>
+  </section>
+
+  <!-- 4. Checks -->
+  <section id="checks" class="tab" hidden>
+    <p class="muted intro">Things that look wrong or still need action, found automatically in Yuki. Bank statements reach Yuki a day or two late, so a payment made today may still show up here.</p>
+    <div id="c-list" class="checks"></div>
+  </section>
+</main>
+
+<div id="tip" class="tip" hidden></div>
+<script src="static/app.js"></script>
+</body>
+</html>

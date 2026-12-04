@@ -1,0 +1,310 @@
+"""Local accounting web app backed by the Yuki SOAP API.
+
+Run with `make run`, then open http://127.0.0.1:8000.
+The Yuki access key stays on the server; the browser only talks to this app.
+The only write to Yuki is uploading a purchase document (e.g. a receipt paid privately).
+"""
+
+from __future__ import annotations
+
+import hmac
+import os
+import threading
+import time
+from datetime import date
+from functools import lru_cache
+from pathlib import Path
+from typing import Callable, TypeVar
+
+from dotenv import load_dotenv
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from fastapi.staticfiles import StaticFiles
+
+from . import checks, reports
+from .yuki import PRIVATE_PAYMENT, YukiClient, YukiError, rows_from
+
+ROOT = Path(__file__).resolve().parent
+load_dotenv(ROOT.parent / ".env")
+
+app = FastAPI(title="Accounting (Yuki)", docs_url=None, redoc_url=None, openapi_url=None)
+
+# Online, the website's nginx adds this header only after the private/auth login check.
+# The service has no public domain; the header also shuts out other services on the
+# private network. Locally (no PRIVATE_GATE_SECRET set) the app stays open on 127.0.0.1.
+GATE_SECRET = os.getenv("PRIVATE_GATE_SECRET", "")
+
+
+@app.middleware("http")
+async def require_gate(request: Request, call_next):
+    if request.url.path == "/health":  # Railway's healthcheck; reveals nothing
+        return PlainTextResponse("ok")
+    if GATE_SECRET and not hmac.compare_digest(request.headers.get("x-private-gate", ""), GATE_SECRET):
+        return PlainTextResponse("Forbidden", status_code=403)
+    return await call_next(request)
+
+app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
+
+SALES_FOLDER, PURCHASE_FOLDER = 2, 1
+T = TypeVar("T")
+
+
+@lru_cache
+def client() -> YukiClient:
+    return YukiClient(access_key=os.getenv("YUKI_ACCESS_KEY", ""), region=os.getenv("YUKI_REGION", "be"))
+
+
+def get_client() -> YukiClient:
+    try:
+        return client()
+    except ValueError as exc:
+        raise HTTPException(500, str(exc)) from exc
+
+
+@app.exception_handler(YukiError)
+async def yuki_error(_: Request, exc: YukiError) -> JSONResponse:
+    return JSONResponse({"detail": f"Yuki: {exc}"}, status_code=502)
+
+
+# -- caching ---------------------------------------------------------------
+_cache: dict[tuple, tuple[float, object]] = {}
+_cache_lock = threading.Lock()
+CACHE_SECONDS = 300
+
+
+def cached(key: tuple, loader: Callable[[], T]) -> T:
+    """Small TTL cache so switching tabs and years doesn't refetch Yuki data."""
+    now = time.monotonic()
+    with _cache_lock:
+        hit = _cache.get(key)
+        if hit and now - hit[0] < CACHE_SECONDS:
+            return hit[1]  # type: ignore[return-value]
+    value = loader()
+    with _cache_lock:
+        _cache[key] = (now, value)
+    return value
+
+
+def clear_cache() -> None:
+    with _cache_lock:
+        _cache.clear()
+
+
+# -- data helpers ----------------------------------------------------------
+def year_end(year: int) -> date:
+    return min(date(year, 12, 31), date.today())
+
+
+def balances_at(admin_id: str, on: date) -> list[dict]:
+    return cached(("balance", admin_id, on), lambda: get_client().gl_account_balance(admin_id, on))
+
+
+def year_lines(admin_id: str, year: int) -> list[dict]:
+    return cached(
+        ("lines", admin_id, year),
+        lambda: get_client().transaction_details(admin_id, date(year, 1, 1), year_end(year)),
+    )
+
+
+def account_names(admin_id: str) -> dict[str, str]:
+    def load() -> dict[str, str]:
+        try:
+            scheme = get_client().gl_account_scheme(admin_id)
+        except YukiError:
+            return {}
+        return {a["code"]: a.get("descripton") or a.get("descriptionNL") or "" for a in scheme if a.get("code")}
+
+    return cached(("names", admin_id), load)
+
+
+def admin_list() -> list[dict]:
+    def load() -> list[dict]:
+        out = []
+        for row in get_client().administrations():
+            start = row.get("StartDate", "")[:4]
+            out.append(
+                {
+                    "id": row.get("ID", ""),
+                    "name": row.get("Name", ""),
+                    "startYear": int(start) if start.isdigit() else date.today().year,
+                    "startDate": row.get("StartDate", "")[:10],
+                }
+            )
+        return out
+
+    return cached(("admins",), load)
+
+
+def documents_in_folder(folder: int, year: int) -> list[dict]:
+    def load() -> list[dict]:
+        docs, start = [], 0
+        while True:
+            page = rows_from(
+                get_client().call(
+                    "Archive",
+                    "DocumentsInFolder",
+                    folderID=folder,
+                    sortOrder="DocumentDateDesc",
+                    startDate=date(year, 1, 1),
+                    endDate=date(year, 12, 31),
+                    numberOfRecords=100,
+                    startRecord=start,
+                )
+            )
+            docs.extend(page)
+            if len(page) < 100:
+                return docs
+            start += 100
+
+    return cached(("docs", folder, year), load)
+
+
+# -- routes ----------------------------------------------------------------
+@app.get("/")
+def index() -> FileResponse:
+    return FileResponse(ROOT / "static" / "index.html")
+
+
+@app.get("/api/config")
+def config() -> dict:
+    return {
+        "configured": bool(os.getenv("YUKI_ACCESS_KEY")),
+        "defaultAdministrationId": os.getenv("YUKI_ADMINISTRATION_ID", ""),
+    }
+
+
+@app.get("/api/administrations")
+def administrations() -> list[dict]:
+    return admin_list()
+
+
+@app.post("/api/refresh")
+def refresh() -> dict:
+    """Clears the local cache only; nothing is sent to Yuki."""
+    clear_cache()
+    return {"ok": True}
+
+
+@app.get("/api/{admin_id}/income-expenses")
+def income_expenses(admin_id: str) -> dict:
+    admin = next((a for a in admin_list() if a["id"] == admin_id), None)
+    first = admin["startYear"] if admin else date.today().year
+    by_year = {y: balances_at(admin_id, year_end(y)) for y in range(first, date.today().year + 1)}
+    # A first financial year can run past 31 December (e.g. 22 Dec 2020 - 31 Dec 2021).
+    # Yuki's year-end P&L balances are financial-year-to-date, so the second calendar
+    # year then already contains the first: show them as one column.
+    extended = (
+        first + 1 in by_year
+        and reports.first_year_is_extended(by_year[first], by_year[first + 1], year_lines(admin_id, first + 1))
+    )
+    if extended:
+        del by_year[first]
+    result = reports.income_and_expenses(by_year)
+    result["firstYear"] = (
+        {"year": first + 1, "from": admin.get("startDate", ""), "to": f"{first + 1}-12-31"} if extended else None
+    )
+    # Drop years without any bookings (e.g. a founding year of a few days).
+    result["years"] = [
+        y for y in result["years"] if result["totals"]["income"][y] or result["totals"]["expenses"][y]
+    ]
+    return result
+
+
+@app.get("/api/{admin_id}/bank")
+def bank(admin_id: str, year: int) -> dict:
+    lines = reports.bank_lines(year_lines(admin_id, year), account_names(admin_id))
+    unmatched = [line for line in lines if line["status"] == "unmatched"]
+    return {
+        "asOf": year_end(year).isoformat(),
+        **reports.key_balances(balances_at(admin_id, year_end(year))),
+        "unmatched": {"count": len(unmatched), "total": round(sum(line["amount"] for line in unmatched), 2)},
+        "counts": {s: sum(line["status"] == s for line in lines) for s in ("unmatched", "invoice", "booked")},
+        "lines": lines,
+    }
+
+
+@app.get("/api/{admin_id}/rekening-courant")
+def rekening_courant(admin_id: str, year: int) -> dict:
+    accounts = reports.key_balances(balances_at(admin_id, year_end(year)))["rekeningCourant"]
+    opening = {
+        row["Code"]: float(row.get("Amount") or 0)
+        for row in balances_at(admin_id, date(year - 1, 12, 31))
+        if row.get("Code") in {a["code"] for a in accounts}
+    }
+    lines = year_lines(admin_id, year)
+    bank_rows = reports.bank_lines(lines, account_names(admin_id))
+    return {"asOf": year_end(year).isoformat(), **reports.rekening_courant(accounts, opening, lines, bank_rows)}
+
+
+MAX_UPLOAD_BYTES = 15 * 1024 * 1024
+UPLOAD_TYPES = (".pdf", ".png", ".jpg", ".jpeg", ".heic", ".xml", ".tif", ".tiff")
+
+
+@app.get("/api/payment-methods")
+def payment_methods() -> list[dict]:
+    rows = cached(("paymethods",), lambda: get_client().payment_methods())
+    return [{"id": int(r["ID"]), "name": r.get("Description", "")} for r in rows if r.get("ID", "").isdigit()]
+
+
+@app.post("/api/{admin_id}/upload")
+async def upload(
+    admin_id: str,
+    file: UploadFile = File(...),
+    amount: float = Form(...),
+    paymentMethod: int = Form(PRIVATE_PAYMENT),
+    remarks: str = Form(""),
+) -> dict:
+    """Uploads a purchase document to Yuki. This is the only write the app does."""
+    name = Path(file.filename or "").name
+    if not name.lower().endswith(UPLOAD_TYPES):
+        raise HTTPException(400, f"Unsupported file type: {name or 'no file'}")
+    data = await file.read(MAX_UPLOAD_BYTES + 1)
+    if not data:
+        raise HTTPException(400, "The file is empty")
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise HTTPException(400, "The file is larger than 15 MB")
+    if amount <= 0:
+        raise HTTPException(400, "Enter the invoice amount")
+    if paymentMethod not in {m["id"] for m in payment_methods()}:
+        raise HTTPException(400, "Unknown payment method")
+    result = get_client().upload_document(admin_id, name, data, amount, paymentMethod, remarks.strip())
+    clear_cache()
+    return {"ok": True, "fileName": name, "result": result}
+
+
+def invoice_rows(admin_id: str, year: int) -> list[dict]:
+    yc = get_client()
+    docs = documents_in_folder(SALES_FOLDER, year) + documents_in_folder(PURCHASE_FOLDER, year)
+    open_items = cached(
+        ("open", admin_id),
+        lambda: yc.outstanding(admin_id, "debtors") + yc.outstanding(admin_id, "creditors"),
+    )
+    booked = {line["documentID"] for line in year_lines(admin_id, year) if line.get("documentID")}
+    return reports.invoices(docs, open_items, booked, date.today())
+
+
+@app.get("/api/{admin_id}/checks")
+def run_checks(admin_id: str, year: int) -> dict:
+    bank_rows = reports.bank_lines(year_lines(admin_id, year), account_names(admin_id))
+    found = checks.run_all(bank_rows, invoice_rows(admin_id, year), balances_at(admin_id, year_end(year)), date.today())
+    return {"asOf": year_end(year).isoformat(), "checks": found}
+
+
+@app.get("/api/{admin_id}/invoices")
+def invoices(admin_id: str, year: int) -> dict:
+    rows = invoice_rows(admin_id, year)
+
+    def summary(kind: str) -> dict:
+        items = [r for r in rows if r["kind"] == kind]
+        unpaid = [r for r in items if r["status"] in ("open", "partial", "overdue")]
+        pending = [r for r in items if r["status"] == "pending"]
+        return {
+            "count": len(items),
+            "total": round(sum(r["amount"] for r in items), 2),
+            "unpaidCount": len(unpaid),
+            "unpaidTotal": round(sum(r["open"] for r in unpaid), 2),
+            "pendingCount": len(pending),
+            "pendingTotal": round(sum(r["amount"] for r in pending), 2),
+        }
+
+    return {"sales": summary("sales"), "purchase": summary("purchase"), "invoices": rows}

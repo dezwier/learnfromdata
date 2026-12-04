@@ -250,11 +250,15 @@ def test_collect_llm_without_key_reads_nothing():
     assert seen == [] and out["errors"] == ["LFD_USAGE_KEY is not set"]
 
 
-def test_llm_endpoint_is_admin_only(monkeypatch):
+def test_llm_endpoint_is_public_with_errors_hidden(monkeypatch):
     monkeypatch.setattr(main, "GATE_SECRET", "")
     monkeypatch.setattr(main, "collect_llm", lambda r: {"range": r, "days": [], "apps": [], "errors": []})
     main._llm_cache.clear()
     c = TestClient(main.app)
-    assert c.get("/api/llm?range=7d").status_code == 404
+    assert c.get("/api/llm?range=7d").json()["range"] == "7d"
     assert c.get("/api/llm?range=7d", headers={"x-usage-scope": "admin"}).json()["range"] == "7d"
     assert c.get("/api/llm?range=1y", headers={"x-usage-scope": "admin"}).status_code == 400
+    monkeypatch.setattr(main, "collect_llm", lambda r: {"range": r, "days": [], "apps": [], "errors": ["talivo: https://x"]})
+    main._llm_cache.clear()
+    assert c.get("/api/llm?range=30d").json()["errors"] == ["some apps could not be read"]
+    assert c.get("/api/llm?range=30d", headers={"x-usage-scope": "admin"}).json()["errors"] == ["talivo: https://x"]

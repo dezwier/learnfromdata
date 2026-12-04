@@ -13,7 +13,7 @@ Admin at `private.learnfromdata.ai/admin/all/` (all apps) and under each app's *
   the Railway dashboard, never in git). Queries only; the client refuses mutations. Cached 5 min.
 - Which project and services make up each app: `app/apps.py`. Prices: `app/pricing.py` (estimates;
   "Billed so far" is Railway's own figure for the workspace).
-- OpenAI usage and cost per app (admin only, `GET /api/llm`): `app/llm.py` reads each app's
+- OpenAI usage and cost per app (public and admin, `GET /api/llm`; visitors never force a fetch): `app/llm.py` reads each app's
   `GET /api/v1/internal/llm-usage?days=N` (shared `lfd-llm`, see `shared/llm/SPEC.md`) with
   `X-Usage-Key: $LFD_USAGE_KEY`. The apps share one OpenAI key, so OpenAI's own usage pages
   cannot split it per app; each app records every call itself. App API bases: `app/apps.py`.

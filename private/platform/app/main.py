@@ -4,7 +4,8 @@ Runs as the private service `private-platform`: no public domain; the website's 
 at private.learnfromdata.ai/admin/usage/app/ after the Google login, with X-Private-Gate.
 Reads Railway's public API with RAILWAY_API_TOKEN (queries only), cached for a few minutes.
 
-Also OpenAI usage and cost per app (/api/llm, admin only), read from each app (app/llm.py).
+Also OpenAI usage and cost per app (/api/llm), read from each app (app/llm.py); public too,
+with the same rules (cached, no forced fetch, errors without detail).
 
 Also public, at learnfromdata.ai/usage/app/: nginx's private server marks its requests with
 X-Usage-Scope: admin; every other request gets public_view() (no bill, no ids, private services
@@ -89,17 +90,20 @@ _llm_cache: dict[str, tuple[float, dict]] = {}
 
 @app.get("/api/llm")
 def llm_usage(request: Request, range: str = "7d", fresh: bool = False) -> JSONResponse:
-    """OpenAI usage per app, feature and model. Admin only: the public page does not show it."""
-    if not is_admin(request):
-        raise HTTPException(404)
+    """OpenAI usage per app, feature and model. Visitors get the cached data, errors without detail."""
+    admin = is_admin(request)
+    fresh = fresh and admin
     if range not in RANGES:
         raise HTTPException(400, "range must be one of " + ", ".join(RANGES))
     with _lock:
         hit = _llm_cache.get(range)
         ttl = RETRY_SECONDS if hit and hit[1]["errors"] else CACHE_SECONDS
-        if hit and not fresh and time.time() - hit[0] < ttl:
-            return JSONResponse(hit[1])
-    data = collect_llm(range)
-    with _lock:
-        _llm_cache[range] = (time.time(), data)
-    return JSONResponse(data)
+        cached = hit[1] if hit and not fresh and time.time() - hit[0] < ttl else None
+    data = cached or collect_llm(range)
+    if cached is None:
+        with _lock:
+            _llm_cache[range] = (time.time(), data)
+    if admin:
+        return JSONResponse(data)
+    errors = ["some apps could not be read"] if data["errors"] else []
+    return JSONResponse({**data, "errors": errors})

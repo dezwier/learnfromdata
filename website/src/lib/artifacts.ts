@@ -41,7 +41,7 @@ export const artifacts: Artifact[] = [
   {
     slug: "israel-palestine",
     topic: "History",
-    title: "Israel and Palestine: a century in numbers",
+    title: "Palestine and Israel: a century in numbers",
     blurb:
       "A timeline of the major events since 1917, how the land has been divided from the 1947 UN plan to today, and the toll of every war on both sides.",
     facts: [

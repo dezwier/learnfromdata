@@ -23,4 +23,16 @@ export const artifacts: Artifact[] = [
     ],
     thumb: { light: "/work/artifacts/budget-light.jpg", dark: "/work/artifacts/budget-dark.jpg" },
   },
+  {
+    slug: "neural-net",
+    topic: "Machine learning",
+    title: "How a neural network learns",
+    blurb:
+      "A small network learning live in your browser. Open it up layer by layer: one neuron, one matrix multiplication, and backpropagation stepping every weight downhill.",
+    facts: [
+      { value: "4", label: "datasets" },
+      { value: "Live", label: "training" },
+    ],
+    thumb: { light: "/work/artifacts/neural-net-light.jpg", dark: "/work/artifacts/neural-net-dark.jpg" },
+  },
 ];

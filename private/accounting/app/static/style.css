@@ -22,7 +22,7 @@
    width as its top bar (.header-inner: 80rem with 1.5rem padding). */
 :root.lfd-embed {
   --bg: #f3eee6; --card: #fffaf2; --fg: #1a1612; --muted: #6a635a; --line: #e2d9cb; --soft: #ebe4d8;
-  --pad: max(1.5rem, calc((100% - 80rem) / 2 + 1.5rem));
+  --pad: max(24px, calc((100% - 1280px) / 2 + 24px)); /* px: this page's rem is 15px, the site's 16px */
   font-family: Outfit, Inter, system-ui, sans-serif;
 }
 :root.lfd-embed[data-theme="dark"] {

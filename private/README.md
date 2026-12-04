@@ -2,7 +2,7 @@
 
 Apps only I can open, on their own origin `private.learnfromdata.ai`, so no public page of the
 site (artifacts, third-party scripts) ever runs alongside them. Each one runs as its own Railway
-service in the website's project, with **no public domain**: the website's nginx (its second
+service in the website's Railway project (`learnfromdata`, apart from the apps it administers), with **no public domain**: the website's nginx (its second
 `server` block, for that host name) reaches it over Railway private networking, and only after
 a login check. Old `learnfromdata.ai/private/...` links redirect there.
 

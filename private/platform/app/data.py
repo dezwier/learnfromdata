@@ -89,6 +89,7 @@ def collect(railway: Railway, range_key: str, now: datetime | None = None) -> di
     app_series: dict[str, dict[str, dict[int, float]]] = defaultdict(lambda: defaultdict(dict))
     month_cost: dict[tuple[str, str], float] = defaultdict(float)  # per (service, environment), period so far
     project_month: dict[str, float] = defaultdict(float)
+    app_project_month: dict[tuple[str, str], float] = defaultdict(float)  # (app, project), period so far
     project_estimate: dict[str, float] = {}
     for project_id, metrics, usage, estimate in results:
         for row in metrics:
@@ -105,6 +106,7 @@ def collect(railway: Railway, range_key: str, now: datetime | None = None) -> di
             project_month[project_id] += dollars
             if sid in services:
                 month_cost[(sid, row["tags"].get("environmentId") or "")] += dollars
+                app_project_month[(services[sid]["app"], project_id)] += dollars
         project_estimate[project_id] = sum(cost(r["measurement"], r["estimatedValue"]) for r in estimate)
 
     def points(series: dict[int, float]) -> list[list[float]]:
@@ -113,9 +115,14 @@ def collect(railway: Railway, range_key: str, now: datetime | None = None) -> di
     apps_out = []
     for app in APPS:
         app_month = sum(v for (sid, _), v in month_cost.items() if services[sid]["app"] == app.slug)
-        # Railway estimates per project; share a project's estimate by what each app used so far.
-        share = app_month / project_month[app.project_id] if project_month[app.project_id] else (
-            1.0 if sum(1 for a in APPS if a.project_id == app.project_id) == 1 else 0.0)
+        # Railway estimates per project; share each project's estimate by what each app used there
+        # so far (an app can span two projects while it moves; a project nobody used yet goes to its app).
+        projected = 0.0
+        for project_id, estimate in project_estimate.items():
+            if project_month[project_id]:
+                projected += estimate * app_project_month[(app.slug, project_id)] / project_month[project_id]
+            elif project_id == app.project_id:
+                projected += estimate
         rows = []
         for (sid, env_id), measures in service_series.items():
             if services[sid]["app"] != app.slug:
@@ -136,7 +143,7 @@ def collect(railway: Railway, range_key: str, now: datetime | None = None) -> di
             "slug": app.slug, "name": app.name, "color": app.color, "project": next(
                 (p["name"] for p in projects if p["id"] == app.project_id), ""),
             "monthCost": round(app_month, 4),
-            "projectedCost": round(project_estimate.get(app.project_id, 0.0) * share, 4),
+            "projectedCost": round(projected, 4),
             "series": {m: points(app_series[app.slug].get(m, {})) for m in SERIES},
             "services": rows,
         })

@@ -53,17 +53,17 @@ Edit [`src/lib/stores.ts`](src/lib/stores.ts):
 
 ### Service
 
-- Railway project: Talivo (`reliable-spontaneity`), service `learnfromdata-web`.
+- Railway project: `learnfromdata` (its own, apart from the apps), service `learnfromdata-web`, next to `private-auth`, `private-accounting`, `private-platform` and `admin-web`.
 - Source: GitHub `dezwier/learnfromdata`, branch `main`, **root directory `/`** (repo root), Dockerfile path `website/Dockerfile`.
 - Watch patterns `/website/**` and `/artifacts/**`, so pushing refreshed artifact data redeploys the site. The healthcheck is `/health`.
 - These settings live on the service. `website/railway.toml` only documents them.
 
 Variables:
 
-- `PUBLIC_API_BASE_URL=https://archipelago-production.up.railway.app` is the contact form API. It is set at build time.
-- `ADMIN_UPSTREAM=http://admin-web.railway.internal:8080` is where `/talivo/admin/` is forwarded, over Railway private networking. The prefix is stripped. If private networking fails, set it to the admin service's public `https://…up.railway.app` URL.
+- `PRIVATE_GATE_SECRET` (same value on `private-accounting` and `private-platform`), `TALIVO_API_CLIENT_KEY` and `TALIVO_ADMIN_GATEWAY_KEY`: see `private/README.md`.
+- Optional: `PUBLIC_API_BASE_URL` (the contact form API, build time; default `https://archipelago-production.up.railway.app`) and the `*_UPSTREAM` overrides in `start.sh`.
 
-The `admin-web` service in the same project builds `talivo/admin-web` with `VITE_BASE_PATH=/talivo/admin/` and `PORT=8080`. Its `VITE_API_BASE_URL` and `VITE_API_CLIENT_KEY` reference this service's variables of the same name, so **keep `VITE_API_BASE_URL` and `VITE_API_CLIENT_KEY` on this service** even though the site doesn't use them.
+The `admin-web` service in the same project builds `talivo/admin-web` (root `/admin-web`) for the admin gateway: `VITE_ADMIN_GATEWAY=1`, `VITE_BASE_PATH=/admin/talivo/app/`, `VITE_API_BASE_URL=/admin/talivo`, `PORT=8080`, and no API key. nginx reaches it at `admin-web.railway.internal:8080`.
 
 ### Custom domains
 

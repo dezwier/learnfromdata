@@ -88,10 +88,26 @@ def test_rate_limit_blocks_after_five_failures(client):
     assert login(client).status_code == 429
 
 
-def test_next_must_stay_under_private(client):
-    for bad in ("https://evil.example/", "//evil.example/", "/elsewhere", "/private/\\evil", "/private//x"):
+def test_next_must_stay_on_this_site(client):
+    for bad in ("https://evil.example/", "//evil.example/", "elsewhere", "/private/\\evil", "/private//x", "javascript:x"):
         assert auth.safe_next(bad) == "/private/"
+    assert auth.safe_next("/#artifacts") == "/#artifacts"
     assert login(client, next="https://evil.example/").headers["location"] == "/private/"
+    assert login(client, next="/#artifacts", code=code_now(1)).headers["location"] == "/#artifacts"
+
+
+def test_session_lists_apps_only_when_signed_in(client):
+    assert client.get("/private/session").json() == {"signedIn": False, "apps": []}
+    login(client)
+    body = client.get("/private/session").json()
+    assert body["signedIn"] and body["apps"][0]["href"] == "/private/accounting/"
+
+
+def test_logout_returns_to_next(client):
+    login(client)
+    r = client.post("/private/logout", data={"next": "/"}, headers=ORIGIN, follow_redirects=False)
+    assert r.headers["location"] == "/"
+    assert client.get("/private/session").json()["signedIn"] is False
 
 
 def test_cross_origin_post_is_refused(client):

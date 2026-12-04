@@ -31,11 +31,50 @@ import { artifacts } from "../lib/artifacts";
     </div>
     <div class="card-grid">
       {artifacts.map((artifact) => <ArtifactCard artifact={artifact} />)}
-      <div class="ghost-card">
+      <div class="ghost-card" id="web-apps-ghost">
         <span class="ghost-mark" aria-hidden="true"></span>
         <p class="ghost-title">More on the way</p>
         <p class="ghost-body">New web apps appear here as they are published.</p>
       </div>
     </div>
   </section>
+
+  <script is:inline>
+    // Private apps (signed in only) join the web apps, before the "More on the way" card.
+    document.addEventListener("DOMContentLoaded", () => (window.lfdSession || Promise.resolve({ apps: [] })).then(({ apps }) => {
+      const ghost = document.getElementById("web-apps-ghost");
+      if (!ghost || !apps || !apps.length) return;
+      const el = (tag, cls, text) => {
+        const node = document.createElement(tag);
+        if (cls) node.className = cls;
+        if (text) node.textContent = text;
+        return node;
+      };
+      const lock =
+        '<svg fill="none" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2.2" stroke="currentColor" stroke-width="1.6"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+      const arrow =
+        '<svg fill="none" viewBox="0 0 16 16"><path d="M3.5 8h9M8.5 4l4 4-4 4" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"></path></svg>';
+      for (const app of apps) {
+        const card = el("article", "artifact-card private-card");
+        const thumb = el("div", "artifact-thumb private-thumb");
+        thumb.setAttribute("aria-hidden", "true");
+        const mark = el("span", "private-mark");
+        mark.innerHTML = lock;
+        thumb.append(mark, el("span", "private-thumb-name", app.name));
+        const body = el("div", "artifact-card-body");
+        const title = el("h3", "artifact-name");
+        const link = el("a", "artifact-link", app.name);
+        link.href = app.href;
+        title.append(link);
+        const foot = el("div", "card-foot");
+        const more = el("span", "app-more");
+        more.setAttribute("aria-hidden", "true");
+        more.innerHTML = "Open " + arrow;
+        foot.append(more);
+        body.append(el("p", "artifact-topic", "Private · " + app.topic), title, el("p", "artifact-blurb", app.blurb), foot);
+        card.append(el("span", "app-status app-card-status app-status-private", "Only you"), thumb, body);
+        ghost.before(card);
+      }
+    }));
+  </script>
 </BaseLayout>

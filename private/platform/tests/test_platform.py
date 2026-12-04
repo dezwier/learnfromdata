@@ -5,8 +5,6 @@ from fastapi.testclient import TestClient
 
 from app import data, main
 from app.apps import LEARNFROMDATA_PROJECT, TALIVO_PROJECT, app_for
-
-SHARED_PROJECT = TALIVO_PROJECT  # still holds old copies of the website services
 from app.pricing import cost
 from app.railway import Railway, RailwayError
 
@@ -15,13 +13,15 @@ NOW = datetime(2026, 12, 4, 12, tzinfo=timezone.utc)
 
 
 class FakeRailway:
-    """Two projects: the shared one (website + Talivo API) and Mesozoica."""
+    """Three projects: learnfromdata (website), Talivo (API, production and staging) and Mesozoica."""
 
     def projects(self, ids):
         return [
-            {"id": SHARED_PROJECT, "name": "reliable-spontaneity", "workspaceId": "w1",
-             "services": {"edges": [{"node": {"id": "web", "name": "learnfromdata-web"}},
-                                    {"node": {"id": "api", "name": "FastAPI backend"}}]},
+            {"id": LEARNFROMDATA_PROJECT, "name": "learnfromdata", "workspaceId": "w1",
+             "services": {"edges": [{"node": {"id": "web", "name": "learnfromdata-web"}}]},
+             "environments": {"edges": [{"node": {"id": "prod0", "name": "production"}}]}},
+            {"id": TALIVO_PROJECT, "name": "talivo", "workspaceId": "w1",
+             "services": {"edges": [{"node": {"id": "api", "name": "FastAPI backend"}}]},
              "environments": {"edges": [{"node": {"id": "prod", "name": "production"}},
                                         {"node": {"id": "stage", "name": "staging"}}]}},
             {"id": MESO, "name": "ideal-enchantment", "workspaceId": "w1",
@@ -34,10 +34,11 @@ class FakeRailway:
                 "customer": {"currentUsage": 7.5, "billingPeriod": {"start": "2026-12-01T00:00:00Z", "end": "2027-01-01T00:00:00Z"}}}
 
     def metrics(self, project_id, measurements, start, end, step):
-        if project_id == SHARED_PROJECT:
+        if project_id == LEARNFROMDATA_PROJECT:
+            return [{"measurement": "MEMORY_USAGE_GB", "tags": {"serviceId": "web", "environmentId": "prod0"},
+                     "values": [{"ts": 3600, "value": 0.1}, {"ts": 7200, "value": 0.2}]}]
+        if project_id == TALIVO_PROJECT:
             return [
-                {"measurement": "MEMORY_USAGE_GB", "tags": {"serviceId": "web", "environmentId": "prod"},
-                 "values": [{"ts": 3600, "value": 0.1}, {"ts": 7200, "value": 0.2}]},
                 {"measurement": "MEMORY_USAGE_GB", "tags": {"serviceId": "api", "environmentId": "prod"},
                  "values": [{"ts": 3600, "value": 0.25}]},
                 {"measurement": "MEMORY_USAGE_GB", "tags": {"serviceId": "api", "environmentId": "stage"},
@@ -51,26 +52,27 @@ class FakeRailway:
                  "values": [{"ts": 3600, "value": 0.01}]}]
 
     def usage(self, project_id, measurements, start, end):
-        if project_id == SHARED_PROJECT:
-            return [{"measurement": "MEMORY_USAGE_GB", "value": 4320, "tags": {"serviceId": "web", "environmentId": "prod"}},  # $1
-                    {"measurement": "MEMORY_USAGE_GB", "value": 8640, "tags": {"serviceId": "api", "environmentId": "prod"}},  # $2
+        if project_id == LEARNFROMDATA_PROJECT:
+            return [{"measurement": "MEMORY_USAGE_GB", "value": 4320, "tags": {"serviceId": "web", "environmentId": "prod0"}}]  # $1
+        if project_id == TALIVO_PROJECT:
+            return [{"measurement": "MEMORY_USAGE_GB", "value": 8640, "tags": {"serviceId": "api", "environmentId": "prod"}},  # $2
                     {"measurement": "MEMORY_USAGE_GB", "value": 4320, "tags": {"serviceId": "api", "environmentId": "stage"}}]  # $1
         if project_id != MESO:
             return []
         return [{"measurement": "CPU_USAGE", "value": 2160, "tags": {"serviceId": "meso", "environmentId": "prod2"}}]  # $1
 
     def estimated_usage(self, project_id, measurements):
-        if project_id == SHARED_PROJECT:
-            return [{"measurement": "MEMORY_USAGE_GB", "estimatedValue": 34560}]  # $8
+        if project_id == LEARNFROMDATA_PROJECT:
+            return [{"measurement": "MEMORY_USAGE_GB", "estimatedValue": 8640}]  # $2
+        if project_id == TALIVO_PROJECT:
+            return [{"measurement": "MEMORY_USAGE_GB", "estimatedValue": 25920}]  # $6
         if project_id != MESO:
             return []
         return [{"measurement": "CPU_USAGE", "estimatedValue": 4320}]  # $2
 
 
 def test_services_map_to_apps():
-    assert app_for(SHARED_PROJECT, "learnfromdata-web").slug == "learnfromdata"
-    assert app_for(SHARED_PROJECT, "private-platform").slug == "learnfromdata"
-    assert app_for(SHARED_PROJECT, "ARQ worker user").slug == "talivo"
+    assert app_for(TALIVO_PROJECT, "ARQ worker user").slug == "talivo"
     assert app_for(LEARNFROMDATA_PROJECT, "admin-web").slug == "learnfromdata"
     assert app_for(LEARNFROMDATA_PROJECT, "private-auth").slug == "learnfromdata"
     assert app_for(MESO, "anything").slug == "mesozoica"
@@ -89,13 +91,13 @@ def fresh_totals():
     data._totals.clear()
 
 
-def test_collect_splits_the_shared_project_by_service():
+def test_collect_per_app():
     out = data.collect(FakeRailway(), "7d", now=NOW)
     apps = {a["slug"]: a for a in out["apps"]}
     assert out["billing"]["currentUsage"] == 7.5 and out["billing"]["plan"] == "HOBBY"
     assert apps["learnfromdata"]["monthCost"] == pytest.approx(1)
     assert apps["talivo"]["monthCost"] == pytest.approx(3)
-    # the shared project's $8 estimate, shared 1:3 by use so far
+    # each project's own estimate
     assert apps["learnfromdata"]["projectedCost"] == pytest.approx(2)
     assert apps["talivo"]["projectedCost"] == pytest.approx(6)
     assert apps["mesozoica"]["projectedCost"] == pytest.approx(2)

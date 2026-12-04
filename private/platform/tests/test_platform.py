@@ -4,7 +4,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import data, main
-from app.apps import SHARED_PROJECT, app_for
+from app.apps import LEARNFROMDATA_PROJECT, TALIVO_PROJECT, app_for
+
+SHARED_PROJECT = TALIVO_PROJECT  # still holds old copies of the website services
 from app.pricing import cost
 from app.railway import Railway, RailwayError
 
@@ -69,6 +71,8 @@ def test_services_map_to_apps():
     assert app_for(SHARED_PROJECT, "learnfromdata-web").slug == "learnfromdata"
     assert app_for(SHARED_PROJECT, "private-platform").slug == "learnfromdata"
     assert app_for(SHARED_PROJECT, "ARQ worker user").slug == "talivo"
+    assert app_for(LEARNFROMDATA_PROJECT, "admin-web").slug == "learnfromdata"
+    assert app_for(LEARNFROMDATA_PROJECT, "private-auth").slug == "learnfromdata"
     assert app_for(MESO, "anything").slug == "mesozoica"
     assert app_for("other-project", "x") is None
 

@@ -1,6 +1,7 @@
 """Gather Railway's numbers into one view: per app, per service, over a time range, with cost."""
 from collections import defaultdict
-from concurrent.futures import ThreadPoolExecutor
+import threading
+import time
 from datetime import datetime, timedelta, timezone
 
 from .apps import APPS, PROJECTS, app_for
@@ -37,6 +38,25 @@ def _add(series: dict, ts: int, value: float, step: int) -> None:
     series[bucket] = series.get(bucket, 0.0) + value
 
 
+# Billing-period totals do not depend on the chart range: kept per project for a while, so
+# switching ranges only fetches the time series again.
+TOTALS_SECONDS = 600
+_totals: dict[str, tuple[float, list, list]] = {}
+_totals_lock = threading.Lock()
+
+
+def _project_totals(railway: Railway, project_id: str, period_start: datetime, now: datetime) -> tuple[list, list]:
+    with _totals_lock:
+        hit = _totals.get(project_id)
+        if hit and time.time() - hit[0] < TOTALS_SECONDS:
+            return hit[1], hit[2]
+    usage = railway.usage(project_id, USAGE_MEASUREMENTS, period_start, now)
+    estimate = railway.estimated_usage(project_id, USAGE_MEASUREMENTS)
+    with _totals_lock:
+        _totals[project_id] = (time.time(), usage, estimate)
+    return usage, estimate
+
+
 def collect(railway: Railway, range_key: str, now: datetime | None = None) -> dict:
     span, step = RANGES[range_key]
     now = now or datetime.now(timezone.utc)
@@ -51,18 +71,18 @@ def collect(railway: Railway, range_key: str, now: datetime | None = None) -> di
     period = (billing or {}).get("customer", {}).get("billingPeriod") or {}
     period_start = datetime.fromisoformat(period["start"].replace("Z", "+00:00")) if period.get("start") else now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
-    def per_project(project_id: str):
+    # One query at a time: Railway allows only 16 concurrent usage queries per token, and each
+    # measurement in a query counts.
+    names = {p["id"]: p["name"] for p in projects}
+    results = []
+    for project_id in PROJECTS:
         try:
-            return (project_id,
-                    railway.metrics(project_id, SERIES, start, now, step),
-                    railway.usage(project_id, USAGE_MEASUREMENTS, period_start, now),
-                    railway.estimated_usage(project_id, USAGE_MEASUREMENTS))
+            metrics = railway.metrics(project_id, SERIES, start, now, step)
+            usage, estimate = _project_totals(railway, project_id, period_start, now)
+            results.append((project_id, metrics, usage, estimate))
         except RailwayError as e:
-            errors.append(f"{project_id}: {e}")
-            return project_id, [], [], []
-
-    with ThreadPoolExecutor(max_workers=len(PROJECTS)) as pool:
-        results = list(pool.map(per_project, PROJECTS))
+            errors.append(f"{names.get(project_id, project_id)}: {e}")
+            results.append((project_id, [], [], []))
 
     # time series: per service (and environment), then summed per app
     service_series: dict[tuple[str, str], dict[str, dict[int, float]]] = defaultdict(lambda: defaultdict(dict))

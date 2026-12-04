@@ -1,6 +1,6 @@
 # Request account deletion
 
-Last updated: September 18, 2026
+Last updated: December 4, 2026
 
 This page explains how to permanently delete your Mesozoica account and the data associated with it.
 
@@ -15,7 +15,7 @@ In the Mesozoica app:
 1. Open **Profile**.
 2. Open **Settings**.
 3. On the **App** tab, tap **Delete account**. You can also open the **Account** tab and tap **Delete account**.
-4. Confirm **Delete**.
+4. Type **DELETE** and tap **Delete account**.
 
 You do not need to add a password, email, or contact support. After confirmation, deletion starts immediately and cannot be undone. You must be signed in to complete this request.
 
@@ -38,7 +38,7 @@ In limited cases, some shared or system-level records may be retained when requi
 
 ## Need to keep your account?
 
-If you want to remove selected progress but continue using Mesozoica, use **Delete data** in the same settings area. See https://learnfromdata.ai/mesozoica/delete-data.
+If you want to remove your progress but continue using Mesozoica, use **Delete data** in the same settings area. See https://learnfromdata.ai/mesozoica/delete-data.
 
 ## Contact
 

@@ -4,7 +4,7 @@ Features the apps (Talivo, Mesozoica, Encyclopia, Cycle Travels) have in common,
 
 | # | Feature | Apps that have it | Shared as | Status |
 | --- | --- | --- | --- | --- |
-| 1 | Sign-in, account management, deletion | all | [`account/`](account/): spec and `lfd_account` (Flutter) | Encyclopia, Talivo done; Mesozoica, Cycle Travels in progress. Backend: spec only, a shared Python package is still to do |
+| 1 | Sign-in, account management, deletion | all | [`account/`](account/): spec and `lfd_account` (Flutter) | Encyclopia, Talivo, Mesozoica done; Cycle Travels in progress. Backend: spec only, a shared Python package is still to do |
 | 2 | LLM usage: provider calls, retries, tokens and cost per user, limits | Talivo, Mesozoica, Encyclopia | — | To do |
 | 3 | App settings: theme, language (the App tab) | all | — | To do |
 | 4 | Force update (`min_app_version`) | Talivo | — | To do; every app needs it to retire old endpoints |

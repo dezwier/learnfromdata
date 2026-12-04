@@ -72,6 +72,8 @@ function drawCharts() {
         pointRadius: 0,
         tension: 0.25,
       }));
+    // Pin the time axis to the data, or Chart.js rounds it out to a "nice" start well before it.
+    const xs = datasets.flatMap((d) => (d.data.length ? [d.data[0].x, d.data[d.data.length - 1].x] : []));
     charts[m]?.destroy();
     charts[m] = new Chart(document.getElementById(`c-${m}`), {
       type: "line",
@@ -83,7 +85,7 @@ function drawCharts() {
         interaction: { mode: "index", intersect: false },
         parsing: false,
         scales: {
-          x: { type: "linear", ticks: { color: ink, maxTicksLimit: 7, callback: tickLabel }, grid: { color: grid } },
+          x: { type: "linear", min: xs.length ? Math.min(...xs) : undefined, max: xs.length ? Math.max(...xs) : undefined, ticks: { color: ink, maxTicksLimit: 7, callback: tickLabel }, grid: { color: grid } },
           y: { beginAtZero: true, ticks: { color: ink }, grid: { color: grid } },
         },
         plugins: {

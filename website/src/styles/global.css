@@ -1297,8 +1297,17 @@ a {
 
 .app-card-status.app-status-private {
   z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
   background: color-mix(in srgb, var(--surface-raised) 88%, transparent);
   color: var(--gold);
+}
+
+.app-status-private svg {
+  width: 0.85rem;
+  height: 0.85rem;
+  margin-left: -0.1rem;
 }
 
 .ghost-card {

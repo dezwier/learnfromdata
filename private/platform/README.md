@@ -13,9 +13,13 @@ Admin at `private.learnfromdata.ai/admin/all/` (all apps) and under each app's *
   the Railway dashboard, never in git). Queries only; the client refuses mutations. Cached 5 min.
 - Which project and services make up each app: `app/apps.py`. Prices: `app/pricing.py` (estimates;
   "Billed so far" is Railway's own figure for the workspace).
+- OpenAI usage and cost per app (admin only, `GET /api/llm`): `app/llm.py` reads each app's
+  `GET /api/v1/internal/llm-usage?days=N` (shared `lfd-llm`, see `shared/llm/SPEC.md`) with
+  `X-Usage-Key: $LFD_USAGE_KEY`. The apps share one OpenAI key, so OpenAI's own usage pages
+  cannot split it per app; each app records every call itself. App API bases: `app/apps.py`.
 - Charts: Chart.js 4.5.1 (MIT), vendored in `app/static/` so the private origin loads no third-party script.
 
-Variables: `RAILWAY_API_TOKEN`, `PRIVATE_GATE_SECRET` (references `private-accounting`'s), `PORT=8080`.
+Variables: `RAILWAY_API_TOKEN`, `LFD_USAGE_KEY` (same value as on each app's API), `PRIVATE_GATE_SECRET` (references `private-accounting`'s), `PORT=8080`.
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt pytest httpx

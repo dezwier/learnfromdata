@@ -5,7 +5,7 @@ Features the apps (Talivo, Mesozoica, Encyclopia, Cycle Travels) have in common,
 | # | Feature | Apps that have it | Shared as | Status |
 | --- | --- | --- | --- | --- |
 | 1 | Sign-in, account management, deletion | all | [`account/`](account/): spec and `lfd_account` (Flutter) | Done in all four apps: `lfd_account` for Flutter, `lfd-account` for the FastAPI backends |
-| 2 | LLM usage: provider calls, retries, tokens and cost per user, limits | Talivo, Mesozoica, Encyclopia | [`llm/`](llm/): spec and `lfd-llm` (Python), charts in `private/platform` | OpenAI only, one key; usage per call in each app's database |
+| 2 | LLM usage: provider calls, retries, tokens and cost per user, limits | Talivo, Mesozoica, Encyclopia | [`llm/`](llm/): spec and `lfd-llm` (Python), charts in `private/platform` | Done: all three on `lfd-llm` (OpenAI only, one key); usage per call in each app's database, charted in the Admin next to Railway |
 | 3 | App settings: theme, language (the App tab) | all | — | To do |
 | 4 | Force update (`min_app_version`) | all | [`app_update/`](app_update/): spec and `lfd_app_update` (Flutter) | Done in all four apps |
 | 5 | Push notifications: device tokens, preferences, sending | Talivo, Mesozoica | — | To do |

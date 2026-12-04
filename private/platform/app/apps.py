@@ -15,13 +15,16 @@ class App:
     name: str
     project_id: str
     color: str  # chart line/bar colour, readable on the site's light and dark backgrounds
+    api: str | None = None  # public API base; serves /api/v1/internal/llm-usage (shared lfd-llm)
 
 
 APPS = [
     App("learnfromdata", "learnfromdata.ai", LEARNFROMDATA_PROJECT, "#c9962f"),
-    App("talivo", "Talivo", TALIVO_PROJECT, "#d0574b"),
-    App("mesozoica", "Mesozoica", "5d3b1c93-dc81-496e-96cb-dac829f0c673", "#5f9e6e"),
-    App("encyclopia", "Encyclopia", "1e9dd5da-db31-413a-a5d6-6924ce1d04f7", "#6f95c4"),
+    App("talivo", "Talivo", TALIVO_PROJECT, "#d0574b", "https://archipelago-production.up.railway.app"),
+    App("mesozoica", "Mesozoica", "5d3b1c93-dc81-496e-96cb-dac829f0c673", "#5f9e6e",
+        "https://mesozoica-production.up.railway.app"),
+    App("encyclopia", "Encyclopia", "1e9dd5da-db31-413a-a5d6-6924ce1d04f7", "#6f95c4",
+        "https://api-production-b1075.up.railway.app"),
     App("cycletravels", "Cycle Travels", "e6aae756-95ae-41c3-a72c-5f282b1c41b9", "#a77bc2"),
 ]
 BY_SLUG = {a.slug: a for a in APPS}

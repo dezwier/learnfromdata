@@ -55,6 +55,8 @@ td { padding: 7px 10px; border-bottom: 1px solid var(--line); white-space: nowra
 td.num, th:nth-child(n+3) { text-align: right; font-variant-numeric: tabular-nums; }
 .app-row td { font-weight: 600; background: var(--soft); }
 .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; }
+.llm-head { margin: 8px 0 12px; }
+.llm-head h2 { font-size: 18px; font-weight: 500; }
 .note { color: var(--muted); font-size: 12px; max-width: 760px; }
 @media (max-width: 900px) {
   .charts { grid-template-columns: 1fr; }

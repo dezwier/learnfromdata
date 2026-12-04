@@ -60,6 +60,14 @@
     <div class="panel"><div class="panel-head"><h2>Egress</h2><span class="muted">GB</span></div><div class="chart"><canvas id="c-NETWORK_TX_GB"></canvas></div></div>
   </section>
 
+  <section id="llm" hidden>
+    <div class="panel-head llm-head"><h2>OpenAI</h2><span class="muted" id="llm-note">one key for all apps; each app records its own calls</span></div>
+    <section class="kpis" id="llm-kpis"></section>
+    <p class="error" id="llm-error" hidden></p>
+    <div class="panel"><div class="panel-head"><h2 id="llm-chart-title">Cost per day</h2><span class="muted">USD</span></div><div class="chart"><canvas id="c-llm"></canvas></div></div>
+    <div class="panel"><div class="panel-head"><h2>By feature and model</h2><span class="muted" id="llm-range"></span></div><div class="table-wrap"><table id="llm-table"></table></div></div>
+  </section>
+
   <section class="panel">
     <div class="panel-head"><h2 id="table-title">Services</h2><span class="muted" id="updated"></span></div>
     <div class="table-wrap"><table id="table"></table></div>

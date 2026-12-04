@@ -247,6 +247,13 @@ void main() {
       verifyNever(() => auth.signOut());
     });
 
+    test('refresh does not hold up launch when the server is slow', () async {
+      when(() => user.getIdToken(true)).thenAnswer((_) async => 'fresh-token');
+      when(() => backend.signedIn(any()))
+          .thenAnswer((_) => Future.delayed(const Duration(seconds: 1)));
+      expect(await controller.refreshSession(timeout: const Duration(milliseconds: 10)), isTrue);
+    });
+
     test('password reset does not reveal unknown emails', () async {
       when(() => auth.sendPasswordResetEmail(email: 'who@example.com')).thenThrow(fb('user-not-found'));
       await controller.sendPasswordReset('who@example.com');

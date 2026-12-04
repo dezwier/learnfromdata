@@ -78,62 +78,24 @@ const ogImageUrl = new URL(og.path, site).href;
       })();
     </script>
     <script is:inline>
-      // Signed in to /private/? Asked early; the top bar then offers "Log out", and pages can
-      // read the private apps from window.lfdSession (the homepage adds them to the web apps).
+      // Signed in (Google)? Asked early; the top bar then offers "Log out", and pages can read
+      // the private apps from window.lfdSession (the homepage adds them to the web apps; only
+      // the addresses in PRIVATE_ADMINS get any).
       window.lfdSession = fetch("/private/session", { credentials: "same-origin", cache: "no-store" })
-        .then((r) => (r.ok ? r.json() : { signedIn: false, apps: [] }))
-        .catch(() => ({ signedIn: false, apps: [] }));
+        .then((r) => (r.ok ? r.json() : { signedIn: false, admin: false, apps: [] }))
+        .catch(() => ({ signedIn: false, admin: false, apps: [] }));
       document.addEventListener("DOMContentLoaded", () => {
         const login = document.getElementById("nav-login");
         const logout = document.getElementById("nav-logout");
+        // Sign in with Google, then come back to this page.
+        const here = location.pathname + location.hash;
+        if (login) login.href = `/private/login?next=${encodeURIComponent(here)}`;
         window.lfdSession.then((session) => {
           if (session.signedIn && login && logout) {
             login.hidden = true;
             logout.hidden = false;
+            if (session.email) logout.title = `Signed in as ${session.email}`;
           }
-        });
-
-        // "Log in" opens a small box under the top bar instead of leaving the page.
-        const pop = document.getElementById("login-pop");
-        const form = document.getElementById("login-form");
-        const error = document.getElementById("login-error");
-        if (!login || !pop || !form || !error) return;
-        const setOpen = (open) => {
-          pop.hidden = !open;
-          login.setAttribute("aria-expanded", String(open));
-          if (open) document.getElementById("login-pw")?.focus();
-        };
-        login.setAttribute("aria-haspopup", "dialog");
-        login.addEventListener("click", (e) => {
-          e.preventDefault();
-          setOpen(pop.hidden);
-        });
-        document.addEventListener("keydown", (e) => e.key === "Escape" && !pop.hidden && setOpen(false));
-        document.addEventListener("click", (e) => {
-          if (!pop.hidden && !pop.contains(e.target) && !login.contains(e.target)) setOpen(false);
-        });
-        form.addEventListener("submit", async (e) => {
-          e.preventDefault();
-          const button = form.querySelector("button");
-          button.disabled = true;
-          error.hidden = true;
-          try {
-            const r = await fetch("/private/login", {
-              method: "POST",
-              body: new FormData(form),
-              headers: { Accept: "application/json" },
-              credentials: "same-origin",
-            });
-            const body = await r.json().catch(() => ({}));
-            if (r.ok && body.ok) return location.reload();
-            error.textContent = body.error || "Could not log in.";
-          } catch {
-            error.textContent = "Could not reach the server.";
-          }
-          error.hidden = false;
-          button.disabled = false;
-          form.elements.code.value = "";
-          form.elements.code.focus();
         });
       });
     </script>
@@ -178,10 +140,10 @@ const ogImageUrl = new URL(og.path, site).href;
         <nav class="site-nav" id="site-nav">
           <a class="nav-link nav-section" href="/#apps">Mobile Apps</a>
           <a class="nav-link nav-section" href="/#artifacts">Web Apps</a>
-          <a class="nav-link" href="/private/login?next=/%23artifacts" id="nav-login">Log in</a>
+          <a class="nav-link nav-auth" href="/private/login" id="nav-login">Log in</a>
           <form action="/private/logout" class="nav-logout" hidden id="nav-logout" method="post">
             <input name="next" type="hidden" value="/" />
-            <button class="nav-link" type="submit">Log out</button>
+            <button class="nav-link nav-auth" type="submit">Log out</button>
           </form>
           <div class="theme-toggle-wrap">
             <span class="theme-toggle-label" id="theme-toggle-label">Light</span>
@@ -197,17 +159,6 @@ const ogImageUrl = new URL(og.path, site).href;
             </button>
           </div>
         </nav>
-        <div aria-label="Log in" class="login-pop" hidden id="login-pop" role="dialog">
-          <form id="login-form">
-            <p class="login-pop-title">Log in</p>
-            <label for="login-pw">Password</label>
-            <input autocomplete="current-password" id="login-pw" name="password" required type="password" />
-            <label for="login-code">Authenticator code</label>
-            <input autocomplete="one-time-code" id="login-code" inputmode="numeric" maxlength="7" name="code" pattern="[0-9 ]{6,7}" required />
-            <p class="login-pop-error" hidden id="login-error" role="alert"></p>
-            <button type="submit">Log in</button>
-          </form>
-        </div>
       </div>
     </header>
     <button

@@ -48,7 +48,7 @@ export const sitePages: Artifact[] = [
   {
     slug: "usage",
     topic: "Studio",
-    title: "What the apps run on",
+    title: "What all these apps cost",
     blurb:
       "Live CPU, memory, storage and traffic of every app in the studio on Railway, and what each one costs this month.",
     thumb: { light: "/work/artifacts/usage-light.jpg", dark: "/work/artifacts/usage-dark.jpg" },

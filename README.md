@@ -7,6 +7,7 @@ Home for [learnfromdata.ai](https://learnfromdata.ai) and the data artifacts pub
 | [`website/`](website/) | Astro studio site for learnfromdata.ai, including the `/talivo` and `/mesozoica` product and legal pages. Deployed on Railway. |
 | [`artifacts/`](artifacts/) | Standalone data pages published as Claude artifacts. |
 | [`artifacts/budget/`](artifacts/budget/) | European government budgets explorer (revenue and spending by category, 1995–2026). |
+| [`artifacts/neural-net/`](artifacts/neural-net/) | Interactive explainer of how a neural network learns: live training, one neuron, layers as matrix multiplication, backpropagation. |
 
 ## Website
 

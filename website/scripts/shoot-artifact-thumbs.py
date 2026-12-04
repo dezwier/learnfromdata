@@ -15,7 +15,7 @@ from playwright.async_api import async_playwright
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:4329"
 OUT = Path(__file__).resolve().parent.parent / "public" / "work" / "artifacts"
 # slug -> CSS selector of the most telling part of the page
-SHOTS = {"budget": "#map", "neural-net": "#playground"}
+SHOTS = {"budget": "#map", "neural-net": "#playground", "israel-palestine": "#land"}
 
 
 async def main():

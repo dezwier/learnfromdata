@@ -13,6 +13,7 @@ Features the apps (Talivo, Mesozoica, Encyclopia, Cycle Travels) have in common,
 | 7 | Crash reporting (Sentry) | Talivo, Encyclopia | — | To do |
 | 8 | Admin behind the learnfromdata.ai login | Talivo, Mesozoica | — | Write down as a pattern |
 | 9 | Media storage (R2) | Talivo, Cycle Travels | — | To do |
+| 10 | Release builds: phone, TestFlight, Google Play | all | [`release/`](release/): one script, `make phone\|ios\|android` in every repo | Done in all four apps |
 
 Not shared until a second app needs them: subscriptions and in-app purchases, analytics.
 

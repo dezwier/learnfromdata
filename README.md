@@ -8,7 +8,7 @@ Home for [learnfromdata.ai](https://learnfromdata.ai) and the data artifacts pub
 | [`artifacts/`](artifacts/) | Standalone data pages published as Claude artifacts. |
 | [`artifacts/budget/`](artifacts/budget/) | European government budgets explorer (revenue and spending by category, 1995–2026). |
 | [`artifacts/neural-net/`](artifacts/neural-net/) | Interactive explainer of how a neural network learns: live training, one neuron, layers as matrix multiplication, backpropagation. |
-| [`artifacts/israel-palestine/`](artifacts/israel-palestine/) | Israel and Palestine, 1917–2026: timeline, land shares on real maps, the toll of each war, settlement growth. |
+| [`artifacts/israel-palestine/`](artifacts/israel-palestine/) | Palestine and Israel, 1917–2026: timeline, land shares on real maps, the toll of each war, settlement growth. |
 
 ## Website
 

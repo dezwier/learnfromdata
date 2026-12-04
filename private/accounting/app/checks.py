@@ -1,0 +1,297 @@
+"""Automatic bookkeeping checks: things that look wrong or still need action.
+
+Pure functions over data the app already loads (bank lines, invoices and
+balances), so they are easy to test. Every check returns the same shape:
+
+    {"id", "level": "action" | "info", "title", "text", "amount", "items": [...]}
+"""
+
+from __future__ import annotations
+
+from collections import Counter, defaultdict
+from datetime import date, timedelta
+
+MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+STANDING_ORDER = "doorlopende opdracht"
+OLD_AFTER_DAYS = 60
+
+
+def _check(cid: str, level: str, title: str, text: str, amount: float | None = None, items=None) -> dict:
+    return {
+        "id": cid,
+        "level": level,
+        "title": title,
+        "text": text,
+        "amount": None if amount is None else round(amount, 2),
+        "items": items or [],
+    }
+
+
+def _month(d: str) -> int:
+    return int(d[5:7])
+
+
+def _item(d: str, text: str, amount: float | None) -> dict:
+    return {"date": d, "text": text, "amount": None if amount is None else round(amount, 2)}
+
+
+# -- standing orders --------------------------------------------------------
+def missing_standing_orders(bank_rows: list[dict]) -> list[dict]:
+    """Monthly standing orders (e.g. rent) with months missing in between.
+
+    Only gaps between the first and last payment of the year count, so a payment
+    that was stopped on purpose (e.g. salary) is not flagged. A one-off payment
+    mentioning the same keyword (e.g. "Huur juli, augustus") covers missing
+    months when its amount is a multiple of the monthly amount.
+    """
+    groups: dict[str, list[dict]] = defaultdict(list)
+    for row in bank_rows:
+        parts = [p.strip() for p in row["summary"].split("·")]
+        if len(parts) > 1 and parts[0].lower().startswith(STANDING_ORDER) and parts[1]:
+            groups[parts[1].upper()].append(row)
+
+    out = []
+    for key, rows in sorted(groups.items()):
+        monthly = Counter(r["amount"] for r in rows).most_common(1)[0][0]
+        if not monthly:
+            continue
+        paid = {_month(r["date"]) for r in rows}
+        gaps = [m for m in range(min(paid), max(paid) + 1) if m not in paid]
+        if not gaps:
+            continue
+        ids = {id(r) for r in rows}
+        catch_up = sum(
+            r["amount"]
+            for r in bank_rows
+            if id(r) not in ids and key.lower() in r["summary"].lower() and (r["amount"] > 0) == (monthly > 0)
+        )
+        covered = min(len(gaps), round(abs(catch_up) / abs(monthly)))
+        left = gaps[covered:]
+        if not left:
+            continue
+        names = ", ".join(MONTHS[m - 1] for m in left)
+        out.append(
+            _check(
+                f"standing-{key.lower()}",
+                "action",
+                f"Monthly “{key.title()}” payment missing for {len(left)} month{'s' * (len(left) > 1)}",
+                f"The standing order did not run in {names}, probably because the "
+                "account was short of money. Pay the missing months in one transfer that mentions "
+                f"“{key.lower()}”, or ask your accountant to book them as a debt.",
+                abs(monthly) * len(left),
+                [_item(f"{rows[0]['date'][:4]}-{m:02d}-01", f"{key.title()} {MONTHS[m - 1]} not paid", monthly) for m in left],
+            )
+        )
+    return out
+
+
+# -- bank -------------------------------------------------------------------
+MATCH_DAYS = 10
+
+
+def _document_for(row: dict, invoice_rows: list[dict]) -> dict | None:
+    """An unbooked or open document with the same amount, dated close to the bank line."""
+    day = date.fromisoformat(row["date"])
+    candidates = [
+        r
+        for r in invoice_rows
+        if r["status"] != "paid"
+        and abs(abs(r["amount"]) - abs(row["amount"])) < 0.005
+        and r["date"]
+        and abs((date.fromisoformat(r["date"]) - day).days) <= MATCH_DAYS
+    ]
+    return min(candidates, key=lambda r: abs((date.fromisoformat(r["date"]) - day).days), default=None)
+
+
+def unmatched_bank_lines(bank_rows: list[dict], invoice_rows: list[dict] | None = None) -> list[dict]:
+    """Bank lines not linked to anything, split by whether a matching document exists."""
+    rows = [r for r in bank_rows if r["status"] in ("unmatched", "unknown")]
+    if not rows:
+        return []
+    found, missing = [], []
+    for r in rows:
+        doc = _document_for(r, invoice_rows or [])
+        if doc:
+            label = doc["contact"] or doc["reference"] or "a document"
+            found.append(_item(r["date"], f"Probably {label} (document of {doc['date']}) · {r['summary']}", r["amount"]))
+        else:
+            missing.append(_item(r["date"], r["summary"], r["amount"]))
+    out = []
+    if missing:
+        out.append(
+            _check(
+                "bank-unmatched",
+                "action",
+                f"{len(missing)} bank line{'s' * (len(missing) > 1)} not linked to anything",
+                "Your accountant doesn't know what these payments are for. Upload the receipt or tell them.",
+                sum(i["amount"] for i in missing),
+                missing,
+            )
+        )
+    if found:
+        out.append(
+            _check(
+                "bank-unmatched-has-document",
+                "info",
+                f"{len(found)} bank line{'s' * (len(found) > 1)} waiting to be linked to a document",
+                "A document with the same amount is in Yuki. Your accountant links them when booking it; "
+                "nothing to do unless the match shown is wrong.",
+                sum(i["amount"] for i in found),
+                found,
+            )
+        )
+    return out
+
+
+# -- invoices ---------------------------------------------------------------
+def duplicate_invoices(invoice_rows: list[dict]) -> list[dict]:
+    groups: dict[tuple, list[dict]] = defaultdict(list)
+    for r in invoice_rows:
+        if r["kind"] == "purchase" and r["contact"] and r["amount"]:
+            groups[(r["contact"], r["amount"], r["date"])].append(r)
+    dupes = [rows for rows in groups.values() if len(rows) > 1]
+    if not dupes:
+        return []
+    items = [_item(rows[0]["date"], f"{rows[0]['contact']} · {len(rows)}×", rows[0]["amount"]) for rows in dupes]
+    return [
+        _check(
+            "invoice-duplicates",
+            "action",
+            f"{len(dupes)} purchase invoice{'s' * (len(dupes) > 1)} uploaded twice",
+            "Same supplier, amount and date. The cost may be counted twice; ask your accountant to remove the copy.",
+            sum(rows[0]["amount"] * (len(rows) - 1) for rows in dupes),
+            items,
+        )
+    ]
+
+
+def old_unpaid_invoices(invoice_rows: list[dict], today: date) -> list[dict]:
+    """Purchase invoices still open long after their date: usually paid but not linked."""
+    cutoff = (today - timedelta(days=OLD_AFTER_DAYS)).isoformat()
+    rows = [
+        r
+        for r in invoice_rows
+        if r["kind"] == "purchase" and r["status"] in ("open", "overdue", "partial") and r["open"] > 0 and r["date"] < cutoff
+    ]
+    if not rows:
+        return []
+    by_contact: dict[str, list[dict]] = defaultdict(list)
+    for r in rows:
+        by_contact[r["contact"] or "Unknown supplier"].append(r)
+    items = [
+        _item(min(r["date"] for r in rs), f"{contact} · {len(rs)} invoice{'s' * (len(rs) > 1)}", sum(r["open"] for r in rs))
+        for contact, rs in sorted(by_contact.items(), key=lambda kv: -sum(r["open"] for r in kv[1]))
+    ]
+    return [
+        _check(
+            "invoice-old-open",
+            "action",
+            f"{len(rows)} supplier invoices still open after {OLD_AFTER_DAYS} days",
+            "These are usually paid already (privately, by card or direct debit) but not linked to the payment. "
+            "Check how each was paid and tell your accountant. Invoices in a foreign currency booked as euro "
+            "also end up here.",
+            sum(r["open"] for r in rows),
+            items,
+        )
+    ]
+
+
+def open_credit_notes(invoice_rows: list[dict]) -> list[dict]:
+    rows = [r for r in invoice_rows if r["kind"] == "purchase" and r["status"] != "paid" and r["open"] < 0]
+    if not rows:
+        return []
+    return [
+        _check(
+            "invoice-credit-notes",
+            "info",
+            f"{len(rows)} credit note{'s' * (len(rows) > 1)} not offset yet",
+            "A credit note should be set off against an invoice or a refund. If it stays open, both sides look unpaid.",
+            sum(r["open"] for r in rows),
+            [_item(r["date"], f"{r['contact']} · {r['description']}", r["open"]) for r in rows],
+        )
+    ]
+
+
+def pending_documents(invoice_rows: list[dict]) -> list[dict]:
+    rows = [r for r in invoice_rows if r["status"] == "pending"]
+    if not rows:
+        return []
+    return [
+        _check(
+            "documents-pending",
+            "info",
+            f"{len(rows)} document{'s' * (len(rows) > 1)} not booked yet",
+            "Uploaded to Yuki but not processed by your accountant yet. Nothing to do unless this stays for weeks.",
+            sum(r["amount"] for r in rows),
+            [_item(r["date"], r["contact"] or r["reference"] or "Unknown", r["amount"]) for r in rows],
+        )
+    ]
+
+
+# -- balances ---------------------------------------------------------------
+# (code prefix, sign that is unusual, level, title, explanation). Yuki amounts:
+# debit positive, credit negative.
+BALANCE_RULES = [
+    ("4999", "any", "action", "Booked to “unknown account”",
+     "Amounts your accountant couldn't place yet. They should end up at 0."),
+    ("4400", "debit", "action", "Suppliers owe you money",
+     "The supplier account is in your favour. Usually a payment was linked to the wrong supplier "
+     "or an invoice in a foreign currency was booked as euro."),
+    ("4000", "credit", "action", "Customers paid more than invoiced",
+     "A customer payment isn't linked to the right sales invoice."),
+    ("4550", "credit", "info", "Net salary booked but not paid out",
+     "Payslips were booked for this amount but it wasn't transferred to you. "
+     "If you don't want this salary, ask to cancel the payslips."),
+    ("4550", "debit", "action", "Salary paid without a payslip",
+     "The company paid you more net salary than the payslips cover. Ask your accountant to add the "
+     "missing payslip, or to treat the difference as a repayment of your current account."),
+    ("4530", "credit", "info", "Withholding tax on salary still to pay",
+     "Bedrijfsvoorheffing booked on payslips but not paid to the tax office yet."),
+    ("4535", "credit", "info", "Dividend tax still to pay",
+     "Roerende voorheffing booked but not paid to the tax office yet."),
+    ("4700", "credit", "info", "Dividend still to pay to you",
+     "Declared dividend that the company hasn't transferred to you yet."),
+]
+
+
+def balance_checks(balances: list[dict]) -> list[dict]:
+    totals: dict[str, float] = defaultdict(float)
+    prefixes = {rule[0] for rule in BALANCE_RULES}  # a prefix may have a rule per side
+    for row in balances:
+        code = row.get("Code", "")
+        for prefix in prefixes:
+            if code.startswith(prefix):
+                try:
+                    totals[prefix] += float(row.get("Amount") or 0)
+                except ValueError:
+                    pass
+    out = []
+    for prefix, sign, level, title, text in BALANCE_RULES:
+        value = round(totals.get(prefix, 0.0), 2)
+        flagged = abs(value) >= 0.01 if sign == "any" else (value >= 0.01 if sign == "debit" else value <= -0.01)
+        if flagged:
+            cid = f"balance-{prefix}" if sign == "any" else f"balance-{prefix}-{sign}"
+            out.append(_check(cid, level, title, text, abs(value)))
+    return out
+
+
+# -- all --------------------------------------------------------------------
+def run_all(bank_rows: list[dict], invoice_rows: list[dict], balances: list[dict], today: date) -> list[dict]:
+    unmatched = unmatched_bank_lines(bank_rows, invoice_rows)
+    balances_found = balance_checks(balances)
+    if unmatched:
+        # The "unknown account" balance usually is just these bank lines again.
+        bank_total = abs(sum(c["amount"] or 0 for c in unmatched))
+        balances_found = [
+            c for c in balances_found if not (c["id"] == "balance-4999" and abs(c["amount"] - bank_total) < 0.01)
+        ]
+    found = (
+        missing_standing_orders(bank_rows)
+        + unmatched
+        + duplicate_invoices(invoice_rows)
+        + old_unpaid_invoices(invoice_rows, today)
+        + balances_found
+        + open_credit_notes(invoice_rows)
+        + pending_documents(invoice_rows)
+    )
+    return sorted(found, key=lambda c: c["level"] != "action")

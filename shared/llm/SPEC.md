@@ -1,0 +1,45 @@
+# LLM usage
+
+Every app calls OpenAI the same way, with the same key, and records what each call cost, so
+each app can cap its spend and the platform can chart all of them together.
+
+## Calls
+
+Only through `lfd-llm` ([`python/`](python/)), one `LLM` per process: `LLM.from_env("<app>", store=UsageStore(engine))`.
+
+| Method | For |
+| --- | --- |
+| `json(prompt, feature=…, images=…)` | structured output, also with images (vision); invalid JSON is retried once |
+| `text(messages, feature=…)` / `stream(…)` | chat replies, whole or as deltas |
+| `image(prompt, feature=…)` | image generation |
+| `transcribe(audio, feature=…)` | speech to text |
+| `embed(texts, feature=…)` | embeddings |
+
+`feature` names what the call is for (`lemma_generation`, `chat`, `dinosaur_image`…): it is the
+split in the charts. Pass `user_id` when a user caused the call.
+
+Errors: `LLMUnavailable` (no key, key refused, out of credit, rate limited after the SDK's
+retries, or `SpendLimitReached`) means stop, don't retry in a loop; `LLMError` is any other failure.
+
+## Configuration (env, the same names in every app)
+
+| Variable | Default |
+| --- | --- |
+| `OPENAI_API_KEY` | required; one key for all apps |
+| `OPENAI_MODEL` | `gpt-5-mini` |
+| `OPENAI_IMAGE_MODEL`, `OPENAI_IMAGE_SIZE`, `OPENAI_IMAGE_QUALITY` | `gpt-image-1-mini`, `1024x1024`, `low` |
+| `OPENAI_TRANSCRIBE_MODEL` | `gpt-4o-mini-transcribe` |
+| `OPENAI_EMBEDDING_MODEL` | `text-embedding-3-small` |
+| `LLM_DAILY_LIMIT_USD` | none; when set, calls stop for the rest of the UTC day once reached |
+| `LFD_USAGE_KEY` | none; the platform's key for the usage endpoint (404 without it) |
+
+## Usage
+
+- Table `lfd_llm_usage` in the app's own database, one row per call: time, feature, model,
+  user, input / cached / output tokens, images, audio seconds, USD. The app creates it in a
+  migration with `usage_table(MetaData()).create(bind, checkfirst=True)`.
+- Cost is an estimate from `lfd_llm/pricing.py` (OpenAI's list prices). A model missing there
+  is billed high on purpose; add it when you switch models.
+- `GET /api/v1/internal/llm-usage?days=30` with header `X-Usage-Key: $LFD_USAGE_KEY` returns
+  totals per UTC day, feature and model (`lfd_llm.router.usage_router`). The learnfromdata
+  platform (`private/platform`) reads it from every app and charts it next to Railway.

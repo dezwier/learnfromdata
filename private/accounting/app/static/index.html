@@ -78,7 +78,7 @@
     <!-- Connected: only what is connected, and Disconnect. To use another key: disconnect, then connect. -->
     <p class="muted" id="conn-status" hidden></p>
     <div id="conn-fields" class="fields">
-      <p class="muted">See your own company here instead of the demo. Create a key in Yuki under <b>Settings → Integrations → Webservices</b> (Instellingen → Integraties → Webservices).</p>
+      <p class="muted">See your own company here instead of the demo. Create a key in Yuki under <b>Settings → Integrations → Webservices</b>: tap <b>+</b>, choose <b>Administration</b>, and allow all web services (or just Accounting, AccountingInfo and Archive).</p>
       <label>Access key
         <input type="password" name="accessKey" id="conn-key" autocomplete="off" spellcheck="false" required>
       </label>
@@ -90,7 +90,7 @@
         <label class="radio"><input type="radio" name="write" value="0" checked><span><b>Read only</b><small>Charts, bank, invoices and checks. Nothing is ever sent to Yuki.</small></span></label>
         <label class="radio"><input type="radio" name="write" value="1"><span><b>Read and upload</b><small>Also lets you upload receipts to your purchase folder.</small></span></label>
       </fieldset>
-      <p class="muted small">The key is stored encrypted on the server, used only to read your books, and never shown again. Disconnect at any time.</p>
+      <p class="muted small">Your key is stored encrypted, used only to talk to Yuki for you, and never shown again, not even to you. No page or person in this app can see it. Disconnect at any time to delete it.</p>
     </div>
     <div id="conn-msg" hidden></div>
     <div class="actions">

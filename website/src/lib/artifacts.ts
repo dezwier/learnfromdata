@@ -18,7 +18,7 @@ export const artifacts: Artifact[] = [
   {
     slug: "budget",
     topic: "Public finance",
-    title: "European government budgets",
+    title: "Government Budgets",
     blurb:
       "Where the money comes from and where it goes, for 31 European countries. Compare a category with the neighbours over thirty years, and across the map.",
     thumb: { light: "/work/artifacts/budget-light.jpg", dark: "/work/artifacts/budget-dark.jpg" },
@@ -26,7 +26,7 @@ export const artifacts: Artifact[] = [
   {
     slug: "neural-net",
     topic: "Machine learning",
-    title: "How a neural network learns",
+    title: "Neural Networks",
     blurb:
       "A small network learning live in your browser. Open it up layer by layer: one neuron, one matrix multiplication, and backpropagation stepping every weight downhill.",
     thumb: { light: "/work/artifacts/neural-net-light.jpg", dark: "/work/artifacts/neural-net-dark.jpg" },
@@ -34,7 +34,7 @@ export const artifacts: Artifact[] = [
   {
     slug: "israel-palestine",
     topic: "History",
-    title: "Palestine and Israel: a century in numbers",
+    title: "Palestine and Israel",
     blurb:
       "A timeline of the major events since 1917, how the land has been divided from the 1947 UN plan to today, and the toll of every war on both sides.",
     thumb: { light: "/work/artifacts/israel-palestine-light.jpg", dark: "/work/artifacts/israel-palestine-dark.jpg" },
@@ -65,9 +65,9 @@ export const sitePages: Artifact[] = [
   {
     slug: "usage",
     topic: "Studio",
-    title: "What all these apps cost",
+    title: "App Supervision",
     blurb:
-      "Live CPU, memory, storage and traffic of every app in the studio on Railway, and what each one costs this month.",
+      "Keep an eye on every app in the studio: live CPU, memory, storage and traffic on Railway, and what each one costs this month.",
     thumb: { light: "/work/artifacts/usage-light.jpg", dark: "/work/artifacts/usage-dark.jpg" },
     href: "/usage/all/",
   },

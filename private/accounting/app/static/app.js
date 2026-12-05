@@ -124,6 +124,9 @@ function renderPnl() {
   const t = p.totals;
   $("#p-income").textContent = money0(t.income[y]);
   $("#p-expenses").textContent = money0(t.expenses[y]);
+  $("#p-before").textContent = money0(t.beforeTax[y]);
+  $("#p-before").classList.toggle("neg", t.beforeTax[y] < 0);
+  $("#p-tax").textContent = money0(t.tax[y]);
   $("#p-result").textContent = money0(t.result[y]);
   $("#p-result").classList.toggle("neg", t.result[y] < 0);
   // A running year is not comparable with a full previous year: show the previous total instead.
@@ -131,6 +134,10 @@ function renderPnl() {
   const sub = (cur, before) => (ytd ? `year to date · ${state.year - 1}: ${money0(before)}` : delta(cur, before));
   $("#p-income-d").textContent = sub(t.income[y], t.income[prev]);
   $("#p-expenses-d").textContent = sub(t.expenses[y], t.expenses[prev]);
+  $("#p-before-d").textContent = sub(t.beforeTax[y], t.beforeTax[prev]);
+  $("#p-tax-d").textContent = t.tax[y] && t.beforeTax[y] > 0
+    ? `${((t.tax[y] / t.beforeTax[y]) * 100).toFixed(0)}% of profit before tax`
+    : t.tax[y] ? "" : "nothing booked yet";
   $("#p-result-d").textContent = sub(t.result[y], t.result[prev]);
 
   // Year-by-year table
@@ -163,12 +170,15 @@ function renderPnl() {
   body.append(row("section", "Expenses"));
   p.expenses.forEach(addGroup);
   body.append(row("total", "Total expenses", t.expenses));
-  body.append(row("result", "Result", t.result));
+  body.append(row("result", "Profit before tax", t.beforeTax));
+  if (p.tax.accounts.length) addGroup({ ...p.tax, category: "− Corporate tax (vennootschapsbelasting)" });
+  else body.append(row("", "− Corporate tax (vennootschapsbelasting)", t.tax));
+  body.append(row("result", "Result after tax", t.result));
   const ap = p.appropriation;
   if (ap) {
     body.append(row("section", "What happened to the profit (not part of the result)"));
     body.append(row("appr", "Profit brought forward from earlier years", ap.broughtForward));
-    body.append(row("appr", "+ Result of the year", t.result));
+    body.append(row("appr", "+ Result of the year, after tax", t.result));
     ap.distributions.forEach((d) => {
       const out = Object.fromEntries(Object.entries(d.years).map(([yr, v]) => [yr, -v]));
       body.append(row("appr", `− ${d.name}`, out));

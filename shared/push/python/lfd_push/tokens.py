@@ -80,18 +80,19 @@ class DeviceTokens:
 
     def router(self, *, current_user: Callable, get_session: Callable, path: str = "/device-token"):
         """FastAPI router with POST {path} {token, platform} -> 204. Mount it under the app's /auth prefix."""
-        from fastapi import APIRouter, Depends, status
+        from fastapi import APIRouter, Depends, Response, status
 
         router = APIRouter(tags=["push"])
 
-        @router.post(path, status_code=status.HTTP_204_NO_CONTENT)
+        @router.post(path, status_code=status.HTTP_204_NO_CONTENT, response_class=Response)
         def register_device_token(
             body: _device_token_in(),
             user=Depends(current_user),
             session=Depends(get_session),
-        ) -> None:
+        ):
             """Register or refresh this device's push token."""
             self.register(session, user.id, body.token, body.platform)
+            return Response(status_code=status.HTTP_204_NO_CONTENT)
 
         return router
 

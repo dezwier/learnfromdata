@@ -14,30 +14,30 @@ Set `FIREBASE_SERVICE_ACCOUNT_JSON` to the key JSON of the app's Firebase projec
 
 ## Use
 
-```python
-from lfd_account import EMAIL_IN_USE, EmailInUse, InvalidToken, delete_user, sign_in, verify_id_token
+`POST /auth/firebase` in one call; the app gives its model, how to create a user and how to answer:
 
-@router.post("/auth/firebase")
-def login_firebase(body: FirebaseLogin, db: Session = Depends(get_db)):
-    try:
-        claims = verify_id_token(body.id_token)
-    except InvalidToken as error:
-        raise HTTPException(401, str(error))
-    try:
-        result = sign_in(
-            claims,
-            by_uid=lambda uid: db.query(User).filter(User.firebase_uid == uid).first(),
-            by_email=lambda email: db.query(User).filter(func.lower(User.email) == email).first(),
-            create=lambda c: User(firebase_uid=c.uid, email=c.email, name=c.name),
-        )
-    except EmailInUse:
-        raise HTTPException(409, EMAIL_IN_USE)
-    db.add(result.user)
-    db.commit()
-    return session_for(result.user)
+```python
+from lfd_account import firebase_router
+
+app.include_router(
+    firebase_router(
+        model=User,                      # needs firebase_uid and email columns
+        get_session=get_session,
+        create=lambda session, claims, body: User(firebase_uid=claims.uid, email=claims.email, ...),
+        respond=lambda session, user: AuthResponse(user=..., access_token=create_access_token(user.id)),
+        response_model=AuthResponse,
+        body_model=FirebaseLoginRequest,  # optional: id_token plus app fields, passed to create
+        after_create=None,               # optional: (session, user) after a new user's first commit
+    ),
+    prefix="/api/v1",
+)
 ```
 
-`DELETE /account` calls `delete_user(user.firebase_uid)` before deleting the app's rows, so a Firebase failure deletes nothing.
+Errors: 401 bad token, 409 `EMAIL_IN_USE`, 503 Firebase not configured. An app with its own error format calls `sign_in_with_token(session, id_token, model=User, create=...)` and maps `InvalidToken`, `EmailInUse` and `FirebaseUnavailable` itself. Tests patch `lfd_account.firebase.verify_id_token`.
+
+Account deletion: `delete_user(firebase_uid)` before deleting the app rows.
+
+Install with `[fastapi]` for the router: `lfd-account[fastapi] @ ...`.
 
 ## Test
 

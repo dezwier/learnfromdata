@@ -102,6 +102,21 @@
   </form>
 </dialog>
 
+<dialog id="mail">
+  <form method="dialog">
+    <h2 tabindex="-1" autofocus>Mail to your accountant</h2>
+    <p class="muted">Only the points your accountant can act on. Edit anything before you copy it.</p>
+    <textarea id="mail-text" rows="16" spellcheck="true"></textarea>
+    <div id="mail-msg" hidden></div>
+    <div class="actions">
+      <a class="ghost" id="mail-open" href="#">Open in mail app</a>
+      <span class="spacer"></span>
+      <button type="button" class="ghost" id="mail-close">Close</button>
+      <button type="button" class="primary" id="mail-copy">Copy</button>
+    </div>
+  </form>
+</dialog>
+
 <main>
   <div id="banner" class="banner" hidden></div>
   <div id="error" class="error" hidden></div>
@@ -180,7 +195,10 @@
 
   <!-- 4. Checks -->
   <section id="checks" class="tab" hidden>
-    <p class="muted intro">Things that look wrong or still need action, found automatically in Yuki. Bank statements reach Yuki a day or two late, so a payment made today may still show up here.</p>
+    <div class="checks-head">
+      <p class="muted intro">Things that look wrong or still need action, found automatically in Yuki. Bank statements reach Yuki a day or two late, so a payment made today may still show up here.</p>
+      <button id="c-mail" class="primary" hidden>Mail to accountant</button>
+    </div>
     <div id="c-list" class="checks"></div>
   </section>
 </main>

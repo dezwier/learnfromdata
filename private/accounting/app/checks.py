@@ -17,7 +17,7 @@ STANDING_ORDER = "doorlopende opdracht"
 OLD_AFTER_DAYS = 60
 
 
-def _check(cid: str, level: str, title: str, text: str, amount: float | None = None, items=None) -> dict:
+def _check(cid: str, level: str, title: str, text: str, amount: float | None = None, items=None, mail=None) -> dict:
     return {
         "id": cid,
         "level": level,
@@ -25,7 +25,32 @@ def _check(cid: str, level: str, title: str, text: str, amount: float | None = N
         "text": text,
         "amount": None if amount is None else round(amount, 2),
         "items": items or [],
+        # For the mail to the accountant: one line saying what and where in Yuki, then one bullet
+        # per thing to fix. None when there is nothing for the accountant to do.
+        "mail": mail,
     }
+
+
+MONTH_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
+
+def eur(v: float) -> str:
+    """Belgian notation: € 1.234,56 (and -€ 68,40)."""
+    s = f"{abs(v):,.2f}".replace(",", " ").replace(".", ",").replace(" ", ".")
+    return f"{'-' if v < 0 else ''}€ {s}"
+
+
+def day(d: str) -> str:
+    """2026-11-12 -> 12 Nov 2026."""
+    try:
+        x = date.fromisoformat(d[:10])
+    except ValueError:
+        return d
+    return f"{x.day} {MONTH_ABBR[x.month - 1]} {x.year}"
+
+
+def _mail(line: str, bullets: list[str]) -> dict:
+    return {"line": line, "items": bullets}
 
 
 def _month(d: str) -> int:
@@ -116,7 +141,7 @@ def unmatched_bank_lines(bank_rows: list[dict], invoice_rows: list[dict] | None 
             label = doc["contact"] or doc["reference"] or "a document"
             found.append(_item(r["date"], f"Probably {label} (document of {doc['date']}) · {r['summary']}", r["amount"]))
         else:
-            missing.append(_item(r["date"], r["summary"], r["amount"]))
+            missing.append(_item(r["date"], r["summary"], r["amount"]) | {"accounts": r.get("bookedTo") or []})
     out = []
     if missing:
         out.append(
@@ -126,7 +151,13 @@ def unmatched_bank_lines(bank_rows: list[dict], invoice_rows: list[dict] | None 
                 f"{len(missing)} bank line{'s' * (len(missing) > 1)} not linked to anything",
                 "Your accountant doesn't know what these payments are for. Upload the receipt or tell them.",
                 sum(i["amount"] for i in missing),
-                missing,
+                [{k: v for k, v in i.items() if k != "accounts"} for i in missing],
+                _mail(
+                    "Bank transactions not linked to a document, parked on "
+                    + (", ".join(sorted({f"{a['code']} {a['name']}".strip() for i in missing for a in i["accounts"]})) or "an unknown account")
+                    + " (bank statements):",
+                    [f"{day(i['date'])} · {eur(i['amount'])} · {i['text']}" for i in missing],
+                ),
             )
         )
     if found:
@@ -166,6 +197,11 @@ def duplicate_invoices(invoice_rows: list[dict]) -> list[dict]:
     if not dupes:
         return []
     booked = [rows for rows in dupes if all(r.get("status") in BOOKED for r in rows)]
+    bullets = [
+        f"{rows[0]['contact']} · {day(rows[0]['date'])} · {eur(rows[0]['amount'])} · "
+        + " and ".join(f"{r.get('reference') or 'no number'} ({'booked' if r.get('status') in BOOKED else 'not booked'})" for r in rows)
+        for rows in dupes
+    ]
     items = []
     for rows in dupes:
         refs = {_norm_ref(r.get("reference")) for r in rows}
@@ -192,7 +228,12 @@ def duplicate_invoices(invoice_rows: list[dict]) -> list[dict]:
             "copies are booked yet. If a copy is a duplicate, ask your accountant to delete it before it gets booked."
         )
         amount = sum(rows[0]["amount"] * (len(rows) - 1) for rows in dupes)
-    return [_check("invoice-duplicates", "action", title, text, amount, items)]
+    mail = _mail(
+        "Purchase invoices in twice, same supplier, date and amount (purchase documents and outstanding "
+        "supplier items). Could you remove one copy and link the payment to the other?",
+        bullets,
+    )
+    return [_check("invoice-duplicates", "action", title, text, amount, items, mail)]
 
 
 def old_unpaid_invoices(invoice_rows: list[dict], today: date) -> list[dict]:
@@ -222,6 +263,14 @@ def old_unpaid_invoices(invoice_rows: list[dict], today: date) -> list[dict]:
             "also end up here.",
             sum(r["open"] for r in rows),
             items,
+            _mail(
+                f"Supplier invoices still open after {OLD_AFTER_DAYS} days (outstanding supplier items). I believe they "
+                "are paid; could you link the payments?",
+                [
+                    f"{r['contact'] or 'Unknown supplier'} · {r.get('reference') or 'no number'} of {day(r['date'])} · {eur(r['open'])} open"
+                    for r in sorted(rows, key=lambda r: r["date"])
+                ],
+            ),
         )
     ]
 
@@ -238,14 +287,23 @@ def open_credit_notes(invoice_rows: list[dict]) -> list[dict]:
             "A credit note should be set off against an invoice or a refund. If it stays open, both sides look unpaid.",
             sum(r["open"] for r in rows),
             [_item(r["date"], f"{r['contact']} · {r['description']}", r["open"]) for r in rows],
+            _mail(
+                "Credit notes still open (outstanding supplier items). Could you offset them?",
+                [f"{r['contact']} · {r.get('reference') or 'no number'} of {day(r['date'])} · {eur(r['open'])}" for r in rows],
+            ),
         )
     ]
 
 
-def pending_documents(invoice_rows: list[dict]) -> list[dict]:
+PENDING_MAIL_DAYS = 21
+
+
+def pending_documents(invoice_rows: list[dict], today: date | None = None) -> list[dict]:
     rows = [r for r in invoice_rows if r["status"] == "pending"]
     if not rows:
         return []
+    cutoff = ((today or date.today()) - timedelta(days=PENDING_MAIL_DAYS)).isoformat()
+    old = [r for r in rows if r["date"] and r["date"] < cutoff]
     return [
         _check(
             "documents-pending",
@@ -254,6 +312,10 @@ def pending_documents(invoice_rows: list[dict]) -> list[dict]:
             "Uploaded to Yuki but not processed by your accountant yet. Nothing to do unless this stays for weeks.",
             sum(r["amount"] for r in rows),
             [_item(r["date"], r["contact"] or r["reference"] or "Unknown", r["amount"]) for r in rows],
+            _mail(
+                f"Documents in the archive for over {PENDING_MAIL_DAYS} days, not booked yet:",
+                [f"{r['contact'] or 'Unknown'} · {r.get('reference') or 'no number'} of {day(r['date'])} · {eur(r['amount'])}" for r in old],
+            ) if old else None,
         )
     ]
 
@@ -284,8 +346,9 @@ BALANCE_RULES = [
 ]
 
 
-def balance_checks(balances: list[dict]) -> list[dict]:
+def balance_checks(balances: list[dict], on: date | None = None) -> list[dict]:
     totals: dict[str, float] = defaultdict(float)
+    accounts: dict[str, list[str]] = defaultdict(list)
     prefixes = {rule[0] for rule in BALANCE_RULES}  # a prefix may have a rule per side
     for row in balances:
         code = row.get("Code", "")
@@ -294,21 +357,29 @@ def balance_checks(balances: list[dict]) -> list[dict]:
                 try:
                     totals[prefix] += float(row.get("Amount") or 0)
                 except ValueError:
-                    pass
+                    continue
+                if abs(float(row.get("Amount") or 0)) >= 0.01:
+                    accounts[prefix].append(f"{code} {row.get('Description', '')}".strip())
     out = []
     for prefix, sign, level, title, text in BALANCE_RULES:
         value = round(totals.get(prefix, 0.0), 2)
         flagged = abs(value) >= 0.01 if sign == "any" else (value >= 0.01 if sign == "debit" else value <= -0.01)
         if flagged:
             cid = f"balance-{prefix}" if sign == "any" else f"balance-{prefix}-{sign}"
-            out.append(_check(cid, level, title, text, abs(value)))
+            side = "debit" if value > 0 else "credit"
+            when = f" on {day(on.isoformat())}" if on else ""
+            mail = _mail(
+                f"{title} (general ledger balance):",
+                [f"{', '.join(accounts[prefix]) or prefix} · {eur(abs(value))} {side}{when}"],
+            ) if level == "action" else None
+            out.append(_check(cid, level, title, text, abs(value), None, mail))
     return out
 
 
 # -- all --------------------------------------------------------------------
-def run_all(bank_rows: list[dict], invoice_rows: list[dict], balances: list[dict], today: date) -> list[dict]:
+def run_all(bank_rows: list[dict], invoice_rows: list[dict], balances: list[dict], today: date, on: date | None = None) -> list[dict]:
     unmatched = unmatched_bank_lines(bank_rows, invoice_rows)
-    balances_found = balance_checks(balances)
+    balances_found = balance_checks(balances, on)
     if unmatched:
         # The "unknown account" balance usually is just these bank lines again.
         bank_total = abs(sum(c["amount"] or 0 for c in unmatched))
@@ -322,6 +393,6 @@ def run_all(bank_rows: list[dict], invoice_rows: list[dict], balances: list[dict
         + old_unpaid_invoices(invoice_rows, today)
         + balances_found
         + open_credit_notes(invoice_rows)
-        + pending_documents(invoice_rows)
+        + pending_documents(invoice_rows, today)
     )
     return sorted(found, key=lambda c: c["level"] != "action")

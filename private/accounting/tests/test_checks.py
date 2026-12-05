@@ -106,3 +106,15 @@ def test_duplicate_booked_twice_with_reformatted_reference():
     b["status"] = "pending"
     found = checks.duplicate_invoices([a, b])[0]
     assert "possibly" in found["title"] and "not all booked" in found["items"][0]["text"]
+
+
+def test_mail_lines_are_concrete():
+    a = inv("Druk & Zo", 214.75, "2026-10-16", status="open")
+    b = inv("Druk & Zo", 214.75, "2026-10-16", status="overdue")
+    a["reference"], b["reference"] = "DZ 2026/118", "DZ2026118"
+    mail = checks.duplicate_invoices([a, b])[0]["mail"]
+    assert mail["items"] == ["Druk & Zo · 16 Oct 2026 · € 214,75 · DZ 2026/118 (booked) and DZ2026118 (booked)"]
+    assert checks.eur(-1234.5) == "-€ 1.234,50"
+    # Fresh unbooked documents are nothing to mail about yet.
+    pending = checks.pending_documents([inv("Woest", 88.0, "2026-11-30", status="pending")], date(2026, 12, 5))
+    assert pending[0]["mail"] is None

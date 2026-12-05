@@ -208,6 +208,7 @@ a.ghost { text-decoration: none; color: inherit; display: inline-flex; align-ite
 }
 
 /* platform choice */
+.seg[hidden] { display: none; }
 .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); }
 .seg label { flex-direction: row; justify-content: center; cursor: pointer; font-weight: 500; }
 .seg input { position: absolute; opacity: 0; pointer-events: none; }

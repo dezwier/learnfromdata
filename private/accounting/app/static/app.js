@@ -513,9 +513,10 @@ function renderMe() {
   banner.replaceChildren();
   banner.hidden = me.mode !== "demo";
   if (me.mode === "demo") {
+    const platforms = (me.exactRegions || []).length ? "Yuki or Exact Online" : "your Yuki";
     const text = me.signedIn
-      ? "This is a demo company with made-up numbers. Connect Yuki or Exact Online to see your own books here."
-      : "This is a demo company with made-up numbers. Log in and connect Yuki or Exact Online to see your own company.";
+      ? `This is a demo company with made-up numbers. Connect ${platforms} to see your own books here.`
+      : `This is a demo company with made-up numbers. Log in and connect ${platforms} to see your own company.`;
     banner.append(
       h("span", { class: "banner-tag" }, "Demo"),
       h("p", {}, text),
@@ -558,6 +559,8 @@ function openConn() {
   $("#conn-cancel").textContent = connected ? "Close" : "Cancel";
   const sel = $("#conn-exact-region");
   sel.replaceChildren(...(me.exactRegions || []).map((r) => new Option(REGIONS[r] || r, r)));
+  // Exact Online is only offered once its app registration is set on the server.
+  $("#conn-platforms").hidden = !(me.exactRegions || []).length;
   if (!connected) pickPlatform();
   connDlg.showModal();
 }

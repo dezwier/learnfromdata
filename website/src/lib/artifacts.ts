@@ -58,7 +58,7 @@ export const sitePages: Artifact[] = [
     topic: "Finance",
     title: "Accounting",
     blurb:
-      "Results, bank, invoices and automatic checks on your books in Yuki or Exact Online. Try it on a demo company, or log in and connect your own.",
+      "Results, bank, invoices and automatic checks on your Yuki books. Try it on a demo company, or log in and connect your own Yuki.",
     thumb: { light: "", dark: "" },
     href: "https://private.learnfromdata.ai/accounting/",
   },

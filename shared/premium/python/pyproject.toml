@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lfd-premium"
+version = "0.1.0"
+description = "Premium for the Learn from Data apps: App Store and Google Play subscriptions (see ../SPEC.md)"
+requires-python = ">=3.10"
+dependencies = [
+  "sqlalchemy>=2.0",
+  "requests>=2.28",
+  "PyJWT[crypto]>=2.8",
+  "cryptography>=41",
+  "google-auth>=2.20",
+  "google-api-python-client>=2.100",
+]
+
+[project.optional-dependencies]
+fastapi = ["fastapi>=0.100"]
+
+[tool.setuptools]
+packages = ["lfd_premium"]
+
+[tool.setuptools.package-data]
+lfd_premium = ["certs/*.pem"]

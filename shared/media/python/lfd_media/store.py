@@ -93,6 +93,19 @@ class MediaStore:
         url = f"{origin}/{self.clean_key(key)}"
         return f"{url}?v={version}" if version is not None else url
 
+    def signed_url(self, key: str, *, expires_in: int = 3600) -> Optional[str]:
+        """A temporary link to a private object (the bucket has no public origin).
+
+        None without a bucket: the app serves the bytes itself (``get``).
+        """
+        if not self.uses_bucket:
+            return None
+        return self._s3().generate_presigned_url(
+            "get_object",
+            Params={"Bucket": self.config.bucket, "Key": self.clean_key(key)},
+            ExpiresIn=expires_in,
+        )
+
     # -- bucket client ----------------------------------------------------------
 
     def _s3(self):

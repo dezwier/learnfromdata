@@ -27,6 +27,9 @@ class FakeS3:
     def head_object(self, Bucket, Key):
         self.get_object(Bucket, Key)
 
+    def generate_presigned_url(self, op, Params, ExpiresIn):
+        return f"https://signed/{Params['Bucket']}/{Params['Key']}?exp={ExpiresIn}"
+
     def delete_object(self, Bucket, Key):
         self.objects.pop(Key, None)
 
@@ -101,3 +104,9 @@ def test_router_redirects_or_serves(tmp_path):
     r = TestClient(app).get("/media/users/u.jpg", follow_redirects=False)
     assert r.status_code == 301
     assert r.headers["location"] == "https://media.example.org/users/u.jpg"
+
+
+def test_signed_url(tmp_path):
+    assert MediaStore(MediaConfig(local_dir=str(tmp_path))).signed_url("a.jpg") is None
+    store = MediaStore(BUCKET, client=FakeS3())
+    assert store.signed_url("/uploads/a.jpg", expires_in=60) == "https://signed/x-media/uploads/a.jpg?exp=60"

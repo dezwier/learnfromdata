@@ -81,6 +81,7 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top
 .chips b:empty { display: none; }
 .toolbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
 .toolbar input { margin-left: auto; }
+.toolbar.flat { margin-bottom: 0; }
 
 /* layout */
 main { padding: 24px 32px 48px; display: flex; flex-direction: column; gap: 20px; }

@@ -79,6 +79,10 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top
 .chips button.active { background: var(--fg); color: var(--bg); border-color: var(--fg); }
 .chips b { font-weight: 500; opacity: .6; margin-left: 4px; }
 .chips b:empty { display: none; }
+/* Years stay on one line and scroll sideways when there are too many. */
+#years { flex-wrap: nowrap; overflow-x: auto; min-width: 0; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+#years::-webkit-scrollbar { display: none; }
+#years button, .year > button { flex-shrink: 0; white-space: nowrap; }
 .toolbar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
 .toolbar input { margin-left: auto; }
 .toolbar.flat { margin-bottom: 0; }
@@ -158,6 +162,7 @@ p.intro { margin: 0; font-size: 14px; }
 
 @media (max-width: 900px) {
   header, main { padding-left: 16px; padding-right: 16px; }
-  .year { margin-left: 0; }
+  .year { margin-left: 0; width: 100%; }
+  #years { flex: 1 1 auto; }
   .toolbar input { margin-left: 0; width: 100%; }
 }

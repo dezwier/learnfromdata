@@ -6,7 +6,7 @@ A small local web app on top of the [Yuki](https://www.yuki.be) SOAP web service
 
 Four views, each for a selectable year:
 
-1. **Income & expenses**: income, expenses and result; expenses grouped into categories (director pay, company car, taxes, …); a year-by-year table where each category expands into its accounts. Classes 69/79 (dividends, carried-over profit) are left out.
+1. **Results**: income, expenses and result; expenses grouped into categories (director pay, company car, taxes, …); a year-by-year table where each category expands into its accounts. Classes 69/79 (dividends, carried-over profit) are left out.
 2. **Bank**: bank balance, rekening courant, and every bank line labelled *matched to invoice*, *booked directly* or *unmatched* (parked on 499900 Rekening onbekend / 499700 Vraagposten).
 3. **Invoices**: sales and purchase invoices with status *paid*, *unpaid*, *partly paid*, *overdue* or *not booked yet*.
 4. **Checks**: things that look wrong or need action. It flags monthly standing orders with missing months (e.g. rent), unlinked bank lines, duplicate purchase invoices, supplier invoices still open after 60 days, credit notes not offset, documents not booked yet, and unusual balances (suppliers in your favour, unpaid net salary, withholding tax, dividend still to pay). The tab shows how many items need action.

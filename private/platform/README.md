@@ -27,16 +27,9 @@ billing export is read; without `view`, Railway and OpenAI on one page).
   projects: `gcp_projects` in `app/apps.py`; other projects on the account are listed apart.
   The export itself is switched on in the Cloud console (Billing → Billing export → BigQuery export
   → Standard usage cost); Google has no API for that.
-- Lines of code per app (`GET /api/code?range=7d|30d|90d|1y|all`, public, the **GitHub** view): `app/code.py`
-  keeps a bare partial clone of each app's repo (`github` in `app/apps.py`; blobs over 256 kB left on GitHub)
-  in `CODE_DIR` and reads `git log --numstat` along the default branch's first parents: summed from the first
-  commit, that is the size of the code at any time, no database. Every file falls in one category per split:
-  part (folder), language (extension), feature (words in the path). New commits come in on a GitHub push
-  webhook (`POST /api/github/webhook`, signed with `GITHUB_WEBHOOK_SECRET`; nginx passes it at
-  `learnfromdata.ai/usage/app/api/github/webhook`, the only POST) and every 5 minutes as a fallback.
 - Charts: Chart.js 4.5.1 (MIT), vendored in `app/static/` so the private origin loads no third-party script.
 
-Variables: `GITHUB_TOKEN` (read access to the private Talivo repo), `GITHUB_WEBHOOK_SECRET`, `RAILWAY_API_TOKEN`, `LFD_USAGE_KEY` (same value as on each app's API), `GOOGLE_BILLING_TABLE`
+Variables: `RAILWAY_API_TOKEN`, `LFD_USAGE_KEY` (same value as on each app's API), `GOOGLE_BILLING_TABLE`
 (`talivo-367f8.billing_export.gcp_billing_export_v1_0129CC_3B3A18_0EEA76`), `GOOGLE_BILLING_CREDENTIALS` (the service
 account's JSON key, raw or base64), `PRIVATE_GATE_SECRET` (references `private-accounting`'s), `PORT=8080`.
 

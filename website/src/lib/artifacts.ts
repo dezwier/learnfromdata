@@ -79,4 +79,13 @@ export const sitePages: Artifact[] = [
     thumb: { light: "/work/artifacts/usage-light.jpg", dark: "/work/artifacts/usage-dark.jpg" },
     href: "/usage/all/",
   },
+  {
+    slug: "code",
+    topic: "Studio",
+    title: "Code Analysis",
+    blurb:
+      "Keep vibe-coded codebases in shape: every app's lines of code over time, by part, language or feature, updated on every push.",
+    thumb: { light: "", dark: "" },
+    href: "/code/all/",
+  },
 ];

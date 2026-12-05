@@ -154,6 +154,25 @@ const series = [0, 1, 2, 3].map((k) => {
 });
 const costs = [0.92, 0.55, 0.34, 0.24, 0.05];
 
+// ---------------------------------------------------------------- code
+// An editor's lines coloured by part, and lines of code over time: growth, then the shared cut.
+const codeRand = rng(7);
+const codeRows = Array.from({ length: 11 }, (_, i) => ({
+  y: 52 + i * 26,
+  indent: [0, 1, 1, 2, 2, 1, 0, 1, 2, 1, 0][i] * 18,
+  w: 50 + codeRand() * 120,
+  c: [0, 1, 1, 2, 2, 1, 0, 3, 3, 1, 0][i],
+}));
+const codeLine = (() => {
+  const pts: string[] = [];
+  let y = 300;
+  for (let i = 0; i < 30; i++) {
+    y = i < 24 ? y - 4 - codeRand() * 5 : y + 18 + codeRand() * 8;
+    pts.push(`${f(300 + i * 10)} ${f(y)}`);
+  }
+  return { d: `M${pts.join(" L")}`, end: pts[pts.length - 1].split(" ") };
+})();
+
 // ---------------------------------------------------------------- accounting
 const books = [0.62, 0.55, 0.42, 0.44, 0.33, 0.31, 0.36, 0.6, 0.71, 0.5, 0.52, 0.47].map((inc, i) => ({
   x: 48 + i * 31,
@@ -276,6 +295,24 @@ const books = [0.62, 0.55, 0.42, 0.44, 0.33, 0.31, 0.36, 0.6, 0.71, 0.5, 0.52, 0
     </g>
   )}
 
+  {slug === "code" && (
+    <g>
+      <rect x="36" y="32" width="236" height="316" rx="16" class="chip"></rect>
+      {codeRows.map((r, i) => (
+        <g>
+          <text x="52" y={r.y + 9} class="tick">{i + 1}</text>
+          <rect x={80 + r.indent} y={r.y} width={f(r.w)} height="10" rx="5" class={`code-${r.c}`}></rect>
+        </g>
+      ))}
+      <line x1="300" y1="330" x2="600" y2="330" class="axis" stroke-width="1.5"></line>
+      <path d={codeLine.d} fill="none" class="code-trend" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></path>
+      <circle cx={codeLine.end[0]} cy={codeLine.end[1]} r="7" class="code-dot"></circle>
+      <rect x="440" y="40" width="150" height="72" rx="14" class="chip"></rect>
+      <text x="456" y="66" class="small">Lines</text>
+      <text x="456" y="98" class="big">−14k</text>
+    </g>
+  )}
+
   {slug === "accounting" && (
     <g>
       <line x1="40" y1="330" x2="420" y2="330" class="axis" stroke-width="1.5"></line>
@@ -346,6 +383,7 @@ const books = [0.62, 0.55, 0.42, 0.44, 0.33, 0.31, 0.36, 0.6, 0.71, 0.5, 0.52, 0
   .viz-dino-tree { --accent: var(--a4); }
   .viz-usage { --accent: var(--a5); }
   .viz-accounting { --accent: var(--a3); }
+  .viz-code { --accent: var(--a2); }
 
   .big { font-size: 40px; fill: var(--ink); }
   .small { font-family: Outfit, system-ui, sans-serif; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; fill: var(--muted); }
@@ -420,6 +458,14 @@ const books = [0.62, 0.55, 0.42, 0.44, 0.33, 0.31, 0.36, 0.6, 0.71, 0.5, 0.52, 0
   .app { stroke: none; }
   .line { fill: none; opacity: 0.85; }
   .gauge { stroke: var(--a5); }
+
+  /* code */
+  .code-0 { fill: var(--a2); }
+  .code-1 { fill: color-mix(in srgb, var(--a2) 45%, var(--surface-raised)); }
+  .code-2 { fill: var(--a4); }
+  .code-3 { fill: var(--a3); }
+  .code-trend { stroke: var(--a2); }
+  .code-dot { fill: var(--a2); stroke: var(--surface-raised); stroke-width: 3; }
 
   /* accounting */
   .inc { fill: var(--a3); }

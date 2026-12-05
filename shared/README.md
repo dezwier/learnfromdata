@@ -6,7 +6,7 @@ Features the apps (Talivo, Mesozoica, Encyclopia, Cycle Travels) have in common,
 | --- | --- | --- | --- | --- |
 | 1 | Sign-in, account management, deletion | all | [`account/`](account/): spec, `lfd_account` (Flutter), `lfd-account` (Python, with the `POST /auth/firebase` router) | Done in all four apps |
 | 2 | LLM usage: provider calls, retries, tokens and cost per user, limits | Talivo, Mesozoica, Encyclopia | [`llm/`](llm/): spec and `lfd-llm` (Python), charts in `private/platform` | Done: all three on `lfd-llm` (OpenAI only, one key); usage per call in each app's database, charted in the Admin next to Railway |
-| 3 | App settings: theme, language (the App tab) | all | [`settings/`](settings/): spec and `lfd_settings` (Flutter) | In progress |
+| 3 | App settings: theme, language (the App tab) | all | [`settings/`](settings/): spec and `lfd_settings` (Flutter) | Done in all four apps; each keeps its own extra rows |
 | 4 | Force update (`min_app_version`) | all | [`app_update/`](app_update/): spec and `lfd_app_update` (Flutter) | Done in all four apps |
 | 5 | Push notifications: device tokens, sending, taps | Talivo, Mesozoica | [`push/`](push/): spec, `lfd_push` (Flutter), `lfd-push` (Python) | Done in both apps; each keeps its messages and preferences |
 | 6 | Feedback and content reports | Talivo, Mesozoica, Encyclopia | — | To do |
@@ -18,4 +18,4 @@ Features the apps (Talivo, Mesozoica, Encyclopia, Cycle Travels) have in common,
 
 Not shared until a second app needs it: analytics.
 
-Suggested order: 3, then 6.
+Suggested order: 6, then 9.

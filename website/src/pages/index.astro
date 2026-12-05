@@ -3,6 +3,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import AppCard from "../components/AppCard.astro";
 import ArtifactCard from "../components/ArtifactCard.astro";
 import { apps } from "../lib/apps";
+import WebAppVisual from "../components/WebAppVisual.astro";
 import { artifacts, sitePages } from "../lib/artifacts";
 ---
 
@@ -37,6 +38,8 @@ import { artifacts, sitePages } from "../lib/artifacts";
         <p class="ghost-body">New web apps appear here as they are published.</p>
       </div>
     </div>
+    <!-- Visuals for the private apps, which the script below adds only when signed in. -->
+    <template id="visual-accounting"><WebAppVisual slug="accounting" /></template>
   </section>
 
   <script is:inline>
@@ -58,7 +61,11 @@ import { artifacts, sitePages } from "../lib/artifacts";
         const card = el("article", "artifact-card private-card");
         const thumb = el("div", app.thumb ? "artifact-thumb" : "artifact-thumb private-thumb");
         thumb.setAttribute("aria-hidden", "true");
-        if (app.thumb) {
+        const visual = document.getElementById(`visual-${new URL(app.href, location.href).pathname.replace(/\//g, "")}`);
+        if (visual) {
+          thumb.className = "artifact-thumb";
+          thumb.append(visual.content.cloneNode(true));
+        } else if (app.thumb) {
           // Screenshots with real data: served by the login service, only when signed in.
           for (const theme of ["light", "dark"]) {
             const img = el("img", `artifact-thumb-${theme}`);

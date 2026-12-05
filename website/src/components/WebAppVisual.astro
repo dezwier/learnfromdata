@@ -1,0 +1,375 @@
+---
+// Illustrated card visuals for the web apps (no screenshots). Each is an inline SVG drawn with
+// the site's theme variables, so one drawing serves light and dark.
+interface Props {
+  slug: string;
+}
+
+const { slug } = Astro.props;
+
+// Small seeded random, so every build draws the same picture.
+function rng(seed: number) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+const f = (n: number) => n.toFixed(1);
+
+// ---------------------------------------------------------------- budget
+// Donut of where the money goes, and Europe as a tile map shaded by spending.
+const donut = (() => {
+  const parts = [0.36, 0.16, 0.12, 0.1, 0.09, 0.17];
+  const cx = 190, cy = 205, r = 104, w = 34;
+  let a = -Math.PI / 2;
+  return parts.map((p, i) => {
+    const a2 = a + p * Math.PI * 2 - 0.035;
+    const large = a2 - a > Math.PI ? 1 : 0;
+    const d = `M${f(cx + r * Math.cos(a))} ${f(cy + r * Math.sin(a))} A${r} ${r} 0 ${large} 1 ${f(cx + r * Math.cos(a2))} ${f(cy + r * Math.sin(a2))}`;
+    a += p * Math.PI * 2;
+    return { d, w, i };
+  });
+})();
+// Rough Europe on a 12×10 grid: value 0 = sea, 1–5 = spending level.
+const europe = [
+  "00000000330000",
+  "00000003440000",
+  "00300003303400",
+  "03300040044300",
+  "00400534544300",
+  "00004555444300",
+  "00045554543300",
+  "00045545344000",
+  "34044450443300",
+  "44000450044300",
+  "34000040034000",
+  "00000004004000",
+];
+const tiles = europe.flatMap((row, y) =>
+  [...row].map((v, x) => ({ x: 336 + x * 19, y: 92 + y * 19, v: Number(v) })).filter((t) => t.v > 0),
+);
+
+// ---------------------------------------------------------------- neural net
+const layers = [2, 4, 3, 1].map((n, li) =>
+  Array.from({ length: n }, (_, i) => ({ x: 70 + li * 120, y: 205 + (i - (n - 1) / 2) * 62 })),
+);
+const nnRand = rng(7);
+const synapses = layers.slice(0, -1).flatMap((layer, li) =>
+  layer.flatMap((a) =>
+    layers[li + 1].map((b) => ({
+      d: `M${a.x + 22} ${a.y} C${a.x + 70} ${a.y} ${b.x - 48} ${b.y} ${b.x - 22} ${b.y}`,
+      pos: nnRand() > 0.45,
+      w: 1 + nnRand() * 5,
+    })),
+  ),
+);
+const dotsRand = rng(21);
+const points = Array.from({ length: 90 }, () => {
+  const x = 470 + dotsRand() * 150, y = 120 + dotsRand() * 170;
+  const inside = Math.hypot((x - 548) / 52, (y - 205) / 46) + (dotsRand() - 0.5) * 0.25 < 1;
+  return { x, y, inside };
+});
+
+// ---------------------------------------------------------------- dino tree
+// A fan-shaped family tree: random splits, four coloured families.
+const tree = (() => {
+  const r = rng(170);
+  const cx = 320, cy = 362, inner = 42, outer = 300;
+  const a0 = Math.PI * 1.08, a1 = Math.PI * 1.92;
+  const leaves = 110;
+  const paths: { d: string; c: number }[] = [];
+  const tips: { x: number; y: number; c: number }[] = [];
+  const pt = (a: number, rad: number) => `${f(cx + rad * Math.cos(a))} ${f(cy + rad * Math.sin(a))}`;
+  function grow(lo: number, hi: number, rad: number, c: number) {
+    const a = (a0 + ((lo + hi) / 2) * (a1 - a0) / leaves);
+    if (hi - lo <= 1) {
+      const end = outer - r() * 70;
+      paths.push({ d: `M${pt(a, rad)} L${pt(a, end)}`, c });
+      tips.push({ x: cx + end * Math.cos(a), y: cy + end * Math.sin(a), c });
+      return;
+    }
+    const split = lo + 1 + Math.floor(r() * (hi - lo - 1));
+    const next = rad + 12 + r() * 26;
+    const aL = a0 + ((lo + split) / 2) * (a1 - a0) / leaves;
+    const aR = a0 + ((split + hi) / 2) * (a1 - a0) / leaves;
+    paths.push({ d: `M${pt(a, rad)} L${pt(a, Math.min(next, outer - 80))}`, c });
+    const rr = Math.min(next, outer - 80);
+    paths.push({ d: `M${pt(aL, rr)} A${f(rr)} ${f(rr)} 0 0 1 ${pt(aR, rr)}`, c });
+    grow(lo, split, rr, c);
+    grow(split, hi, rr, c);
+  }
+  const families = [0, 30, 52, 80, leaves];
+  for (let i = 0; i < 4; i++) {
+    const a = a0 + ((families[i] + families[i + 1]) / 2) * (a1 - a0) / leaves;
+    paths.push({ d: `M${pt(Math.PI * 1.5, 0)} L${pt(a, inner)}`, c: i });
+    grow(families[i], families[i + 1], inner, i);
+  }
+  const ring = families.slice(0, -1).map((lo, i) => {
+    const hi = families[i + 1];
+    const s = a0 + lo * (a1 - a0) / leaves + 0.01, e = a0 + hi * (a1 - a0) / leaves - 0.01;
+    return { d: `M${pt(s, outer + 14)} A${outer + 14} ${outer + 14} 0 0 1 ${pt(e, outer + 14)}`, c: i };
+  });
+  return { paths, tips: tips.filter((_, i) => i % 3 === 0), ring };
+})();
+
+// ---------------------------------------------------------------- usage
+const usageRand = rng(42);
+const series = [0, 1, 2, 3].map((k) => {
+  let y = 300 - k * 8;
+  const pts = Array.from({ length: 48 }, (_, i) => {
+    y = Math.max(250, Math.min(320, y + (usageRand() - 0.5) * 12));
+    const spike = usageRand() > 0.93 ? -40 - usageRand() * 50 : 0;
+    return `${f(40 + i * 12.3)} ${f(y + spike)}`;
+  });
+  return { d: `M${pts.join(" L")}`, k };
+});
+const costs = [0.92, 0.55, 0.34, 0.24, 0.05];
+
+// ---------------------------------------------------------------- accounting
+const books = [0.62, 0.55, 0.42, 0.44, 0.33, 0.31, 0.36, 0.6, 0.71, 0.5, 0.52, 0.47].map((inc, i) => ({
+  x: 48 + i * 31,
+  inc: inc * 170,
+  exp: [0.46, 0.43, 0.38, 0.32, 0.26, 0.23, 0.24, 0.29, 0.36, 0.42, 0.46, 0.46][i] * 170,
+}));
+---
+
+<svg class={`viz viz-${slug}`} viewBox="0 0 640 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <defs>
+    <radialGradient id={`glow-${slug}`} cx="72%" cy="18%" r="80%">
+      <stop offset="0" class="glow-a"></stop>
+      <stop offset="1" class="glow-b"></stop>
+    </radialGradient>
+  </defs>
+  <rect width="640" height="400" fill={`url(#glow-${slug})`}></rect>
+  <!-- Drawn on 640×400, shown in the middle 75%: cards are narrower than wide on most screens. -->
+  <g transform="translate(80 50) scale(0.75)">
+
+  {slug === "budget" && (
+    <g>
+      <circle cx="190" cy="205" r="104" class="track" fill="none" stroke-width="34"></circle>
+      {donut.map((s) => <path d={s.d} class={`seg seg-${s.i}`} fill="none" stroke-width={s.w} stroke-linecap="butt"></path>)}
+      <text x="190" y="206" class="big" text-anchor="middle">54.7%</text>
+      <text x="190" y="234" class="small" text-anchor="middle">of GDP</text>
+      {tiles.map((t) => <rect x={t.x} y={t.y} width="16" height="16" rx="4" class={`tile tile-${t.v}`}></rect>)}
+      <rect x={336 + 5 * 19} y={92 + 5 * 19} width="16" height="16" rx="4" class="tile-pick" fill="none" stroke-width="2.5"></rect>
+    </g>
+  )}
+
+  {slug === "neural-net" && (
+    <g>
+      {synapses.map((s) => <path d={s.d} fill="none" class={s.pos ? "pos" : "neg"} stroke-width={f(s.w)} stroke-linecap="round"></path>)}
+      {layers.flat().map((n, i) => (
+        <g>
+          <rect x={n.x - 22} y={n.y - 22} width="44" height="44" rx="11" class="node"></rect>
+          <path d={`M${n.x - 14} ${n.y + 10} Q${n.x - 2} ${n.y - (i % 3) * 8 - 6} ${n.x + 14} ${n.y + (i % 2 ? -12 : 6)}`} fill="none" class="act" stroke-width="2.5" stroke-linecap="round"></path>
+        </g>
+      ))}
+      <rect x="462" y="112" width="166" height="186" rx="18" class="plane"></rect>
+      <ellipse cx="548" cy="205" rx="60" ry="54" class="blob"></ellipse>
+      {points.map((p) => <circle cx={f(p.x)} cy={f(p.y)} r="3.4" class={p.inside ? "pt-in" : "pt-out"}></circle>)}
+    </g>
+  )}
+
+  {slug === "israel-palestine" && (
+    <g>
+      {[
+        { y: 78, year: "1947", share: 0.43 },
+        { y: 148, year: "1949", share: 0.22 },
+        { y: 218, year: "Today", share: 0.09 },
+      ].map((r) => (
+        <g>
+          <text x="48" y={r.y + 23} class="label">{r.year}</text>
+          <rect x="150" y={r.y} width="440" height="34" rx="9" class="bar-rest"></rect>
+          <rect x="150" y={r.y} width={f(440 * r.share)} height="34" rx="9" class="bar-share"></rect>
+          <text x={f(150 + 440 * r.share + 12)} y={r.y + 23} class="pct">{Math.round(r.share * 100)}%</text>
+        </g>
+      ))}
+      <line x1="48" y1="320" x2="592" y2="320" class="axis" stroke-width="2"></line>
+      {[1917, 1936, 1947, 1948, 1967, 1973, 1987, 1993, 2000, 2005, 2008, 2014, 2023].map((yr) => (
+        <circle cx={f(48 + ((yr - 1917) / 109) * 544)} cy="320" r={[1947, 1967, 1993, 2023].includes(yr) ? 7 : 4.5} class="event"></circle>
+      ))}
+      <text x="48" y="350" class="tick">1917</text>
+      <text x="592" y="350" class="tick" text-anchor="end">2026</text>
+    </g>
+  )}
+
+  {slug === "dino-tree" && (
+    <g>
+      {tree.ring.map((r) => <path d={r.d} fill="none" class={`fam fam-${r.c}`} stroke-width="7" stroke-linecap="round"></path>)}
+      {tree.paths.map((p) => <path d={p.d} fill="none" class={`fam fam-${p.c}`} stroke-width="1.3" stroke-linecap="round" opacity="0.85"></path>)}
+      {tree.tips.map((t) => <circle cx={f(t.x)} cy={f(t.y)} r="2.6" class={`tip tip-${t.c}`}></circle>)}
+      <circle cx="320" cy="362" r="34" class="core" fill="none" stroke-dasharray="3 5" stroke-width="1.4"></circle>
+    </g>
+  )}
+
+  {slug === "usage" && (
+    <g>
+      {[
+        { x: 40, label: "So far", v: "$51" },
+        { x: 182, label: "Projected", v: "$50" },
+        { x: 324, label: "Services", v: "23" },
+      ].map((c) => (
+        <g>
+          <rect x={c.x} y="40" width="128" height="72" rx="14" class="chip"></rect>
+          <text x={c.x + 16} y="66" class="small">{c.label}</text>
+          <text x={c.x + 16} y="98" class="big">{c.v}</text>
+        </g>
+      ))}
+      {costs.map((w, i) => (
+        <g>
+          <rect x="40" y={136 + i * 20} width="420" height="9" rx="4.5" class="track"></rect>
+          <rect x="40" y={136 + i * 20} width={f(420 * w)} height="9" rx="4.5" class={`app app-${i}`}></rect>
+        </g>
+      ))}
+      {series.map((s) => <path d={s.d} fill="none" class={`line app-line-${s.k}`} stroke-width="2" stroke-linejoin="round"></path>)}
+      <circle cx="540" cy="110" r="58" class="track-ring" fill="none" stroke-width="14"></circle>
+      <circle cx="540" cy="110" r="58" class="gauge" fill="none" stroke-width="14" stroke-linecap="round" stroke-dasharray="290 365" transform="rotate(-90 540 110)"></circle>
+      <text x="540" y="120" class="big" text-anchor="middle">80%</text>
+    </g>
+  )}
+
+  {slug === "accounting" && (
+    <g>
+      <line x1="40" y1="330" x2="420" y2="330" class="axis" stroke-width="1.5"></line>
+      {books.map((b) => (
+        <g>
+          <rect x={b.x} y={f(330 - b.inc)} width="12" height={f(b.inc)} rx="3" class="inc"></rect>
+          <rect x={b.x + 13} y={f(330 - b.exp)} width="12" height={f(b.exp)} rx="3" class="exp"></rect>
+        </g>
+      ))}
+      <g transform="rotate(6 520 190)">
+        <path d="M450 62 H592 V300 l-11.8 -10 l-11.8 10 l-11.8 -10 l-11.8 10 l-11.8 -10 l-11.8 10 l-11.8 -10 l-11.8 10 l-11.8 -10 l-11.8 10 l-11.8 -10 l-11.8 10 Z" class="receipt"></path>
+        {[96, 120, 144, 168, 192].map((y, i) => (
+          <g>
+            <rect x="468" y={y} width={[70, 52, 84, 60, 46][i]} height="7" rx="3.5" class="ink-line"></rect>
+            <rect x={556 - [22, 18, 26, 20, 16][i]} y={y} width={[22, 18, 26, 20, 16][i]} height="7" rx="3.5" class="ink-line"></rect>
+          </g>
+        ))}
+        <line x1="468" y1="220" x2="576" y2="220" class="dash" stroke-dasharray="4 4" stroke-width="1.5"></line>
+        <rect x="468" y="236" width="44" height="10" rx="5" class="ink-line strong"></rect>
+        <rect x="532" y="234" width="44" height="14" rx="5" class="total"></rect>
+      </g>
+      <circle cx="458" cy="304" r="30" class="check"></circle>
+      <path d="M445 304 l9 9 l17 -19" fill="none" class="check-mark" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"></path>
+    </g>
+  )}
+  </g>
+</svg>
+
+<style>
+  .viz {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transition: transform 0.5s ease;
+    font-family: "Instrument Serif", Georgia, serif;
+    /* Per-visual accents; light theme first, dark below. */
+    --a1: #c4553f;
+    --a2: #3f5fbf;
+    --a3: #2f8a64;
+    --a4: #7d58c4;
+    --a5: #c98a1b;
+    --a6: #1f8f8f;
+    --soft: color-mix(in srgb, var(--ink) 9%, transparent);
+    --softer: color-mix(in srgb, var(--ink) 5%, transparent);
+  }
+  :global(:root[data-theme="dark"]) .viz {
+    --a1: #ee6e57;
+    --a2: #7f8ff0;
+    --a3: #45b98a;
+    --a4: #a98af0;
+    --a5: #e8c37a;
+    --a6: #3fc2b8;
+  }
+  :global(.artifact-card:hover) .viz {
+    transform: scale(1.035);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .viz { transition: none; }
+  }
+
+  .glow-a { stop-color: color-mix(in srgb, var(--accent, var(--gold)) 22%, var(--surface-mid)); }
+  .glow-b { stop-color: var(--surface-mid); }
+  .viz-budget { --accent: var(--a1); }
+  .viz-neural-net { --accent: var(--a2); }
+  .viz-israel-palestine { --accent: var(--a3); }
+  .viz-dino-tree { --accent: var(--a4); }
+  .viz-usage { --accent: var(--a5); }
+  .viz-accounting { --accent: var(--a3); }
+
+  .big { font-size: 40px; fill: var(--ink); }
+  .small { font-family: Outfit, system-ui, sans-serif; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; fill: var(--muted); }
+  .label { font-size: 26px; fill: var(--ink); }
+  .pct { font-family: Outfit, system-ui, sans-serif; font-size: 15px; font-weight: 600; fill: var(--a3); }
+  .tick { font-family: Outfit, system-ui, sans-serif; font-size: 13px; fill: var(--muted); }
+  .track, .track-ring { fill: var(--soft); stroke: var(--soft); }
+  .track { stroke: none; }
+  .track-ring { fill: none; }
+  circle.track { fill: none; stroke: var(--softer); }
+  .axis { stroke: var(--soft); }
+
+  /* budget */
+  .seg-0 { stroke: var(--a1); }
+  .seg-1 { stroke: color-mix(in srgb, var(--a1) 75%, var(--a5)); }
+  .seg-2 { stroke: color-mix(in srgb, var(--a1) 45%, var(--a5)); }
+  .seg-3 { stroke: var(--a5); }
+  .seg-4 { stroke: color-mix(in srgb, var(--a5) 55%, var(--surface-mid)); }
+  .seg-5 { stroke: color-mix(in srgb, var(--a1) 35%, var(--surface-mid)); }
+  .tile { fill: var(--a1); }
+  .tile-1 { opacity: 0.18; }
+  .tile-2 { opacity: 0.32; }
+  .tile-3 { opacity: 0.5; }
+  .tile-4 { opacity: 0.72; }
+  .tile-5 { opacity: 1; }
+  .tile-pick { stroke: var(--ink); }
+
+  /* neural net */
+  .pos { stroke: var(--a2); opacity: 0.7; }
+  .neg { stroke: color-mix(in srgb, var(--a1) 70%, var(--a5)); opacity: 0.7; }
+  .node { fill: var(--surface-raised); stroke: var(--soft); stroke-width: 1.5; }
+  .act { stroke: var(--ink); opacity: 0.75; }
+  .plane { fill: color-mix(in srgb, var(--a1) 30%, var(--surface-raised)); }
+  .blob { fill: color-mix(in srgb, var(--a2) 55%, var(--surface-raised)); filter: blur(6px); }
+  .pt-in { fill: var(--a2); stroke: var(--surface-raised); stroke-width: 1; }
+  .pt-out { fill: color-mix(in srgb, var(--a1) 75%, var(--a5)); stroke: var(--surface-raised); stroke-width: 1; }
+
+  /* israel-palestine */
+  .bar-rest { fill: color-mix(in srgb, var(--a2) 55%, var(--surface-raised)); }
+  .bar-share { fill: var(--a3); }
+  .event { fill: var(--surface-raised); stroke: var(--ink); stroke-width: 1.6; }
+
+  /* dino tree */
+  .fam-0 { stroke: color-mix(in srgb, var(--a1) 70%, var(--a5)); }
+  .fam-1 { stroke: var(--a4); }
+  .fam-2 { stroke: color-mix(in srgb, var(--a3) 70%, var(--a5)); }
+  .fam-3 { stroke: var(--a6); }
+  .tip-0 { fill: color-mix(in srgb, var(--a1) 70%, var(--a5)); }
+  .tip-1 { fill: var(--a4); }
+  .tip-2 { fill: color-mix(in srgb, var(--a3) 70%, var(--a5)); }
+  .tip-3 { fill: var(--a6); }
+  .core { stroke: var(--muted); }
+
+  /* usage */
+  .chip { fill: var(--surface-raised); stroke: var(--soft); }
+  .app-0, .app-line-0 { fill: var(--a4); stroke: var(--a4); }
+  .app-1, .app-line-1 { fill: var(--a2); stroke: var(--a2); }
+  .app-2, .app-line-2 { fill: var(--a1); stroke: var(--a1); }
+  .app-3, .app-line-3 { fill: var(--a3); stroke: var(--a3); }
+  .app-4 { fill: var(--a5); }
+  .app { stroke: none; }
+  .line { fill: none; opacity: 0.85; }
+  .gauge { stroke: var(--a5); }
+
+  /* accounting */
+  .inc { fill: var(--a3); }
+  .exp { fill: color-mix(in srgb, var(--ink) 22%, transparent); }
+  .receipt { fill: color-mix(in srgb, var(--ink) 10%, var(--surface-raised)); stroke: var(--soft); stroke-width: 1.5; filter: drop-shadow(0 18px 22px color-mix(in srgb, var(--ink) 18%, transparent)); }
+  .ink-line { fill: var(--soft); }
+  .ink-line.strong { fill: color-mix(in srgb, var(--ink) 30%, transparent); }
+  .dash { stroke: var(--soft); }
+  .total { fill: var(--a3); }
+  .check { fill: var(--a3); }
+  .check-mark { stroke: var(--surface-raised); }
+</style>

@@ -1,5 +1,6 @@
 ---
-import { BUILD, type Artifact } from "../lib/artifacts";
+import type { Artifact } from "../lib/artifacts";
+import WebAppVisual from "./WebAppVisual.astro";
 
 interface Props {
   artifact: Artifact;
@@ -11,8 +12,7 @@ const href = artifact.href ?? `/artifacts/${artifact.slug}/`;
 
 <article class="artifact-card">
   <div class="artifact-thumb" aria-hidden="true">
-    <img alt="" class="artifact-thumb-light" loading="lazy" src={`${artifact.thumb.light}?v=${BUILD}`} />
-    <img alt="" class="artifact-thumb-dark" loading="lazy" src={`${artifact.thumb.dark}?v=${BUILD}`} />
+    <WebAppVisual slug={artifact.slug} />
   </div>
   <div class="artifact-card-body">
     <p class="artifact-topic">{artifact.topic}</p>

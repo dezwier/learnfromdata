@@ -17,6 +17,7 @@ body { margin: 0; background: var(--bg); color: var(--fg); font-size: 15px; }
 body.loading main { opacity: 0.6; transition: opacity 0.2s; }
 main { padding: 24px var(--pad) 48px; }
 [hidden] { display: none !important; }
+#llm.only .llm-head h2 { display: none; }
 .muted { color: var(--muted); }
 h1 { margin: 2px 0 0; font-size: 22px; font-weight: 500; letter-spacing: -0.01em; }
 h2 { margin: 0; font-size: 15px; font-weight: 600; }

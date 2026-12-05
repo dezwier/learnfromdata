@@ -46,6 +46,7 @@
   </div>
   <p class="error" id="error" hidden></p>
 
+  <div id="railway">
   <section class="kpis" id="kpis"></section>
 
   <section class="panel" id="costs-panel">
@@ -60,6 +61,8 @@
     <div class="panel"><div class="panel-head"><h2>Egress</h2><span class="muted">GB</span></div><div class="chart"><canvas id="c-NETWORK_TX_GB"></canvas></div></div>
   </section>
 
+  </div>
+
   <section id="llm" hidden>
     <div class="panel-head llm-head"><h2>OpenAI</h2><span class="muted" id="llm-note">one key for all apps; each app records its own calls</span></div>
     <section class="kpis" id="llm-kpis"></section>
@@ -68,11 +71,18 @@
     <div class="panel"><div class="panel-head"><h2>By feature and model</h2><span class="muted" id="llm-range"></span></div><div class="table-wrap"><table id="llm-table"></table></div></div>
   </section>
 
-  <section class="panel">
+  <section class="panel" id="services">
     <div class="panel-head"><h2 id="table-title">Services</h2><span class="muted" id="updated"></span></div>
     <div class="table-wrap"><table id="table"></table></div>
   </section>
-  <p class="note">Costs are estimates from Railway's usage times its prices ($20 per vCPU-month, $10 per GB-month
+  <section class="panel" id="google" hidden>
+    <div class="panel-head"><h2>Not connected yet</h2></div>
+    <p>Google bills per Cloud project, not per app, so its costs are not read here yet. They will come
+      from Google's Cloud Billing export, each Cloud project mapped to its app.</p>
+    <p class="muted" id="google-known"></p>
+  </section>
+
+  <p class="note" id="railway-note">Costs are estimates from Railway's usage times its prices ($20 per vCPU-month, $10 per GB-month
     of memory, $0.15 per GB-month of volume, $0.05 per GB egress).<span id="billed-note" hidden> “Billed so far” is Railway's own figure for the
     whole workspace.</span> Projections share each project's Railway estimate by use so far.</p>
 </main>

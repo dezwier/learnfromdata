@@ -104,6 +104,6 @@ def llm_usage(request: Request, range: str = "7d", fresh: bool = False) -> JSONR
         with _lock:
             _llm_cache[range] = (time.time(), data)
     if admin:
-        return JSONResponse(data)
+        return JSONResponse({**data, "scope": "admin"})
     errors = ["some apps could not be read"] if data["errors"] else []
     return JSONResponse({**data, "errors": errors})

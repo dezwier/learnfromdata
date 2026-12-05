@@ -16,12 +16,13 @@ class LfdErrors {
 
   /// `runApp(app)` with crash reporting; the last thing in `main()`.
   ///
-  /// [release] is for example `'mesozoica-app@$appVersion'`. Without a [dsn],
-  /// or in a debug build, this is a plain `runApp`.
+  /// [release] defaults to Sentry's `<package>@<version>+<build>` from the
+  /// app's own version. Without a [dsn], or in a debug build, this is a plain
+  /// `runApp`.
   static Future<void> run(
     Widget app, {
     required String dsn,
-    required String release,
+    String? release,
   }) async {
     if (dsn.trim().isEmpty || kDebugMode) {
       runApp(app);
@@ -39,11 +40,11 @@ class LfdErrors {
   static void configure(
     SentryFlutterOptions options, {
     required String dsn,
-    required String release,
+    String? release,
   }) {
+    if (release != null) options.release = release;
     options
       ..dsn = dsn
-      ..release = release
       ..environment = 'production'
       ..sendDefaultPii = false
       ..tracesSampleRate = 0

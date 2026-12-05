@@ -31,8 +31,8 @@ def test_on_errors_only_with_railway_release(monkeypatch):
     assert kwargs["release"] == "x-api@abcdef123456"
     assert kwargs["environment"] == "production"
     assert kwargs["traces_sample_rate"] == 0
-    assert kwargs["profiles_sample_rate"] == 0
-    assert kwargs["send_default_pii"] is False
+    assert kwargs["max_request_body_size"] == "never"
+    assert "send_default_pii" not in kwargs
     assert lfd_errors.is_on()
 
     with mock.patch("sentry_sdk.capture_exception") as capture:
@@ -47,3 +47,14 @@ def test_capture_is_a_no_op_when_off():
         lfd_errors.capture(ValueError("boom"))
         lfd_errors.tag("request_id", "r1")
     capture.assert_not_called()
+
+
+def test_real_sentry_accepts_the_options(monkeypatch):
+    """Not mocked: sentry_sdk.init must accept every option we pass (Sentry 3 dropped some)."""
+    import sentry_sdk
+
+    monkeypatch.delenv("ENVIRONMENT", raising=False)
+    try:
+        assert lfd_errors.init(DSN, app="x-api", release="1") is True
+    finally:
+        sentry_sdk.init(dsn=None)

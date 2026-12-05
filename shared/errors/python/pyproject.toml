@@ -7,6 +7,7 @@ name = "lfd-errors"
 version = "0.1.0"
 description = "Crash reporting for the Learn from Data apps: Sentry, errors only (see ../SPEC.md)"
 requires-python = ">=3.10"
+# Works with Sentry 2 and 3: tests/test_errors.py runs the real init.
 dependencies = ["sentry-sdk>=2.0"]
 
 [tool.setuptools]

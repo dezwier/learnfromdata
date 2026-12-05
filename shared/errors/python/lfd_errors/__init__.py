@@ -40,8 +40,10 @@ def init(
         environment=environment,
         release=f"{app}@{version}" if version else None,
         traces_sample_rate=0,
-        profiles_sample_rate=0,
-        send_default_pii=False,
+        # No request bodies; user data stays at Sentry's default (off). Only
+        # options valid in both Sentry 2 and 3 (3 dropped send_default_pii
+        # and profiles_sample_rate).
+        max_request_body_size="never",
     )
     sentry_sdk.set_tag("app", app)
     _on = True

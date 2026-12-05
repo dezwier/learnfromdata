@@ -83,3 +83,31 @@ def test_documents_in_folder_skips_overlapping_pages(monkeypatch):
     m.clear_cache()
     got = m.documents_in_folder(1, 2026)
     assert [d["ID"] for d in got] == [d["ID"] for d in docs]
+
+
+def test_large_phone_photo_is_shrunk_before_upload(monkeypatch):
+    import io, os
+    from PIL import Image
+
+    fake, client = setup(monkeypatch)
+    buf = io.BytesIO()
+    Image.frombytes("RGB", (4032, 3024), os.urandom(4032 * 3024 * 3)).save(buf, "JPEG", quality=95)
+    assert buf.tell() > 1_000_000
+    res = client.post("/api/adm/upload", files={"file": ("IMG_6574.jpeg", buf.getvalue(), "image/jpeg")},
+                      data={"amount": "64"})
+    assert res.status_code == 200, res.text
+    _, name, data, *_ = fake.uploads[0]
+    assert name == "IMG_6574.jpg" and len(data) < buf.tell()
+    assert max(Image.open(io.BytesIO(data)).size) == 2400
+
+
+def test_unexpected_error_explains_itself(monkeypatch):
+    fake, client = setup(monkeypatch)
+
+    def boom(*a):
+        raise RuntimeError("disk full")
+
+    fake.upload_document = boom
+    client = TestClient(main.app, raise_server_exceptions=False)
+    res = client.post("/api/adm/upload", files={"file": ("bon.pdf", b"%PDF", "application/pdf")}, data={"amount": "5"})
+    assert res.status_code == 500 and "disk full" in res.json()["detail"]

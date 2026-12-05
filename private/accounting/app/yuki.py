@@ -148,14 +148,20 @@ class YukiClient:
 
     # -- transport -------------------------------------------------------
     def _raw_call(self, service: str, operation: str, params: dict[str, Any]) -> ET.Element | None:
-        response = self._http.post(
-            f"{self.base_url}/{service}.asmx",
-            content=build_envelope(operation, params).encode("utf-8"),
-            headers={
-                "Content-Type": "text/xml; charset=utf-8",
-                "SOAPAction": f'"{NS}{operation}"',
-            },
-        )
+        # Uploads carry the whole file, base64-encoded: give them more time (nginx stops waiting at 120 s).
+        timeout = httpx.Timeout(110.0) if operation in ALLOWED_WRITES else self._http.timeout
+        try:
+            response = self._http.post(
+                f"{self.base_url}/{service}.asmx",
+                content=build_envelope(operation, params).encode("utf-8"),
+                headers={
+                    "Content-Type": "text/xml; charset=utf-8",
+                    "SOAPAction": f'"{NS}{operation}"',
+                },
+                timeout=timeout,
+            )
+        except httpx.HTTPError as exc:
+            raise YukiError(f"could not reach Yuki ({type(exc).__name__})") from exc
         # SOAP faults arrive as HTTP 500 with a fault body; parse before raising.
         if response.status_code >= 400 and "Fault" not in response.text:
             raise YukiError(f"Yuki HTTP {response.status_code}: {response.text[:300]}")

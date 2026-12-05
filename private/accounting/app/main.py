@@ -102,16 +102,21 @@ def yuki_client(key: str, region: str, write: bool) -> YukiClient:
         return _clients[k]
 
 
+def owner_key_allowed(email: str) -> bool:
+    return bool(os.getenv("YUKI_ACCESS_KEY")) and (email in OWNER_EMAILS or not GATE_SECRET)
+
+
 def resolve_viewer(request: Request) -> Viewer:
     # Online, nginx sets X-User-Email from the login (empty when signed out); without the gate
     # (locally) the app is single-user and uses the key in .env.
     email = request.headers.get("x-user-email", "").strip().lower() if GATE_SECRET else "local"
     if email:
         conn = connections.get(email) if GATE_SECRET or os.getenv("ACCOUNTING_SECRET") else None
-        if conn:
+        if conn and conn.access_key:
             return Viewer(email, yuki_client(conn.access_key, conn.region, conn.write), "yuki", conn.write, conn.company)
         env_key = os.getenv("YUKI_ACCESS_KEY", "")
-        if env_key and (email in OWNER_EMAILS or not GATE_SECRET):
+        # An owner who disconnected keeps a row without a key: show them the demo, not the server key.
+        if env_key and not conn and owner_key_allowed(email):
             return Viewer(email, yuki_client(env_key, os.getenv("YUKI_REGION", "be"), True), "owner", True)
     return Viewer("" if email == "local" else email, DemoClient(), "demo", False)
 
@@ -238,12 +243,21 @@ def config() -> dict:
 def me() -> dict:
     """Who is looking, and at what: the demo company or their own Yuki."""
     v = viewer()
+    company = v.company
+    if v.mode == "owner" and not company:
+        try:
+            names = [a["name"] for a in admin_list()]
+            company = names[0] if len(names) == 1 else f"{len(names)} administrations"
+        except YukiError:
+            company = ""
     return {
         "signedIn": bool(v.email) and v.email != "local",
         "email": "" if v.email == "local" else v.email,
         "mode": v.mode,
         "write": v.write,
-        "company": v.company,
+        "company": company,
+        # Owners can go back from the demo to the key on the server.
+        "serverKey": v.mode == "demo" and bool(v.email) and owner_key_allowed(v.email),
         "canConnect": bool(os.getenv("ACCOUNTING_SECRET")),
         "loginUrl": LOGIN_URL,
     }
@@ -293,9 +307,19 @@ def change_access(payload: dict = Body(...)) -> dict:
 
 @app.delete("/api/connection")
 def disconnect() -> dict:
+    """Deletes the stored key. An owner on the server's key gets a row without a key, so they see the demo.
+
+    From the demo, an owner's DELETE removes that row again: back to the server's key.
+    """
     v = _signed_in()
     clear_cache()
-    connections.delete(v.email)
+    if v.mode == "owner":
+        try:
+            connections.save(v.email, "", "be", False, "")
+        except connections.ConnectionError_ as exc:
+            raise HTTPException(503, str(exc)) from exc
+    else:
+        connections.delete(v.email)
     return {"ok": True}
 
 

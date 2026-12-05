@@ -482,15 +482,22 @@ function renderMe() {
 
 function openConn() {
   connMsg(me.canConnect ? null : "Connecting is not available yet: the server has no key for storing access keys safely.", me.canConnect ? "" : "bad");
-  const connected = me.mode === "yuki";
+  const owner = me.mode === "owner";
+  const connected = me.mode === "yuki" || owner;
   const form = $("#conn-form");
   form.reset();
   form.querySelector(`input[name=write][value="${me.write && connected ? 1 : 0}"]`).checked = true;
+  $("#conn h2").textContent = connected ? `Connected to ${me.company || "Yuki"}` : "Connect your Yuki";
+  $("#conn-intro").hidden = connected;
   $("#conn-key").required = !connected;
-  $("#conn-key-hint").textContent = connected ? `connected to ${me.company || "Yuki"}; leave empty to keep it` : "";
+  $("#conn-key-hint").textContent = owner
+    ? "using the key on the server; enter your own to replace it"
+    : connected ? "leave empty to keep the current key" : "";
+  $("#conn-access").hidden = owner;
   $("#conn-delete").hidden = !connected;
+  $("#conn-server").hidden = !me.serverKey;
   $("#conn-submit").textContent = connected ? "Save" : "Connect";
-  $("#conn-submit").disabled = !me.canConnect;
+  $("#conn-submit").disabled = !me.canConnect && !owner;
   connDlg.showModal();
 }
 $("#conn-open").onclick = openConn;
@@ -513,7 +520,7 @@ $("#conn-form").onsubmit = async (ev) => {
   connMsg("Checking the key with Yuki…");
   try {
     if (key) await api("/api/connection", jsonBody("POST", { accessKey: key, region: form.get("region"), write }));
-    else await api("/api/connection", jsonBody("PATCH", { write }));
+    else if (me.mode === "yuki") await api("/api/connection", jsonBody("PATCH", { write }));
     connDlg.close();
     await reloadAll();
   } catch (e) {
@@ -522,8 +529,18 @@ $("#conn-form").onsubmit = async (ev) => {
     btn.disabled = false;
   }
 };
+$("#conn-server").onclick = async () => {
+  try {
+    await api("/api/connection", { method: "DELETE" });
+    connDlg.close();
+    await reloadAll();
+  } catch (e) { connMsg(e.message, "bad"); }
+};
 $("#conn-delete").onclick = async () => {
-  if (!confirm("Disconnect Yuki? The stored key is deleted and you see the demo company again.")) return;
+  const msg = me.mode === "owner"
+    ? "Disconnect Yuki? You see the demo company until you connect again."
+    : "Disconnect Yuki? The stored key is deleted and you see the demo company again.";
+  if (!confirm(msg)) return;
   try {
     await api("/api/connection", { method: "DELETE" });
     connDlg.close();

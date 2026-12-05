@@ -75,14 +75,14 @@
 <dialog id="conn">
   <form id="conn-form" method="dialog">
     <h2>Connect your Yuki</h2>
-    <p class="muted">See your own company here instead of the demo. Create a key in Yuki under <b>Settings → Integrations → Webservices</b> (Instellingen → Integraties → Webservices).</p>
+    <p class="muted" id="conn-intro">See your own company here instead of the demo. Create a key in Yuki under <b>Settings → Integrations → Webservices</b> (Instellingen → Integraties → Webservices).</p>
     <label>Access key <span class="muted" id="conn-key-hint"></span>
       <input type="password" name="accessKey" id="conn-key" autocomplete="off" spellcheck="false">
     </label>
     <label>Yuki country
       <select name="region"><option value="be">Belgium (yukiworks.be)</option><option value="nl">Netherlands (yukiworks.nl)</option></select>
     </label>
-    <fieldset class="access">
+    <fieldset class="access" id="conn-access">
       <legend>Access</legend>
       <label class="radio"><input type="radio" name="write" value="0" checked><span><b>Read only</b><small>Charts, bank, invoices and checks. Nothing is ever sent to Yuki.</small></span></label>
       <label class="radio"><input type="radio" name="write" value="1"><span><b>Read and upload</b><small>Also lets you upload receipts to your purchase folder.</small></span></label>
@@ -91,6 +91,7 @@
     <div id="conn-msg" hidden></div>
     <div class="actions">
       <button type="button" class="ghost danger" id="conn-delete" hidden>Disconnect</button>
+      <button type="button" class="ghost" id="conn-server" hidden>Use the server's key</button>
       <span class="spacer"></span>
       <button type="button" class="ghost" id="conn-cancel">Cancel</button>
       <button type="submit" class="primary" id="conn-submit">Connect</button>

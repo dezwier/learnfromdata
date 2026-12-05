@@ -1,20 +1,25 @@
-# Accounting (Yuki)
+# Accounting (Yuki, Exact Online)
 
-A web app on top of the [Yuki](https://www.yuki.be) SOAP web services, at
-`private.learnfromdata.ai/accounting/` (short link `learnfromdata.ai/accounting`).
+A web app on top of your bookkeeping platform, at `private.learnfromdata.ai/accounting/` (short
+link `learnfromdata.ai/accounting`). Supported: [Yuki](https://www.yuki.be) and
+[Exact Online](https://www.exact.com) (Belgium and the Netherlands).
 
 ## Who sees what
 
 - **Visitors** (not logged in) see **Atelier Noord BV**, a fictional company (`app/demo.py`), with a
-  banner to log in and connect their own Yuki. Every page and check runs on it as on real books.
-- **Signed in** (any Google account): **Connect Yuki** asks for a Yuki access key (Yuki → Settings →
-  Integrations → Webservices), the country (be/nl) and the access: **Read only** or **Read and upload**.
-  The key is checked with a read-only call, stored encrypted (`app/connections.py`, Fernet with
-  `ACCOUNTING_SECRET`, SQLite at `ACCOUNTING_DB`) and never sent back to the browser. The Yuki button
-  in the header shows what is connected and offers Disconnect (deletes the key); to change the key or access, disconnect and connect again.
+  banner to log in and connect their own books. Every page and check runs on it as on real books.
+- **Signed in** (any Google account): **Connect your books** offers
+  - **Yuki**: an access key (Yuki → Settings → Integrations → Webservices), the country and the access:
+    **Read only** or **Read and upload**. The key is checked with a read-only call first.
+  - **Exact Online**: sign in on Exact's own site (OAuth); read only.
+
+  The key or tokens are stored encrypted (`app/connections.py`, Fernet with `ACCOUNTING_SECRET`,
+  SQLite at `ACCOUNTING_DB`) and never sent back to the browser. The header button names the
+  connected platform and offers Disconnect (deletes what is stored); to switch, disconnect and
+  connect again.
 - **Locally** (no gate secret) the app is single-user on `YUKI_ACCESS_KEY` from `.env`.
 
-Cached Yuki data is kept per user and key, so nobody ever sees another user's numbers.
+Cached data is kept per user and connection, so nobody ever sees another user's numbers.
 
 ## Features
 
@@ -23,9 +28,35 @@ Four views, each for a selectable year:
 1. **Results**: income, expenses and result; expenses grouped into categories (director pay, company car, taxes, …); a year-by-year table where each category expands into its accounts. Classes 69/79 (dividends, carried-over profit) are left out.
 2. **Bank**: bank balance, rekening courant, and every bank line labelled *matched to invoice*, *booked directly* or *unmatched* (parked on 499900 Rekening onbekend / 499700 Vraagposten).
 3. **Invoices**: sales and purchase invoices with status *paid*, *unpaid*, *partly paid*, *overdue* or *not booked yet*.
-4. **Checks**: things that look wrong or need action. It flags monthly standing orders with missing months (e.g. rent), unlinked bank lines, duplicate purchase invoices, supplier invoices still open after 60 days, credit notes not offset, documents not booked yet, and unusual balances (suppliers in your favour, unpaid net salary, withholding tax, dividend still to pay). The tab shows how many items need action.
+4. **Checks**: things that look wrong or need action, and **Mail to accountant** to send them on. It flags monthly standing orders with missing months (e.g. rent), unlinked bank lines, duplicate purchase invoices, supplier invoices still open after 60 days, credit notes not offset, documents not booked yet, and unusual balances (suppliers in your favour, unpaid net salary, withholding tax, dividend still to pay).
 
-The app only reads from Yuki, with one exception, and only for connections set to **Read and upload**: **Upload** sends a purchase document to Yuki, with a payment method such as "Privé betaald (onkosten nota)". It assumes a Belgian chart of accounts.
+The app only reads, with one exception: for Yuki connections set to **Read and upload**, **Upload**
+sends a purchase document to Yuki with a payment method such as "Privé betaald (onkosten nota)".
+It assumes a Belgian chart of accounts (PCMN): Dutch charts (RGS) number accounts differently, so
+categories and balance checks need a mapping before they make sense there.
+
+## How it works
+
+```
+platform API ──> adapter ──> neutral shapes (app/ledger.py) ──> reports, checks, pages
+   Yuki SOAP      app/yuki.py   YukiLedger
+   Exact REST     app/exact.py  ExactLedger
+   (made up)      app/demo.py   DemoLedger
+```
+
+- `app/ledger.py`: the neutral shapes every adapter returns (companies, balances, booking lines,
+  invoices, open items) and the `Ledger` interface. Adding a platform means one new adapter.
+- `app/yuki.py`: a thin SOAP client (`Accounting`, `AccountingInfo`, `Archive`) and `YukiLedger`.
+  It re-authenticates when Yuki reports an expired session, and refuses every write except
+  `UploadDocumentWithData` (and that one only with upload access).
+- `app/exact.py`: OAuth (authorization code; 10-minute access tokens, single-use refresh tokens that
+  are saved back after every refresh), one call at a time as Exact requires, OData paging, and
+  `ExactLedger`. Balances come from `ReportingBalance` (periods of the year up to the date, period 0
+  being the opening balance); booking lines from the bulk `TransactionLines`; invoices from sales and
+  purchase entries; open items from the receivables and payables lists, linked by journal and entry number.
+- `app/reports.py`, `app/checks.py`: pure functions over the neutral shapes.
+- `app/main.py`: FastAPI endpoints, the per-user connection and the Exact Online sign-in.
+- `app/static/`: a plain HTML/JS front end with no build step.
 
 ## Setup
 
@@ -36,27 +67,23 @@ make run            # http://127.0.0.1:8000
 make test
 ```
 
-The access key stays on the server process; the browser only talks to the local app, which binds to `127.0.0.1`.
-
-## How it works
-
-- `app/yuki.py`: a thin SOAP client (`Accounting`, `AccountingInfo`, `Archive` services). It authenticates once, caches the session ID and re-authenticates when Yuki reports an expired session. Most Yuki results are untyped XML, so they are parsed into flat rows (`Contact.Name`, `Amount`, …).
-- `app/checks.py`: the Checks tab, as pure functions over bank lines, invoices and balances.
-- `app/reports.py`: pure functions for bank-line classification, monthly P&L and key balances (Belgian chart of accounts).
-- `app/main.py`: FastAPI JSON endpoints plus the static UI.
-- `app/static/`: a plain HTML/JS front end with no build step.
-
-WSDLs: `https://api.yukiworks.be/ws/<Service>.asmx?WSDL`.
-
 ## Limitations
 
-- Writes: the client refuses every Yuki operation that writes (`Upload*`, `Process*`, `Set*`, …) except `UploadDocumentWithData`. Yuki's API can set the payment method only when a document is uploaded, not on documents that are already in Yuki.
-- Column names in the tables are whatever Yuki returns. Totals use the first column whose name looks like an open/outstanding amount.
+- Exact Online is read only (no uploads yet), assumes calendar-month periods, and shows credit notes
+  in the open items as positive amounts. A refresh token expires after 30 days without use: the user
+  then disconnects and connects again.
+- Exact Online approves each app before other companies can connect; until then only the Exact
+  account that registered the app can sign in.
 - No login of its own. Online it runs as a Railway service without a public domain; the website's
   nginx asks `private/auth` who is signed in (`/_who`, never blocks) and passes the email as
   `X-User-Email` together with the gate secret. A browser cannot set that header itself.
 
 ## Railway settings
 
-`private-accounting` needs: `PRIVATE_GATE_SECRET` (as before), `ACCOUNTING_SECRET` (a Fernet key),
-and a volume mounted on `/data`. Without `ACCOUNTING_SECRET`, the demo works but nobody can connect.
+`private-accounting` needs `PRIVATE_GATE_SECRET`, `ACCOUNTING_SECRET` (a Fernet key) and a volume on
+`/data`. Without `ACCOUNTING_SECRET`, the demo works but nobody can connect.
+
+For Exact Online, register an app per country in the Exact App Center (apps.exactonline.com) with
+redirect URI `https://private.learnfromdata.ai/accounting/app/exact/callback`, then set
+`EXACT_BE_CLIENT_ID` and `EXACT_BE_CLIENT_SECRET` (and `EXACT_NL_…` for the Netherlands). A country
+appears in the Connect dialog once its pair is set.

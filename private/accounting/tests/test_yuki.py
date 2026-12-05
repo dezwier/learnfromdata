@@ -73,13 +73,13 @@ def test_reauthenticates_on_expired_session():
             ok("Authenticate", "s1"),
             fault("SessionID is invalid"),
             ok("Authenticate", "s2"),
-            ok("NetRevenue", "1234.50"),
+            ok("Administrations", "<Administrations><Administration ID=\"a1\"><Name>Acme</Name></Administration></Administrations>"),
         ],
         seen,
     )
-    assert yc.net_revenue("adm", date(2026, 1, 1), date(2026, 12, 31)) == 1234.5
+    assert yc.administrations()[0]["Name"] == "Acme"
     assert seen[0].url == "https://api.yukiworks.be/ws/Accounting.asmx"
-    assert seen[1].headers["SOAPAction"] == '"http://www.theyukicompany.com/NetRevenue"'
+    assert seen[1].headers["SOAPAction"] == '"http://www.theyukicompany.com/Administrations"'
     assert b"<sessionID>s2</sessionID>" in seen[3].content
 
 

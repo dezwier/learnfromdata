@@ -1,10 +1,10 @@
-"""Pure reporting functions over Yuki data.
+"""Pure reporting functions over the neutral shapes of ledger.py (any platform).
 
 Assumes a Belgian (MAR/PCMN) chart of accounts:
   55xxxx  bank accounts
   400000  customers, 440000 suppliers
   48x "RC ..."  rekening courant (current account with the director)
-  499700 / 499900  Vraagposten / Rekening onbekend: Yuki's holding accounts for unmatched items
+  499700 / 499900  Vraagposten / Rekening onbekend: holding accounts for unmatched items
   6       costs, 7 income; 69 and 79 are profit appropriation (dividends,
           carried-over profit) and are neither costs nor income
   67 / 77 corporate tax (vennootschapsbelasting) and its regularisations: kept
@@ -18,7 +18,6 @@ import re
 from collections import defaultdict
 from datetime import date
 
-from .yuki import to_float
 
 UNMATCHED_ACCOUNTS = {"499700", "499900"}
 INVOICE_ACCOUNTS = {"400000", "440000"}
@@ -53,7 +52,7 @@ def is_rekening_courant(code: str, description: str) -> bool:
 
 
 def clean_name(name: str) -> str:
-    """Drop Yuki template placeholders such as 'Rente lening aan {0}'."""
+    """Drop template placeholders such as 'Rente lening aan {0}'."""
     return re.sub(r"\s*\{\d+\}", "", name).strip()
 
 
@@ -84,19 +83,10 @@ def expense_category(code: str, name: str) -> str:
     return "Other costs"
 
 
-def _amount(row: dict, *keys: str) -> float:
-    for key in keys:
-        if row.get(key) not in (None, ""):
-            return to_float(row[key]) or 0.0
-    return 0.0
-
-
 # -- income & expenses -----------------------------------------------------
-def _pl_total(rows: list[dict], code_key: str, amount_key: str) -> float:
+def _pl_total(rows: list[dict], code_key: str) -> float:
     return sum(
-        _amount(r, amount_key)
-        for r in rows
-        if r.get(code_key, "")[:1] in ("6", "7") and not r.get(code_key, "").startswith(("69", "79"))
+        r["amount"] for r in rows if r[code_key][:1] in ("6", "7") and not r[code_key].startswith(("69", "79"))
     )
 
 
@@ -106,9 +96,9 @@ def first_year_is_extended(first_balances: list[dict], second_balances: list[dic
     Then the year-end P&L balance of the second year equals the first year's
     balance plus the second year's own bookings.
     """
-    first = _pl_total(first_balances, "Code", "Amount")
-    second = _pl_total(second_balances, "Code", "Amount")
-    own = _pl_total(second_lines, "glAccountCode", "transactionAmount")
+    first = _pl_total(first_balances, "code")
+    second = _pl_total(second_balances, "code")
+    own = _pl_total(second_lines, "account")
     return abs(first) >= 0.01 and abs(second - own - first) < 0.01 and abs(second - own) >= 0.01
 
 
@@ -117,7 +107,7 @@ def profit_appropriation(years: list[int], accounts: dict[str, dict], result: di
 
         brought forward + result - distributions (dividends, reserves) = carried forward
 
-    Yuki books "brought forward" (790) only when a year is closed, so for an open
+    Bookkeeping platforms book "brought forward" (790) only when a year is closed, so for an open
     year it is taken from the previous year's carried-forward amount. 693 (profit to
     carry forward) is the outcome itself, not a distribution, so it is left out.
     """
@@ -143,8 +133,8 @@ def profit_appropriation(years: list[int], accounts: dict[str, dict], result: di
 def income_and_expenses(balances_by_year: dict[int, list[dict]]) -> dict:
     """Income per account and expenses per category, with one column per year.
 
-    `balances_by_year` maps year -> GLAccountBalance rows at the end of that year
-    (Yuki returns fiscal-year-to-date amounts for P&L accounts).
+    `balances_by_year` maps year -> balance rows at the end of that year (income and
+    cost accounts count from the start of that year).
     """
     years = sorted(balances_by_year, reverse=True)
     income: dict[str, dict] = {}
@@ -153,8 +143,8 @@ def income_and_expenses(balances_by_year: dict[int, list[dict]]) -> dict:
     appropriation: dict[str, dict] = {}
     for year, rows in balances_by_year.items():
         for row in rows:
-            code, name = row.get("Code", ""), clean_name(row.get("Description", ""))
-            value = _amount(row, "Amount")
+            code, name = row["code"], clean_name(row["name"])
+            value = row["amount"]
             if not value:
                 continue
             if code.startswith(("69", "79")):
@@ -233,21 +223,24 @@ def income_and_expenses(balances_by_year: dict[int, list[dict]]) -> dict:
 def bank_lines(lines: list[dict], names: dict[str, str]) -> list[dict]:
     """Classify each bank line by its counter-booking.
 
-    A bank statement line and its counter-entry share date and description, so
-    they are paired on that key.
+    A bank line and its counter-entry belong to one booking (`entry`); platforms without a
+    booking id (Yuki) give lines that share date and description instead.
     """
-    contra: dict[tuple[str, str], list[dict]] = defaultdict(list)
+    def key(line: dict) -> tuple:
+        return ("entry", line["entry"]) if line.get("entry") else (line["date"], line["description"])
+
+    contra: dict[tuple, list[dict]] = defaultdict(list)
     for line in lines:
-        if not is_bank(line.get("glAccountCode", "")):
-            contra[(line.get("transactionDate", ""), line.get("description", ""))].append(line)
+        if not is_bank(line["account"]):
+            contra[key(line)].append(line)
 
     out = []
     for line in lines:
-        code = line.get("glAccountCode", "")
+        code = line["account"]
         if not is_bank(code):
             continue
-        counter = contra.get((line.get("transactionDate", ""), line.get("description", "")), [])
-        codes = sorted({c.get("glAccountCode", "") for c in counter})
+        counter = contra.get(key(line), [])
+        codes = sorted({c["account"] for c in counter})
         if not codes:
             status = "unknown"
         elif set(codes) & UNMATCHED_ACCOUNTS:
@@ -256,14 +249,14 @@ def bank_lines(lines: list[dict], names: dict[str, str]) -> list[dict]:
             status = "invoice"
         else:
             status = "booked"
-        contact = next((c.get("fullName") for c in counter if c.get("fullName")), "") or line.get("fullName", "")
-        contact = html.unescape(contact)
+        contact = next((c["contact"] for c in counter if c.get("contact")), "") or line.get("contact", "")
+        contact = html.unescape(contact or "")
         out.append(
             {
-                "date": line.get("transactionDate", "")[:10],
-                "amount": round(_amount(line, "transactionAmount"), 2),
-                "description": line.get("description", ""),
-                "summary": short_description(line.get("description", "")),
+                "date": line["date"],
+                "amount": round(line["amount"], 2),
+                "description": line["description"],
+                "summary": short_description(line["description"]),
                 "contact": contact,
                 "status": status,
                 "bookedTo": [{"code": c, "name": clean_name(names.get(c, ""))} for c in codes],
@@ -274,11 +267,11 @@ def bank_lines(lines: list[dict], names: dict[str, str]) -> list[dict]:
 
 
 def key_balances(balances: list[dict]) -> dict:
-    """Bank and rekening-courant balances from a GLAccountBalance result."""
+    """Bank and rekening-courant balances from balance rows."""
     bank, rc = [], []
     for row in balances:
-        code, desc = row.get("Code", ""), row.get("Description", "")
-        item = {"code": code, "name": desc, "amount": round(_amount(row, "Amount"), 2)}
+        code, desc = row["code"], row["name"]
+        item = {"code": code, "name": desc, "amount": round(row["amount"], 2)}
         if is_bank(code):
             bank.append(item)
         elif is_rekening_courant(code, desc):
@@ -292,38 +285,36 @@ def invoices(
 ) -> list[dict]:
     """Sales and purchase invoices with a payment status.
 
-    - open:     still in Yuki's outstanding items (overdue when past due date)
+    - open:     still in the platform's outstanding items (overdue when past due date)
     - paid:     booked and no longer outstanding
-    - pending:  in the archive but not booked by Yuki yet
+    - pending:  uploaded but not booked yet
     """
-    open_by_doc = {o.get("DocumentID"): o for o in open_items if o.get("DocumentID")}
+    open_by_doc = {o["document"]: o for o in open_items if o.get("document")}
     out = []
     for doc in documents:
-        type_desc = doc.get("TypeDescription", "")
-        kind = "sales" if re.search(r"verkoop|sales|vente", type_desc, re.I) else "purchase"
-        amount = round(_amount(doc, "Amount"), 2)
-        item = open_by_doc.get(doc.get("ID"))
-        due = (item or {}).get("DueDate", "")[:10]
+        amount = round(doc["amount"], 2)
+        item = open_by_doc.get(doc["id"])
+        due = (item or {}).get("due", "")
         if item:
-            open_amount = round(_amount(item, "OpenAmount"), 2)
+            open_amount = round(item["open"], 2)
             if due and due < today.isoformat():
                 status = "overdue"
             elif open_amount and abs(open_amount) < abs(amount):
                 status = "partial"
             else:
                 status = "open"
-        elif doc.get("ID") in booked_document_ids:
+        elif doc["id"] in booked_document_ids:
             status, open_amount = "paid", 0.0
         else:
             status, open_amount = "pending", amount
         out.append(
             {
-                "id": doc.get("ID"),
-                "kind": kind,
-                "date": doc.get("DocumentDate", "")[:10],
-                "contact": html.unescape(doc.get("ContactName", "") or (item or {}).get("Contact", "")),
-                "description": html.unescape((item or {}).get("Description") or doc.get("Subject", "")),
-                "reference": doc.get("Reference", "") or (item or {}).get("Reference", ""),
+                "id": doc["id"],
+                "kind": doc["kind"],
+                "date": doc["date"],
+                "contact": html.unescape(doc.get("contact") or (item or {}).get("contact", "")),
+                "description": html.unescape((item or {}).get("description") or doc.get("subject", "")),
+                "reference": doc.get("reference") or (item or {}).get("reference", ""),
                 "amount": amount,
                 "open": open_amount,
                 "dueDate": due,
@@ -345,22 +336,22 @@ def rekening_courant(
     """Opening balance, bookings and closing balance of the RC account(s).
 
     Amounts are shown from the director's side: positive = the company owes you.
-    Yuki stores that as a credit (negative) balance, so signs are flipped.
+    The books store that as a credit (negative) balance, so signs are flipped.
     `bank` are classified bank lines; unmatched ones mentioning the director's
     surname are returned as likely RC movements that still need booking.
     """
     codes = {a["code"] for a in accounts}
     rows = []
-    for line in sorted(lines, key=lambda l: l.get("transactionDate", "")):
-        if line.get("glAccountCode") not in codes:
+    for line in sorted(lines, key=lambda l: l["date"]):
+        if line["account"] not in codes:
             continue
-        amount = -round(_amount(line, "transactionAmount"), 2)
+        amount = -round(line["amount"], 2)
         rows.append(
             {
-                "date": line.get("transactionDate", "")[:10],
+                "date": line["date"],
                 "amount": amount,
                 "direction": "to_company" if amount > 0 else "to_you",
-                "description": short_description(line.get("description", "")),
+                "description": short_description(line["description"]),
             }
         )
     opening_total = -round(sum(opening.get(c, 0.0) for c in codes), 2)

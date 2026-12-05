@@ -19,6 +19,9 @@ from xml.sax.saxutils import escape
 
 import httpx
 
+from .ledger import LedgerError
+from .ledger import to_float as _num
+
 NS = "http://www.theyukicompany.com/"
 SOAP_NS = "http://schemas.xmlsoap.org/soap/envelope/"
 
@@ -32,7 +35,7 @@ PURCHASE_FOLDER = 1
 PRIVATE_PAYMENT = 10  # "Privé betaald (onkosten nota)"
 
 
-class YukiError(RuntimeError):
+class YukiError(LedgerError):
     """Raised when Yuki returns a SOAP fault or an unexpected response."""
 
 
@@ -119,15 +122,6 @@ def rows_from(result: ET.Element | None) -> list[dict[str, str]]:
         rows = [_flatten(node)]
     # Empty wrappers such as <OutstandingDebtorItems /> mean "no rows".
     return [row for row in rows if any(row.values())]
-
-
-def to_float(value: str | None) -> float | None:
-    if value in (None, ""):
-        return None
-    try:
-        return float(value.replace(",", "."))
-    except ValueError:
-        return None
 
 
 class YukiClient:
@@ -220,10 +214,6 @@ class YukiClient:
             )
         )
 
-    def net_revenue(self, admin_id: str, start: date, end: date) -> float | None:
-        result = self.call("Accounting", "NetRevenue", administrationID=admin_id, StartDate=start, EndDate=end)
-        return to_float(result.text if result is not None else None)
-
     def outstanding(self, admin_id: str, kind: str) -> list[dict[str, str]]:
         operation = {"debtors": "OutstandingDebtorItems", "creditors": "OutstandingCreditorItems"}[kind]
         return rows_from(
@@ -233,19 +223,6 @@ class YukiClient:
                 administrationID=admin_id,
                 includeBankTransactions=False,
                 sortOrder="DateDesc",
-            )
-        )
-
-    def documents(self, start: date, end: date, limit: int = 50) -> list[dict[str, str]]:
-        return rows_from(
-            self.call(
-                "Archive",
-                "Documents",
-                sortOrder="CreatedDesc",
-                startDate=start,
-                endDate=end,
-                numberOfRecords=limit,
-                startRecord=0,
             )
         )
 
@@ -318,3 +295,96 @@ class YukiClient:
                 financialMode=0,
             )
         )
+
+
+# -- adapter: Yuki -> the neutral shapes of ledger.py ----------------------------
+SALES_FOLDER, PURCHASE_FOLDER = 2, 1
+
+
+def _day(value: str | None) -> str:
+    return (value or "")[:10]
+
+
+class YukiLedger:
+    """Yuki behind the neutral interface (see ledger.py)."""
+
+    platform = "yuki"
+
+    def __init__(self, client: YukiClient) -> None:
+        self.client = client
+
+    @property
+    def can_upload(self) -> bool:
+        return self.client.can_write
+
+    def companies(self) -> list[dict]:
+        return [
+            {"id": r.get("ID", ""), "name": r.get("Name", ""), "start": _day(r.get("StartDate"))}
+            for r in self.client.administrations()
+        ]
+
+    def account_names(self, company: str) -> dict[str, str]:
+        try:
+            scheme = self.client.gl_account_scheme(company)
+        except YukiError:
+            return {}
+        return {a["code"]: a.get("descripton") or a.get("descriptionNL") or "" for a in scheme if a.get("code")}
+
+    def balances(self, company: str, on: date) -> list[dict]:
+        return [
+            {"code": r.get("Code", ""), "name": r.get("Description", ""), "amount": _num(r.get("Amount"))}
+            for r in self.client.gl_account_balance(company, on)
+        ]
+
+    def lines(self, company: str, start: date, end: date) -> list[dict]:
+        return [
+            {
+                "account": r.get("glAccountCode", ""),
+                "date": _day(r.get("transactionDate")),
+                "description": r.get("description", ""),
+                "amount": _num(r.get("transactionAmount")),
+                "contact": r.get("fullName", ""),
+                "document": r.get("documentID", ""),
+                "entry": None,  # Yuki has no booking id here: lines pair on date and description
+            }
+            for r in self.client.transaction_details(company, start, end)
+        ]
+
+    def documents(self, company: str, kind: str, start: date, end: date) -> list[dict]:
+        folder = SALES_FOLDER if kind == "sales" else PURCHASE_FOLDER
+        return [
+            {
+                "id": d.get("ID", ""),
+                "kind": kind,
+                "date": _day(d.get("DocumentDate")),
+                "contact": d.get("ContactName", ""),
+                "subject": d.get("Subject", ""),
+                "reference": d.get("Reference", ""),
+                "amount": _num(d.get("Amount")),
+            }
+            for d in self.client.documents_in_folder(folder, start, end)
+        ]
+
+    def open_items(self, company: str, kind: str) -> list[dict]:
+        rows = self.client.outstanding(company, "debtors" if kind == "sales" else "creditors")
+        return [
+            {
+                "document": o.get("DocumentID", ""),
+                "due": _day(o.get("DueDate")),
+                "open": _num(o.get("OpenAmount")),
+                "contact": o.get("Contact", ""),
+                "description": o.get("Description", ""),
+                "reference": o.get("Reference", ""),
+            }
+            for o in rows
+        ]
+
+    def payment_methods(self) -> list[dict]:
+        return [
+            {"id": int(r["ID"]), "name": r.get("Description", "")}
+            for r in self.client.payment_methods()
+            if str(r.get("ID", "")).isdigit()
+        ]
+
+    def upload(self, company: str, name: str, data: bytes, amount: float, method: int, remarks: str) -> str:
+        return self.client.upload_document(company, name, data, amount, method, remarks)

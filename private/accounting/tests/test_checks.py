@@ -51,7 +51,7 @@ def test_invoice_checks():
 
 
 def bal(code, amount):
-    return {"Code": code, "Amount": str(amount)}
+    return {"code": code, "name": "", "amount": amount}
 
 
 def test_balance_checks_only_flag_the_unusual_side():

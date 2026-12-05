@@ -41,7 +41,7 @@ def test_connect_stores_key_encrypted_and_switches_to_yuki(monkeypatch, tmp_path
     assert res.status_code == 200, res.text
     assert b"secret-key-123" not in (tmp_path / "a.db").read_bytes()
     me = c.get("/api/me", headers=headers("ann@x.be")).json()
-    assert me["mode"] == "yuki" and me["write"] is False and me["company"] == "Acme BV"
+    assert me["mode"] == "connected" and me["platform"] == "yuki" and me["write"] is False and me["company"] == "Acme BV"
     assert "secret-key-123" not in str(me)
     # Another user still sees the demo.
     assert c.get("/api/me", headers=headers("bob@x.be")).json()["mode"] == "demo"
@@ -68,3 +68,21 @@ def test_server_key_is_never_used_online(monkeypatch, tmp_path):
     c = client(monkeypatch, tmp_path)
     monkeypatch.setenv("YUKI_ACCESS_KEY", "old-server-key")
     assert c.get("/api/me", headers=headers("dewaele.desire@gmail.com")).json()["mode"] == "demo"
+
+
+def test_connections_from_before_exact_still_work(monkeypatch, tmp_path):
+    """Rows saved before Exact Online: no platform column and the plain Yuki key encrypted."""
+    import sqlite3
+    from cryptography.fernet import Fernet as F
+
+    key = F.generate_key()
+    monkeypatch.setenv("ACCOUNTING_DB", str(tmp_path / "old.db"))
+    monkeypatch.setenv("ACCOUNTING_SECRET", key.decode())
+    db = sqlite3.connect(tmp_path / "old.db")
+    db.execute("CREATE TABLE connections (email TEXT PRIMARY KEY, key_enc BLOB NOT NULL, region TEXT NOT NULL,"
+               " write INTEGER NOT NULL, company TEXT NOT NULL DEFAULT '', updated TEXT NOT NULL)")
+    db.execute("INSERT INTO connections VALUES (?, ?, 'be', 1, 'Acme BV', 'x')", ("ann@x.be", F(key).encrypt(b"old-key")))
+    db.commit()
+    db.close()
+    conn = connections.get("ann@x.be")
+    assert conn.platform == "yuki" and conn.secret == {"key": "old-key"} and conn.write and conn.company == "Acme BV"

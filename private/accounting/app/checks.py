@@ -25,7 +25,7 @@ def _check(cid: str, level: str, title: str, text: str, amount: float | None = N
         "text": text,
         "amount": None if amount is None else round(amount, 2),
         "items": items or [],
-        # For the mail to the accountant: one line saying what and where in Yuki, then one bullet
+        # For the mail to the accountant: one line saying what and where in the books, then one bullet
         # per thing to fix. None when there is nothing for the accountant to do.
         "mail": mail,
     }
@@ -192,7 +192,7 @@ def unmatched_bank_lines(bank_rows: list[dict], invoice_rows: list[dict] | None 
                 "bank-unmatched-has-document",
                 "info",
                 f"{len(found)} bank line{'s' * (len(found) > 1)} waiting to be linked to a document",
-                "A document with the same amount is in Yuki. Your accountant links them when booking it; "
+                "A document with the same amount is in your books. Your accountant links them when booking it; "
                 "nothing to do unless the match shown is wrong.",
                 sum(i["amount"] for i in found),
                 found,
@@ -215,7 +215,7 @@ def duplicate_invoices(invoice_rows: list[dict]) -> list[dict]:
     for r in invoice_rows:
         if r["kind"] == "purchase" and r["contact"] and r["amount"]:
             group = groups[(r["contact"], r["amount"], r["date"])]
-            # The same Yuki document read twice is not a second upload.
+            # The same document read twice is not a second upload.
             if r.get("id") and any(o.get("id") == r["id"] for o in group):
                 continue
             group.append(r)
@@ -254,7 +254,7 @@ def duplicate_invoices(invoice_rows: list[dict]) -> list[dict]:
             "copies are booked yet. If a copy is a duplicate, ask your accountant to delete it before it gets booked."
         )
         amount = sum(rows[0]["amount"] * (len(rows) - 1) for rows in dupes)
-    mail = _mail("In Yuki twice, could you remove one copy:", entries)
+    mail = _mail("In twice, could you remove one copy:", entries)
     return [_check("invoice-duplicates", "action", title, text, amount, items, mail)]
 
 
@@ -324,7 +324,7 @@ def pending_documents(invoice_rows: list[dict], today: date | None = None) -> li
             "documents-pending",
             "info",
             f"{len(rows)} document{'s' * (len(rows) > 1)} not booked yet",
-            "Uploaded to Yuki but not processed by your accountant yet. Nothing to do unless this stays for weeks.",
+            "Uploaded but not processed by your accountant yet. Nothing to do unless this stays for weeks.",
             sum(r["amount"] for r in rows),
             [_item(r["date"], r["contact"] or r["reference"] or "Unknown", r["amount"]) for r in rows],
             _mail(
@@ -335,7 +335,7 @@ def pending_documents(invoice_rows: list[dict], today: date | None = None) -> li
 
 
 # -- balances ---------------------------------------------------------------
-# (code prefix, sign that is unusual, level, title, explanation). Yuki amounts:
+# (code prefix, sign that is unusual, level, title, explanation). Amounts:
 # debit positive, credit negative.
 BALANCE_RULES = [
     ("4999", "any", "action", "Booked to “unknown account”",
@@ -365,15 +365,12 @@ def balance_checks(balances: list[dict], on: date | None = None) -> list[dict]:
     accounts: dict[str, list[str]] = defaultdict(list)
     prefixes = {rule[0] for rule in BALANCE_RULES}  # a prefix may have a rule per side
     for row in balances:
-        code = row.get("Code", "")
+        code = row["code"]
         for prefix in prefixes:
             if code.startswith(prefix):
-                try:
-                    totals[prefix] += float(row.get("Amount") or 0)
-                except ValueError:
-                    continue
-                if abs(float(row.get("Amount") or 0)) >= 0.01:
-                    accounts[prefix].append(f"{code} {row.get('Description', '')}".strip())
+                totals[prefix] += row["amount"]
+                if abs(row["amount"]) >= 0.01:
+                    accounts[prefix].append(f"{code} {row['name']}".strip())
     out = []
     for prefix, sign, level, title, text in BALANCE_RULES:
         value = round(totals.get(prefix, 0.0), 2)

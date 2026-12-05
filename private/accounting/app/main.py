@@ -1,11 +1,11 @@
-"""Accounting web app backed by the Yuki SOAP API.
+"""Accounting web app on top of a bookkeeping platform (Yuki, Exact Online).
 
 Online, anyone can open it: visitors see a fictional company (app/demo.py); a signed-in user
-can connect their own Yuki with an access key, read-only or with uploads allowed. The key is
-stored encrypted (app/connections.py) and never sent back to the browser.
+connects their own books: Yuki with an access key (read-only or with uploads), or Exact Online
+by signing in there (read-only). Secrets are stored encrypted (app/connections.py) and never
+sent back to the browser. Everything below works on the neutral shapes of app/ledger.py.
 Run locally with `make run`, then open http://127.0.0.1:8000.
-The only write to Yuki is uploading a purchase document (e.g. a receipt paid privately), and
-only for connections that allow it.
+The only write is uploading a purchase document to Yuki, for connections that allow it.
 """
 
 from __future__ import annotations
@@ -20,17 +20,19 @@ import threading
 import time
 from datetime import date
 from pathlib import Path
+import secrets
 from dataclasses import dataclass
-from typing import Callable, TypeVar, Union
+from typing import Callable, TypeVar
 
 from dotenv import load_dotenv
 from fastapi import Body, FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import checks, connections, reports
-from .demo import DemoClient
-from .yuki import PRIVATE_PAYMENT, YukiClient, YukiError
+from . import checks, connections, exact, reports
+from .demo import DemoLedger
+from .ledger import PLATFORM_NAMES, Ledger, LedgerError
+from .yuki import PRIVATE_PAYMENT, YukiClient, YukiError, YukiLedger
 
 ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT.parent / ".env")
@@ -61,69 +63,91 @@ async def require_gate(request: Request, call_next):
 
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
-SALES_FOLDER, PURCHASE_FOLDER = 2, 1
 T = TypeVar("T")
 
-
-Client = Union[YukiClient, DemoClient]
 LOGIN_URL = os.getenv("ACCOUNTING_LOGIN_URL", f"{PRIVATE_ORIGIN}/login?next=/accounting/")
+APP_URL = os.getenv("ACCOUNTING_APP_URL", f"{PRIVATE_ORIGIN}/accounting/")
+EXACT_REDIRECT_URI = os.getenv("EXACT_REDIRECT_URI", f"{PRIVATE_ORIGIN}/accounting/app/exact/callback")
 
 
 @dataclass
 class Viewer:
     email: str  # "" when not signed in
-    client: Client
-    mode: str  # "demo" | "yuki" | "local" (running locally on the key in .env)
+    ledger: Ledger
+    mode: str  # "demo" | "connected" | "local" (running locally on the key in .env)
     write: bool
     company: str = ""
+    secret_id: str = ""  # identifies the stored key or token, for the cache
 
     @property
     def scope(self) -> str:
-        """Cache namespace: one per user and key, so nobody ever sees another's data."""
+        """Cache namespace: one per user and connection, so nobody ever sees another's data."""
         if self.mode == "demo":
             return "demo"
-        key = getattr(self.client, "access_key", "")
-        return hashlib.sha256(f"{self.email}|{key}".encode()).hexdigest()[:16]
+        return hashlib.sha256(f"{self.email}|{self.ledger.platform}|{self.secret_id}".encode()).hexdigest()[:16]
 
 
 _viewer: contextvars.ContextVar[Viewer | None] = contextvars.ContextVar("viewer", default=None)
-_clients: dict[tuple, YukiClient] = {}
-_clients_lock = threading.Lock()
+_ledgers: dict[tuple, Ledger] = {}
+_ledgers_lock = threading.Lock()
 
 
-def yuki_client(key: str, region: str, write: bool) -> YukiClient:
+def _digest(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def yuki_ledger(key: str, region: str, write: bool) -> Ledger:
     """One client per key, so its Yuki session is reused across requests."""
-    k = (hashlib.sha256(key.encode()).hexdigest(), region, write)
-    with _clients_lock:
-        if k not in _clients:
-            _clients[k] = YukiClient(access_key=key, region=region, can_write=write)
-        return _clients[k]
+    k = ("yuki", _digest(key), region, write)
+    with _ledgers_lock:
+        if k not in _ledgers:
+            _ledgers[k] = YukiLedger(YukiClient(access_key=key, region=region, can_write=write))
+        return _ledgers[k]
+
+
+def exact_ledger(conn: connections.Connection) -> Ledger:
+    """One client per user: its tokens change on every refresh and are saved back."""
+    k = ("exact", conn.email, conn.region)
+    with _ledgers_lock:
+        if k not in _ledgers:
+            client = exact.ExactClient(conn.region, conn.secret, lambda t, email=conn.email: connections.update_secret(email, t))
+            _ledgers[k] = exact.ExactLedger(client)
+        return _ledgers[k]
+
+
+def forget_ledger(email: str) -> None:
+    with _ledgers_lock:
+        for k in [k for k in _ledgers if k[0] == "exact" and k[1] == email]:
+            del _ledgers[k]
 
 
 def resolve_viewer(request: Request) -> Viewer:
-    # Locally (no gate secret) the app is single-user on the key in .env.
+    # Locally (no gate secret) the app is single-user on the Yuki key in .env.
     if not GATE_SECRET:
         key = os.getenv("YUKI_ACCESS_KEY", "")
         if key:
-            return Viewer("local", yuki_client(key, os.getenv("YUKI_REGION", "be"), True), "local", True)
-        return Viewer("", DemoClient(), "demo", False)
+            return Viewer("local", yuki_ledger(key, os.getenv("YUKI_REGION", "be"), True), "local", True, secret_id=_digest(key))
+        return Viewer("", DemoLedger(), "demo", False)
     # Online, nginx sets X-User-Email from the login (empty when signed out).
     email = request.headers.get("x-user-email", "").strip().lower()
     conn = connections.get(email) if email else None
-    if conn and conn.access_key:
-        return Viewer(email, yuki_client(conn.access_key, conn.region, conn.write), "yuki", conn.write, conn.company)
-    return Viewer(email, DemoClient(), "demo", False)
+    if conn and conn.platform == "yuki" and conn.secret.get("key"):
+        ledger = yuki_ledger(conn.secret["key"], conn.region, conn.write)
+        return Viewer(email, ledger, "connected", conn.write, conn.company, _digest(conn.secret["key"]))
+    if conn and conn.platform == "exact" and exact.credentials(conn.region):
+        return Viewer(email, exact_ledger(conn), "connected", False, conn.company, conn.region)
+    return Viewer(email, DemoLedger(), "demo", False)
 
 
 def viewer() -> Viewer:
     v = _viewer.get()
     if v is None:  # outside a request (tests calling helpers directly)
-        v = Viewer("", DemoClient(), "demo", False)
+        v = Viewer("", DemoLedger(), "demo", False)
     return v
 
 
-def get_client() -> Client:
-    return viewer().client
+def ledger() -> Ledger:
+    return viewer().ledger
 
 
 log = logging.getLogger("accounting")
@@ -136,9 +160,10 @@ async def unexpected_error(_: Request, exc: Exception) -> JSONResponse:
     return JSONResponse({"detail": f"Unexpected error: {type(exc).__name__}: {exc}"}, status_code=500)
 
 
-@app.exception_handler(YukiError)
-async def yuki_error(_: Request, exc: YukiError) -> JSONResponse:
-    return JSONResponse({"detail": f"Yuki: {exc}"}, status_code=502)
+@app.exception_handler(LedgerError)
+async def ledger_error(_: Request, exc: LedgerError) -> JSONResponse:
+    name = PLATFORM_NAMES.get(viewer().ledger.platform, "Your books")
+    return JSONResponse({"detail": f"{name}: {exc}"}, status_code=502)
 
 
 # -- caching ---------------------------------------------------------------
@@ -174,48 +199,36 @@ def year_end(year: int) -> date:
     return min(date(year, 12, 31), date.today())
 
 
-def balances_at(admin_id: str, on: date) -> list[dict]:
-    return cached(("balance", admin_id, on), lambda: get_client().gl_account_balance(admin_id, on))
+def balances_at(company: str, on: date) -> list[dict]:
+    return cached(("balance", company, on), lambda: ledger().balances(company, on))
 
 
-def year_lines(admin_id: str, year: int) -> list[dict]:
-    return cached(
-        ("lines", admin_id, year),
-        lambda: get_client().transaction_details(admin_id, date(year, 1, 1), year_end(year)),
-    )
+def year_lines(company: str, year: int) -> list[dict]:
+    return cached(("lines", company, year), lambda: ledger().lines(company, date(year, 1, 1), year_end(year)))
 
 
-def account_names(admin_id: str) -> dict[str, str]:
-    def load() -> dict[str, str]:
-        try:
-            scheme = get_client().gl_account_scheme(admin_id)
-        except YukiError:
-            return {}
-        return {a["code"]: a.get("descripton") or a.get("descriptionNL") or "" for a in scheme if a.get("code")}
-
-    return cached(("names", admin_id), load)
+def account_names(company: str) -> dict[str, str]:
+    return cached(("names", company), lambda: ledger().account_names(company))
 
 
-def admin_list() -> list[dict]:
+def company_list() -> list[dict]:
     def load() -> list[dict]:
         out = []
-        for row in get_client().administrations():
-            start = row.get("StartDate", "")[:4]
-            out.append(
-                {
-                    "id": row.get("ID", ""),
-                    "name": row.get("Name", ""),
-                    "startYear": int(start) if start.isdigit() else date.today().year,
-                    "startDate": row.get("StartDate", "")[:10],
-                }
-            )
+        for c in ledger().companies():
+            start = c["start"][:4]
+            out.append({
+                "id": c["id"],
+                "name": c["name"],
+                "startYear": int(start) if start.isdigit() else date.today().year,
+                "startDate": c["start"],
+            })
         return out
 
-    return cached(("admins",), load)
+    return cached(("companies",), load)
 
 
-def documents_in_folder(folder: int, year: int) -> list[dict]:
-    return cached(("docs", folder, year), lambda: get_client().documents_in_folder(folder, date(year, 1, 1), date(year, 12, 31)))
+def year_documents(company: str, kind: str, year: int) -> list[dict]:
+    return cached(("docs", company, kind, year), lambda: ledger().documents(company, kind, date(year, 1, 1), date(year, 12, 31)))
 
 
 # -- routes ----------------------------------------------------------------
@@ -240,15 +253,19 @@ def me() -> dict:
     company = v.company
     if v.mode == "local" and not company:
         try:
-            names = [a["name"] for a in admin_list()]
-            company = names[0] if len(names) == 1 else f"{len(names)} administrations"
-        except YukiError:
+            names = [a["name"] for a in company_list()]
+            company = names[0] if len(names) == 1 else f"{len(names)} companies"
+        except LedgerError:
             company = ""
     return {
         "signedIn": bool(v.email) and v.email != "local",
         "email": "" if v.email == "local" else v.email,
         "mode": v.mode,
+        "platform": v.ledger.platform,
+        "platformName": PLATFORM_NAMES.get(v.ledger.platform, ""),
         "write": v.write,
+        "canUpload": v.write and v.ledger.can_upload,
+        "exactRegions": exact.regions(),
         "company": company,
         "canConnect": bool(os.getenv("ACCOUNTING_SECRET")),
         "loginUrl": LOGIN_URL,
@@ -264,7 +281,10 @@ def _signed_in() -> Viewer:
 
 @app.post("/api/connection")
 def connect(payload: dict = Body(...)) -> dict:
-    """Checks the key against Yuki (read-only call), then stores it encrypted."""
+    """Yuki: checks the key with a read-only call, then stores it encrypted.
+
+    (Exact Online connects through /api/exact/start and the OAuth callback instead.)
+    """
     v = _signed_in()
     key = str(payload.get("accessKey", "")).strip()
     region = str(payload.get("region", "be")).strip().lower()
@@ -281,7 +301,7 @@ def connect(payload: dict = Body(...)) -> dict:
         raise HTTPException(400, "This key has no administrations in Yuki")
     company = admins[0].get("Name", "") if len(admins) == 1 else f"{len(admins)} administrations"
     try:
-        connections.save(v.email, key, region, write, company)
+        connections.save(v.email, "yuki", {"key": key}, region, write, company)
     except connections.ConnectionError_ as exc:
         raise HTTPException(503, str(exc)) from exc
     clear_cache()
@@ -290,32 +310,82 @@ def connect(payload: dict = Body(...)) -> dict:
 
 @app.delete("/api/connection")
 def disconnect() -> dict:
-    """Deletes the stored key: the user sees the demo company until they connect again."""
+    """Deletes the stored key or tokens: the user sees the demo company until they connect again."""
     v = _signed_in()
     clear_cache()
     connections.delete(v.email)
+    forget_ledger(v.email)
     return {"ok": True}
+
+
+# -- Exact Online: connect by signing in there (OAuth) ----------------------
+def _state(email: str, region: str) -> str:
+    """Signed, so the callback knows the request started here, for this user and country."""
+    nonce = secrets.token_urlsafe(12)
+    payload = f"{region}.{nonce}.{int(time.time())}"
+    sig = hmac.new(os.getenv("ACCOUNTING_SECRET", "").encode(), f"{email}|{payload}".encode(), "sha256").hexdigest()[:32]
+    return f"{payload}.{sig}"
+
+
+def _check_state(email: str, state: str) -> str:
+    try:
+        region, nonce, issued, sig = state.split(".")
+    except ValueError:
+        raise HTTPException(400, "Invalid sign-in state") from None
+    want = hmac.new(os.getenv("ACCOUNTING_SECRET", "").encode(), f"{email}|{region}.{nonce}.{issued}".encode(), "sha256").hexdigest()[:32]
+    if not hmac.compare_digest(sig, want) or time.time() - int(issued) > 900:
+        raise HTTPException(400, "This sign-in link expired or is not yours: connect again")
+    return region
+
+
+@app.post("/api/exact/start")
+def exact_start(payload: dict = Body(...)) -> dict:
+    """Where to send the browser to sign in with Exact Online."""
+    v = _signed_in()
+    region = str(payload.get("region", "be")).lower()
+    if not exact.credentials(region):
+        raise HTTPException(400, "Exact Online is not available for this country yet")
+    if not os.getenv("ACCOUNTING_SECRET"):
+        raise HTTPException(503, "ACCOUNTING_SECRET is not set on the server, so tokens cannot be stored safely")
+    return {"url": exact.authorize_url(region, _state(v.email, region), EXACT_REDIRECT_URI)}
+
+
+@app.get("/exact/callback")
+def exact_callback(code: str = "", state: str = "", error: str = "") -> RedirectResponse:
+    """Exact Online sends the browser back here: swap the code for tokens and store them."""
+    v = _signed_in()
+    if error or not code:
+        return RedirectResponse(f"{APP_URL}#connect-failed", status_code=303)
+    region = _check_state(v.email, state)
+    tokens = exact.exchange_code(region, code, EXACT_REDIRECT_URI)
+    client = exact.ExactClient(region, tokens, lambda t: tokens.update(t))
+    companies = exact.ExactLedger(client).companies()
+    company = companies[0]["name"] if len(companies) == 1 else f"{len(companies)} companies"
+    forget_ledger(v.email)
+    connections.save(v.email, "exact", client.tokens, region, False, company)
+    clear_cache()
+    return RedirectResponse(APP_URL, status_code=303)
 
 
 @app.get("/api/administrations")
 def administrations() -> list[dict]:
-    return admin_list()
+    return company_list()
 
 
 @app.post("/api/refresh")
 def refresh() -> dict:
-    """Clears the local cache only; nothing is sent to Yuki."""
+    """Clears the cache only; nothing is sent to the bookkeeping platform."""
     clear_cache()
     return {"ok": True}
 
 
 @app.get("/api/{admin_id}/income-expenses")
 def income_expenses(admin_id: str) -> dict:
-    admin = next((a for a in admin_list() if a["id"] == admin_id), None)
+    admin = next((a for a in company_list() if a["id"] == admin_id), None)
     first = admin["startYear"] if admin else date.today().year
     by_year = {y: balances_at(admin_id, year_end(y)) for y in range(first, date.today().year + 1)}
     # A first financial year can run past 31 December (e.g. 22 Dec 2020 - 31 Dec 2021).
-    # Yuki's year-end P&L balances are financial-year-to-date, so the second calendar
+    # Year-end income and cost balances count from the start of the financial year, so the second calendar
     # year then already contains the first: show them as one column.
     extended = (
         first + 1 in by_year
@@ -352,9 +422,9 @@ def bank(admin_id: str, year: int) -> dict:
 def rekening_courant(admin_id: str, year: int) -> dict:
     accounts = reports.key_balances(balances_at(admin_id, year_end(year)))["rekeningCourant"]
     opening = {
-        row["Code"]: float(row.get("Amount") or 0)
+        row["code"]: row["amount"]
         for row in balances_at(admin_id, date(year - 1, 12, 31))
-        if row.get("Code") in {a["code"] for a in accounts}
+        if row["code"] in {a["code"] for a in accounts}
     }
     lines = year_lines(admin_id, year)
     bank_rows = reports.bank_lines(lines, account_names(admin_id))
@@ -369,7 +439,7 @@ PHOTO_SHRINK_FROM = 1_000_000  # bytes
 
 
 def shrink_photo(name: str, data: bytes) -> tuple[str, bytes]:
-    """Phone photos are large and slow to send to Yuki: resize them to a sharp JPEG."""
+    """Phone photos are large and slow to upload: resize them to a sharp JPEG."""
     if not name.lower().endswith(PHOTO_TYPES) or len(data) < PHOTO_SHRINK_FROM:
         return name, data
     from PIL import Image, ImageOps
@@ -388,8 +458,7 @@ def shrink_photo(name: str, data: bytes) -> tuple[str, bytes]:
 
 @app.get("/api/payment-methods")
 def payment_methods() -> list[dict]:
-    rows = cached(("paymethods",), lambda: get_client().payment_methods())
-    return [{"id": int(r["ID"]), "name": r.get("Description", "")} for r in rows if r.get("ID", "").isdigit()]
+    return cached(("paymethods",), lambda: ledger().payment_methods())
 
 
 @app.post("/api/{admin_id}/upload")
@@ -400,9 +469,10 @@ async def upload(
     paymentMethod: int = Form(PRIVATE_PAYMENT),
     remarks: str = Form(""),
 ) -> dict:
-    """Uploads a purchase document to Yuki. This is the only write the app does."""
-    if not viewer().write:
-        raise HTTPException(403, "Uploads are off: allow uploads in your Yuki connection first")
+    """Uploads a purchase document (Yuki only). This is the only write the app does."""
+    v = viewer()
+    if not (v.write and v.ledger.can_upload):
+        raise HTTPException(403, "Uploads are off: connect with 'Read and upload' first")
     name = Path(file.filename or "").name
     if not name.lower().endswith(UPLOAD_TYPES):
         raise HTTPException(400, f"Unsupported file type: {name or 'no file'}")
@@ -416,19 +486,18 @@ async def upload(
     if paymentMethod not in {m["id"] for m in payment_methods()}:
         raise HTTPException(400, "Unknown payment method")
     name, data = shrink_photo(name, data)
-    result = get_client().upload_document(admin_id, name, data, amount, paymentMethod, remarks.strip())
+    result = ledger().upload(admin_id, name, data, amount, paymentMethod, remarks.strip())
     clear_cache()
     return {"ok": True, "fileName": name, "result": result}
 
 
 def invoice_rows(admin_id: str, year: int) -> list[dict]:
-    yc = get_client()
-    docs = documents_in_folder(SALES_FOLDER, year) + documents_in_folder(PURCHASE_FOLDER, year)
+    docs = year_documents(admin_id, "sales", year) + year_documents(admin_id, "purchase", year)
     open_items = cached(
         ("open", admin_id),
-        lambda: yc.outstanding(admin_id, "debtors") + yc.outstanding(admin_id, "creditors"),
+        lambda: ledger().open_items(admin_id, "sales") + ledger().open_items(admin_id, "purchase"),
     )
-    booked = {line["documentID"] for line in year_lines(admin_id, year) if line.get("documentID")}
+    booked = {line["document"] for line in year_lines(admin_id, year) if line.get("document")}
     return reports.invoices(docs, open_items, booked, date.today())
 
 

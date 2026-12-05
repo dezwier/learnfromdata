@@ -1,0 +1,20 @@
+name: lfd_premium
+description: Store subscriptions (App Store, Google Play) for the Learn from Data apps. See ../SPEC.md.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  in_app_purchase: ^3.3.0
+  in_app_purchase_storekit: ">=0.4.8 <0.5.0"
+  intl: ">=0.19.0 <0.21.0"
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0

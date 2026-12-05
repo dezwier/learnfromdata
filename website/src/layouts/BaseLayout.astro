@@ -116,7 +116,7 @@ const ogImageUrl = new URL(og.path, site).href;
     <script is:inline>
       // The theme is one choice for learnfromdata.ai and private.learnfromdata.ai alike: a cookie
       // on the parent domain, which both origins read and write (localStorage is per origin, so
-      // it is only the fallback, e.g. on localhost). A link may still carry it (?theme=).
+      // it is only the fallback). Links carry no ?theme=: an old one would override a later toggle.
       window.lfdTheme = (() => {
         const valid = (t) => (t === "light" || t === "dark" ? t : null);
         const onSite = /(^|\.)learnfromdata\.ai$/.test(location.hostname);
@@ -131,9 +131,7 @@ const ogImageUrl = new URL(og.path, site).href;
           try { localStorage.setItem("lfd-theme", t); } catch {}
         };
         const apply = (t) => document.documentElement.setAttribute("data-theme", t);
-        const asked = valid(new URLSearchParams(location.search).get("theme"));
-        if (asked) save(asked);
-        apply(asked || read() || "light");
+        apply(read() || "light");
         // Changed on the other origin (another tab, or a page restored from the back/forward
         // cache)? Follow it when this page is shown again.
         const sync = () => {

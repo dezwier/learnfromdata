@@ -74,10 +74,9 @@ import { artifacts, sitePages } from "../lib/artifacts";
         const body = el("div", "artifact-card-body");
         const title = el("h3", "artifact-name");
         const link = el("a", "artifact-link", app.name);
-        // On the private origin, which has its own storage: take the theme along.
-        const url = new URL(app.href);
-        url.searchParams.set("theme", document.documentElement.dataset.theme === "dark" ? "dark" : "light");
-        link.href = url.href;
+        // No ?theme=: the theme cookie is shared with the private origin, and a theme baked in
+        // here at load time would undo a toggle made since.
+        link.href = app.href;
         title.append(link);
         const foot = el("div", "card-foot");
         const more = el("span", "app-more");

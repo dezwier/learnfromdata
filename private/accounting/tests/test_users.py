@@ -71,3 +71,17 @@ def test_owner_falls_back_to_server_key(monkeypatch, tmp_path):
     monkeypatch.setenv("YUKI_ACCESS_KEY", "owner-key")
     assert c.get("/api/me", headers=headers("dewaele.desire@gmail.com")).json()["mode"] == "owner"
     assert c.get("/api/me", headers=headers("someone@else.be")).json()["mode"] == "demo"
+
+
+def test_owner_can_disconnect_and_go_back_to_server_key(monkeypatch, tmp_path):
+    c = client(monkeypatch, tmp_path)
+    monkeypatch.setenv("YUKI_ACCESS_KEY", "owner-key")
+    monkeypatch.setattr(YukiClient, "administrations", lambda self: [{"ID": "a1", "Name": "Learnfromdata.ai"}])
+    owner = headers("dewaele.desire@gmail.com")
+    me = c.get("/api/me", headers=owner).json()
+    assert me["mode"] == "owner" and me["company"] == "Learnfromdata.ai"
+    assert c.delete("/api/connection", headers={**owner, **ORIGIN}).status_code == 200
+    me = c.get("/api/me", headers=owner).json()
+    assert me["mode"] == "demo" and me["serverKey"]
+    assert c.delete("/api/connection", headers={**owner, **ORIGIN}).status_code == 200
+    assert c.get("/api/me", headers=owner).json()["mode"] == "owner"

@@ -43,7 +43,7 @@ def test_invoice_checks():
         inv("Paid Co", 10.0, "2026-01-01", status="paid", open_=0),
     ]
     dupes = checks.duplicate_invoices(rows)
-    assert dupes[0]["amount"] == 183.72 and dupes[0]["items"][0]["text"] == "Monizze · 2×"
+    assert dupes[0]["amount"] == 183.72 and dupes[0]["items"][0]["text"].startswith("Monizze · 2×")
     old = checks.old_unpaid_invoices(rows, date(2026, 12, 2))
     assert [i["text"] for i in old[0]["items"]] == ["Monizze · 2 invoices", "TESLA POLAND · 1 invoice"]
     assert checks.open_credit_notes(rows)[0]["amount"] == -1188.30
@@ -94,3 +94,15 @@ def test_same_document_twice_is_not_a_duplicate():
     assert checks.duplicate_invoices([a, b]) == []
     b["id"] = "doc-2"
     assert len(checks.duplicate_invoices([a, b])) == 1
+
+
+def test_duplicate_booked_twice_with_reformatted_reference():
+    a = inv("Monizze", 183.72, "2026-02-01", status="open")
+    b = inv("Monizze", 183.72, "2026-02-01", status="overdue")
+    a["reference"], b["reference"] = "IM2026034159696", "IM 2026/03/4159696"
+    found = checks.duplicate_invoices([a, b])[0]
+    assert found["title"] == "1 purchase invoice booked twice"
+    assert "same invoice number, all booked" in found["items"][0]["text"]
+    b["status"] = "pending"
+    found = checks.duplicate_invoices([a, b])[0]
+    assert "possibly" in found["title"] and "not all booked" in found["items"][0]["text"]

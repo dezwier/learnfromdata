@@ -8,6 +8,7 @@ balances), so they are easy to test. Every check returns the same shape:
 
 from __future__ import annotations
 
+import re
 from collections import Counter, defaultdict
 from datetime import date, timedelta
 
@@ -144,6 +145,14 @@ def unmatched_bank_lines(bank_rows: list[dict], invoice_rows: list[dict] | None 
 
 
 # -- invoices ---------------------------------------------------------------
+BOOKED = ("open", "overdue", "partial", "paid")
+
+
+def _norm_ref(ref: str | None) -> str:
+    """Invoice number without spaces, slashes or case: 'IM 2026/03/4159696' == 'IM2026034159696'."""
+    return re.sub(r"[^0-9a-z]", "", (ref or "").lower())
+
+
 def duplicate_invoices(invoice_rows: list[dict]) -> list[dict]:
     groups: dict[tuple, list[dict]] = defaultdict(list)
     for r in invoice_rows:
@@ -156,18 +165,34 @@ def duplicate_invoices(invoice_rows: list[dict]) -> list[dict]:
     dupes = [rows for rows in groups.values() if len(rows) > 1]
     if not dupes:
         return []
-    items = [_item(rows[0]["date"], f"{rows[0]['contact']} · {len(rows)}×", rows[0]["amount"]) for rows in dupes]
-    return [
-        _check(
-            "invoice-duplicates",
-            "action",
-            f"{len(dupes)} purchase invoice{'s' * (len(dupes) > 1)} possibly uploaded twice",
-            "Each row is a supplier with more than one document for the same amount on the same date. "
-            "Check in Yuki whether both are booked; if one is a copy, ask your accountant to remove it.",
-            sum(rows[0]["amount"] * (len(rows) - 1) for rows in dupes),
-            items,
+    booked = [rows for rows in dupes if all(r.get("status") in BOOKED for r in rows)]
+    items = []
+    for rows in dupes:
+        refs = {_norm_ref(r.get("reference")) for r in rows}
+        same_ref = len(refs) == 1 and "" not in refs
+        notes = [
+            "same invoice number" if same_ref else "different invoice numbers",
+            "all booked" if rows in booked else "not all booked",
+        ]
+        ref_text = " / ".join(r.get("reference") or "no reference" for r in rows)
+        items.append(_item(rows[0]["date"], f"{rows[0]['contact']} · {len(rows)}× · {', '.join(notes)} · {ref_text}", rows[0]["amount"]))
+    if booked:
+        n = len(booked)
+        title = f"{n} purchase invoice{'s' * (n > 1)} booked twice"
+        text = (
+            "Each row is a supplier with more than one booked invoice for the same amount on the same date, so the "
+            "cost and the amount owed are counted twice. When the invoice numbers match (spaces and slashes ignored), "
+            "ask your accountant to delete one copy and link the payment to the other."
         )
-    ]
+        amount = sum(rows[0]["amount"] * (len(rows) - 1) for rows in booked)
+    else:
+        title = f"{len(dupes)} purchase invoice{'s' * (len(dupes) > 1)} possibly uploaded twice"
+        text = (
+            "Each row is a supplier with more than one document for the same amount on the same date, but not all "
+            "copies are booked yet. If a copy is a duplicate, ask your accountant to delete it before it gets booked."
+        )
+        amount = sum(rows[0]["amount"] * (len(rows) - 1) for rows in dupes)
+    return [_check("invoice-duplicates", "action", title, text, amount, items)]
 
 
 def old_unpaid_invoices(invoice_rows: list[dict], today: date) -> list[dict]:

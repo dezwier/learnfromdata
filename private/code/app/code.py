@@ -28,6 +28,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from .apps import APPS
+from .health import analyze
 
 log = logging.getLogger("platform.code")
 
@@ -145,6 +146,8 @@ class Repo:
     branch: str = "main"
     error: str | None = None
     updated: float = 0.0
+    health: dict | None = None  # app/health.py at `health_head`
+    health_head: str | None = None
 
     @property
     def path(self) -> Path:
@@ -168,6 +171,14 @@ def _git(repo: Repo | None, *args: str, timeout: int = 600) -> str:
     if res.returncode != 0:
         # Never echo the command: it can hold the token.
         raise RuntimeError((res.stderr.strip().splitlines() or ["git failed"])[-1][:300])
+    return res.stdout
+
+
+def _git_bytes(repo: Repo, *args: str, input: bytes | None = None, timeout: int = 600) -> bytes:
+    res = subprocess.run(["git", *_auth_args(), "--git-dir", str(repo.path), *args], input=input, capture_output=True,
+                         timeout=timeout, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+    if res.returncode != 0:
+        raise RuntimeError((res.stderr.decode("utf-8", "replace").strip().splitlines() or ["git failed"])[-1][:300])
     return res.stdout
 
 
@@ -241,6 +252,7 @@ class CodeStore:
         head = _git(repo, "rev-parse", repo.branch).strip()
         if head == repo.head:
             repo.updated = time.time()
+            self.check_health(repo)
             return
         known = repo.head
         # Incremental when the old head is still on the first-parent line; else read it all again.
@@ -259,6 +271,21 @@ class CodeStore:
             repo.commits = (repo.commits if known else []) + new
             repo.head = head
             repo.updated = time.time()
+            self.version += 1
+        self.check_health(repo)
+
+    def check_health(self, repo: Repo) -> None:
+        """Dead code, duplication and longest files at the head, once per head (app/health.py)."""
+        if repo.head is None or repo.health_head == repo.head:
+            return
+        head = repo.head
+        try:
+            health = analyze(lambda *a, input=None: _git_bytes(repo, *a, input=input), categories, head)
+        except Exception as e:  # noqa: BLE001 - health is extra; the line counts stand without it
+            log.warning("code health %s failed: %s", repo.slug, e)
+            health = None
+        with self.lock:
+            repo.health, repo.health_head = health, head
             self.version += 1
 
 
@@ -346,6 +373,15 @@ def summarize(store: CodeStore, range_: str, now: datetime | None = None) -> dic
         "generatedAt": now.isoformat(),
         "apps": out,
     }
+
+
+def health_view(store: CodeStore) -> dict:
+    with store.lock:
+        repos = list(store.repos.values())
+        return {"apps": [{
+            "slug": r.slug, "name": r.name, "color": r.color, "github": r.github, "branch": r.branch,
+            "head": r.health_head, "ready": r.health is not None, "health": r.health,
+        } for r in repos]}
 
 
 store = CodeStore()

@@ -1,0 +1,30 @@
+# App settings spec
+
+The App tab in every app (Talivo, Mesozoica, Encyclopia, Cycle Travels, and any new one). The shared code is [`lfd_settings`](flutter/). Each app keeps its colors and themes, its translations, and its own extra settings (Mesozoica's map style, Cycle Travels' place labels, Talivo's learning languages and notifications).
+
+## Stored on the device
+
+| Setting | Key (SharedPreferences) | Values | Default |
+| --- | --- | --- | --- |
+| Appearance | `theme_mode` | `light`, `dark`, `system` | the app's (`system`; Cycle Travels `light`; Mesozoica dark) |
+| App language | `app_language` | one of the app's language codes | the device's language if the app has it, else the app's first language |
+
+Not synced to the account: a device keeps its own appearance and language, signed in or not.
+
+## App
+
+```dart
+final settings = await AppSettings.load(languages: ['en', 'nl'], defaultThemeMode: ThemeMode.system);
+```
+
+in `main()` before `runApp` (the splash already knows dark or light). Provide it (`ChangeNotifierProvider.value`) and drive `MaterialApp` from it: `themeMode: settings.themeMode`, `locale: settings.locale` (null without languages: the device's).
+
+In the App tab:
+
+| Row | Widget |
+| --- | --- |
+| Appearance: Light / Dark / Device | `AppearanceRow(settings: settings)`; a translated app passes its texts |
+| App language (only with more than one) | `LanguageRow(settings: settings, names: {...}, leading: flag)` |
+| The app's own rows | `SettingsFormStyles.settingsRow(...)` with `densePopupField`, a `Switch`, `stepperControl`, so every row looks the same |
+
+`SettingsFormStyles` is the same form styling in every app's settings tabs and filter sheets: `fieldDecoration`, `outlineBorder`, `finePrintStyle`, `settingsRow`, `densePopupField` with `DensePopupEntry`, `stepperControl`, `multiSelectDensePopup` with `MultiSelectPopupEntry`, `multiSelectSummary`.

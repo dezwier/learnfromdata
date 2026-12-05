@@ -1,0 +1,97 @@
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// The App tab's settings, kept on the device: appearance and, for an app
+/// that is translated, the UI language. See ../../SPEC.md.
+///
+/// Load it before `runApp`, so the first frame (and the splash) already has
+/// the right brightness and language.
+class AppSettings extends ChangeNotifier {
+  AppSettings._(
+    this._prefs, {
+    required this.languages,
+    required ThemeMode themeMode,
+    String? language,
+  })  : _themeMode = themeMode,
+        _language = language;
+
+  /// Preference keys (Talivo and Mesozoica used these before; values stay).
+  static const themeModeKey = 'theme_mode';
+  static const languageKey = 'app_language';
+
+  final SharedPreferences _prefs;
+
+  /// UI language codes the app is translated into; the first is the fallback.
+  /// Empty: the app has no language setting.
+  final List<String> languages;
+
+  ThemeMode _themeMode;
+  String? _language;
+
+  /// [defaultThemeMode] applies until the user picks one. [deviceLanguage]
+  /// is for tests; it defaults to the device's language.
+  static Future<AppSettings> load({
+    List<String> languages = const [],
+    ThemeMode defaultThemeMode = ThemeMode.system,
+    String? deviceLanguage,
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    final themeMode =
+        parseThemeMode(prefs.getString(themeModeKey)) ?? defaultThemeMode;
+    String? language;
+    if (languages.isNotEmpty) {
+      final stored = prefs.getString(languageKey);
+      if (stored != null && languages.contains(stored)) {
+        language = stored;
+      } else {
+        final device = deviceLanguage ??
+            WidgetsBinding.instance.platformDispatcher.locale.languageCode;
+        // First open: the device's language when the app has it.
+        language = stored == null && languages.contains(device)
+            ? device
+            : languages.first;
+        if (stored != null) await prefs.setString(languageKey, language);
+      }
+    }
+    return AppSettings._(prefs,
+        languages: languages, themeMode: themeMode, language: language);
+  }
+
+  ThemeMode get themeMode => _themeMode;
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    if (_themeMode == mode) return;
+    _themeMode = mode;
+    notifyListeners();
+    await _prefs.setString(themeModeKey, mode.name);
+  }
+
+  /// Whether the app is dark now, for [platform] brightness (before MaterialApp, e.g. the splash).
+  bool isDark(Brightness platform) => switch (_themeMode) {
+        ThemeMode.light => false,
+        ThemeMode.dark => true,
+        ThemeMode.system => platform == Brightness.dark,
+      };
+
+  /// The UI language code; null when the app has no language setting.
+  String? get language => _language;
+
+  /// For `MaterialApp.locale`; null (the device's) when the app has no language setting.
+  Locale? get locale => _language == null ? null : Locale(_language!);
+
+  List<Locale> get supportedLocales => [for (final code in languages) Locale(code)];
+
+  Future<void> setLanguage(String code) async {
+    if (!languages.contains(code) || code == _language) return;
+    _language = code;
+    notifyListeners();
+    await _prefs.setString(languageKey, code);
+  }
+
+  static ThemeMode? parseThemeMode(String? raw) => switch (raw) {
+        'light' => ThemeMode.light,
+        'dark' => ThemeMode.dark,
+        'system' => ThemeMode.system,
+        _ => null,
+      };
+}

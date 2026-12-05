@@ -9,7 +9,7 @@ Features the apps (Talivo, Mesozoica, Encyclopia, Cycle Travels) have in common,
 | 3 | App settings: theme, language (the App tab) | all | [`settings/`](settings/): spec and `lfd_settings` (Flutter) | Done in all four apps; each keeps its own extra rows |
 | 4 | Force update (`min_app_version`) | all | [`app_update/`](app_update/): spec and `lfd_app_update` (Flutter) | Done in all four apps |
 | 5 | Push notifications: device tokens, sending, taps | Talivo, Mesozoica | [`push/`](push/): spec, `lfd_push` (Flutter), `lfd-push` (Python) | Done in both apps; each keeps its messages and preferences |
-| 6 | Feedback and content reports | Talivo, Mesozoica, Encyclopia | — | To do |
+| 6 | User content moderation: reports on content and users, admin review queue | Talivo | [`moderation/`](moderation/): spec, `lfd_moderation` (Flutter report sheet), `lfd-moderation` (Python) | Done in Talivo; a new app gets reporting from here |
 | 7 | Crash reporting (Sentry) | all | [`errors/`](errors/): spec, `lfd_errors` (Flutter), `lfd-errors` (Python); free plan, errors only | Done in all four apps (an `-api` and a `-flutter` Sentry project each) |
 | 8 | Admin behind the learnfromdata.ai login | Talivo, Mesozoica | — | Write down as a pattern |
 | 9 | Media storage (R2) | Talivo, Mesozoica, Cycle Travels, Encyclopia | [`media/`](media/): spec and `lfd-media` (Python); one R2 bucket per app | Done in all four apps (old volumes and the Railway bucket kept until confirmed; public domains wait on the learnfromdata.ai zone) |
@@ -19,7 +19,8 @@ Features the apps (Talivo, Mesozoica, Encyclopia, Cycle Travels) have in common,
 | 13 | Friends and social: friend requests, blocking and reporting users | Talivo, Mesozoica | — | To do |
 | 14 | AI image generation on top of `lfd-llm` and `lfd-media` | Mesozoica, Encyclopia | — | To do |
 | 15 | Admin-edited config with versions | Mesozoica (game config), Talivo (platform config) | — | To do |
+| 16 | Feedback (send feedback from the app) | Talivo, Mesozoica, Encyclopia | — | To do |
 
 Not shared until a second app needs it: analytics.
 
-Suggested order: 6, then 13.
+Suggested order: 13 (it reuses moderation for reporting users), then 16.

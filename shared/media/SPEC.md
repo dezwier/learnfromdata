@@ -11,7 +11,7 @@ One R2 bucket per app in the Cloudflare account, so storage and requests show pe
 | Talivo | `talivo-media` | `https://media.talivo.org` |
 | Mesozoica | `mesozoica-media` | `https://media-mesozoica.learnfromdata.ai` |
 | Cycle Travels | `cycletravels-media` | none: private (ride photos and GPX are the user's own) |
-| Encyclopia | none yet (images are links) | |
+| Encyclopia | `encyclopia-media` | `https://media-encyclopia.learnfromdata.ai` (topic and pack images; the API's image routes redirect there) |
 
 Free tier for the whole account: 10 GB stored, 1M writes and 10M reads a month, no charge for downloads. Location hint: Western Europe. No Railway volumes or Railway buckets for media: they cost per GB and every download is Railway egress.
 

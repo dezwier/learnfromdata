@@ -12,7 +12,7 @@ Features the apps (Talivo, Mesozoica, Encyclopia, Cycle Travels) have in common,
 | 6 | Feedback and content reports | Talivo, Mesozoica, Encyclopia | — | To do |
 | 7 | Crash reporting (Sentry) | all | [`errors/`](errors/): spec, `lfd_errors` (Flutter), `lfd-errors` (Python); free plan, errors only | Done in all four apps (an `-api` and a `-flutter` Sentry project each) |
 | 8 | Admin behind the learnfromdata.ai login | Talivo, Mesozoica | — | Write down as a pattern |
-| 9 | Media storage (R2) | Talivo, Mesozoica, Cycle Travels | [`media/`](media/): spec and `lfd-media` (Python); one R2 bucket per app | In progress |
+| 9 | Media storage (R2) | Talivo, Mesozoica, Cycle Travels, Encyclopia | [`media/`](media/): spec and `lfd-media` (Python); one R2 bucket per app | Done in all four apps (old volumes and the Railway bucket kept until confirmed; public domains wait on the learnfromdata.ai zone) |
 | 10 | Release builds: phone, TestFlight, Google Play | all | [`release/`](release/): one script, `make phone\|ios\|android` in every repo | Done in all four apps |
 | 11 | Premium: store subscriptions, who has premium | Talivo | [`premium/`](premium/): spec, `lfd_premium` (Flutter), `lfd-premium` (Python) | Done in Talivo; a new app gets premium from here |
 

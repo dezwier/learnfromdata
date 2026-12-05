@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lfd-jobs"
-version = "0.1.0"
-description = "Background jobs for the Learn from Data apps: scheduled jobs, run history, worker loop (see ../SPEC.md)"
+version = "0.2.0"
+description = "Background jobs for the Learn from Data apps: scheduled jobs, run history, job queue, worker loop (see ../SPEC.md)"
 requires-python = ">=3.10"
 dependencies = ["croniter>=2.0", "PyYAML>=6.0"]
 
 [project.optional-dependencies]
-# Run history in the app's database (lfd_job_runs) and the Postgres scheduler lock.
+# Run history (lfd_job_runs), the job queue (lfd_jobs) and the Postgres scheduler lock.
 sql = ["SQLAlchemy>=2.0"]
 
 [tool.setuptools]

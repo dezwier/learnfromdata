@@ -1,0 +1,288 @@
+// Code Analysis: lines of code of all apps (default) or one (?app=<slug>), over time, split by
+// app, part, language or feature, from each app's git history (app/code.py).
+const params = new URLSearchParams(location.search);
+const ONLY = params.get("app");
+const SERVICE_COLORS = ["#c9962f", "#d0574b", "#5f9e6e", "#6f95c4", "#a77bc2", "#c27b4f", "#4fa3a5", "#9a8f5a", "#b5667f", "#7c8a99"];
+const $ = (s) => document.querySelector(s);
+const el = (tag, cls, text) => {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;
+  return n;
+};
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const charts = {};
+// localStorage can throw (blocked storage in a frame): fall back to defaults.
+const stored = (k) => {
+  try {
+    return localStorage.getItem(k);
+  } catch {
+    return null;
+  }
+};
+const store = (k, v) => {
+  try {
+    localStorage.setItem(k, v);
+  } catch {}
+};
+
+function kpi(label, value, sub) {
+  const box = el("div", "kpi");
+  box.append(el("p", "kpi-label", label), el("p", "kpi-value", value));
+  if (sub) box.append(el("p", "kpi-sub", sub));
+  return box;
+}
+
+let code = null;
+let codeRange = stored("lfd-code-range") || "30d";
+let codeSplit = stored("lfd-code-split") || (ONLY ? "part" : "app");
+if (ONLY && codeSplit === "app") codeSplit = "part";
+
+async function loadCode() {
+  document.body.classList.add("loading");
+  try {
+    const res = await fetch(`api/code?range=${codeRange}`, { redirect: "manual" });
+    if (res.type === "opaqueredirect") {
+      (window.top || window).location.reload();
+      return;
+    }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    code = await res.json();
+    $("#code-error").hidden = true;
+  } catch (err) {
+    $("#code-error").textContent = `Could not load lines of code: ${err.message}`;
+    $("#code-error").hidden = false;
+    return;
+  } finally {
+    document.body.classList.remove("loading");
+  }
+  renderCode();
+}
+
+const signed = (v) => (v > 0 ? `+${v.toLocaleString()}` : v < 0 ? `−${Math.abs(v).toLocaleString()}` : "0");
+const kfmt = (v) => (Math.abs(v) >= 10000 ? `${Math.round(v / 1000)}k` : Math.abs(v) >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`);
+const pct = (d, base) => (base ? `${d >= 0 ? "+" : "−"}${Math.abs((d / base) * 100).toFixed(1)}%` : "");
+const ago = (ts) => {
+  const m = Math.round((Date.now() / 1000 - ts) / 60);
+  if (m < 60) return `${Math.max(m, 1)} min ago`;
+  if (m < 48 * 60) return `${Math.round(m / 60)} h ago`;
+  return `${Math.round(m / 1440)} days ago`;
+};
+
+// One record per category of the split picked, summed over the apps in scope.
+function codeCategories() {
+  const apps = ONLY ? code.apps.filter((a) => a.slug === ONLY) : code.apps;
+  const n = code.points.length;
+  const sumSeries = (lists) => {
+    const out = new Array(n).fill(0);
+    for (const l of lists) l.forEach((v, i) => (out[i] += v));
+    return out;
+  };
+  if (codeSplit === "app") {
+    return apps.map((a) => {
+      const series = sumSeries(Object.values(a.series.part));
+      const now = Object.values(a.totals.part).reduce((s, v) => s + v, 0);
+      const start = Object.values(a.start.part).reduce((s, v) => s + v, 0);
+      return { name: a.name, color: a.color, now, start, series };
+    });
+  }
+  const names = new Set(apps.flatMap((a) => [...Object.keys(a.series[codeSplit]), ...Object.keys(a.totals[codeSplit]), ...Object.keys(a.start[codeSplit])]));
+  // Colours follow the category (alphabetical over every app), not its rank, so filtering never repaints.
+  const all = [...new Set(code.apps.flatMap((a) => [...Object.keys(a.series[codeSplit]), ...Object.keys(a.start[codeSplit])]))].sort();
+  return [...names].map((name) => ({
+    name,
+    color: SERVICE_COLORS[all.indexOf(name) % SERVICE_COLORS.length],
+    now: apps.reduce((s, a) => s + (a.totals[codeSplit][name] || 0), 0),
+    start: apps.reduce((s, a) => s + (a.start[codeSplit][name] || 0), 0),
+    series: sumSeries(apps.map((a) => a.series[codeSplit][name] || [])),
+  }));
+}
+
+function renderCode() {
+  const apps = ONLY ? code.apps.filter((a) => a.slug === ONLY) : code.apps;
+  const app = ONLY ? apps[0] : null;
+  $("#kicker").textContent = `Code Analysis · ${app ? app.github : "all apps"}`;
+  $("#title").textContent = app ? `${app.name}: lines of code` : "Lines of code";
+  for (const b of document.querySelectorAll("#code-splits button")) {
+    b.hidden = ONLY && b.dataset.split === "app";
+    b.classList.toggle("active", b.dataset.split === codeSplit);
+  }
+  for (const b of document.querySelectorAll("#code-ranges button")) b.classList.toggle("active", b.dataset.range === codeRange);
+  const loading = apps.filter((a) => !a.ready);
+  const failed = apps.filter((a) => a.error);
+  const msgs = [];
+  if (loading.length) msgs.push(`Still reading the history of ${loading.map((a) => a.name).join(", ")}; this page refreshes when it is in.`);
+  if (failed.length) msgs.push(`${failed.map((a) => a.name).join(", ")} could not be read from GitHub just now.`);
+  $("#code-error").textContent = msgs.join(" ");
+  $("#code-error").hidden = !msgs.length;
+  if (loading.length) setTimeout(loadCode, 10000);
+
+  const cats = codeCategories();
+  const now = cats.reduce((s, c) => s + c.now, 0);
+  const start = cats.reduce((s, c) => s + c.start, 0);
+  const added = apps.reduce((s, a) => s + a.added, 0);
+  const removed = apps.reduce((s, a) => s + a.removed, 0);
+  const commits = apps.reduce((s, a) => s + a.commitsInRange, 0);
+  const lastC = apps.map((a) => a.lastCommit && { ...a.lastCommit, app: a.name }).filter(Boolean).sort((x, y) => y.ts - x.ts)[0];
+  const first = new Date(code.points[0] * 1000).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" });
+  const rangeText = codeRange === "all" ? "since the first commit" : `since ${first}`;
+  const changeBox = kpi("Change", signed(now - start), `${pct(now - start, start)} ${rangeText}`);
+  changeBox.querySelector(".kpi-value").classList.add(now - start <= 0 ? "delta-up" : "delta-down");
+  const lastBox = lastC ? kpi("Last commit", ago(lastC.ts), `${app ? "" : `${lastC.app}: `}${lastC.subject}`) : kpi("Last commit", "–");
+  lastBox.querySelector(".kpi-sub")?.classList.add("clip");
+  $("#code-kpis").replaceChildren(
+    kpi("Lines now", now.toLocaleString(), app ? `${app.commitsTotal.toLocaleString()} commits` : `${apps.length} repos`),
+    changeBox,
+    kpi("Added / removed", `${kfmt(added)} / ${kfmt(removed)}`, `${commits.toLocaleString()} commit${commits === 1 ? "" : "s"} ${rangeText}`),
+    lastBox,
+  );
+  const splitName = { app: "app", part: "part", language: "language", feature: "feature" }[codeSplit];
+  $("#code-change-title").textContent = `Change by ${splitName}`;
+  $("#code-stack-title").textContent = `Lines by ${splitName}`;
+  $("#code-table-title").textContent = { app: "Apps", part: "Parts", language: "Languages", feature: "Features" }[codeSplit];
+  $("#code-range-label").textContent = `${first} – today`;
+  $("#code-churn-unit").textContent = code.stepDays === 1 ? "per day" : code.stepDays === 7 ? "per week" : "per month";
+
+  // Categories table
+  const table = $("#code-table");
+  table.replaceChildren();
+  const head = el("tr");
+  for (const h of [{ app: "App", part: "Part", language: "Language", feature: "Feature" }[codeSplit], "Start", "Now", "Change", "%", "Share"]) head.append(el("th", "", h));
+  table.append(el("thead"));
+  table.tHead.append(head);
+  const body = el("tbody");
+  for (const c of [...cats].sort((x, y) => y.now - x.now)) {
+    const tr = el("tr");
+    const td = el("td");
+    const dot = el("span", "dot");
+    dot.style.background = c.color;
+    td.append(dot, el("span", "", c.name));
+    const d = c.now - c.start;
+    const dc = el("td", `num ${d < 0 ? "delta-up" : d > 0 ? "delta-down" : ""}`, signed(d));
+    tr.append(td, el("td", "num", c.start.toLocaleString()), el("td", "num", c.now.toLocaleString()), dc,
+      el("td", "num muted", c.start ? pct(d, c.start) : c.now ? "new" : ""), el("td", "num muted", now ? `${((c.now / now) * 100).toFixed(1)}%` : ""));
+    body.append(tr);
+  }
+  const total = el("tr", "app-row");
+  total.append(el("td", "", "Total"), el("td", "num", start.toLocaleString()), el("td", "num", now.toLocaleString()), el("td", "num", signed(now - start)), el("td", "num", pct(now - start, start)), el("td", "num", "100%"));
+  body.append(total);
+  table.append(body);
+
+  // Biggest commits
+  const ct = $("#code-commits");
+  ct.replaceChildren();
+  const ch = el("tr");
+  for (const h of [...(app ? [] : ["App"]), "Commit", "When", "Added", "Removed", "Net"]) ch.append(el("th", "", h));
+  ct.append(el("thead"));
+  ct.tHead.append(ch);
+  const cb = el("tbody");
+  const big = apps.flatMap((a) => a.biggest.map((c) => ({ ...c, app: a }))).sort((x, y) => Math.abs(y.added - y.removed) - Math.abs(x.added - x.removed)).slice(0, 12);
+  if (!big.length) {
+    const td = el("td", "muted", "No commits in this range");
+    td.colSpan = 6;
+    const tr = el("tr");
+    tr.append(td);
+    cb.append(tr);
+  }
+  for (const c of big) {
+    const tr = el("tr");
+    if (!app) {
+      const td = el("td");
+      const dot = el("span", "dot");
+      dot.style.background = c.app.color;
+      td.append(dot, el("span", "", c.app.name));
+      tr.append(td);
+    }
+    const sub = el("td", "subject");
+    const a = el("a", "", c.subject);
+    a.href = `https://github.com/${c.app.github}/commit/${c.sha}`;
+    a.target = "_blank";
+    a.rel = "noopener";
+    sub.append(a);
+    const d = c.added - c.removed;
+    tr.append(sub, el("td", "muted", new Date(c.ts * 1000).toLocaleDateString([], { day: "numeric", month: "short" })),
+      el("td", "num", `+${c.added.toLocaleString()}`), el("td", "num", `−${c.removed.toLocaleString()}`),
+      el("td", `num ${d < 0 ? "delta-up" : d > 0 ? "delta-down" : ""}`, signed(d)));
+    cb.append(tr);
+  }
+  ct.append(cb);
+  drawCodeCharts(cats, apps);
+}
+
+function drawCodeCharts(cats, apps) {
+  const ink = css("--muted"), grid = css("--line");
+  const xs = code.points;
+  const label = (ts) => new Date(ts * 1000).toLocaleDateString([], { day: "numeric", month: "short", ...(code.stepDays > 7 ? { year: "2-digit" } : {}) });
+  const common = {
+    responsive: true, maintainAspectRatio: false, animation: false,
+    interaction: { mode: "index", intersect: false },
+  };
+  const legend = { labels: { color: ink, boxWidth: 10, boxHeight: 10 } };
+
+  // 1. Total lines, axis zoomed to the range (not from zero) so the change shows.
+  const total = xs.map((_, i) => cats.reduce((s, c) => s + (c.series[i] || 0), 0));
+  const lo = Math.min(...total), hi = Math.max(...total);
+  const pad = Math.max((hi - lo) * 0.15, hi * 0.002, 10);
+  charts.codeTotal?.destroy();
+  charts.codeTotal = new Chart(document.getElementById("c-code-total"), {
+    type: "line",
+    data: { labels: xs.map(label), datasets: [{ label: "Lines", data: total, borderColor: ONLY ? apps[0]?.color : "#c9962f", backgroundColor: "transparent", borderWidth: 2, pointRadius: 0, tension: 0.2 }] },
+    options: { ...common, scales: { x: { ticks: { color: ink, maxTicksLimit: 8 }, grid: { display: false } }, y: { min: Math.max(0, Math.floor(lo - pad)), max: Math.ceil(hi + pad), ticks: { color: ink, callback: kfmt }, grid: { color: grid } } },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: (i) => ` ${i.parsed.y.toLocaleString()} lines` } } } },
+  });
+
+  // 2. Net change per category in the range: horizontal bars, every label shown.
+  const changes = cats.map((c) => ({ ...c, d: c.now - c.start })).filter((c) => c.d || c.now).sort((x, y) => x.d - y.d);
+  $("#code-change-wrap").style.height = `${Math.max(240, changes.length * 26 + 50)}px`;
+  charts.codeChange?.destroy();
+  charts.codeChange = new Chart(document.getElementById("c-code-change"), {
+    type: "bar",
+    data: { labels: changes.map((c) => c.name), datasets: [{ data: changes.map((c) => c.d), backgroundColor: changes.map((c) => c.color), borderRadius: 3, barThickness: 16 }] },
+    options: { ...common, indexAxis: "y", interaction: { mode: "nearest", intersect: true },
+      scales: { x: { ticks: { color: ink, callback: kfmt }, grid: { color: grid } }, y: { ticks: { color: ink, autoSkip: false }, grid: { display: false } } },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: (i) => ` ${signed(i.parsed.x)} lines (${changes[i.dataIndex].now.toLocaleString()} now)` } } } },
+  });
+
+  // 3. Lines by category, stacked.
+  const order = [...cats].sort((x, y) => y.now - x.now);
+  charts.codeStack?.destroy();
+  charts.codeStack = new Chart(document.getElementById("c-code-stack"), {
+    type: "line",
+    data: { labels: xs.map(label), datasets: order.map((c) => ({ label: c.name, data: c.series, borderColor: c.color, backgroundColor: `${c.color}55`, fill: true, borderWidth: 1.2, pointRadius: 0, tension: 0.2 })) },
+    options: { ...common, scales: { x: { ticks: { color: ink, maxTicksLimit: 8 }, grid: { display: false } }, y: { stacked: true, beginAtZero: true, ticks: { color: ink, callback: kfmt }, grid: { color: grid } } },
+      plugins: { legend, tooltip: { callbacks: { label: (i) => ` ${i.dataset.label}: ${i.parsed.y.toLocaleString()}` } } } },
+  });
+
+  // 4. Lines added and removed per day or week (removed below the axis).
+  const churn = xs.map((_, i) => apps.reduce((s, a) => [s[0] + a.churn[i][1], s[1] + a.churn[i][2]], [0, 0]));
+  charts.codeChurn?.destroy();
+  charts.codeChurn = new Chart(document.getElementById("c-code-churn"), {
+    type: "bar",
+    data: { labels: xs.map(label), datasets: [
+      { label: "Added", data: churn.map((c) => c[0]), backgroundColor: "#5f9e6e", borderRadius: 2 },
+      { label: "Removed", data: churn.map((c) => -c[1]), backgroundColor: "#d0574b", borderRadius: 2 },
+    ] },
+    options: { ...common, scales: { x: { stacked: true, ticks: { color: ink, maxTicksLimit: 8 }, grid: { display: false } }, y: { stacked: true, ticks: { color: ink, callback: kfmt }, grid: { color: grid } } },
+      plugins: { legend, tooltip: { callbacks: { label: (i) => ` ${i.dataset.label}: ${Math.abs(i.parsed.y).toLocaleString()}` } } } },
+  });
+}
+
+for (const b of document.querySelectorAll("#code-splits button")) {
+  b.addEventListener("click", () => {
+    codeSplit = b.dataset.split;
+    store("lfd-code-split", codeSplit);
+    if (code) renderCode();
+  });
+}
+for (const b of document.querySelectorAll("#code-ranges button")) {
+  b.addEventListener("click", () => {
+    codeRange = b.dataset.range;
+    store("lfd-code-range", codeRange);
+    loadCode();
+  });
+}
+
+window.addEventListener("lfd-theme", () => {
+  if (code) renderCode();
+});
+loadCode();

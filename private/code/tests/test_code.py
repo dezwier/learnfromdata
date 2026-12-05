@@ -62,7 +62,7 @@ def test_sync_and_summarize(tmp_path, monkeypatch):
     src, run = _repo(tmp_path)
     monkeypatch.setattr(code, "CODE_DIR", tmp_path / "clones")
     monkeypatch.setattr(code, "GIT_URL", f"file://{tmp_path}/{{name}}")
-    store = code.CodeStore([App("demo", "Demo", "p", "#000", github="me/src")])
+    store = code.CodeStore([App("demo", "Demo", "#000", "me/src")])
     store.sync_all()
     repo = store.repos["demo"]
     assert repo.error is None and len(repo.commits) == 3

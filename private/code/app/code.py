@@ -1,4 +1,4 @@
-"""Lines of code per app over time, from each app's git history (the GitHub view).
+"""Lines of code per app over time, from each app's git history.
 
 Each repo is kept as a bare partial clone (blobs over 256 kB left on GitHub: images, not code) in
 CODE_DIR. One pass of `git log --numstat` along the default branch's first parents gives every

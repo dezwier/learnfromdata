@@ -92,38 +92,6 @@
     </div>
   </section>
 
-  <section id="code" hidden>
-    <div class="code-controls">
-      <div class="seg" id="code-splits" role="group" aria-label="Split by">
-        <button data-split="app">App</button>
-        <button data-split="part">Part</button>
-        <button data-split="language">Language</button>
-        <button data-split="feature">Feature</button>
-      </div>
-      <div class="seg" id="code-ranges" role="group" aria-label="Range">
-        <button data-range="7d">7 days</button>
-        <button data-range="30d">30 days</button>
-        <button data-range="90d">90 days</button>
-        <button data-range="1y">1 year</button>
-        <button data-range="all">All</button>
-      </div>
-    </div>
-    <p class="error" id="code-error" hidden></p>
-    <section class="kpis" id="code-kpis"></section>
-    <section class="charts">
-      <div class="panel"><div class="panel-head"><h2>Lines of code</h2><span class="muted">total, axis zoomed to the range</span></div><div class="chart"><canvas id="c-code-total"></canvas></div></div>
-      <div class="panel"><div class="panel-head"><h2 id="code-change-title">Change by category</h2><span class="muted">net lines in this range</span></div><div class="chart" id="code-change-wrap"><canvas id="c-code-change"></canvas></div></div>
-      <div class="panel"><div class="panel-head"><h2 id="code-stack-title">Lines by category</h2><span class="muted">stacked</span></div><div class="chart"><canvas id="c-code-stack"></canvas></div></div>
-      <div class="panel"><div class="panel-head"><h2>Lines added and removed</h2><span class="muted" id="code-churn-unit">per day</span></div><div class="chart"><canvas id="c-code-churn"></canvas></div></div>
-    </section>
-    <div class="panel"><div class="panel-head"><h2 id="code-table-title">Categories</h2><span class="muted" id="code-range-label"></span></div><div class="table-wrap"><table id="code-table"></table></div></div>
-    <div class="panel"><div class="panel-head"><h2>Biggest commits</h2><span class="muted">by net lines, in this range</span></div><div class="table-wrap"><table id="code-commits"></table></div></div>
-    <p class="note">From each app's git history on GitHub (default branch), read again on every push. Lines are as git counts them,
-      blank lines included, for code and Markdown files; lockfiles, generated and vendored files are left out. Each file
-      falls in one category per split: the part from its folder, the language from its extension, the feature from words in
-      its path (the rest is app-specific).</p>
-  </section>
-
   <p class="note" id="railway-note">Costs are estimates from Railway's usage times its prices ($20 per vCPU-month, $10 per GB-month
     of memory, $0.15 per GB-month of volume, $0.05 per GB egress).<span id="billed-note" hidden> “Billed so far” is Railway's own figure for the
     whole workspace.</span> Projections share each project's Railway estimate by use so far.</p>

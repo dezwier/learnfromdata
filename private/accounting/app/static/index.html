@@ -14,6 +14,8 @@
   const root = document.documentElement;
   const params = new URLSearchParams(location.search);
   let theme = params.get("theme");
+  // The site's choice: a cookie shared by learnfromdata.ai and the private origin.
+  if (!theme) theme = (document.cookie.match(/(?:^|;\s*)lfd-theme=(light|dark)/) || [])[1];
   if (!theme) { try { theme = localStorage.getItem("lfd-theme"); } catch (e) {} }
   if (theme === "light" || theme === "dark") root.dataset.theme = theme;
   if (params.get("embed") === "1" && window.parent !== window) {

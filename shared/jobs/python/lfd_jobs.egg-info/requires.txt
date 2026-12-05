@@ -1,0 +1,5 @@
+croniter>=2.0
+PyYAML>=6.0
+
+[sql]
+SQLAlchemy>=2.0

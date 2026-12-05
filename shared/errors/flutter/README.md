@@ -10,5 +10,5 @@ lfd_errors:
 ```
 
 ```dart
-await LfdErrors.run(app, dsn: _sentryDsn, release: 'mesozoica-app@$appVersion');
+await LfdErrors.run(app, dsn: _sentryDsn);
 ```

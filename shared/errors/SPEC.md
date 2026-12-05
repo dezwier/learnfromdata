@@ -8,17 +8,17 @@ Sentry's free Developer plan: 5,000 errors a month for the whole `learnfromdataa
 
 ## Where
 
-One Sentry project per app (in organization `learnfromdataai`, region EU), shared by the backend and the phone app: the release tells them apart (`mesozoica-api@<commit>`, `mesozoica-app@1.4.0`). Talivo has two older projects (`talivo-api`, `talivo-flutter`); keep them.
+One Sentry project per app (in organization `learnfromdataai`, region EU), shared by the backend and the phone app: the release tells them apart (`mesozoica-api@<commit>`, `<package>@1.4.0+12`). Talivo has two older projects (`talivo-api`, `talivo-flutter`); keep them.
 
 Off in debug builds, local runs and tests (`ENVIRONMENT` is `development`, `dev`, `local` or `test`), and whenever the DSN is empty.
 
 ## App
 
 ```dart
-await LfdErrors.run(app, dsn: _sentryDsn, release: 'mesozoica-app@$appVersion');
+await LfdErrors.run(app, dsn: _sentryDsn);
 ```
 
-instead of `runApp(app)`, last thing in `main()`. The DSN is a constant in `main.dart` (a DSN is not a secret: it ships in every app binary). `LfdErrors.capture(error, stack)` for an error the app catches but still wants to see.
+instead of `runApp(app)`, last thing in `main()`. The release is the app's package and version (`com.example.app@1.4.0+12`) unless `release:` is given. The DSN is a constant in `main.dart` (a DSN is not a secret: it ships in every app binary). `LfdErrors.capture(error, stack)` for an error the app catches but still wants to see.
 
 ## Backend
 

@@ -3,9 +3,9 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "lfd-push"
+name = "lfd-notifications"
 version = "0.1.0"
-description = "Push notifications for the Learn from Data apps: device tokens and Firebase Cloud Messaging (see ../SPEC.md)"
+description = "Notifications for the Learn from Data apps: device tokens, push through FCM, the in-app inbox (see ../SPEC.md)"
 requires-python = ">=3.10"
 # Firebase Admin comes from lfd-account (firebase_app), which every app installs.
 dependencies = ["firebase-admin>=6.0", "sqlalchemy>=2.0"]
@@ -14,4 +14,4 @@ dependencies = ["firebase-admin>=6.0", "sqlalchemy>=2.0"]
 fastapi = ["fastapi>=0.100"]
 
 [tool.setuptools]
-packages = ["lfd_push"]
+packages = ["lfd_notifications"]

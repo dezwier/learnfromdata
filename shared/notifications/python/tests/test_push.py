@@ -5,7 +5,7 @@ from sqlalchemy import DateTime, Integer, String, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 from sqlalchemy.pool import StaticPool
 
-from lfd_push import DeviceTokens, send, send_badge
+from lfd_notifications import DeviceTokens, send, send_badge
 
 
 class Base(DeclarativeBase):

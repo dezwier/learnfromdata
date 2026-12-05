@@ -1,4 +1,4 @@
-# lfd_push
+# lfd_notifications
 
 Flutter side of [`../SPEC.md`](../SPEC.md).
 

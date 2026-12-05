@@ -11,7 +11,7 @@ const state = {
   year: new Date().getFullYear(),
   years: [],
   pnl: null, bank: null, invoices: null, rc: null, checks: null, rcOpen: false,
-  bankFilter: "", invKind: "sales", invStatus: "",
+  bankFilter: "", invStatus: "",
 };
 
 // ---- formatting ----------------------------------------------------------
@@ -283,7 +283,7 @@ const INV_STATUS = {
 
 async function loadInvoices() {
   if (!state.invoices || state.invoices.year !== state.year) {
-    loading("#i-table");
+    loading("#i-table-sales"); loading("#i-table-purchase");
     state.invoices = { year: state.year, ...(await api(`/api/${state.admin}/invoices?year=${state.year}`)) };
   }
   renderInvoices();
@@ -302,8 +302,6 @@ function renderInvoices() {
   $("#i-purchase-d").textContent = `${p.count} invoices`;
   $("#i-purchase-open").textContent = money0(p.unpaidTotal);
   $("#i-purchase-open-d").textContent = openNote(p);
-  $$("#i-kind button").forEach((b) => (b.querySelector("b").textContent = d[b.dataset.v].count));
-
   const q = $("#i-search").value.toLowerCase();
   const match = (r) => {
     const st = state.invStatus;
@@ -311,10 +309,18 @@ function renderInvoices() {
     if (st && st !== "unpaid" && r.status !== st) return false;
     return !q || `${r.contact} ${r.description} ${r.reference}`.toLowerCase().includes(q);
   };
-  const rows = d.invoices.filter((r) => r.kind === state.invKind && match(r));
-  if (!rows.length) { $("#i-table").replaceChildren(h("div", { class: "empty" }, "Nothing here.")); return; }
+  for (const kind of ["sales", "purchase"]) {
+    const all = d.invoices.filter((r) => r.kind === kind);
+    const rows = all.filter(match);
+    $(`#i-${kind}-n`).textContent = rows.length === all.length ? `${all.length}` : `${rows.length} of ${all.length}`;
+    $(`#i-table-${kind}`).replaceChildren(invoiceTable(rows, kind));
+  }
+}
+
+function invoiceTable(rows, kind) {
+  if (!rows.length) return h("div", { class: "empty" }, "Nothing here.");
   const head = h("tr", {},
-    ["Date", "Status", state.invKind === "sales" ? "Customer" : "Supplier", "Description", "Reference", "Due"].map((c) => h("th", {}, c)),
+    ["Date", "Status", kind === "sales" ? "Customer" : "Supplier", "Description", "Reference", "Due"].map((c) => h("th", {}, c)),
     h("th", { class: "num" }, "Amount"), h("th", { class: "num" }, "Open"));
   const body = h("tbody", {}, rows.map((r) => {
     const [label, cls] = INV_STATUS[r.status];
@@ -328,9 +334,8 @@ function renderInvoices() {
       amountCell(r.amount),
       h("td", { class: "num" }, r.open ? money(r.open) : "–"));
   }));
-  $("#i-table").replaceChildren(h("table", {}, h("thead", {}, head), body));
+  return h("table", {}, h("thead", {}, head), body);
 }
-chipGroup("#i-kind", "invKind", renderInvoices);
 chipGroup("#i-status", "invStatus", renderInvoices);
 $("#i-search").oninput = renderInvoices;
 

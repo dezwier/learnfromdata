@@ -123,22 +123,23 @@
       <div class="tile"><span>Purchase invoices</span><strong id="i-purchase">–</strong><small id="i-purchase-d"></small></div>
       <div class="tile"><span>Unpaid to suppliers</span><strong id="i-purchase-open">–</strong><small id="i-purchase-open-d"></small></div>
     </div>
-    <div class="card">
-      <div class="toolbar">
-        <div class="chips" id="i-kind">
-          <button data-v="sales" class="active">Sales <b></b></button>
-          <button data-v="purchase">Purchases <b></b></button>
-        </div>
-        <div class="chips" id="i-status">
-          <button data-v="" class="active">All</button>
-          <button data-v="unpaid">Unpaid</button>
-          <button data-v="overdue">Overdue</button>
-          <button data-v="paid">Paid</button>
-          <button data-v="pending">Not booked yet</button>
-        </div>
-        <input id="i-search" type="search" placeholder="Search">
+    <div class="toolbar flat">
+      <div class="chips" id="i-status">
+        <button data-v="" class="active">All</button>
+        <button data-v="unpaid">Unpaid</button>
+        <button data-v="overdue">Overdue</button>
+        <button data-v="paid">Paid</button>
+        <button data-v="pending">Not booked yet</button>
       </div>
-      <div class="table" id="i-table"></div>
+      <input id="i-search" type="search" placeholder="Search">
+    </div>
+    <div class="card">
+      <h2>Sales <span class="muted" id="i-sales-n"></span></h2>
+      <div class="table" id="i-table-sales"></div>
+    </div>
+    <div class="card">
+      <h2>Purchases <span class="muted" id="i-purchase-n"></span></h2>
+      <div class="table" id="i-table-purchase"></div>
     </div>
   </section>
 

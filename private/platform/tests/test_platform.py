@@ -262,3 +262,61 @@ def test_llm_endpoint_is_public_with_errors_hidden(monkeypatch):
     main._llm_cache.clear()
     assert c.get("/api/llm?range=30d").json()["errors"] == ["some apps could not be read"]
     assert c.get("/api/llm?range=30d", headers={"x-usage-scope": "admin"}).json()["errors"] == ["talivo: https://x"]
+
+
+# ---- Google Cloud billing export
+from app import gcp  # noqa: E402
+
+GCP_ROWS = [
+    {"day": "2026-12-03", "project": "talivo-367f8", "service": "Cloud Text-to-Speech API", "sku": "WaveNet", "cost": "1.5", "currency": "EUR"},
+    {"day": "2026-12-04", "project": "talivo-367f8", "service": "Cloud Text-to-Speech API", "sku": "WaveNet", "cost": "0.5", "currency": "EUR"},
+    {"day": "2026-12-04", "project": "talivo-367f8", "service": "BigQuery", "sku": "Analysis", "cost": "0", "currency": "EUR"},
+    {"day": "2026-12-04", "project": "someone-else", "service": "Compute", "sku": "VM", "cost": "3", "currency": "EUR"},
+    {"day": "2026-11-01", "project": "talivo-367f8", "service": "Old", "sku": "x", "cost": "99", "currency": "EUR"},
+]
+
+
+def test_collect_google_per_app_service_and_day():
+    seen = []
+
+    def query(table, sql, params):
+        seen.append((table, params[0]["parameterValue"]["value"]))
+        assert f"`{table}`" in sql
+        return GCP_ROWS
+
+    out = gcp.collect_google("7d", table="talivo-367f8.billing_export.gcp_billing_export_v1_X", query=query, now=NOW)
+    assert seen == [("talivo-367f8.billing_export.gcp_billing_export_v1_X", "2026-11-28")]
+    assert out["connected"] and out["currency"] == "EUR" and out["errors"] == []
+    talivo = next(a for a in out["apps"] if a["slug"] == "talivo")
+    assert talivo["cost"] == 2.0 and talivo["daily"][-2:] == [["2026-12-03", 1.5], ["2026-12-04", 0.5]]
+    assert talivo["breakdown"] == [{"service": "Cloud Text-to-Speech API", "sku": "WaveNet", "cost": 2.0}]  # zero rows dropped
+    assert list(talivo["dailyByService"]) == ["Cloud Text-to-Speech API"]
+    assert talivo["dailyByService"]["Cloud Text-to-Speech API"][-1] == ["2026-12-04", 0.5]
+    assert [a["slug"] for a in out["apps"]] == ["talivo", "mesozoica", "encyclopia", "cycletravels"]
+    assert out["otherProjects"] == [{"project": "someone-else", "cost": 3.0}]
+
+
+def test_collect_google_not_connected_or_failing():
+    out = gcp.collect_google("24h", table="", query=lambda *a: 1 / 0, now=NOW)
+    assert not out["connected"] and out["apps"] == [] and out["errors"] == []
+    assert gcp.collect_google("24h", table="drop table x", now=NOW)["errors"] == ["GOOGLE_BILLING_TABLE is not project.dataset.table"]
+
+    def failing(*a):
+        raise gcp.BillingError("Access Denied")
+
+    assert gcp.collect_google("24h", table="talivo-367f8.b.t", query=failing, now=NOW)["errors"] == ["Access Denied"]
+
+
+def test_google_endpoint_hides_project_ids_from_visitors(monkeypatch):
+    monkeypatch.setattr(main, "GATE_SECRET", "")
+    data = {"range": "7d", "days": [], "connected": True, "currency": "EUR", "errors": ["Access Denied"],
+            "apps": [{"slug": "talivo", "projects": ["talivo-367f8"], "cost": 1}],
+            "otherProjects": [{"project": "x", "cost": 1}]}
+    monkeypatch.setattr(main, "collect_google", lambda r: data)
+    main._google_cache.clear()
+    c = TestClient(main.app)
+    public = c.get("/api/google?range=7d").json()
+    assert public["apps"] == [{"slug": "talivo", "cost": 1}] and public["otherProjects"] == []
+    assert public["errors"] == ["Google billing could not be read"]
+    admin = c.get("/api/google?range=7d", headers={"x-usage-scope": "admin"}).json()
+    assert admin["apps"][0]["projects"] == ["talivo-367f8"] and admin["errors"] == ["Access Denied"]

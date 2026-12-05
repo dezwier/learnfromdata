@@ -22,6 +22,7 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
 from .data import RANGES, collect, public_view
+from .gcp import collect_google
 from .llm import collect_llm
 from .railway import Railway, RailwayError
 
@@ -107,3 +108,31 @@ def llm_usage(request: Request, range: str = "7d", fresh: bool = False) -> JSONR
         return JSONResponse({**data, "scope": "admin"})
     errors = ["some apps could not be read"] if data["errors"] else []
     return JSONResponse({**data, "errors": errors})
+
+
+_google_cache: dict[str, tuple[float, dict]] = {}
+
+
+@app.get("/api/google")
+def google_usage(request: Request, range: str = "7d", fresh: bool = False) -> JSONResponse:
+    """Google Cloud cost per app (Cloud Billing export). Visitors get the cached data, no project ids."""
+    admin = is_admin(request)
+    fresh = fresh and admin
+    if range not in RANGES:
+        raise HTTPException(400, "range must be one of " + ", ".join(RANGES))
+    with _lock:
+        hit = _google_cache.get(range)
+        ttl = RETRY_SECONDS if hit and hit[1]["errors"] else CACHE_SECONDS
+        cached = hit[1] if hit and not fresh and time.time() - hit[0] < ttl else None
+    data = cached or collect_google(range)
+    if cached is None:
+        with _lock:
+            _google_cache[range] = (time.time(), data)
+    if admin:
+        return JSONResponse({**data, "scope": "admin"})
+    return JSONResponse({
+        **data,
+        "apps": [{k: v for k, v in a.items() if k != "projects"} for a in data["apps"]],
+        "otherProjects": [],
+        "errors": ["Google billing could not be read"] if data["errors"] else [],
+    })

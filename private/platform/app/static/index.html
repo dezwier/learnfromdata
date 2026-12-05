@@ -75,11 +75,21 @@
     <div class="panel-head"><h2 id="table-title">Services</h2><span class="muted" id="updated"></span></div>
     <div class="table-wrap"><table id="table"></table></div>
   </section>
-  <section class="panel" id="google" hidden>
-    <div class="panel-head"><h2>Not connected yet</h2></div>
-    <p>Google bills per Cloud project, not per app, so its costs are not read here yet. They will come
-      from Google's Cloud Billing export, each Cloud project mapped to its app.</p>
-    <p class="muted" id="google-known"></p>
+  <section id="google" hidden>
+    <p class="error" id="g-error" hidden></p>
+    <section class="panel" id="g-off" hidden>
+      <div class="panel-head"><h2>Not connected yet</h2></div>
+      <p>Google bills per Cloud project, not per app. Costs come from Google's Cloud Billing export to
+        BigQuery, each Cloud project mapped to its app, once the export is switched on and this service
+        can read it.</p>
+    </section>
+    <div id="g-on" hidden>
+      <section class="kpis" id="g-kpis"></section>
+      <div class="panel"><div class="panel-head"><h2 id="g-chart-title">Cost per day</h2><span class="muted" id="g-currency"></span></div><div class="chart"><canvas id="c-google"></canvas></div></div>
+      <div class="panel"><div class="panel-head"><h2>By service and SKU</h2><span class="muted" id="g-range"></span></div><div class="table-wrap"><table id="g-table"></table></div></div>
+      <p class="note">From Google's billing export: cost after credits (free tier, promotions), in the billing
+        account's currency. Google exports with a delay of several hours.</p>
+    </div>
   </section>
 
   <p class="note" id="railway-note">Costs are estimates from Railway's usage times its prices ($20 per vCPU-month, $10 per GB-month

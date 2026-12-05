@@ -179,8 +179,11 @@ p.intro { margin: 0; font-size: 14px; }
 .tip { position: fixed; pointer-events: none; background: var(--fg); color: var(--bg); padding: 6px 10px; border-radius: 6px; font-size: 13px; z-index: 10; }
 
 @media (max-width: 900px) {
+  /* iPhone zooms into any field under 16px when it gets focus (the dialogs focus the key field). */
+  input, select, textarea { font-size: 16px !important; }
   header, main { padding-left: 16px; padding-right: 16px; }
   .year { margin-left: 0; width: 100%; }
   #years { flex: 1 1 auto; }
   .toolbar input { margin-left: 0; width: 100%; }
 }
+dialog h2:focus { outline: none; }

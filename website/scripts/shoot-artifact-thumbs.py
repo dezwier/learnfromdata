@@ -26,6 +26,7 @@ PAD = 22  # margin kept around the block
 SHOTS = {
     "budget": (880, "#cat-title, .charts"),
     "neural-net": (1000, ".pg"),
+    "llm": (1000, ".pg"),
     "israel-palestine": (1000, ".landgrid"),
     "dino-tree": (1000, "#fan svg", "#view=fan"),
 }

@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How a Large Language Model Works</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning: the sequel to the neural-network page, same patient explainer you play with
+   IDEA build an LLM up from the neural network: tokens, embeddings, attention, transformer blocks, sampling, training
+   PICTURE a real tiny language model learning in your browser, and every later figure reads its live numbers
+   COLOUR white or ink-blue night ground, black ink; ultramarine for the main signal, orange for the second; eight soft hues for word kinds
+   TYPE Spectral 500 for headings and big figures, Inter for text and every number
+   LAYOUT laptop: two columns per section; 900px and below: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d0e18);--ink:light-dark(#14110f,#eeeef4);--mut:light-dark(#5f5b57,#9a9cb0);--rule:light-dark(#e6e3df,#262838);--soft:light-dark(#f5f3f0,#161826);--pos:light-dark(#1d2bd8,#7f8cff);--neg:light-dark(#e2521d,#ff8a50);
+--k0:light-dark(#1d2bd8,#7f8cff);--k1:light-dark(#d2451a,#ff8a50);--k2:light-dark(#11865a,#4fd08f);--k3:light-dark(#7a3bd1,#b48cff);--k4:light-dark(#c2185b,#ff6fa5);--k5:light-dark(#0b7f8c,#3cc9d4);--k6:light-dark(#8a6400,#e8c37a);--k7:light-dark(#77736f,#8d8fa3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,52px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,.big{font-family:Spectral,Georgia,serif;font-weight:500;letter-spacing:-.02em;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,4.4vw,50px)}
+h2{font-size:clamp(24px,2.8vw,34px);margin-bottom:10px}
+h3{font:600 15px/1.3 Inter,sans-serif;margin:0 0 8px}
+p{margin:0 0 12px;max-width:68ch}
+a{color:var(--pos)}
+.lede{color:var(--mut);margin-top:12px;font-size:17px}
+.top{padding-bottom:12px}
+.rule{border-top:1px solid var(--rule)}
+.kick{font-size:13px;color:var(--mut);margin:0 0 6px;letter-spacing:.02em}
+button,select,input[type=text],textarea{font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:6px;min-height:44px;padding:0 14px}
+button,select{cursor:pointer}
+button:hover{background:var(--soft)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--pos);outline-offset:2px}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink);min-width:96px;font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+textarea{width:100%;padding:10px 12px;min-height:84px;resize:vertical;line-height:1.5;font-size:16px}
+input[type=text]{width:100%;font-size:16px}
+select{font-size:16px;padding-right:30px;-webkit-appearance:none;appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--mut) 50%),linear-gradient(135deg,var(--mut) 50%,transparent 50%);background-position:calc(100% - 17px) 55%,calc(100% - 12px) 55%;background-size:5px 5px;background-repeat:no-repeat}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end;padding-bottom:16px;border-bottom:1px solid var(--rule)}
+.f{display:grid;gap:3px;font-size:13px;color:var(--mut)}
+.ep{display:grid;font-size:13px;color:var(--mut);padding-inline:6px}
+.ep b{font:500 28px/1 Spectral,Georgia,serif;color:var(--ink);font-variant-numeric:tabular-nums;min-width:2.4em}
+.nf{display:flex;align-items:center;gap:8px}
+.nf output{font-size:14px;color:var(--ink);min-width:3em;font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;min-width:110px;height:44px;background:transparent;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:4px;background:var(--rule);border-radius:2px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:var(--ink);border:3px solid var(--bg);margin-top:-8px}
+input[type=range]::-moz-range-track{height:4px;background:var(--rule);border-radius:2px}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--ink);border:3px solid var(--bg)}
+.pg{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:36px;margin-top:18px}
+.two{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:36px;align-items:start;margin-top:18px}
+.fig{position:relative}
+.fig>svg{display:block;width:100%;height:100%}
+.cap{font-size:14px;color:var(--mut);margin-top:8px}
+.hint{font-size:14px;color:var(--mut);margin-top:10px}
+.seg{display:inline-flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px}
+.seg button{min-height:38px;font-size:14px;padding:0 12px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.eq{background:var(--soft);border-radius:8px;padding:14px 18px;margin-top:14px;font-size:16px;line-height:1.9;overflow-x:auto}
+.eq i{font-family:Spectral,Georgia,serif;font-size:18px}
+.stat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-top:2px solid var(--ink);margin-bottom:16px}
+.stat div{padding:10px 10px 10px 0;border-bottom:1px solid var(--rule)}
+.stat span{font-size:13px;color:var(--mut);display:block}
+.stat .big{font-size:clamp(22px,2.4vw,30px);font-variant-numeric:tabular-nums}
+.stat.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+/* hero: write with the model */
+.write{font:500 clamp(24px,2.6vw,32px)/1.35 Spectral,Georgia,serif;min-height:3em;padding:14px 0 6px;letter-spacing:-.01em}
+.write .gen{color:var(--pos)}
+.write .unk{color:var(--mut);text-decoration:line-through}
+.write .cur{display:inline-block;width:2px;height:1em;background:var(--ink);vertical-align:-.12em;margin-left:4px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.bars{display:grid;gap:4px;margin-top:8px}
+.bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.6em;align-items:center;gap:10px;min-height:34px;padding:0 8px;text-align:left;border:0;border-radius:5px;background:transparent;font-size:15px}
+.bar:hover{background:var(--soft)}
+.bar .w{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar .t{height:14px;border-radius:3px;background:var(--rule);position:relative;overflow:hidden}
+.bar .t i{position:absolute;inset:0 auto 0 0;background:var(--pos);border-radius:3px;transition:width .25s}
+.bar .t i.o{background:none;border:1.5px solid var(--mut);opacity:.6}
+.bar .n{text-align:right;font-variant-numeric:tabular-nums;color:var(--mut);font-size:14px}
+.bar.cut{opacity:.4}
+.bar.cut .w{text-decoration:line-through}
+.bar.hit{background:color-mix(in srgb,var(--pos) 14%,transparent)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{min-height:34px;font-size:14px;padding:0 10px}
+.samples{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:4px;font:500 18px/1.4 Spectral,Georgia,serif}
+.samples li{padding:4px 0;border-bottom:1px solid var(--rule)}
+.lossrow{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mut)}
+.lossrow b{color:var(--ink);font-variant-numeric:tabular-nums}
+.sw{display:inline-block;width:16px;height:0;border-top:2px solid var(--ink);vertical-align:middle;margin-right:6px}
+.sw.d{border-top:2px dashed var(--mut)}
+#loss{height:150px}
+/* tokens */
+.toks{display:flex;flex-wrap:wrap;gap:3px 2px;padding:14px;background:var(--soft);border-radius:8px;min-height:80px;align-content:flex-start;margin-top:12px}
+.tk{display:inline-grid;justify-items:center;border-radius:4px;padding:2px 3px 1px;font:15px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre}
+.tk small{font:10px/1.2 Inter,sans-serif;color:var(--mut);font-variant-numeric:tabular-nums}
+.tk .sp{color:var(--mut);opacity:.7}
+.tk:nth-child(5n+1){background:color-mix(in srgb,var(--k0) 18%,transparent)}
+.tk:nth-child(5n+2){background:color-mix(in srgb,var(--k1) 18%,transparent)}
+.tk:nth-child(5n+3){background:color-mix(in srgb,var(--k2) 18%,transparent)}
+.tk:nth-child(5n+4){background:color-mix(in srgb,var(--k3) 18%,transparent)}
+.tk:nth-child(5n){background:color-mix(in srgb,var(--k6) 22%,transparent)}
+.merges{list-style:none;padding:0;margin:0;font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;display:grid;gap:2px}
+.merges li{display:grid;grid-template-columns:3.2em minmax(0,1fr) auto;gap:8px;padding:3px 0;border-bottom:1px solid var(--rule)}
+.merges span{color:var(--mut)}
+.merges b{font-weight:600}
+/* embeddings */
+#emap{height:470px;border:1px solid var(--rule);border-radius:8px;overflow:hidden;background:var(--bg)}
+#emap svg text{font-size:12.5px;cursor:pointer;paint-order:stroke;stroke:var(--bg);stroke-width:3px}
+#emap .pt.sel text{font-weight:600;font-size:15px}
+#emap .pt.nb text{font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mut);margin-top:10px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.vec{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:2px;margin:8px 0 4px}
+.vec span{height:34px;border-radius:3px;display:grid;place-items:center;font-size:10.5px;font-variant-numeric:tabular-nums}
+.nbl{display:grid;gap:3px;margin-top:6px}
+.nbl div{display:grid;grid-template-columns:6em minmax(0,1fr) 3.2em;gap:10px;align-items:center;font-size:15px}
+.nbl .t{height:10px;border-radius:3px;background:var(--rule);position:relative;overflow:hidden}
+.nbl .t i{position:absolute;inset:0 auto 0 0;border-radius:3px}
+.nbl .n{text-align:right;color:var(--mut);font-size:14px;font-variant-numeric:tabular-nums}
+/* attention */
+.sentw{overflow-x:auto;padding-bottom:22px}
+.sent{position:relative;padding-top:120px;width:max-content;min-width:100%}
+.sent svg{position:absolute;left:0;top:0;width:100%;height:120px;overflow:visible;pointer-events:none}
+.words{display:flex;gap:6px}
+.words button{min-height:46px;font:500 19px Spectral,Georgia,serif;padding:0 12px;position:relative}
+.words button.sel{outline:2px solid var(--ink);outline-offset:1px}
+.words button.fut{opacity:.35}
+.words button small{position:absolute;left:0;right:0;bottom:-18px;font:11px Inter,sans-serif;color:var(--mut);text-align:center;font-variant-numeric:tabular-nums}
+.hm{display:grid;gap:1px;font-size:11px;margin-top:4px}
+.hm span{aspect-ratio:1;border-radius:2px;cursor:pointer}
+.hm .lab{aspect-ratio:auto;font-size:11px;color:var(--mut);display:flex;align-items:center;justify-content:flex-end;padding-right:4px;white-space:nowrap;overflow:hidden;cursor:default}
+.hm .lab.c{writing-mode:vertical-rl;transform:rotate(180deg);justify-content:flex-start;padding:0 0 4px}
+.hm .lab.on{color:var(--ink);font-weight:600}
+.hm .r{outline:1.5px solid var(--ink);outline-offset:-1px}
+#qplane{aspect-ratio:1;max-height:440px;border:1px solid var(--rule);border-radius:8px;overflow:hidden;touch-action:none;cursor:grab;margin-inline:auto}
+#qplane svg{display:block;width:100%;height:100%}
+.qt{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+.qt td,.qt th{padding:6px 6px;border-bottom:1px solid var(--rule);text-align:right}
+.qt th{font-size:13px;color:var(--mut);font-weight:500}
+.qt td:first-child,.qt th:first-child{text-align:left}
+.qt .t{height:10px;border-radius:3px;background:var(--rule);position:relative;overflow:hidden;min-width:60px}
+.qt .t i{position:absolute;inset:0 auto 0 0;border-radius:3px}
+.mix{display:flex;height:28px;border-radius:5px;overflow:hidden;margin-top:6px}
+.mix span{transition:flex-grow .2s}
+/* transformer */
+.stack{display:grid;gap:10px;position:relative;padding-left:34px}
+.stack::before{content:"";position:absolute;left:14px;top:20px;bottom:20px;border-left:3px solid color-mix(in srgb,var(--pos) 35%,transparent);border-radius:2px}
+.stage{display:grid;text-align:left;gap:2px;padding:10px 14px;min-height:0;border-radius:8px;position:relative}
+.stage b{font-weight:600}
+.stage span{font-size:13px;color:var(--mut)}
+.stage[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.stage.att{background:color-mix(in srgb,var(--pos) 10%,var(--bg))}
+.stage.mlp{background:color-mix(in srgb,var(--neg) 10%,var(--bg))}
+.block{border:1.5px dashed var(--mut);border-radius:10px;padding:12px;display:grid;gap:10px;position:relative}
+.block .nx{position:absolute;right:-10px;top:-14px;background:var(--ink);color:var(--bg);font:600 13px Inter,sans-serif;padding:3px 9px;border-radius:12px}
+.plus{position:absolute;left:-34px;top:50%;transform:translateY(-50%);width:26px;height:26px;border-radius:50%;background:var(--bg);border:2px solid var(--pos);color:var(--pos);display:grid;place-items:center;font-weight:600;font-size:15px;line-height:1}
+.block .plus{left:-46px}
+.info{background:var(--soft);border-radius:8px;padding:18px 20px}
+.info h3{font:500 22px/1.2 Spectral,Georgia,serif;margin-bottom:8px}
+.info p{font-size:15px}
+.split{display:flex;height:22px;border-radius:5px;overflow:hidden;margin:8px 0 6px}
+.split span{transition:flex-grow .3s}
+.calc{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:8px 22px}
+.calc label{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 10px;font-size:14px;color:var(--mut)}
+.calc label input,.calc label select{grid-column:1/-1}
+.calc output{color:var(--ink);font-variant-numeric:tabular-nums}
+/* training */
+.lossw{display:flex;flex-wrap:wrap;gap:10px 4px;margin-top:14px;align-items:flex-end}
+.lw{display:grid;justify-items:center;gap:3px;min-width:50px}
+.lw .col{width:30px;height:90px;display:flex;align-items:flex-end;border-bottom:1px solid var(--rule)}
+.lw .col i{width:100%;border-radius:3px 3px 0 0;background:var(--neg);transition:height .3s}
+.lw b{font:500 17px Spectral,Georgia,serif}
+.lw b.unk{color:var(--mut);text-decoration:line-through}
+.lw span{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}
+.stages3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
+.card{border:1px solid var(--rule);border-radius:10px;padding:16px 18px;display:grid;gap:6px;align-content:start}
+.card .no{font:500 30px/1 Spectral,Georgia,serif;color:var(--pos)}
+.card h3{font:500 20px/1.2 Spectral,Georgia,serif;margin:0}
+.card p{font-size:14.5px;margin:0}
+.card .data{font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--soft);border-radius:6px;padding:8px 10px;white-space:pre-wrap}
+.card .scale{font-size:13px;color:var(--mut)}
+.chat{display:grid;gap:8px;margin-top:6px}
+.msg{padding:10px 14px;border-radius:12px;max-width:44em;font-size:15px}
+.msg.u{background:var(--soft);justify-self:end}
+.msg.a{border:1px solid var(--rule)}
+.try{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));gap:14px}
+.try button{display:grid;text-align:left;gap:4px;padding:14px 16px;min-height:0;height:100%;align-content:start}
+.try b{font-weight:600}
+.try span{font-size:14px;color:var(--mut)}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:5px 8px;border-radius:5px;z-index:9;display:none;white-space:nowrap}
+@media(max-width:900px){.pg,.two{grid-template-columns:minmax(0,1fr)}.stages3{grid-template-columns:minmax(0,1fr)}#emap{height:400px}}
+@media(max-width:600px){.stat.four{grid-template-columns:repeat(2,minmax(0,1fr))}.bar{grid-template-columns:6em minmax(0,1fr) 3.2em}.vec span{font-size:0}}
+@media(prefers-reduced-motion:reduce){.bar .t i,.mix span,.split span,.lw .col i{transition:none}.write .cur{animation:none}}
+</style>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+<p class="kick">Sequel to <a href="/artifacts/neural-net/" target="_top">How a neural network learns</a></p>
+<h1>How a large language model works</h1>
+<p class="lede">ChatGPT, Claude and Gemini do one thing, over and over: given some text, guess the next word. Below, a tiny language model is learning to do exactly that, right now, in your browser. Each section then opens up one layer that the big models add on top of the neural network.</p>
+</div></header>
+
+<section class="band" id="playground" style="padding-top:8px"><div class="wrap">
+<div class="ctl">
+  <button id="run" class="pri">Pause</button>
+  <button id="step">Step</button>
+  <button id="reset">Reset</button>
+  <div class="ep"><span>Epoch</span><b id="epoch">0</b></div>
+  <div class="ep"><span>Words read</span><b id="seen">0</b></div>
+  <label class="f">Learning rate<select id="lr"><option value="0.003">0.003</option><option value="0.01">0.01</option><option value="0.015" selected>0.015</option><option value="0.03">0.03</option><option value="0.06">0.06</option></select></label>
+</div>
+<div class="pg">
+  <div>
+    <h3 style="margin-top:16px">Write with the model</h3>
+    <div class="write" id="write" aria-live="polite"></div>
+    <div class="row" style="margin-top:4px">
+      <button id="wtop">Add the likeliest word</button>
+      <button id="wsample">Let it choose</button>
+      <button id="wundo">Undo</button>
+      <label class="f" style="flex:1 1 12em">Start from<select id="wstart"></select></label>
+    </div>
+    <p class="hint">What could come next, and how likely the model thinks each word is. Click a word to add it.</p>
+    <div class="bars" id="wbars"></div>
+  </div>
+  <div>
+    <div class="lossrow" style="margin-top:16px"><span><i class="sw"></i>Loss <b id="lnow">–</b></span><span><i class="sw d"></i>Guessing at random <b id="lrand">–</b></span></div>
+    <div class="fig" id="loss"></div>
+    <h3 style="margin-top:18px">The model writes, on its own</h3>
+    <ol class="samples" id="samples"></ol>
+    <p class="cap">This model has <b id="nparams">–</b> numbers to learn. It was given <b id="nsent">1,200</b> short made-up sentences about animals, people, food and cities, and only ever learns to predict the next word. GPT-3 has 175 billion numbers and read about 300 billion words, but the task is the same.</p>
+  </div>
+</div>
+</div></section>
+
+<section class="band rule" id="tokens"><div class="wrap">
+<h2>1. Text is cut into tokens</h2>
+<p>A neural network only takes numbers, so the text is first cut into pieces called <b>tokens</b>, and each token gets an ID number. Single letters would make texts very long; whole words would need a list of millions. So models learn a list of common pieces with <b>byte-pair encoding</b>: start from single characters, and keep merging the pair that appears together most often into a new token.</p>
+<p>The tokenizer below learned its pieces from the text of this page. Slide to see what it knows after each merge, and type anything.</p>
+<div class="two">
+  <div>
+    <label class="f">Your text<textarea id="ttext">Language models read tokens, not letters. That is why they can stumble when asked to count the r's in strawberry. Unbelievably, transformers handle it anyway.</textarea></label>
+    <label class="f" style="margin-top:10px">Merges learned<span class="nf"><input type="range" id="tmerge" min="0" max="400" step="1" value="300"><output id="tmergeo"></output></span></label>
+    <div class="toks" id="toks"></div>
+    <p class="cap">Each box is one token, with its ID underneath. A dot is a space: it belongs to the word after it.</p>
+  </div>
+  <div>
+    <div class="stat" id="tstat"></div>
+    <h3>The latest merges</h3>
+    <ol class="merges" id="merges"></ol>
+    <p class="cap">Real tokenizers do the same on far more text: GPT-4's has about 100,000 tokens, and one token is about ¾ of an English word. Our tiny model keeps it simpler: each of its 85 words is one token.</p>
+  </div>
+</div>
+</div></section>
+
+<section class="band rule" id="embed"><div class="wrap">
+<h2>2. Each token becomes a list of numbers: its embedding</h2>
+<p>The model keeps a table <i>E</i> with one row per token. A token's ID simply picks its row: that row of numbers is the token's <b>embedding</b>. The numbers start random and are learned like any other weight. Because words that are used in the same way get pushed in the same direction, meaning appears on its own: the model was never told that a fox is an animal.</p>
+<div class="two">
+  <div>
+    <div class="fig" id="emap"></div>
+    <div class="legend" id="elegend"></div>
+    <p class="cap">Every word of the tiny model above, placed by its 12-number embedding, squashed down to two dimensions so that words with similar embeddings land close together (with t-SNE). The map moves while the model trains. Press Reset at the top and watch the words sort themselves into groups.</p>
+  </div>
+  <div>
+    <div class="stat" id="estat"></div>
+    <h3>Its embedding: row <span id="erow"></span> of <i>E</i></h3>
+    <div class="vec" id="evec"></div>
+    <p class="cap" style="margin-top:0">12 learned numbers. Blue is positive, orange negative. None of them has a meaning we chose.</p>
+    <h3 style="margin-top:16px">Closest words, by direction</h3>
+    <div class="nbl" id="enb"></div>
+    <p class="cap">Closeness is the <b>cosine similarity</b>: 1 when two vectors point the same way, 0 when they are at right angles. Real models use 4,000 to 16,000 numbers per token.</p>
+  </div>
+</div>
+</div></section>
+
+<section class="band rule" id="attention"><div class="wrap">
+<h2>3. Attention lets each word look back at the words before it</h2>
+<p>Our tiny model has a blind spot. It glues together the embeddings of only the last four words and feeds them to an ordinary neural network. Anything further back is gone, and each of the four slots always gets the same weights. Real language needs more. In the sentence below, what does <i>it</i> mean? That depends on a word nine places later.</p>
+<p><b>Attention</b> solves this. For every word, the model computes how much to look at each earlier word, and pulls in information from those words, weighted by that amount. Click a word to see where it looks.</p>
+<div class="seg" id="heads" role="group" aria-label="Choose an attention head"></div>
+<div class="sentw"><div class="sent"><svg id="arcs" aria-hidden="true"></svg><div class="words" id="words"></div></div></div>
+<div class="two" style="margin-top:4px">
+  <div>
+    <div class="row"><span style="font-size:14px;color:var(--mut)">Last word:</span><div class="seg" id="endw" style="margin:0"><button data-w="tired" aria-pressed="true">tired</button><button data-w="wide" aria-pressed="false">wide</button></div></div>
+    <p class="cap" id="headcap"></p>
+    <p class="cap">These weights are drawn by hand to show patterns that researchers find in trained models. A real model has many such <b>heads</b> in every layer, each learning its own pattern.</p>
+  </div>
+  <div>
+    <div class="hm" id="hm"></div>
+    <p class="cap">All attention weights of this head. Row: the word that is looking. Column: the word it looks at. Each row adds up to 100%. The top-right half is empty because a word may only look back: when writing, the future does not exist yet.</p>
+  </div>
+</div>
+
+<h3 style="margin-top:34px;font:500 24px/1.2 Spectral,Georgia,serif">How a word decides where to look: queries, keys and values</h3>
+<p>Each word makes three vectors from its embedding, each with its own learned weight matrix. A <b>query</b>: what am I looking for? A <b>key</b>: what do I contain? A <b>value</b>: what do I pass on? A word's query is compared with every earlier word's key by a dot product. A softmax turns those scores into weights that add up to 1, and the word receives the weighted mix of the values.</p>
+<div class="two">
+  <div>
+    <div id="qplane"></div>
+    <p class="cap">The query of <i>it</i> (the black arrow) and the keys of the earlier words, here in only two dimensions. Drag the query around. A query that points the same way as a key gives a high score; a longer query makes the choice sharper.</p>
+  </div>
+  <div>
+    <table class="qt" id="qtab"></table>
+    <h3 style="margin-top:18px">What <i>it</i> receives: the mix of the values</h3>
+    <div class="mix" id="qmix"></div>
+    <div class="eq" id="qeq"></div>
+  </div>
+</div>
+</div></section>
+
+<section class="band rule" id="block"><div class="wrap">
+<h2>4. A transformer stacks the same block, dozens of times</h2>
+<p>Put attention and an ordinary neural network together, and you have a <b>transformer block</b>. Attention lets the words exchange information; the neural network then works on each word on its own. Each block only <i>adds</i> its result to the word's vector, which flows up from block to block like a stream. Click a part to see what it does.</p>
+<div class="two">
+  <div class="stack" id="stack">
+    <button class="stage" data-s="out"><span class="plus" style="border-color:var(--ink);color:var(--ink)">↑</span><b>Next-token probabilities</b><span>one score per token in the vocabulary, then softmax</span></button>
+    <div class="block"><span class="nx" id="nxl">× 96</span>
+      <button class="stage mlp" data-s="mlp"><span class="plus">+</span><b>Feed-forward network</b><span>each word on its own: the network from the last page</span></button>
+      <button class="stage att" data-s="att"><span class="plus">+</span><b>Multi-head attention</b><span>words look back and gather information</span></button>
+    </div>
+    <button class="stage" data-s="emb"><span class="plus">+</span><b>Token embedding + position</b><span>look up each token's row, and add where it stands</span></button>
+    <button class="stage" data-s="tok"><b>Tokens</b><span>the · cat · sat · on · the</span></button>
+  </div>
+  <div class="info" id="sinfo"></div>
+</div>
+
+<h3 style="margin-top:34px;font:500 24px/1.2 Spectral,Georgia,serif">Where all the parameters are</h3>
+<p>Almost all of a model's size comes from two numbers: how many blocks it stacks, and how many numbers each token's vector has (its <b>width</b>). Each block holds about 12 × width² weights: a third in attention, two thirds in the feed-forward network.</p>
+<div class="row" style="margin:6px 0 14px" id="presets"></div>
+<div class="two" style="margin-top:0">
+  <div class="calc">
+    <label>Blocks<output id="cLo"></output><input type="range" id="cL" min="1" max="128" step="1"></label>
+    <label>Width<output id="cdo"></output><input type="range" id="cd" min="0" max="11" step="1"></label>
+    <label>Vocabulary<output id="cVo"></output><input type="range" id="cV" min="0" max="4" step="1"></label>
+  </div>
+  <div>
+    <div class="stat" id="cstat" style="margin-bottom:6px"></div>
+    <div class="split" id="csplit"></div>
+    <div class="legend" id="clegend"></div>
+  </div>
+</div>
+<p class="cap">Parameters ≈ vocabulary × width + blocks × 12 × width², which matches GPT-2 and GPT-3 within 1%. Writing one token takes about 2 calculations per parameter, which is why big models need so many GPUs.</p>
+</div></section>
+
+<section class="band rule" id="sampling"><div class="wrap">
+<h2>5. Picking the next word: temperature and top-p</h2>
+<p>The model ends with a score for every token in its vocabulary, and a softmax turns the scores into probabilities. It then has to pick one. Always taking the likeliest word gives dull, repetitive text, so chat models <b>sample</b>: they roll a weighted die. Two dials shape that die. <b>Temperature</b> divides the scores before the softmax: low makes the favourite even more likely, high flattens everything out. <b>Top-p</b> throws away the unlikely tail.</p>
+<div class="two">
+  <div>
+    <div class="row" style="margin-bottom:6px"><span style="font-size:14px;color:var(--mut)">After:</span><div class="seg" id="sctx" style="margin:0"></div></div>
+    <div class="calc" style="margin-top:6px">
+      <label>Temperature<output id="sTo"></output><input type="range" id="sT" min="0" max="2.5" step="0.05" value="1"></label>
+      <label>Top-p<output id="sPo"></output><input type="range" id="sP" min="0.05" max="1" step="0.05" value="1"></label>
+    </div>
+    <div class="bars" id="sbars"></div>
+    <p class="cap"><span class="sw" style="border-top:8px solid var(--pos);width:12px;border-radius:2px"></span>after temperature and top-p &nbsp; <span class="sw" style="border:1.5px solid var(--mut);height:9px;width:12px;border-radius:2px"></span>the model's own probabilities</p>
+  </div>
+  <div>
+    <div class="row"><button class="pri" id="sdraw">Roll the die</button><button id="swrite">Write 5 sentences</button></div>
+    <div class="eq" id="seq"></div>
+    <ol class="samples" id="sout"></ol>
+  </div>
+</div>
+</div></section>
+
+<section class="band rule" id="training"><div class="wrap">
+<h2>6. Training: make the right next word less surprising</h2>
+<p>Training text needs no labels: every word is the answer for the words before it. The <b>loss</b> for one word is −log(<i>p</i>), where <i>p</i> is the probability the model gave to the word that really came next. A sure, correct guess costs almost nothing; a word the model thought impossible costs a lot. Backpropagation and gradient descent then nudge every weight, exactly as on the previous page, to lower the average loss over billions of words.</p>
+<div class="two">
+  <div>
+    <label class="f">A sentence, scored by the tiny model above<input type="text" id="ltext" value="the cat eats fish . paris is in italy ."></label>
+    <div class="lossw" id="lwords"></div>
+  </div>
+  <div>
+    <div class="stat" id="lstat"></div>
+    <p class="cap">Try a false fact, or a word the model has never seen (shown crossed out). <i>Perplexity</i> is e<sup>loss</sup>: roughly how many words the model is hesitating between, on average.</p>
+  </div>
+</div>
+
+<h3 style="margin-top:34px;font:500 24px/1.2 Spectral,Georgia,serif">From text predictor to assistant</h3>
+<p>Next-word prediction alone gives a <b>base model</b>: it continues text, it does not answer you. Two more rounds of training, on much less data, turn it into an assistant.</p>
+<div class="stages3">
+  <div class="card"><span class="no">1</span><h3>Pre-training</h3><p>Predict the next token on a huge pile of text: web pages, books, code. This is where knowledge and language come from, and nearly all the cost.</p><div class="data">… the capital of italy is rome. it lies on the tiber …</div><span class="scale">Trillions of tokens · weeks on thousands of GPUs</span></div>
+  <div class="card"><span class="no">2</span><h3>Instruction tuning</h3><p>Keep training on the same task, but on example conversations written by people: a question, then a good answer. The model learns the format of being helpful.</p><div class="data">User: What is the capital of Italy?
+Assistant: The capital of Italy is Rome.</div><span class="scale">Tens of thousands of examples</span></div>
+  <div class="card"><span class="no">3</span><h3>Learning from preferences</h3><p>The model writes several answers; people (or a model trained on their choices) say which is better. Training makes the preferred kind of answer more likely. This is called RLHF.</p><div class="data">Answer A ✓ preferred
+Answer B ✗</div><span class="scale">Hundreds of thousands of comparisons</span></div>
+</div>
+<div class="two">
+  <div>
+    <div class="seg" id="chatt" style="margin-top:22px"><button data-c="base" aria-pressed="true">Base model</button><button data-c="chat" aria-pressed="false">Assistant</button></div>
+    <div class="chat" id="chat"></div>
+  </div>
+  <div><p class="cap" style="margin-top:28px">An illustration of a typical difference, not live output. A base model has seen lists of quiz questions online, so after one question it happily writes the next one. The assistant has learned that a question is followed by an answer.</p></div>
+</div>
+</div></section>
+
+<section class="band rule"><div class="wrap">
+<h2>Things to try</h2>
+<p>Each of these sets something up on the page and takes you there.</p>
+<div class="try" id="try"></div>
+</div></section>
+<div id="tip"></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(v,d=2)=>(v<0&&Math.abs(v)>=0.5*10**-d?'−':'')+Math.abs(v).toFixed(d);
+const pct=v=>v>=0.995?Math.round(v*100)+'%':v>=0.1?(v*100).toFixed(0)+'%':v>=0.001?(v*100).toFixed(1)+'%':'<0.1%';
+const num=n=>n.toLocaleString('en-US');
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const tip=$('tip');
+function showTip(ev,text){tip.textContent=text;tip.style.display='block';tip.style.left=Math.min(ev.clientX+14,innerWidth-tip.offsetWidth-8)+'px';tip.style.top=(ev.clientY+14)+'px'}
+const hideTip=()=>tip.style.display='none';
+
+/* ================================================================ the corpus: a tiny made-up world */
+const ANIMALS={cat:{eats:['fish','milk'],prey:['mouse','bird'],does:['purrs','sleeps']},
+ dog:{eats:['meat','bones'],prey:['cat','fox'],does:['barks','runs']},
+ mouse:{eats:['cheese','bread'],prey:[],does:['hides','squeaks']},
+ bird:{eats:['seeds','bread'],prey:[],does:['sings','flies']},
+ horse:{eats:['apples','hay','carrots'],prey:[],does:['runs','sleeps']},
+ rabbit:{eats:['carrots','apples'],prey:[],does:['jumps','hides']},
+ fox:{eats:['meat','eggs'],prey:['rabbit','mouse','bird'],does:['hunts','runs']}};
+const PEOPLE={king:'castle',queen:'castle',farmer:'farm',baker:'town',girl:null,boy:null};
+const HFOOD=['bread','cake','soup','apples','cheese','fish','eggs'];
+const CITIES={paris:'france',rome:'italy',berlin:'germany',madrid:'spain',tokyo:'japan',london:'england'};
+const COLORS=['red','blue','green','yellow','black','white'];
+const OBJECTS=['ball','hat','box','book','cup','car'];
+const FACTS=[['sky','blue'],['grass','green'],['snow','white'],['sun','yellow'],['night','black'],['fire','red']];
+function corpus(seed,n){
+  const r=rng(seed),pick=a=>a[Math.floor(r()*a.length)],out=[],sents=[];
+  const an=Object.keys(ANIMALS),pe=Object.keys(PEOPLE),ci=Object.keys(CITIES);
+  const T=[
+   [5,()=>{const a=pick(an);return`the ${a} eats ${pick(ANIMALS[a].eats)}`}],
+   [3,()=>{const a=pick(['cat','dog','fox']);return`the ${a} chases the ${pick(ANIMALS[a].prey)}`}],
+   [3,()=>{const a=pick(an);return`the ${a} ${pick(ANIMALS[a].does)}`}],
+   [2,()=>{const a=pick(an);return r()<.5?`at night the ${a} sleeps`:`in the morning the ${a} ${pick(ANIMALS[a].does)}`}],
+   [4,()=>`the ${pick(pe)} eats ${pick(HFOOD)}`],
+   [2,()=>`the ${pick(pe)} and the ${pick(pe)} eat ${pick(HFOOD)}`],
+   [4,()=>{const p=pick(pe),h=PEOPLE[p];return h==='castle'?`the ${p} lives in a castle`:h==='farm'?`the ${p} lives on a farm`:`the ${p} lives in ${pick(ci)}`}],
+   [4,()=>{const c=pick(ci);return r()<.6?`${c} is in ${CITIES[c]}`:`the capital of ${CITIES[c]} is ${c}`}],
+   [3,()=>{const f=pick(FACTS);return`the ${f[0]} is ${f[1]}`}],
+   [3,()=>`the ${pick(pe)} has a ${pick(COLORS)} ${pick(OBJECTS)}`],
+   [2,()=>`the ${pick(pe)} likes the ${pick(an)}`],
+  ];
+  const tot=T.reduce((s,t)=>s+t[0],0);
+  for(let i=0;i<n;i++){let x=r()*tot;for(const[w,f]of T){if((x-=w)<0){const s=f();sents.push(s);out.push(...s.split(' '),'.');break}}}
+  return out;
+}
+const KIND_NAMES=['animal','food','person','place','colour','thing','verb','other'];
+const KIND={};
+Object.keys(ANIMALS).forEach(w=>KIND[w]=0);
+['fish','milk','meat','bones','cheese','bread','seeds','apples','hay','carrots','eggs','cake','soup'].forEach(w=>KIND[w]=1);
+Object.keys(PEOPLE).forEach(w=>KIND[w]=2);
+[...Object.keys(CITIES),...Object.values(CITIES),'castle','farm','town'].forEach(w=>KIND[w]=3);
+COLORS.forEach(w=>KIND[w]=4);
+[...OBJECTS,'sky','grass','snow','sun','fire'].forEach(w=>KIND[w]=5);
+['eats','eat','chases','purrs','sleeps','barks','runs','hides','squeaks','sings','flies','jumps','hunts','lives','has','likes','is'].forEach(w=>KIND[w]=6);
+const kindOf=w=>KIND[w]??7;
+
+const TOKS=corpus(1,1200);
+const VOCAB=[...new Set(TOKS)].sort((a,b)=>a==='.'?-1:b==='.'?1:a<b?-1:1);
+const ID=Object.fromEntries(VOCAB.map((w,i)=>[w,i]));
+const IDS=Int32Array.from(TOKS,w=>ID[w]);
+/* where each word's sentence starts: the model only sees words of the current sentence */
+const START=new Int32Array(IDS.length);{let s=0;for(let i=0;i<IDS.length;i++){START[i]=s;if(TOKS[i]==='.')s=i+1}}
+const V=VOCAB.length,DOT=ID['.'],K=4,DIM=12,HID=64;
+
+/* ================================================================ the model: 4 words in, next word out */
+function makeModel(seed){
+  const r=rng(seed),g=()=>(r()*2-1);
+  const M={E:new Float32Array(V*DIM),W1:new Float32Array(HID*K*DIM),b1:new Float32Array(HID),W2:new Float32Array(DIM*HID),b2:new Float32Array(V),
+    x:new Float32Array(K*DIM),h:new Float32Array(HID),u:new Float32Array(DIM),z:new Float32Array(V),p:new Float32Array(V),dh:new Float32Array(HID),du:new Float32Array(DIM),dx:new Float32Array(K*DIM)};
+  for(let i=0;i<M.E.length;i++)M.E[i]=g()*0.3;
+  const s1=Math.sqrt(3/(K*DIM));for(let i=0;i<M.W1.length;i++)M.W1[i]=g()*s1;
+  const s2=Math.sqrt(3/HID);for(let i=0;i<M.W2.length;i++)M.W2[i]=g()*s2;
+  return M;
+}
+const NPARAMS=V*DIM+HID*K*DIM+HID+DIM*HID+V;
+/* forward: embeddings of the last K words → tanh hidden layer → a vector u → score per word (u · each word's embedding: the table is shared, as in GPT-2) → softmax */
+function forward(M,ctx){
+  const{E,W1,b1,W2,b2,x,h,u,z,p}=M,n=K*DIM;
+  for(let k=0;k<K;k++){const o=ctx[k]*DIM;for(let i=0;i<DIM;i++)x[k*DIM+i]=E[o+i]}
+  for(let j=0;j<HID;j++){let s=b1[j];const o=j*n;for(let i=0;i<n;i++)s+=W1[o+i]*x[i];h[j]=Math.tanh(s)}
+  for(let i=0;i<DIM;i++){let s=0;const o=i*HID;for(let j=0;j<HID;j++)s+=W2[o+j]*h[j];u[i]=s}
+  let mx=-1e9;
+  for(let v=0;v<V;v++){let s=b2[v];const o=v*DIM;for(let i=0;i<DIM;i++)s+=E[o+i]*u[i];z[v]=s;if(s>mx)mx=s}
+  let t=0;for(let v=0;v<V;v++){p[v]=Math.exp(z[v]-mx);t+=p[v]}
+  for(let v=0;v<V;v++)p[v]/=t;
+  return p;
+}
+function trainStep(M,ctx,y,lr){
+  const p=forward(M,ctx),{E,W1,b1,W2,b2,x,h,u,dh,du,dx}=M,n=K*DIM,loss=-Math.log(p[y]+1e-9);
+  du.fill(0);dh.fill(0);dx.fill(0);
+  for(let v=0;v<V;v++){const g=p[v]-(v===y?1:0);if(Math.abs(g)<1e-5)continue;const o=v*DIM;for(let i=0;i<DIM;i++){du[i]+=E[o+i]*g;E[o+i]-=lr*g*u[i]}b2[v]-=lr*g}
+  for(let i=0;i<DIM;i++){const g=du[i],o=i*HID;for(let j=0;j<HID;j++){dh[j]+=W2[o+j]*g;W2[o+j]-=lr*g*h[j]}}
+  for(let j=0;j<HID;j++){const g=dh[j]*(1-h[j]*h[j]),o=j*n;for(let i=0;i<n;i++){dx[i]+=W1[o+i]*g;W1[o+i]-=lr*g*x[i]}b1[j]-=lr*g}
+  for(let k=0;k<K;k++){const o=ctx[k]*DIM;for(let i=0;i<DIM;i++)E[o+i]-=lr*dx[k*DIM+i]}
+  return loss;
+}
+const ctxOf=words=>{const c=words.slice(words.lastIndexOf('.')+1).map(w=>ID[w]).filter(v=>v!=null);while(c.length<K)c.unshift(DOT);return c.slice(-K)};
+const probs=words=>forward(S.M,ctxOf(words)).slice();
+function adjust(p,T,P){
+  const n=p.length,q=new Float64Array(n);
+  if(T<0.01){let b=0;for(let i=1;i<n;i++)if(p[i]>p[b])b=i;q[b]=1;return q}
+  let t=0;for(let i=0;i<n;i++){q[i]=Math.pow(p[i],1/T);t+=q[i]}for(let i=0;i<n;i++)q[i]/=t;
+  if(P<1){const o=[...q.keys()].sort((a,b)=>q[b]-q[a]);let c=0,k=0;for(;k<n;k++){c+=q[o[k]];if(c>=P){k++;break}}const keep=new Set(o.slice(0,k));let s=0;for(let i=0;i<n;i++){if(!keep.has(i))q[i]=0;s+=q[i]}for(let i=0;i<n;i++)q[i]/=s}
+  return q;
+}
+function draw(q){let x=Math.random(),i=0;for(;i<q.length-1;i++){if((x-=q[i])<0)break}return i}
+function generate(start,T=0.8,P=1,max=12){const w=[...start];for(let n=0;n<max;n++){const t=VOCAB[draw(adjust(probs(w),T,P))];w.push(t);if(t==='.')break}return w.slice(start.length)}
+const sentence=ws=>ws.filter(w=>w!=='.').join(' ')+(ws[ws.length-1]==='.'?'.':' …');
+
+/* ================================================================ training loop */
+const S={running:!reduce,epoch:0,pos:0,seen:0,acc:0,accN:0,hist:[],lr:0.015,seed:3,dirty:true,embDirty:true,write:['the','cat']};
+function resetModel(){S.M=makeModel(S.seed);S.epoch=0;S.pos=0;S.seen=0;S.acc=0;S.accN=0;S.hist=[];S.wacc=0;S.wN=0;S.dirty=true;S.embDirty=true;S.samples=null;tsneReset();refreshSamples()}
+function lrNow(){return S.lr*(S.epoch<10?1:S.epoch<20?0.5:0.3)}
+function trainFor(ms){
+  const t0=performance.now(),lr=lrNow(),N=IDS.length,c=new Int32Array(K);
+  while(performance.now()-t0<ms){
+    for(let n=0;n<200;n++){
+      const i=S.pos,st=START[i];for(let k=0;k<K;k++){const j=i-K+k;c[k]=j>=st?IDS[j]:DOT}
+      const l=trainStep(S.M,c,IDS[i],lr);
+      if(!isFinite(l)){S.running=false;syncRun();resetModel();return}
+      S.acc+=l;S.accN++;S.pos++;S.seen++;S.wacc+=l;S.wN++;if(S.wN>=1000){S.hist.push({e:S.epoch+S.pos/N,l:S.wacc/S.wN});S.wacc=0;S.wN=0}
+      if(S.pos>=N){endEpoch();return}
+    }
+  }
+  S.dirty=true;
+}
+function endEpoch(){S.epoch++;S.pos=0;S.acc=0;S.accN=0;S.dirty=true;S.embDirty=true;refreshSamples();if(S.epoch>=30&&S.running){S.running=false;syncRun()}}
+function refreshSamples(){S.samples=[0,1,2,3].map(()=>sentence(generate(['.'],0.8)));renderSamples();renderSampling();renderLossWords();}
+function syncRun(){$('run').textContent=S.running?'Pause':'Train'}
+$('run').addEventListener('click',()=>{S.running=!S.running;syncRun()});
+$('step').addEventListener('click',()=>{S.running=false;syncRun();const e=S.epoch;while(S.epoch===e)trainFor(50)});
+$('reset').addEventListener('click',()=>{S.seed=Math.floor(Math.random()*1e9);resetModel();S.running=true;syncRun()});
+$('lr').addEventListener('change',e=>{S.lr=+e.target.value});
+$('nparams').textContent=num(NPARAMS);
+$('lrand').textContent=Math.log(V).toFixed(2);
+
+/* hero: loss chart */
+function drawLossChart(){
+  const s=$('loss'),W=s.clientWidth,H=s.clientHeight,h=S.hist;if(!W)return;
+  const last=h.length?h[h.length-1].l:null;
+  $('lnow').textContent=last!=null?last.toFixed(2):'–';
+  const ym=Math.log(V)*1.08,pl=4,pr=6,pt=8,pb=20,E=Math.max(S.epoch+S.pos/IDS.length,8);
+  const X=e=>pl+(e/E)*(W-pl-pr),Y=v=>pt+(1-v/ym)*(H-pt-pb);
+  const pts=[{e:0,l:Math.log(V)},...h];
+  s.innerHTML=`<svg role="img" aria-label="Training loss per epoch"><line x1="${pl}" x2="${W-pr}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--rule)"/><line x1="${pl}" x2="${W-pr}" y1="${Y(Math.log(V))}" y2="${Y(Math.log(V))}" stroke="var(--mut)" stroke-dasharray="4 3"/><polyline points="${pts.map(p=>X(p.e).toFixed(1)+','+Y(p.l).toFixed(1)).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="2"/><text x="${pl}" y="${H-4}" font-size="12" fill="var(--mut)">0</text><text x="${W-pr}" y="${H-4}" font-size="12" fill="var(--mut)" text-anchor="end">epoch ${S.epoch}</text></svg>`;
+}
+function renderSamples(){$('samples').innerHTML=(S.samples||[]).map(s=>`<li>${esc(s)}</li>`).join('')}
+
+/* hero: write with the model */
+const STARTS=['the cat','the dog chases the','paris is in','the capital of japan is','the king lives in a','the girl has a','in the morning the','the sky is'];
+$('wstart').innerHTML=STARTS.map(s=>`<option>${s}</option>`).join('');
+$('wstart').value='the cat';
+$('wstart').addEventListener('change',e=>{S.write=e.target.value.split(' ');S.wgen=0;renderWrite()});
+S.wgen=0;
+function addWord(w){if(S.write[S.write.length-1]==='.'&&S.write.length>12){S.write=[];S.wgen=0}S.write.push(w);S.wgen++;renderWrite()}
+function topBars(p,q,n,attr){
+  const o=[...p.keys()].sort((a,b)=>(q?q[b]-q[a]||p[b]-p[a]:p[b]-p[a])).slice(0,n);
+  const mx=Math.max(...o.map(i=>Math.max(p[i],q?q[i]:0)),1e-9);
+  return o.map(i=>{const v=q?q[i]:p[i];return`<button class="bar${q&&q[i]===0?' cut':''}" ${attr}="${i}"><span class="w">${VOCAB[i]==='.'?'. (end)':esc(VOCAB[i])}</span><span class="t">${q?`<i class="o" style="width:${(p[i]/mx*100).toFixed(1)}%"></i>`:''}<i style="width:${(v/mx*100).toFixed(1)}%"></i></span><span class="n">${pct(v)}</span></button>`}).join('');
+}
+function renderWrite(){
+  const n=S.write.length,g=S.wgen;
+  $('write').innerHTML=S.write.map((w,i)=>`<span class="${ID[w]==null?'unk':i>=n-g?'gen':''}">${w==='.'?'.':' '+esc(w)}</span>`).join('').replace(/^<span class="(\w*)"> /,'<span class="$1">')+'<span class="cur"></span>';
+  $('wbars').innerHTML=topBars(probs(S.write),null,8,'data-w');
+}
+$('wbars').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(b)addWord(VOCAB[+b.dataset.w])});
+$('wtop').addEventListener('click',()=>{const p=probs(S.write);let b=0;for(let i=1;i<V;i++)if(p[i]>p[b])b=i;addWord(VOCAB[b])});
+$('wsample').addEventListener('click',()=>addWord(VOCAB[draw(adjust(probs(S.write),0.8,1))]));
+$('wundo').addEventListener('click',()=>{if(S.write.length>1){S.write.pop();S.wgen=Math.max(0,S.wgen-1);renderWrite()}});
+
+/* ================================================================ 1. tokens: byte-pair encoding learned from this page */
+const BPE={};
+function learnBPE(text,nMerges){
+  const words=new Map();for(const w of text.match(/ ?[A-Za-z]+| ?\d+| ?[^\sA-Za-z\d]+/g)||[])words.set(w,(words.get(w)||0)+1);
+  const chars=new Set();for(const w of words.keys())for(const c of w)chars.add(c);
+  const base=[...chars].sort();
+  let seqs=[...words].map(([w,c])=>({s:[...w],c}));
+  const merges=[];
+  for(let m=0;m<nMerges;m++){
+    const pc=new Map();
+    for(const{s,c}of seqs)for(let i=0;i<s.length-1;i++){const k=s[i]+'\u0000'+s[i+1];pc.set(k,(pc.get(k)||0)+c)}
+    let best=null,bc=1;for(const[k,c]of pc)if(c>bc||(c===bc&&best&&k<best)){best=k;bc=c}
+    if(!best)break;
+    const[a,b]=best.split('\u0000'),ab=a+b;merges.push({a,b,ab,c:bc});
+    for(const q of seqs){const s=q.s;if(s.length<2)continue;const o=[];for(let i=0;i<s.length;i++){if(i<s.length-1&&s[i]===a&&s[i+1]===b){o.push(ab);i++}else o.push(s[i])}q.s=o}
+  }
+  BPE.base=base;BPE.merges=merges;BPE.rank=new Map(merges.map((m,i)=>[m.a+'\u0000'+m.b,i]));
+  BPE.id=new Map();base.forEach((c,i)=>BPE.id.set(c,i));merges.forEach((m,i)=>{if(!BPE.id.has(m.ab))BPE.id.set(m.ab,base.length+i)});
+}
+function tokenize(text,m){
+  const out=[];
+  for(const w of text.match(/ ?[A-Za-z]+| ?\d+| ?[^\sA-Za-z\d]+|\s+/g)||[]){
+    let s=[...w];
+    while(s.length>1){let bi=-1,br=1e9;for(let i=0;i<s.length-1;i++){const r=BPE.rank.get(s[i]+'\u0000'+s[i+1]);if(r!=null&&r<m&&r<br){br=r;bi=i}}if(bi<0)break;s.splice(bi,2,s[bi]+s[bi+1])}
+    out.push(...s);
+  }
+  return out;
+}
+function renderTokens(){
+  const m=+$('tmerge').value,text=$('ttext').value,t=tokenize(text,m);
+  $('tmergeo').textContent=m;
+  $('toks').innerHTML=t.map(x=>{const id=BPE.id.get(x);return`<span class="tk">${x.startsWith(' ')?'<span class="sp">·</span>'+esc(x.slice(1)):esc(x)}<small>${id??'new'}</small></span>`}).join('');
+  const nc=[...text].length;
+  $('tstat').innerHTML=`<div><span>Vocabulary</span><b class="big">${num(BPE.base.length+m)}</b></div><div><span>Tokens in your text</span><b class="big">${num(t.length)}</b></div><div><span>Characters per token</span><b class="big">${t.length?(nc/t.length).toFixed(1):'–'}</b></div>`;
+  const show=t=>esc(t).replace(/^ /,'·');
+  $('merges').innerHTML=BPE.merges.slice(Math.max(0,m-8),m).reverse().map((x,k)=>`<li><span>${m-k}</span><div>${show(x.a)} <span>+</span> ${show(x.b)} <span>→</span> <b>${show(x.ab)}</b></div><span>${x.c}×</span></li>`).join('')||'<li><span></span><div>No merges yet: every character is its own token.</div><span></span></li>';
+}
+$('tmerge').addEventListener('input',renderTokens);$('ttext').addEventListener('input',renderTokens);
+
+/* ================================================================ 2. embeddings: PCA map of the live table E */
+let eSel=ID.fox;
+/* t-SNE: place words in 2-D so that words with similar embeddings stay neighbours. Runs a few steps every frame, following the training. */
+const TS={P:new Float64Array(V*V),Y:new Float64Array(V*2),G:new Float64Array(V*2),it:0};
+function tsneReset(){const r=rng(5);for(let i=0;i<V*2;i++){TS.Y[i]=(r()-.5)*1e-2;TS.G[i]=0}TS.it=0}
+function tsneP(){
+  const E=S.M.E,X=[];for(let v=0;v<V;v++){let n=0;for(let i=0;i<DIM;i++)n+=E[v*DIM+i]**2;n=Math.sqrt(n)||1;X.push(Array.from({length:DIM},(_,i)=>E[v*DIM+i]/n))}
+  const D=new Float64Array(V*V);for(let a=0;a<V;a++)for(let b=0;b<V;b++){let s=0;for(let i=0;i<DIM;i++)s+=(X[a][i]-X[b][i])**2;D[a*V+b]=s}
+  const P=TS.P,target=Math.log(8),row=new Float64Array(V);
+  for(let a=0;a<V;a++){let lo=0,hi=1e4,beta=1;
+    for(let t=0;t<50;t++){let sum=0,h=0;for(let b=0;b<V;b++){row[b]=b===a?0:Math.exp(-D[a*V+b]*beta);sum+=row[b]}sum=sum||1e-12;for(let b=0;b<V;b++){const p=row[b]/sum;if(p>1e-12)h-=p*Math.log(p)}
+      if(Math.abs(h-target)<1e-4)break;if(h>target){lo=beta;beta=hi>=1e4?beta*2:(beta+hi)/2}else{hi=beta;beta=(beta+lo)/2}}
+    let sum=0;for(let b=0;b<V;b++)sum+=row[b];for(let b=0;b<V;b++)P[a*V+b]=row[b]/(sum||1)}
+  for(let a=0;a<V;a++)for(let b=a+1;b<V;b++){const m=(P[a*V+b]+P[b*V+a])/(2*V);P[a*V+b]=P[b*V+a]=Math.max(m,1e-12)}
+  for(let a=0;a<V;a++)P[a*V+a]=0;
+}
+function tsneStep(n){
+  const Y=TS.Y,G=TS.G,P=TS.P,num=new Float64Array(V*V);
+  for(let s=0;s<n;s++){
+    const ex=TS.it<120?4:1;let Z=0;
+    for(let a=0;a<V;a++)for(let b=a+1;b<V;b++){const dx=Y[a*2]-Y[b*2],dy=Y[a*2+1]-Y[b*2+1],q=1/(1+dx*dx+dy*dy);num[a*V+b]=num[b*V+a]=q;Z+=2*q}
+    for(let a=0;a<V;a++){let gx=0,gy=0;for(let b=0;b<V;b++){if(a===b)continue;const q=num[a*V+b],m=(ex*P[a*V+b]-q/Z)*q;gx+=m*(Y[a*2]-Y[b*2]);gy+=m*(Y[a*2+1]-Y[b*2+1])}
+      G[a*2]=0.8*G[a*2]-60*4*gx;G[a*2+1]=0.8*G[a*2+1]-60*4*gy}
+    let mx=0,my=0;for(let a=0;a<V;a++){Y[a*2]+=G[a*2];Y[a*2+1]+=G[a*2+1];mx+=Y[a*2];my+=Y[a*2+1]}
+    for(let a=0;a<V;a++){Y[a*2]-=mx/V;Y[a*2+1]-=my/V}
+    TS.it++;
+  }
+}
+function cos(a,b){const E=S.M.E;let s=0,na=0,nb=0;for(let i=0;i<DIM;i++){const x=E[a*DIM+i],y=E[b*DIM+i];s+=x*y;na+=x*x;nb+=y*y}return s/Math.sqrt(na*nb+1e-12)}
+function buildEmap(){
+  const box=$('emap');
+  box.innerHTML=`<svg role="img" aria-label="Map of word embeddings">${VOCAB.map((w,v)=>`<g class="pt" data-v="${v}"><circle r="3.5" fill="var(--k${kindOf(w)})"/><text x="6" y="4" fill="var(--k${kindOf(w)})">${w==='.'?'.':esc(w)}</text></g>`).join('')}</svg>`;
+  $('elegend').innerHTML=KIND_NAMES.map((n,k)=>`<span><i style="background:var(--k${k})"></i>${n}</span>`).join('');
+}
+const eView={x0:-1,x1:1,y0:-1,y1:1};
+function renderEmap(){
+  const box=$('emap'),W=box.clientWidth,H=box.clientHeight;if(!W)return;
+  const Y=TS.Y;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(let v=0;v<V;v++){x0=Math.min(x0,Y[v*2]);x1=Math.max(x1,Y[v*2]);y0=Math.min(y0,Y[v*2+1]);y1=Math.max(y1,Y[v*2+1])}
+  const k=0.15;eView.x0+=(x0-eView.x0)*k;eView.x1+=(x1-eView.x1)*k;eView.y0+=(y0-eView.y0)*k;eView.y1+=(y1-eView.y1)*k;
+  const pl=16,pr=70,pt=18,pb=14,sx=(W-pl-pr)/((eView.x1-eView.x0)||1),sy=(H-pt-pb)/((eView.y1-eView.y0)||1);
+  const nbs=new Set(nearest(eSel,5).map(x=>x[0]));
+  /* place, then nudge overlapping labels apart */
+  const P=Array.from({length:V},(_,v)=>({x:clamp(pl+(Y[v*2]-eView.x0)*sx,4,W-60),y:clamp(pt+(eView.y1-Y[v*2+1])*sy,8,H-6),w:VOCAB[v].length*7.2+8}));
+  for(let it=0;it<25;it++)for(let a=0;a<V;a++)for(let b=a+1;b<V;b++){const A=P[a],B=P[b],ox=Math.min(A.x+A.w,B.x+B.w)-Math.max(A.x,B.x),oy=14-Math.abs(A.y-B.y);if(ox>0&&oy>0){const d=(A.y<=B.y?-1:1)*oy/2;A.y=clamp(A.y+d,8,H-6);B.y=clamp(B.y-d,8,H-6)}}
+  box.querySelectorAll('.pt').forEach(g=>{const v=+g.dataset.v;g.setAttribute('transform',`translate(${P[v].x.toFixed(1)},${P[v].y.toFixed(1)})`);g.classList.toggle('sel',v===eSel);g.classList.toggle('nb',nbs.has(v));g.style.opacity=v===eSel||nbs.has(v)?1:.8});
+}
+function nearest(v,n){return VOCAB.map((_,u)=>[u,cos(v,u)]).filter(x=>x[0]!==v).sort((a,b)=>b[1]-a[1]).slice(0,n)}
+function renderEmbInfo(){
+  const v=eSel,w=VOCAB[v],E=S.M.E;
+  $('estat').innerHTML=`<div><span>Word</span><b class="big" style="color:var(--k${kindOf(w)})">${esc(w)}</b></div><div><span>Token ID</span><b class="big">${v}</b></div><div><span>Table <i>E</i></span><b class="big">${V} × ${DIM}</b></div>`;
+  $('erow').textContent=v;
+  const row=Array.from({length:DIM},(_,i)=>E[v*DIM+i]),mx=Math.max(...row.map(Math.abs),1e-6);
+  $('evec').innerHTML=row.map(x=>`<span style="background:color-mix(in srgb,var(--${x<0?'neg':'pos'}) ${Math.round(Math.abs(x)/mx*70)}%,transparent)">${fmt(x,1)}</span>`).join('');
+  $('enb').innerHTML=nearest(v,6).map(([u,c])=>`<div><span style="color:var(--k${kindOf(VOCAB[u])});font-weight:500">${esc(VOCAB[u])}</span><span class="t"><i style="width:${(Math.max(0,c)*100).toFixed(0)}%;background:var(--k${kindOf(VOCAB[u])})"></i></span><span class="n">${fmt(c)}</span></div>`).join('');
+}
+$('emap').addEventListener('click',e=>{const g=e.target.closest('.pt');if(!g)return;eSel=+g.dataset.v;renderEmap();renderEmbInfo()});
+
+/* ================================================================ 3. attention: hand-drawn heads */
+const WORDS0=['The','animal','never','crossed','the','street','because','it','was','too'];
+let endWord='tired',aSel=7,aHead=1;
+const HEADS=[
+ {n:'Previous word',cap:'This head simply looks at the word right before. It lets every word know its neighbour, which helps with phrases like “the street”.',rows:i=>i?{[i-1]:.85,[i]:.15}:{0:1}},
+ {n:'What “it” means',cap:'This head links words to what they refer to. With “tired”, “it” looks at the animal; switch the last word to “wide” and it looks at the street. The same weights produce a different answer because the words are different.',rows:(i,end)=>{
+   const tired=end==='tired',m={7:tired?{1:.72,5:.1,0:.08,7:.1}:{5:.72,1:.1,0:.08,7:.1},8:{7:.6,1:tired?.2:.05,5:tired?.05:.2,8:.15},10:tired?{1:.45,7:.35,8:.1,10:.1}:{5:.45,7:.35,8:.1,10:.1},3:{1:.55,3:.2,0:.25},5:{4:.3,5:.3,3:.25,0:.15}};return m[i]||{0:.55,[i]:.45}}},
+ {n:'Verb finds its subject',cap:'Here verbs look for who is doing them: “crossed” finds the animal, “was” finds “it”. Many heads, like this one, park their attention on the first word when they have nothing to do.',rows:i=>({2:{1:.7,0:.2,2:.1},3:{1:.65,2:.25,3:.1},8:{7:.75,6:.1,8:.15},10:{8:.5,7:.35,10:.15}})[i]||{0:.8,[i]:.2}},
+];
+const words=()=>[...WORDS0,endWord];
+function weights(i){const r=HEADS[aHead].rows(i,endWord),w=new Array(words().length).fill(0);let t=0;for(const j in r)if(+j<=i){w[+j]+=r[j];t+=r[j]}return w.map(x=>x/t)}
+function renderAttn(){
+  const ws=words(),n=ws.length,w=weights(aSel);
+  $('heads').innerHTML=HEADS.map((h,k)=>`<button data-h="${k}" aria-pressed="${k===aHead}">Head ${k+1}: ${h.n}</button>`).join('');
+  $('headcap').textContent=HEADS[aHead].cap;
+  $('words').innerHTML=ws.map((x,j)=>`<button data-j="${j}" class="${j===aSel?'sel':''}${j>aSel?' fut':''}" style="background:${j<=aSel&&w[j]>0.005?`color-mix(in srgb,var(--pos) ${Math.round(w[j]*60)}%,var(--bg))`:'var(--bg)'};${w[j]>0.4?'color:#fff':''}">${esc(x)}${j<=aSel?`<small>${w[j]>0.005?Math.round(w[j]*100)+'%':''}</small>`:''}</button>`).join('');
+  requestAnimationFrame(()=>{
+    const box=$('words').parentNode.getBoundingClientRect(),sv=$('arcs'),btn=[...$('words').children],r=b=>b.getBoundingClientRect();
+    const sb=r(btn[aSel]),sx=sb.left+sb.width/2-box.left,sy=sb.top-box.top;
+    let h='';
+    btn.forEach((b,j)=>{if(j>=aSel||w[j]<0.01)return;const rb=r(b),x=rb.left+rb.width/2-box.left,y=rb.top-box.top,hh=Math.min(110,22+Math.abs(sx-x)*0.28);
+      h+=`<path d="M${x},${y-2} C${x},${y-hh} ${sx},${sy-hh} ${sx},${sy-2}" fill="none" stroke="var(--pos)" stroke-opacity="${(0.25+w[j]*0.75).toFixed(2)}" stroke-width="${(1+w[j]*9).toFixed(1)}" stroke-linecap="round"/>`});
+    sv.innerHTML=h;
+  });
+  /* heat map */
+  const cells=[`<span class="lab"></span>`,...ws.map((x,j)=>`<span class="lab c${j===aSel?'':''}">${esc(x)}</span>`)];
+  for(let i=0;i<n;i++){const wi=weights(i);cells.push(`<span class="lab${i===aSel?' on':''}">${esc(ws[i])}</span>`);for(let j=0;j<n;j++)cells.push(`<span data-i="${i}" data-j="${j}" class="${i===aSel&&j<=i?'r':''}" style="background:${j<=i?`color-mix(in srgb,var(--pos) ${Math.round(wi[j]*100)}%,var(--soft))`:'transparent'}"></span>`)}
+  const hm=$('hm');hm.style.gridTemplateColumns=`5.4em repeat(${n},minmax(0,1fr))`;hm.innerHTML=cells.join('');
+}
+$('heads').addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(b){aHead=+b.dataset.h;renderAttn()}});
+$('words').addEventListener('click',e=>{const b=e.target.closest('[data-j]');if(b){aSel=+b.dataset.j;renderAttn()}});
+$('endw').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;endWord=b.dataset.w;$('endw').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderAttn()});
+$('hm').addEventListener('click',e=>{const c=e.target.closest('[data-i]');if(c){aSel=+c.dataset.i;renderAttn()}});
+$('hm').addEventListener('pointermove',e=>{const c=e.target.closest('[data-i]');if(!c){hideTip();return}const i=+c.dataset.i,j=+c.dataset.j;if(j>i){hideTip();return}showTip(e,`${words()[i]} → ${words()[j]}: ${Math.round(weights(i)[j]*100)}%`)});
+$('hm').addEventListener('pointerleave',hideTip);
+addEventListener('resize',()=>{renderAttn()});
+
+/* queries, keys and values */
+const KEYS=[{w:'The',k:[-1.25,-.55],c:'k7'},{w:'animal',k:[1.2,.85],c:'k0'},{w:'crossed',k:[.15,-1.4],c:'k6'},{w:'street',k:[-.7,1.3],c:'k1'},{w:'because',k:[1.25,-.75],c:'k5'}];
+const Q={x:1.4,y:1.0},QR=2.4;
+function renderQKV(){
+  const box=$('qplane'),W=box.clientWidth;if(!W)return;
+  const X=v=>(v+QR)/(2*QR)*W,Y=v=>(QR-v)/(2*QR)*W;
+  const sc=KEYS.map(k=>(Q.x*k.k[0]+Q.y*k.k[1])/Math.SQRT2),mx=Math.max(...sc),ex=sc.map(s=>Math.exp(s-mx)),t=ex.reduce((a,b)=>a+b,0),wt=ex.map(e=>e/t);
+  const arrow=(x,y,col,wd,lab,bold)=>{const a=Math.atan2(Y(y)-Y(0),X(x)-X(0)),L=10,dy=bold?(y>=0?-14:24):(y>=0?-8:16),dx=bold?(x>=0?-14:14):(x>=0?8:-8),anc=bold?(x>=0?'end':'start'):(x>=0?'start':'end');return`<line x1="${X(0)}" y1="${Y(0)}" x2="${X(x)}" y2="${Y(y)}" stroke="var(--${col})" stroke-width="${wd}" stroke-linecap="round"/><path d="M${X(x)},${Y(y)} L${X(x)-L*Math.cos(a-.42)},${Y(y)-L*Math.sin(a-.42)} L${X(x)-L*Math.cos(a+.42)},${Y(y)-L*Math.sin(a+.42)}z" fill="var(--${col})"/><text x="${X(x)+dx}" y="${Y(y)+dy}" text-anchor="${anc}" font-size="${bold?15:14}" font-weight="${bold?600:500}" fill="var(--${col})" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px">${lab}</text>`};
+  let g='';for(let v=-2;v<=2;v++)g+=`<line x1="${X(v)}" x2="${X(v)}" y1="0" y2="${W}" stroke="var(--rule)" stroke-width="${v?1:1.5}"/><line y1="${Y(v)}" y2="${Y(v)}" x1="0" x2="${W}" stroke="var(--rule)" stroke-width="${v?1:1.5}"/>`;
+  box.innerHTML=`<svg role="img" aria-label="Query and key vectors; drag to move the query">${g}${KEYS.map((k,i)=>`<circle cx="${X(k.k[0])}" cy="${Y(k.k[1])}" r="${(6+wt[i]*22).toFixed(1)}" fill="var(--${k.c})" fill-opacity=".18"/>`).join('')}${KEYS.map(k=>arrow(k.k[0],k.k[1],k.c,2.5,'key: '+k.w)).join('')}${arrow(Q.x,Q.y,'ink',3.5,'query: it',true)}<circle cx="${X(Q.x)}" cy="${Y(Q.y)}" r="9" fill="var(--bg)" stroke="var(--ink)" stroke-width="3"/></svg>`;
+  $('qtab').innerHTML=`<tr><th>Earlier word</th><th>q · k</th><th>÷ √2</th><th>softmax</th><th style="width:34%"></th></tr>`+KEYS.map((k,i)=>`<tr><td style="color:var(--${k.c});font-weight:600">${k.w}</td><td>${fmt(sc[i]*Math.SQRT2)}</td><td>${fmt(sc[i])}</td><td><b>${Math.round(wt[i]*100)}%</b></td><td><span class="t" style="display:block"><i style="width:${(wt[i]*100).toFixed(1)}%;background:var(--${k.c})"></i></span></td></tr>`).join('');
+  $('qmix').innerHTML=KEYS.map((k,i)=>`<span title="${k.w}" style="flex-grow:${wt[i].toFixed(4)};background:var(--${k.c})"></span>`).join('');
+  const bi=wt.indexOf(Math.max(...wt));
+  $('qeq').innerHTML=`weights = softmax(<i>q</i> · <i>k</i> / √<i>d</i>)<br>output = ${KEYS.map((k,i)=>`${Math.round(wt[i]*100)}% × <i>v</i><sub>${k.w}</sub>`).join(' + ')}<br><span style="color:var(--mut);font-size:14px">So <i>it</i> now mostly carries the information of <b style="color:var(--${KEYS[bi].c})">${KEYS[bi].w}</b>. <i>d</i> is the vector length (2 here, often 128 in real heads); dividing by √<i>d</i> keeps the scores from growing with it.</span>`;
+}
+let qdrag=false;
+const setQ=e=>{const r=$('qplane').getBoundingClientRect();Q.x=clamp((e.clientX-r.left)/r.width*2*QR-QR,-QR+.1,QR-.1);Q.y=clamp(QR-(e.clientY-r.top)/r.height*2*QR,-QR+.1,QR-.1);renderQKV()};
+$('qplane').addEventListener('pointerdown',e=>{qdrag=true;$('qplane').setPointerCapture(e.pointerId);setQ(e)});
+$('qplane').addEventListener('pointermove',e=>{if(qdrag)setQ(e)});
+$('qplane').addEventListener('pointerup',()=>qdrag=false);
+
+/* ================================================================ 4. the transformer block */
+const STAGES={
+ tok:{h:'Tokens',p:['The text, cut into tokens as in section 1. A model reads a fixed maximum number of them at once: its <b>context window</b>. GPT-3 read 2,048 tokens at a time; recent models read hundreds of thousands.']},
+ emb:{h:'Embedding + position',p:['Each token ID picks its row from the embedding table, as in section 2.','Attention on its own does not know word order: “dog bites man” and “man bites dog” would look the same. So the model also adds a vector that encodes each token\'s <b>position</b>. From here on, each token is one vector, of the model\'s width, flowing upward.']},
+ att:{h:'Multi-head attention',p:['Section 3, done by many heads side by side (96 in GPT-3), each with its own query, key and value matrices and its own pattern. Their outputs are glued together and mixed by one more matrix.','This is the only place where tokens exchange information.']},
+ mlp:{h:'Feed-forward network',p:['An ordinary neural network, like the one on the <a href="/artifacts/neural-net/" target="_top">previous page</a>: a matrix multiplication up to four times the width, an activation function, and one back down. It runs on each token separately.','Researchers think much of a model\'s factual knowledge is stored here, in about two thirds of all its weights.']},
+ out:{h:'Next-token probabilities',p:['After the last block, the vector of the <b>last</b> token is compared with every token\'s embedding (a dot product, just like our tiny model does), giving one score per token in the vocabulary. A softmax makes them probabilities: section 5.','The <span style="color:var(--pos)">blue line</span> on the left is the <b>residual stream</b>: each part adds (+) its result to the token\'s vector instead of replacing it. That makes very deep stacks trainable. A normalization step before each part keeps the numbers in range.']},
+};
+let stSel='att';
+function renderStage(){
+  $('stack').querySelectorAll('[data-s]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===stSel));
+  const s=STAGES[stSel];$('sinfo').innerHTML=`<h3>${s.h}</h3>${s.p.map(x=>`<p>${x}</p>`).join('')}`;
+}
+$('stack').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(b){stSel=b.dataset.s;renderStage()}});
+
+const WIDTHS=[128,256,512,768,1024,1600,2048,4096,5120,8192,12288,16384],VOCABS=[1000,32000,50257,100000,200000];
+const PRESETS=[{n:'GPT-2 small (2019)',L:12,d:768,V:2},{n:'GPT-2 XL (2019)',L:48,d:1600,V:2},{n:'GPT-3 (2020)',L:96,d:12288,V:2}];
+const CS={L:96,d:10,V:2};
+$('presets').innerHTML=PRESETS.map((p,i)=>`<button data-p="${i}">${p.n}</button>`).join('');
+$('presets').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;const p=PRESETS[+b.dataset.p];CS.L=p.L;CS.d=WIDTHS.indexOf(p.d);CS.V=p.V;syncCalc()});
+const big=n=>n>=1e12?(n/1e12).toFixed(n>=1e13?0:1)+' trillion':n>=1e9?(n/1e9).toFixed(n>=1e10?0:1)+' billion':n>=1e6?(n/1e6).toFixed(n>=1e7?0:1)+' million':num(Math.round(n));
+const bytes=n=>n>=1e12?(n/1e12).toFixed(1)+' TB':n>=1e9?(n/1e9).toFixed(n>=1e10?0:1)+' GB':(n/1e6).toFixed(0)+' MB';
+function syncCalc(){
+  $('cL').value=CS.L;$('cd').value=CS.d;$('cV').value=CS.V;
+  const L=CS.L,d=WIDTHS[CS.d],Vv=VOCABS[CS.V];
+  $('cLo').textContent=L;$('cdo').textContent=num(d);$('cVo').textContent=num(Vv);$('nxl').textContent='× '+L;
+  const emb=Vv*d,att=L*4*d*d,mlp=L*8*d*d,P=emb+att+mlp;
+  $('cstat').innerHTML=`<div><span>Parameters</span><b class="big">${big(P)}</b></div><div><span>Memory at 16 bits</span><b class="big">${bytes(P*2)}</b></div><div><span>Calculations per token</span><b class="big">${big(2*P)}</b></div>`;
+  $('csplit').innerHTML=[[emb,'k7'],[att,'pos'],[mlp,'neg']].map(([v,c])=>`<span style="flex-grow:${v/P};background:var(--${c})"></span>`).join('');
+  $('clegend').innerHTML=[['Embeddings',emb,'k7'],['Attention',att,'pos'],['Feed-forward',mlp,'neg']].map(([n,v,c])=>`<span><i style="background:var(--${c})"></i>${n} ${Math.round(v/P*100)}%</span>`).join('')+`<span>Our tiny model: ${num(NPARAMS)}</span>`;
+}
+['cL','cd','cV'].forEach(k=>$(k).addEventListener('input',e=>{CS[k.slice(1)]=+e.target.value;syncCalc()}));
+
+/* ================================================================ 5. sampling */
+const SCTX=['the cat','the girl has a','the capital of','the boy lives in'];
+let sCtx=0,sHit=-1;
+$('sctx').innerHTML=SCTX.map((c,i)=>`<button data-c="${i}" aria-pressed="${i===0}">${c} …</button>`).join('');
+$('sctx').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(!b)return;sCtx=+b.dataset.c;sHit=-1;$('sctx').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderSampling()});
+const sT=()=>+$('sT').value,sP=()=>+$('sP').value;
+function renderSampling(){
+  const T=sT(),P=sP(),p=probs(SCTX[sCtx].split(' ')),q=adjust(p,T,P);
+  $('sTo').textContent=T<0.01?'0 (always the top word)':T.toFixed(2);$('sPo').textContent=P>=1?'1 (keep all)':P.toFixed(2);
+  $('sbars').innerHTML=topBars(p,q,10,'data-s');
+  if(sHit>=0){const b=$('sbars').querySelector(`[data-s="${sHit}"]`);if(b)b.classList.add('hit')}
+  $('seq').innerHTML=`probabilities = softmax(scores / <i>T</i>), with temperature <i>T</i> = ${T<0.01?'0':T.toFixed(2)}<br><span style="color:var(--mut);font-size:14px">${T<0.01?'At temperature 0 the model always takes the top word: the same text every time.':T<0.7?'A low temperature: safe, predictable choices.':T>1.4?'A high temperature: surprising choices, soon nonsense.':'Around 1 the model\'s own probabilities are used as they are.'}${P<1?` Top-p ${P.toFixed(2)} keeps only the likeliest words that together reach ${Math.round(P*100)}%.`:''}</span>`;
+}
+['sT','sP'].forEach(k=>$(k).addEventListener('input',()=>{sHit=-1;renderSampling()}));
+$('sdraw').addEventListener('click',()=>{const q=adjust(probs(SCTX[sCtx].split(' ')),sT(),sP());sHit=draw(q);renderSampling();const li=document.createElement('li');li.innerHTML=`${esc(SCTX[sCtx])} <b style="color:var(--pos)">${esc(VOCAB[sHit])}</b>`;$('sout').prepend(li);while($('sout').children.length>6)$('sout').lastChild.remove()});
+$('swrite').addEventListener('click',()=>{$('sout').innerHTML=[0,1,2,3,4].map(()=>{const s=SCTX[sCtx].split(' '),g=generate(s,sT(),sP());return`<li>${esc(s.join(' '))} <span style="color:var(--pos)">${esc(sentence(g))}</span></li>`}).join('')});
+
+/* ================================================================ 6. training: loss per word */
+function renderLossWords(){
+  const ws=$('ltext').value.toLowerCase().replace(/\./g,' . ').split(/\s+/).filter(Boolean).slice(0,24);
+  let tot=0,n=0;const out=[];
+  ws.forEach((w,i)=>{
+    if(ID[w]==null){out.push(`<div class="lw"><div class="col"></div><b class="unk">${esc(w)}</b><span>unknown</span></div>`);return}
+    const p=probs(['.',...ws.slice(0,i)])[ID[w]],l=-Math.log(p);tot+=l;n++;
+    out.push(`<div class="lw" title="p = ${pct(p)}"><div class="col"><i style="height:${clamp(l/8*100,2,100).toFixed(0)}%;background:color-mix(in srgb,var(--neg) ${Math.round(clamp(l/5,0.15,1)*100)}%,var(--rule))"></i></div><b>${w==='.'?'.':esc(w)}</b><span>${pct(p)}</span><span>loss ${l.toFixed(2)}</span></div>`);
+  });
+  $('lwords').innerHTML=out.join('');
+  const avg=n?tot/n:0;
+  $('lstat').innerHTML=`<div><span>Average loss</span><b class="big">${n?avg.toFixed(2):'–'}</b></div><div><span>Perplexity</span><b class="big">${n?Math.exp(avg).toFixed(1):'–'}</b></div><div><span>Random guessing</span><b class="big">${Math.log(V).toFixed(2)}</b></div>`;
+}
+$('ltext').addEventListener('input',renderLossWords);
+const CHATS={base:[['u','What is the capital of Italy?'],['a','What is the capital of France? What is the capital of Spain? What is the capital of Germany?\n\nAnswers on page 12.']],chat:[['u','What is the capital of Italy?'],['a','The capital of Italy is Rome. It has been the capital since 1871 and is also the country\'s largest city.']]};
+function renderChat(c){$('chat').innerHTML=CHATS[c].map(([r,t])=>`<div class="msg ${r}">${esc(t).replace(/\n/g,'<br>')}</div>`).join('');$('chatt').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===c))}
+$('chatt').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b)renderChat(b.dataset.c)});
+
+/* ================================================================ things to try */
+const TRY=[
+ {t:'Watch meaning appear',d:'Start the tiny model from random numbers, and watch the embedding map sort animals, food and cities into groups.',go:()=>{S.seed=Math.floor(Math.random()*1e9);resetModel();S.running=true;syncRun();eSel=ID.fox;$('embed').scrollIntoView({behavior:reduce?'auto':'smooth'})}},
+ {t:'Temperature zero',d:'Always the likeliest word. Write five sentences: they are all the same.',go:()=>{$('sT').value=0;$('sP').value=1;renderSampling();$('swrite').click();$('sampling').scrollIntoView({behavior:reduce?'auto':'smooth'})}},
+ {t:'Too hot',d:'At temperature 2.5 every word is nearly as likely as any other. The model writes nonsense.',go:()=>{$('sT').value=2.5;$('sP').value=1;renderSampling();$('swrite').click();$('sampling').scrollIntoView({behavior:reduce?'auto':'smooth'})}},
+ {t:'Make “it” the street',d:'Change one word at the end of the sentence, and see where “it” now looks.',go:()=>{endWord='wide';aHead=1;aSel=7;$('endw').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.w==='wide'));renderAttn();$('attention').scrollIntoView({behavior:reduce?'auto':'smooth'})}},
+ {t:'A false fact is surprising',d:'Score “the capital of japan is paris”. The last word costs the model a lot.',go:()=>{$('ltext').value='the capital of japan is paris .';renderLossWords();$('training').scrollIntoView({behavior:reduce?'auto':'smooth'})}},
+ {t:'Back to characters',d:'Set the tokenizer to zero merges: every letter becomes its own token, and the text gets five times longer.',go:()=>{$('tmerge').value=0;renderTokens();$('tokens').scrollIntoView({behavior:reduce?'auto':'smooth'})}},
+];
+$('try').innerHTML=TRY.map((x,i)=>`<button data-t="${i}"><b>${x.t}</b><span>${x.d}</span></button>`).join('');
+$('try').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b)TRY[+b.dataset.t].go()});
+
+/* ================================================================ start */
+resetModel();
+if(reduce){while(S.epoch<25)trainFor(1000)}
+learnBPE([...document.querySelectorAll('h1,h2,h3,p,.card p')].map(e=>e.textContent).join(' ').replace(/\s+/g,' '),400);
+$('tmerge').max=BPE.merges.length;
+buildEmap();tsneP();if(reduce){tsneStep(600)}renderStage();syncCalc();renderChat('base');renderQKV();renderAttn();renderTokens();
+let lastEmb=0,lastSide=0,emapVisible=true;
+new IntersectionObserver(es=>{emapVisible=es[0].isIntersecting}).observe($('emap'));
+function frame(t){
+  if(S.running)trainFor(6);
+  if(S.dirty){S.dirty=false;$('epoch').textContent=S.epoch;$('seen').textContent=S.seen>=1e4?Math.round(S.seen/1000)+'k':num(S.seen);drawLossChart();renderWrite()}
+  if(S.embDirty&&t-lastEmb>350){lastEmb=t;S.embDirty=false;tsneP();renderEmbInfo()}
+  if(TS.it<3000||S.running){if(emapVisible){tsneStep(3);renderEmap()}}
+  if(S.running&&t-lastSide>600){lastSide=t;S.embDirty=true;renderLossWords()}
+  requestAnimationFrame(frame);
+}
+renderLossWords();renderSampling();renderSamples();
+requestAnimationFrame(frame);
+addEventListener('resize',()=>{S.dirty=true;S.embDirty=true;renderQKV()});
+}
+</script>
+</body>
+</html>

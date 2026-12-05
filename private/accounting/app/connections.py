@@ -79,11 +79,6 @@ def save(email: str, access_key: str, region: str, write: bool, company: str) ->
         )
 
 
-def set_write(email: str, write: bool) -> None:
-    with _lock, _connect() as db:
-        db.execute("UPDATE connections SET write = ? WHERE email = ?", (int(write), email.lower()))
-
-
 def delete(email: str) -> None:
     with _lock, _connect() as db:
         db.execute("DELETE FROM connections WHERE email = ?", (email.lower(),))

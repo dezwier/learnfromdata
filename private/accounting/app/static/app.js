@@ -481,23 +481,21 @@ function renderMe() {
 }
 
 function openConn() {
-  connMsg(me.canConnect ? null : "Connecting is not available yet: the server has no key for storing access keys safely.", me.canConnect ? "" : "bad");
-  const owner = me.mode === "owner";
-  const connected = me.mode === "yuki" || owner;
-  const form = $("#conn-form");
-  form.reset();
-  form.querySelector(`input[name=write][value="${me.write && connected ? 1 : 0}"]`).checked = true;
-  $("#conn h2").textContent = connected ? `Connected to ${me.company || "Yuki"}` : "Connect your Yuki";
-  $("#conn-intro").hidden = connected;
+  const connected = me.mode === "yuki" || me.mode === "owner";
+  $("#conn-form").reset();
+  connMsg(connected || me.canConnect ? null : "Connecting is not available yet: the server has no key for storing access keys safely.", "bad");
+  $("#conn-title").textContent = connected ? `Connected to ${me.company || "Yuki"}` : "Connect your Yuki";
+  $("#conn-status").hidden = !connected;
+  $("#conn-status").textContent = connected
+    ? `${me.write ? "Read and upload" : "Read only"}${me.mode === "owner" ? ", with the key on the server" : ""}. To use another key, disconnect first.`
+    : "";
+  $("#conn-fields").hidden = connected;
   $("#conn-key").required = !connected;
-  $("#conn-key-hint").textContent = owner
-    ? "using the key on the server; enter your own to replace it"
-    : connected ? "leave empty to keep the current key" : "";
-  $("#conn-access").hidden = owner;
   $("#conn-delete").hidden = !connected;
-  $("#conn-server").hidden = !me.serverKey;
-  $("#conn-submit").textContent = connected ? "Save" : "Connect";
-  $("#conn-submit").disabled = !me.canConnect && !owner;
+  $("#conn-submit").hidden = connected;
+  $("#conn-submit").disabled = !me.canConnect;
+  $("#conn-server").hidden = connected || !me.serverKey;
+  $("#conn-cancel").textContent = connected ? "Close" : "Cancel";
   connDlg.showModal();
 }
 $("#conn-open").onclick = openConn;
@@ -519,8 +517,7 @@ $("#conn-form").onsubmit = async (ev) => {
   btn.disabled = true;
   connMsg("Checking the key with Yuki…");
   try {
-    if (key) await api("/api/connection", jsonBody("POST", { accessKey: key, region: form.get("region"), write }));
-    else if (me.mode === "yuki") await api("/api/connection", jsonBody("PATCH", { write }));
+    await api("/api/connection", jsonBody("POST", { accessKey: key, region: form.get("region"), write }));
     connDlg.close();
     await reloadAll();
   } catch (e) {

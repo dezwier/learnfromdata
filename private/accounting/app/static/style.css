@@ -75,8 +75,9 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top
 #upload-msg.bad, #conn-msg.bad { background: var(--neg-soft); color: var(--neg); }
 dialog p.small { font-size: 13px; margin: 0; }
 dialog .spacer { flex: 1; }
-.ghost.danger { color: var(--neg); }
-fieldset.access[hidden] { display: none; }
+.primary.danger-fill { background: var(--neg); border-color: var(--neg); }
+.fields { display: flex; flex-direction: column; gap: 14px; }
+.fields[hidden], dialog p[hidden] { display: none; }
 fieldset.access { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
 fieldset.access legend { font-size: 14px; font-weight: 500; padding: 0; margin-bottom: 6px; }
 label.radio { flex-direction: row; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }

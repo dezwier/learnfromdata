@@ -17,18 +17,19 @@ class App:
     color: str  # chart line/bar colour, readable on the site's light and dark backgrounds
     api: str | None = None  # public API base; serves /api/v1/internal/llm-usage (shared lfd-llm)
     gcp_projects: tuple[str, ...] = ()  # Google Cloud projects whose cost is this app's (app/gcp.py)
+    github: str | None = None  # owner/repo, for lines of code over time (app/code.py)
 
 
 APPS = [
-    App("learnfromdata", "learnfromdata.ai", LEARNFROMDATA_PROJECT, "#c9962f"),
+    App("learnfromdata", "learnfromdata.ai", LEARNFROMDATA_PROJECT, "#c9962f", github="dezwier/learnfromdata"),
     App("talivo", "Talivo", TALIVO_PROJECT, "#d0574b", "https://archipelago-production.up.railway.app",
-        ("talivo-367f8",)),
+        ("talivo-367f8",), github="dezwier/talivo"),
     App("mesozoica", "Mesozoica", "5d3b1c93-dc81-496e-96cb-dac829f0c673", "#5f9e6e",
-        "https://mesozoica-production.up.railway.app", ("mesozoica-f7ea0",)),
+        "https://mesozoica-production.up.railway.app", ("mesozoica-f7ea0",), github="dezwier/mesozoica"),
     App("encyclopia", "Encyclopia", "1e9dd5da-db31-413a-a5d6-6924ce1d04f7", "#6f95c4",
-        "https://api-production-b1075.up.railway.app", ("learnfromai",)),
+        "https://api-production-b1075.up.railway.app", ("learnfromai",), github="dezwier/encyclopia"),
     App("cycletravels", "Cycle Travels", "e6aae756-95ae-41c3-a72c-5f282b1c41b9", "#a77bc2",
-        gcp_projects=("cycletravels-lfd",)),
+        gcp_projects=("cycletravels-lfd",), github="dezwier/cycletravels"),
 ]
 BY_SLUG = {a.slug: a for a in APPS}
 PROJECTS = sorted({a.project_id for a in APPS})

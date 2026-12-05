@@ -59,10 +59,22 @@ td.num, th:nth-child(n+3) { text-align: right; font-variant-numeric: tabular-num
 .llm-head { margin: 8px 0 12px; }
 .llm-head h2 { font-size: 18px; font-weight: 500; }
 .note { color: var(--muted); font-size: 12px; max-width: 760px; }
+.code-controls { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+.seg { flex-wrap: wrap; }
+.delta-up { color: #2f8a4a; }
+.delta-down { color: #c0453a; }
+:root[data-theme="dark"] .delta-up { color: #6fcf8a; }
+:root[data-theme="dark"] .delta-down { color: #f28b82; }
+td.subject { white-space: normal; min-width: 240px; }
+td a { color: inherit; }
+.kpi-sub.clip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 900px) {
   .charts { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) {
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .kpi { padding: 12px; }
+  .kpi-value { font-size: 21px; }
   .cost-row { grid-template-columns: 1fr; gap: 4px; }
   .cost-val { text-align: left; }
 }

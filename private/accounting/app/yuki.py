@@ -137,10 +137,15 @@ class YukiClient:
         region: str = "be",
         timeout: float = 60.0,
         transport: httpx.BaseTransport | None = None,
+        can_write: bool = False,
     ) -> None:
         if not access_key:
-            raise ValueError("YUKI_ACCESS_KEY is not set")
+            raise ValueError("No Yuki access key")
+        if region not in ("be", "nl"):
+            raise ValueError("Region must be be or nl")
         self.access_key = access_key
+        # Read-only unless the user allowed uploads: then UploadDocumentWithData is allowed too.
+        self.can_write = can_write
         self.base_url = f"https://api.yukiworks.{region}/ws"
         self._http = httpx.Client(timeout=timeout, transport=transport)
         self._session_id: str | None = None
@@ -179,8 +184,8 @@ class YukiClient:
 
     def call(self, service: str, operation: str, session_param: str = "sessionID", **params: Any) -> ET.Element | None:
         """Call an operation with the session ID, re-authenticating once if it expired."""
-        if operation.startswith(WRITE_PREFIXES) and operation not in ALLOWED_WRITES:
-            raise YukiError(f"{operation} is a write operation that this app does not allow")
+        if operation.startswith(WRITE_PREFIXES) and (operation not in ALLOWED_WRITES or not self.can_write):
+            raise YukiError(f"{operation} is a write operation that this connection does not allow")
         for attempt in range(2):
             sid = self.session_id(refresh=attempt > 0)
             try:
@@ -243,6 +248,29 @@ class YukiClient:
                 startRecord=0,
             )
         )
+
+    def documents_in_folder(self, folder: int, start: date, end: date) -> list[dict[str, str]]:
+        # Pages can overlap (Yuki's startRecord is not strictly 0-based), so keep each document once.
+        docs, seen, first = [], set(), 0
+        while True:
+            page = rows_from(
+                self.call(
+                    "Archive",
+                    "DocumentsInFolder",
+                    folderID=folder,
+                    sortOrder="DocumentDateDesc",
+                    startDate=start,
+                    endDate=end,
+                    numberOfRecords=100,
+                    startRecord=first,
+                )
+            )
+            new = [d for d in page if not d.get("ID") or d["ID"] not in seen]
+            seen.update(d["ID"] for d in new if d.get("ID"))
+            docs.extend(new)
+            if len(page) < 100 or not new:
+                return docs
+            first += 100
 
     def payment_methods(self) -> list[dict[str, str]]:
         return rows_from(self.call("Archive", "PaymentMethods"))

@@ -1,12 +1,17 @@
-"""Local accounting web app backed by the Yuki SOAP API.
+"""Accounting web app backed by the Yuki SOAP API.
 
-Run with `make run`, then open http://127.0.0.1:8000.
-The Yuki access key stays on the server; the browser only talks to this app.
-The only write to Yuki is uploading a purchase document (e.g. a receipt paid privately).
+Online, anyone can open it: visitors see a fictional company (app/demo.py); a signed-in user
+can connect their own Yuki with an access key, read-only or with uploads allowed. The key is
+stored encrypted (app/connections.py) and never sent back to the browser.
+Run locally with `make run`, then open http://127.0.0.1:8000.
+The only write to Yuki is uploading a purchase document (e.g. a receipt paid privately), and
+only for connections that allow it.
 """
 
 from __future__ import annotations
 
+import contextvars
+import hashlib
 import hmac
 import io
 import logging
@@ -14,17 +19,18 @@ import os
 import threading
 import time
 from datetime import date
-from functools import lru_cache
 from pathlib import Path
-from typing import Callable, TypeVar
+from dataclasses import dataclass
+from typing import Callable, TypeVar, Union
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import Body, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import checks, reports
-from .yuki import PRIVATE_PAYMENT, YukiClient, YukiError, rows_from
+from . import checks, connections, reports
+from .demo import DemoClient
+from .yuki import PRIVATE_PAYMENT, YukiClient, YukiError
 
 ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT.parent / ".env")
@@ -47,7 +53,11 @@ async def require_gate(request: Request, call_next):
         return PlainTextResponse("Forbidden", status_code=403)
     if GATE_SECRET and request.method not in ("GET", "HEAD", "OPTIONS") and request.headers.get("origin") != PRIVATE_ORIGIN:
         return PlainTextResponse("Forbidden", status_code=403)
-    return await call_next(request)
+    token = _viewer.set(resolve_viewer(request))
+    try:
+        return await call_next(request)
+    finally:
+        _viewer.reset(token)
 
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
@@ -55,16 +65,66 @@ SALES_FOLDER, PURCHASE_FOLDER = 2, 1
 T = TypeVar("T")
 
 
-@lru_cache
-def client() -> YukiClient:
-    return YukiClient(access_key=os.getenv("YUKI_ACCESS_KEY", ""), region=os.getenv("YUKI_REGION", "be"))
+Client = Union[YukiClient, DemoClient]
+# The owner's own key from the environment, used when the owner has not stored one (and locally).
+OWNER_EMAILS = {e.strip().lower() for e in os.getenv("ACCOUNTING_OWNERS", "dewaele.desire@gmail.com").split(",") if e.strip()}
+LOGIN_URL = os.getenv("ACCOUNTING_LOGIN_URL", f"{PRIVATE_ORIGIN}/login?next=/accounting/")
 
 
-def get_client() -> YukiClient:
-    try:
-        return client()
-    except ValueError as exc:
-        raise HTTPException(500, str(exc)) from exc
+@dataclass
+class Viewer:
+    email: str  # "" when not signed in
+    client: Client
+    mode: str  # "demo" | "yuki" | "owner"
+    write: bool
+    company: str = ""
+
+    @property
+    def scope(self) -> str:
+        """Cache namespace: one per user and key, so nobody ever sees another's data."""
+        if self.mode == "demo":
+            return "demo"
+        key = getattr(self.client, "access_key", "")
+        return hashlib.sha256(f"{self.email}|{key}".encode()).hexdigest()[:16]
+
+
+_viewer: contextvars.ContextVar[Viewer | None] = contextvars.ContextVar("viewer", default=None)
+_clients: dict[tuple, YukiClient] = {}
+_clients_lock = threading.Lock()
+
+
+def yuki_client(key: str, region: str, write: bool) -> YukiClient:
+    """One client per key, so its Yuki session is reused across requests."""
+    k = (hashlib.sha256(key.encode()).hexdigest(), region, write)
+    with _clients_lock:
+        if k not in _clients:
+            _clients[k] = YukiClient(access_key=key, region=region, can_write=write)
+        return _clients[k]
+
+
+def resolve_viewer(request: Request) -> Viewer:
+    # Online, nginx sets X-User-Email from the login (empty when signed out); without the gate
+    # (locally) the app is single-user and uses the key in .env.
+    email = request.headers.get("x-user-email", "").strip().lower() if GATE_SECRET else "local"
+    if email:
+        conn = connections.get(email) if GATE_SECRET or os.getenv("ACCOUNTING_SECRET") else None
+        if conn:
+            return Viewer(email, yuki_client(conn.access_key, conn.region, conn.write), "yuki", conn.write, conn.company)
+        env_key = os.getenv("YUKI_ACCESS_KEY", "")
+        if env_key and (email in OWNER_EMAILS or not GATE_SECRET):
+            return Viewer(email, yuki_client(env_key, os.getenv("YUKI_REGION", "be"), True), "owner", True)
+    return Viewer("" if email == "local" else email, DemoClient(), "demo", False)
+
+
+def viewer() -> Viewer:
+    v = _viewer.get()
+    if v is None:  # outside a request (tests calling helpers directly)
+        v = Viewer("", DemoClient(), "demo", False)
+    return v
+
+
+def get_client() -> Client:
+    return viewer().client
 
 
 log = logging.getLogger("accounting")
@@ -89,7 +149,8 @@ CACHE_SECONDS = 300
 
 
 def cached(key: tuple, loader: Callable[[], T]) -> T:
-    """Small TTL cache so switching tabs and years doesn't refetch Yuki data."""
+    """Small TTL cache so switching tabs and years doesn't refetch Yuki data (per user)."""
+    key = (viewer().scope, *key)
     now = time.monotonic()
     with _cache_lock:
         hit = _cache.get(key)
@@ -101,9 +162,12 @@ def cached(key: tuple, loader: Callable[[], T]) -> T:
     return value
 
 
-def clear_cache() -> None:
+def clear_cache(everyone: bool = False) -> None:
+    """Forget the current user's cached data (or everyone's)."""
+    scope = viewer().scope
     with _cache_lock:
-        _cache.clear()
+        for k in [k for k in _cache if everyone or k[0] == scope]:
+            del _cache[k]
 
 
 # -- data helpers ----------------------------------------------------------
@@ -152,30 +216,7 @@ def admin_list() -> list[dict]:
 
 
 def documents_in_folder(folder: int, year: int) -> list[dict]:
-    def load() -> list[dict]:
-        # Pages can overlap (Yuki's startRecord is not strictly 0-based), so keep each document once.
-        docs, seen, start = [], set(), 0
-        while True:
-            page = rows_from(
-                get_client().call(
-                    "Archive",
-                    "DocumentsInFolder",
-                    folderID=folder,
-                    sortOrder="DocumentDateDesc",
-                    startDate=date(year, 1, 1),
-                    endDate=date(year, 12, 31),
-                    numberOfRecords=100,
-                    startRecord=start,
-                )
-            )
-            new = [d for d in page if not d.get("ID") or d["ID"] not in seen]
-            seen.update(d["ID"] for d in new if d.get("ID"))
-            docs.extend(new)
-            if len(page) < 100 or not new:
-                return docs
-            start += 100
-
-    return cached(("docs", folder, year), load)
+    return cached(("docs", folder, year), lambda: get_client().documents_in_folder(folder, date(year, 1, 1), date(year, 12, 31)))
 
 
 # -- routes ----------------------------------------------------------------
@@ -186,10 +227,76 @@ def index() -> FileResponse:
 
 @app.get("/api/config")
 def config() -> dict:
+    v = viewer()
     return {
-        "configured": bool(os.getenv("YUKI_ACCESS_KEY")),
-        "defaultAdministrationId": os.getenv("YUKI_ADMINISTRATION_ID", ""),
+        "configured": True,
+        "defaultAdministrationId": os.getenv("YUKI_ADMINISTRATION_ID", "") if v.mode == "owner" else "",
     }
+
+
+@app.get("/api/me")
+def me() -> dict:
+    """Who is looking, and at what: the demo company or their own Yuki."""
+    v = viewer()
+    return {
+        "signedIn": bool(v.email) and v.email != "local",
+        "email": "" if v.email == "local" else v.email,
+        "mode": v.mode,
+        "write": v.write,
+        "company": v.company,
+        "canConnect": bool(os.getenv("ACCOUNTING_SECRET")),
+        "loginUrl": LOGIN_URL,
+    }
+
+
+def _signed_in() -> Viewer:
+    v = viewer()
+    if not v.email:
+        raise HTTPException(401, "Log in first")
+    return v
+
+
+@app.post("/api/connection")
+def connect(payload: dict = Body(...)) -> dict:
+    """Checks the key against Yuki (read-only call), then stores it encrypted."""
+    v = _signed_in()
+    key = str(payload.get("accessKey", "")).strip()
+    region = str(payload.get("region", "be")).strip().lower()
+    write = bool(payload.get("write", False))
+    if not key:
+        raise HTTPException(400, "Enter your Yuki access key")
+    if region not in ("be", "nl"):
+        raise HTTPException(400, "Choose Belgium or the Netherlands")
+    try:
+        admins = YukiClient(access_key=key, region=region).administrations()
+    except YukiError as exc:
+        raise HTTPException(400, f"Yuki did not accept this key: {exc}") from exc
+    if not admins:
+        raise HTTPException(400, "This key has no administrations in Yuki")
+    company = admins[0].get("Name", "") if len(admins) == 1 else f"{len(admins)} administrations"
+    try:
+        connections.save(v.email, key, region, write, company)
+    except connections.ConnectionError_ as exc:
+        raise HTTPException(503, str(exc)) from exc
+    clear_cache()
+    return {"ok": True, "company": company, "write": write}
+
+
+@app.patch("/api/connection")
+def change_access(payload: dict = Body(...)) -> dict:
+    v = _signed_in()
+    if v.mode != "yuki":
+        raise HTTPException(400, "No Yuki connection to change")
+    connections.set_write(v.email, bool(payload.get("write", False)))
+    return {"ok": True, "write": bool(payload.get("write", False))}
+
+
+@app.delete("/api/connection")
+def disconnect() -> dict:
+    v = _signed_in()
+    clear_cache()
+    connections.delete(v.email)
+    return {"ok": True}
 
 
 @app.get("/api/administrations")
@@ -296,6 +403,8 @@ async def upload(
     remarks: str = Form(""),
 ) -> dict:
     """Uploads a purchase document to Yuki. This is the only write the app does."""
+    if not viewer().write:
+        raise HTTPException(403, "Uploads are off: allow uploads in your Yuki connection first")
     name = Path(file.filename or "").name
     if not name.lower().endswith(UPLOAD_TYPES):
         raise HTTPException(400, f"Unsupported file type: {name or 'no file'}")

@@ -3,7 +3,6 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 import AppCard from "../components/AppCard.astro";
 import ArtifactCard from "../components/ArtifactCard.astro";
 import { apps } from "../lib/apps";
-import WebAppVisual from "../components/WebAppVisual.astro";
 import { artifacts, sitePages } from "../lib/artifacts";
 ---
 
@@ -38,8 +37,6 @@ import { artifacts, sitePages } from "../lib/artifacts";
         <p class="ghost-body">New web apps appear here as they are published.</p>
       </div>
     </div>
-    <!-- Visuals for the private apps, which the script below adds only when signed in. -->
-    <template id="visual-accounting"><WebAppVisual slug="accounting" /></template>
   </section>
 
   <script is:inline>

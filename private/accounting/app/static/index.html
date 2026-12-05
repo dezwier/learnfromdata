@@ -43,7 +43,8 @@
   <div class="year">
     <div class="chips" id="years" aria-label="Year"></div>
     <button id="refresh" class="ghost" title="Reload data from Yuki">↻</button>
-    <button id="upload-open" class="primary">Upload</button>
+    <button id="conn-open" class="ghost" title="Your Yuki connection" hidden>Yuki</button>
+    <button id="upload-open" class="primary" hidden>Upload</button>
   </div>
 </header>
 
@@ -71,7 +72,34 @@
   </form>
 </dialog>
 
+<dialog id="conn">
+  <form id="conn-form" method="dialog">
+    <h2>Connect your Yuki</h2>
+    <p class="muted">See your own company here instead of the demo. Create a key in Yuki under <b>Settings → Integrations → Webservices</b> (Instellingen → Integraties → Webservices).</p>
+    <label>Access key <span class="muted" id="conn-key-hint"></span>
+      <input type="password" name="accessKey" id="conn-key" autocomplete="off" spellcheck="false">
+    </label>
+    <label>Yuki country
+      <select name="region"><option value="be">Belgium (yukiworks.be)</option><option value="nl">Netherlands (yukiworks.nl)</option></select>
+    </label>
+    <fieldset class="access">
+      <legend>Access</legend>
+      <label class="radio"><input type="radio" name="write" value="0" checked><span><b>Read only</b><small>Charts, bank, invoices and checks. Nothing is ever sent to Yuki.</small></span></label>
+      <label class="radio"><input type="radio" name="write" value="1"><span><b>Read and upload</b><small>Also lets you upload receipts to your purchase folder.</small></span></label>
+    </fieldset>
+    <p class="muted small">The key is stored encrypted on the server, used only to read your books, and never shown again. Disconnect at any time.</p>
+    <div id="conn-msg" hidden></div>
+    <div class="actions">
+      <button type="button" class="ghost danger" id="conn-delete" hidden>Disconnect</button>
+      <span class="spacer"></span>
+      <button type="button" class="ghost" id="conn-cancel">Cancel</button>
+      <button type="submit" class="primary" id="conn-submit">Connect</button>
+    </div>
+  </form>
+</dialog>
+
 <main>
+  <div id="banner" class="banner" hidden></div>
   <div id="error" class="error" hidden></div>
 
   <!-- 1. Results -->

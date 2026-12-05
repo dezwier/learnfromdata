@@ -54,6 +54,15 @@ export const artifacts: Artifact[] = [
 // private one, which shows Railway's bill.
 export const sitePages: Artifact[] = [
   {
+    slug: "accounting",
+    topic: "Finance",
+    title: "Accounting on Yuki",
+    blurb:
+      "Results, bank, invoices and automatic checks on your Yuki books. Try it on a demo company, or log in and connect your own Yuki.",
+    thumb: { light: "", dark: "" },
+    href: "https://private.learnfromdata.ai/accounting/",
+  },
+  {
     slug: "usage",
     topic: "Studio",
     title: "What all these apps cost",

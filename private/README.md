@@ -9,7 +9,7 @@ a login check. Old `learnfromdata.ai/private/...` links redirect there.
 | Folder | Railway service | URL |
 | --- | --- | --- |
 | `auth/` | `private-auth` | `private.learnfromdata.ai/login`, `/logout`, `/session`, `/denied` |
-| `accounting/` | `private-accounting` | `private.learnfromdata.ai/accounting/` |
+| `accounting/` | `private-accounting` | `private.learnfromdata.ai/accounting/`: open to everyone (demo company for visitors, own Yuki once signed in), see `accounting/README.md` |
 | (talivo repo, `admin-web/`) | `admin-web` | `private.learnfromdata.ai/admin/talivo/` |
 | `platform/` | `private-platform` | `private.learnfromdata.ai/admin/all/` and each app's Usage; public view at `learnfromdata.ai/usage/` |
 
@@ -58,6 +58,8 @@ signed in, with nothing private shown.
    learnfromdata.ai never gets it): 12 hours, `HttpOnly`, `Secure`, `SameSite=Lax`.
 3. nginx (`website/nginx.conf`) asks `private-auth` at `/_check` (`auth_request`) before
    every request to a private app: 204 for admins, 401 signed out (to the login), 403 for anyone else.
+   Accounting is the exception: nginx asks `/_who` instead, which never blocks and only names the
+   signed-in user, passed on as `X-User-Email`.
 4. nginx then proxies to the app with an `X-Private-Gate` header. The app refuses every
    request without it, so other services on the private network cannot use it either, and
    refuses changes (POST etc.) whose `Origin` is not the private origin.
@@ -70,7 +72,7 @@ that `private-auth` serves to admins only. The light/dark choice is a cookie on 
 Secrets live only in Railway variables, never in git:
 
 - `private-auth`: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `PRIVATE_SESSION_KEY`, `PRIVATE_ADMINS`
-- `private-accounting`: `PRIVATE_GATE_SECRET`, `YUKI_ACCESS_KEY`, `YUKI_REGION`
+- `private-accounting`: `PRIVATE_GATE_SECRET`, `ACCOUNTING_SECRET` (Fernet key for users' Yuki keys), a volume on `/data`, and your own `YUKI_ACCESS_KEY`, `YUKI_REGION` (fallback for `ACCOUNTING_OWNERS`)
 - `learnfromdata-web`: `PRIVATE_GATE_SECRET` (same value as on `private-accounting`)
 
 The Google OAuth client lives in Google Cloud project `learnfromdata` (APIs & Services >

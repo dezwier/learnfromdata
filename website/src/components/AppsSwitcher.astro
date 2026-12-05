@@ -117,20 +117,14 @@ const privateHref = `${PRIVATE_ORIGIN}/admin/${slug}/${app && !app.usageOnly ? "
     strip.scrollLeft += gap - (strip.clientWidth - current.offsetWidth) / 2;
   }
 
-  // Public page: show the Admin link to admins only, carrying the theme (the private origin has
-  // its own storage).
+  // Public page: show the Admin link to admins only (the theme cookie is shared with the private
+  // origin, so the link needs no ?theme=).
   const adminOnly = document.querySelector<HTMLElement>("[data-admin-only]");
   const privateLink = document.querySelector<HTMLAnchorElement>("[data-private-href]");
   if (adminOnly && privateLink) {
     const session = (window as unknown as { lfdSession?: Promise<{ admin?: boolean }> }).lfdSession;
     session?.then((s) => {
-      if (!s.admin) return;
-      privateLink.addEventListener("click", () => {
-        const url = new URL(privateLink.dataset.privateHref!);
-        url.searchParams.set("theme", theme());
-        privateLink.href = url.href;
-      });
-      adminOnly.hidden = false;
+      if (s.admin) adminOnly.hidden = false;
     });
   }
 

@@ -62,8 +62,8 @@ signed in, with nothing private shown.
 
 Every page of the site asks `private.learnfromdata.ai/session` (CORS, only from learnfromdata.ai)
 who is signed in; admins get the private apps added to the homepage's web apps, with card images
-that `private-auth` serves to admins only. Links there carry `?theme=`, since the private origin
-has its own storage.
+that `private-auth` serves to admins only. The light/dark choice is a cookie on `learnfromdata.ai`
+(`lfd-theme`, not secret), so both origins share it; links carry no `?theme=`.
 
 Secrets live only in Railway variables, never in git:
 

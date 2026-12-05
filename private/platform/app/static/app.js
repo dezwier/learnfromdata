@@ -1,10 +1,8 @@
 // Usage and cost on Railway: all apps (default) or one (?app=<slug>), over 24 hours, 7 or 30 days.
-// ?view= shows one service: railway, openai or google (not connected yet); without it, Railway and OpenAI.
+// ?view= shows one service: railway, openai or google; without it, Railway and OpenAI.
 const params = new URLSearchParams(location.search);
 const ONLY = params.get("app");
 const VIEW = ["railway", "openai", "google"].includes(params.get("view")) ? params.get("view") : "both";
-// Google services each app is known to use, until Google's billing export is read.
-const GOOGLE_KNOWN = { talivo: "Talivo: Cloud Text-to-Speech, for the audio." };
 const SERIES = ["CPU_USAGE", "MEMORY_USAGE_GB", "DISK_USAGE_GB", "NETWORK_TX_GB"];
 const SERVICE_COLORS = ["#c9962f", "#d0574b", "#5f9e6e", "#6f95c4", "#a77bc2", "#c27b4f", "#4fa3a5", "#9a8f5a", "#b5667f", "#7c8a99"];
 const $ = (s) => document.querySelector(s);
@@ -25,7 +23,7 @@ const charts = {};
 
 async function load(fresh = false) {
   if (VIEW === "openai") return loadLlm(fresh);
-  if (VIEW === "google") return renderGoogle();
+  if (VIEW === "google") return loadGoogle(fresh);
   $("#error").hidden = true;
   document.body.classList.add("loading");
   try {
@@ -242,14 +240,124 @@ async function loadLlm(fresh = false) {
   renderLlm();
 }
 
-function renderGoogle() {
-  $("#kicker").textContent = ONLY ? "Google" : "Google · all apps";
-  $("#title").textContent = "Usage and cost";
+// ---- Google Cloud: per app from the Cloud Billing export (each Cloud project mapped to an app).
+let gcp = null;
+
+async function loadGoogle(fresh = false) {
+  document.body.classList.add("loading");
   $("#google").hidden = false;
-  const known = ONLY ? [GOOGLE_KNOWN[ONLY]].filter(Boolean) : Object.values(GOOGLE_KNOWN);
-  $("#google-known").textContent = known.length
-    ? `Known so far: ${known.join(" ")}`
-    : "No paid Google services known for this app.";
+  try {
+    const res = await fetch(`api/google?range=${range}${fresh ? "&fresh=1" : ""}`, { redirect: "manual" });
+    if (res.type === "opaqueredirect") {
+      (window.top || window).location.reload();
+      return;
+    }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    gcp = await res.json();
+  } catch (err) {
+    gcp = null;
+    $("#g-error").textContent = `Could not load Google billing: ${err.message}`;
+    $("#g-error").hidden = false;
+    return;
+  } finally {
+    document.body.classList.remove("loading");
+  }
+  renderGoogle();
+}
+
+function renderGoogle() {
+  const apps = ONLY ? gcp.apps.filter((a) => a.slug === ONLY) : gcp.apps;
+  $("#kicker").textContent = `Google · ${ONLY ? (apps[0]?.name ?? ONLY) : "all apps"}`;
+  $("#title").textContent = ONLY && apps[0] ? `${apps[0].name}: usage and cost` : "Usage and cost";
+  $("#refresh").hidden = gcp.scope !== "admin";
+  $("#g-error").hidden = !gcp.errors.length;
+  $("#g-error").textContent = gcp.errors.length ? `Google billing: ${gcp.errors.join("; ")}` : "";
+  $("#g-off").hidden = gcp.connected;
+  $("#g-on").hidden = !gcp.connected;
+  if (!gcp.connected) return;
+  const cur = gcp.currency || "";
+  const fmt = (v) => (v == null ? "–" : `${v < 0 ? "−" : ""}${cur === "EUR" ? "€" : cur === "USD" ? "$" : ""}${Math.abs(v).toFixed(Math.abs(v) < 100 ? 2 : 0)}${cur && !["EUR", "USD"].includes(cur) ? ` ${cur}` : ""}`);
+  const total = apps.reduce((s, a) => s + a.cost, 0);
+  const days = gcp.days.length;
+  const projects = apps.flatMap((a) => a.projects || []);
+  $("#g-kpis").replaceChildren(
+    kpi("Google cost", fmt(total), days === 1 ? "today (UTC)" : `last ${days} days (UTC)`),
+    kpi("Per day", fmt(total / days), "average"),
+    kpi("Services", int(new Set(apps.flatMap((a) => a.breakdown.map((r) => r.service))).size), "with cost in this range"),
+    ...(projects.length ? [kpi("Cloud projects", int(projects.length), projects.join(", "))] : []),
+  );
+  $("#g-currency").textContent = cur;
+  $("#g-chart-title").textContent = ONLY ? "Cost per day, by service" : "Cost per day, by app";
+  $("#g-range").textContent = `${gcp.days[0]} – ${gcp.days[gcp.days.length - 1]}`;
+
+  const table = $("#g-table");
+  table.replaceChildren();
+  const head = el("tr");
+  for (const h of ["Service", "SKU", "Cost"]) head.append(el("th", "", h));
+  table.append(el("thead"));
+  table.tHead.append(head);
+  const body = el("tbody");
+  const rows = (cells, cls) => {
+    const tr = el("tr", cls || "");
+    cells.forEach((c) => tr.append(c));
+    body.append(tr);
+  };
+  for (const a of apps) {
+    if (!ONLY) {
+      const td = el("td");
+      td.colSpan = 2;
+      const dot = el("span", "dot");
+      dot.style.background = a.color;
+      td.append(dot, el("span", "", a.name));
+      rows([td, el("td", "num", fmt(a.cost))], "app-row");
+    }
+    if (!a.breakdown.length) {
+      const td = el("td", "muted", "No cost in this range");
+      td.colSpan = 3;
+      rows([td]);
+    }
+    for (const r of a.breakdown) rows([el("td", "", r.service), el("td", "muted", r.sku), el("td", "num", fmt(r.cost))]);
+  }
+  if (!ONLY && gcp.otherProjects?.length) {
+    const td = el("td");
+    td.colSpan = 3;
+    td.append(el("span", "muted", "Other Cloud projects on the billing account"));
+    rows([td], "app-row");
+    for (const o of gcp.otherProjects) rows([el("td", "", o.project), el("td", "muted", "not mapped to an app"), el("td", "num", fmt(o.cost))]);
+  }
+  table.append(body);
+  drawGoogleChart(apps, fmt);
+}
+
+function drawGoogleChart(apps, fmt) {
+  const ink = css("--muted"), grid = css("--line");
+  let bars;
+  if (ONLY && apps[0]) {
+    // One app: stacked by service.
+    bars = Object.entries(apps[0].dailyByService || {}).map(([s, pts], i) => ({ label: s, color: SERVICE_COLORS[i % SERVICE_COLORS.length], pts }));
+  } else {
+    bars = apps.filter((a) => a.cost).map((a) => ({ label: a.name, color: a.color, pts: a.daily }));
+  }
+  const label = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString([], { day: "numeric", month: "short", timeZone: "UTC" });
+  charts.google?.destroy();
+  charts.google = new Chart(document.getElementById("c-google"), {
+    type: "bar",
+    data: { labels: gcp.days.map(label), datasets: bars.map((b) => ({ label: b.label, data: b.pts.map(([, v]) => v), backgroundColor: b.color, borderRadius: 3 })) },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      interaction: { mode: "index", intersect: false },
+      scales: {
+        x: { stacked: true, ticks: { color: ink, maxTicksLimit: 10 }, grid: { display: false } },
+        y: { stacked: true, beginAtZero: true, ticks: { color: ink, callback: (v) => fmt(v) }, grid: { color: grid } },
+      },
+      plugins: {
+        legend: { labels: { color: ink, boxWidth: 10, boxHeight: 10 } },
+        tooltip: { callbacks: { label: (item) => ` ${item.dataset.label}: ${fmt(item.parsed.y)}` } },
+      },
+    },
+  });
 }
 
 const int = (v) => (v == null ? "–" : v.toLocaleString());
@@ -375,9 +483,9 @@ $("#refresh").addEventListener("click", () => load(true));
 // One service per view: hide the others' sections.
 if (VIEW !== "railway" && VIEW !== "both") for (const id of ["#railway", "#services", "#railway-note"]) $(id).hidden = true;
 if (VIEW === "openai") $("#llm").classList.add("only");
-if (VIEW === "google") $("#ranges").hidden = true;
 window.addEventListener("lfd-theme", () => {
   if (data) drawCharts();
   if (llm) drawLlmChart();
+  if (gcp && gcp.connected) renderGoogle();
 });
 load();

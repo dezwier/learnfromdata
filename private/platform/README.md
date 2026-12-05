@@ -19,9 +19,19 @@ billing export is read; without `view`, Railway and OpenAI on one page).
   `GET /api/v1/internal/llm-usage?days=N` (shared `lfd-llm`, see `shared/llm/SPEC.md`) with
   `X-Usage-Key: $LFD_USAGE_KEY`. The apps share one OpenAI key, so OpenAI's own usage pages
   cannot split it per app; each app records every call itself. App API bases: `app/apps.py`.
+- Google Cloud cost per app (`GET /api/google`, public without project ids): `app/gcp.py` queries the
+  Cloud Billing export of the **Archipelago** billing account in BigQuery
+  (`talivo-367f8.billing_export`, EU; standard usage cost), as the service account
+  `lfd-platform-billing@talivo-367f8.iam.gserviceaccount.com` (BigQuery Job User on the project, Data
+  Viewer on the dataset only). Cost is cost + credits, in the account's currency. Each app's Cloud
+  projects: `gcp_projects` in `app/apps.py`; other projects on the account are listed apart.
+  The export itself is switched on in the Cloud console (Billing → Billing export → BigQuery export
+  → Standard usage cost); Google has no API for that.
 - Charts: Chart.js 4.5.1 (MIT), vendored in `app/static/` so the private origin loads no third-party script.
 
-Variables: `RAILWAY_API_TOKEN`, `LFD_USAGE_KEY` (same value as on each app's API), `PRIVATE_GATE_SECRET` (references `private-accounting`'s), `PORT=8080`.
+Variables: `RAILWAY_API_TOKEN`, `LFD_USAGE_KEY` (same value as on each app's API), `GOOGLE_BILLING_TABLE`
+(`talivo-367f8.billing_export.gcp_billing_export_v1_0129CC_3B3A18_0EEA76`), `GOOGLE_BILLING_CREDENTIALS` (the service
+account's JSON key, raw or base64), `PRIVATE_GATE_SECRET` (references `private-accounting`'s), `PORT=8080`.
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt pytest httpx

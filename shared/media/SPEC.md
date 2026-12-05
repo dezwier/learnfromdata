@@ -10,12 +10,12 @@ One R2 bucket per app in the Cloudflare account, so storage and requests show pe
 | --- | --- | --- |
 | Talivo | `talivo-media` | `https://media.talivo.org` |
 | Mesozoica | `mesozoica-media` | `https://media-mesozoica.learnfromdata.ai` |
-| Cycle Travels | `cycletravels-media` | `https://media-cycletravels.learnfromdata.ai` |
+| Cycle Travels | `cycletravels-media` | none: private (ride photos and GPX are the user's own) |
 | Encyclopia | none yet (images are links) | |
 
 Free tier for the whole account: 10 GB stored, 1M writes and 10M reads a month, no charge for downloads. Location hint: Western Europe. No Railway volumes or Railway buckets for media: they cost per GB and every download is Railway egress.
 
-Each bucket has its own R2 API token (Object Read & Write, that bucket only). Public reads go through the bucket's custom domain on Cloudflare (cached), never through the API.
+Each bucket has its own R2 API token (Object Read & Write, that bucket only). Public media goes through the bucket's custom domain on Cloudflare (cached), never through the API. A private bucket has no domain: the API checks access, then redirects to `media.signed_url(key)` (valid one hour), so downloads still skip Railway.
 
 ## Backend
 
@@ -35,6 +35,7 @@ from lfd_media import MediaConfig, MediaStore
 media = MediaStore(MediaConfig.from_env())
 media.put("users/42.jpg", data)          # overwrite; raises on failure
 media.url("users/42.jpg", version=mtime) # https://media-.../users/42.jpg?v=...
+media.signed_url(key)                     # private bucket: temporary link
 media.get(key), media.exists(key), media.delete(key), media.list(prefix)
 ```
 

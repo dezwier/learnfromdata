@@ -114,18 +114,38 @@ const ogImageUrl = new URL(og.path, site).href;
       rel="stylesheet"
     />
     <script is:inline>
-      (() => {
-        try {
-          // A link from the public site carries its theme (?theme=), since the private
-          // origin has its own storage.
-          const asked = new URLSearchParams(location.search).get("theme");
-          if (asked === "light" || asked === "dark") localStorage.setItem("lfd-theme", asked);
-          const saved = localStorage.getItem("lfd-theme");
-          const theme = saved === "light" || saved === "dark" ? saved : "light";
-          document.documentElement.setAttribute("data-theme", theme);
-        } catch {
-          document.documentElement.setAttribute("data-theme", "light");
-        }
+      // The theme is one choice for learnfromdata.ai and private.learnfromdata.ai alike: a cookie
+      // on the parent domain, which both origins read and write (localStorage is per origin, so
+      // it is only the fallback, e.g. on localhost). A link may still carry it (?theme=).
+      window.lfdTheme = (() => {
+        const valid = (t) => (t === "light" || t === "dark" ? t : null);
+        const onSite = /(^|\.)learnfromdata\.ai$/.test(location.hostname);
+        const read = () => {
+          const m = document.cookie.match(/(?:^|;\s*)lfd-theme=(light|dark)/);
+          if (m) return m[1];
+          try { return valid(localStorage.getItem("lfd-theme")); } catch { return null; }
+        };
+        const save = (t) => {
+          document.cookie = `lfd-theme=${t}; path=/; max-age=31536000; SameSite=Lax`
+            + (onSite ? "; domain=learnfromdata.ai" : "") + (location.protocol === "https:" ? "; Secure" : "");
+          try { localStorage.setItem("lfd-theme", t); } catch {}
+        };
+        const apply = (t) => document.documentElement.setAttribute("data-theme", t);
+        const asked = valid(new URLSearchParams(location.search).get("theme"));
+        if (asked) save(asked);
+        apply(asked || read() || "light");
+        // Changed on the other origin (another tab, or a page restored from the back/forward
+        // cache)? Follow it when this page is shown again.
+        const sync = () => {
+          const t = read();
+          if (t && t !== document.documentElement.getAttribute("data-theme")) {
+            apply(t);
+            window.dispatchEvent(new Event("lfd-theme-change"));
+          }
+        };
+        window.addEventListener("pageshow", sync);
+        document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && sync());
+        return { save, apply };
       })();
     </script>
   </head>
@@ -260,10 +280,11 @@ const ogImageUrl = new URL(og.path, site).href;
         button.addEventListener("click", () => {
           const current = root.getAttribute("data-theme") || "light";
           const next = current === "dark" ? "light" : "dark";
-          root.setAttribute("data-theme", next);
-          localStorage.setItem("lfd-theme", next);
+          window.lfdTheme.apply(next);
+          window.lfdTheme.save(next);
           applyLabel();
         });
+        window.addEventListener("lfd-theme-change", applyLabel);
 
         if (!(toggle instanceof HTMLButtonElement) || !(nav instanceof HTMLElement)) return;
 

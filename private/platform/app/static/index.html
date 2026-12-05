@@ -13,7 +13,7 @@
 (() => {
   const root = document.documentElement;
   const params = new URLSearchParams(location.search);
-  const theme = params.get("theme");
+  const theme = params.get("theme") || (document.cookie.match(/(?:^|;\s*)lfd-theme=(light|dark)/) || [])[1];
   root.dataset.theme = theme === "dark" ? "dark" : "light";
   if (params.get("embed") === "1" && window.parent !== window) {
     root.classList.add("lfd-embed");

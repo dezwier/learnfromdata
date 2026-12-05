@@ -36,12 +36,18 @@ const usageViews = [
 <nav aria-label="Apps" class="admin-switch">
   <div class="admin-switch-inner">
     <div class="admin-switch-apps">
-      <a aria-current={!app ? "page" : undefined} class="admin-switch-app" href={`${base}/all/`}>
+      <a aria-current={!app ? "page" : undefined} class="admin-switch-app" data-app-link href={`${base}/all/`}>
         <span aria-hidden="true" class="admin-switch-all">▦</span>
         <span>All apps</span>
       </a>
       {adminApps.map((a) => (
-        <a aria-current={a.slug === slug ? "page" : undefined} class="admin-switch-app" href={`${base}/${a.slug}/`}>
+        <a
+          aria-current={a.slug === slug ? "page" : undefined}
+          class="admin-switch-app"
+          data-app-link
+          data-has-admin={!isPublic && !a.usageOnly ? "" : undefined}
+          href={`${base}/${a.slug}/`}
+        >
           <img alt="" src={a.logo} />
           <span>{a.name}</span>
         </a>
@@ -143,6 +149,11 @@ const usageViews = [
     const pane = panes.find((p) => p.dataset.pane === view) ?? panes[0];
     for (const p of panes) p.hidden = p !== pane;
     for (const t of tabs) if (t.dataset.view) t.setAttribute("aria-selected", String(t.dataset.view === pane.dataset.pane));
+    // Switching app keeps the view, except Admin for an app without one (that one opens on Railway).
+    for (const a of document.querySelectorAll<HTMLAnchorElement>("[data-app-link]")) {
+      const keep = view !== "railway" && (view !== "admin" || a.hasAttribute("data-has-admin"));
+      a.hash = keep ? view : "";
+    }
     const frame = pane.querySelector<HTMLIFrameElement>("iframe[data-frame]");
     if (frame && !frame.src) frame.src = `${frame.dataset.src}&theme=${theme()}`;
   };

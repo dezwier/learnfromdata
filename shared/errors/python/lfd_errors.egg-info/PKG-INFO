@@ -1,6 +1,0 @@
-Metadata-Version: 2.4
-Name: lfd-errors
-Version: 0.1.0
-Summary: Crash reporting for the Learn from Data apps: Sentry, errors only (see ../SPEC.md)
-Requires-Python: >=3.10
-Requires-Dist: sentry-sdk>=2.0

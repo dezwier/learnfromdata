@@ -86,3 +86,11 @@ def test_unmatched_bank_line_with_matching_document_is_only_info():
     waiting = found["bank-unmatched-has-document"]
     assert waiting["level"] == "info"
     assert waiting["items"][0]["text"].startswith("Probably BANDENCONCURRENT bv (document of 2026-12-01)")
+
+
+def test_same_document_twice_is_not_a_duplicate():
+    a, b = inv("Monizze", 183.72, "2026-02-01"), inv("Monizze", 183.72, "2026-02-01")
+    a["id"] = b["id"] = "doc-1"
+    assert checks.duplicate_invoices([a, b]) == []
+    b["id"] = "doc-2"
+    assert len(checks.duplicate_invoices([a, b])) == 1

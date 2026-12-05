@@ -141,7 +141,8 @@ def admin_list() -> list[dict]:
 
 def documents_in_folder(folder: int, year: int) -> list[dict]:
     def load() -> list[dict]:
-        docs, start = [], 0
+        # Pages can overlap (Yuki's startRecord is not strictly 0-based), so keep each document once.
+        docs, seen, start = [], set(), 0
         while True:
             page = rows_from(
                 get_client().call(
@@ -155,8 +156,10 @@ def documents_in_folder(folder: int, year: int) -> list[dict]:
                     startRecord=start,
                 )
             )
-            docs.extend(page)
-            if len(page) < 100:
+            new = [d for d in page if not d.get("ID") or d["ID"] not in seen]
+            seen.update(d["ID"] for d in new if d.get("ID"))
+            docs.extend(new)
+            if len(page) < 100 or not new:
                 return docs
             start += 100
 

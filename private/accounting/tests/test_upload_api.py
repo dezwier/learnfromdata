@@ -65,3 +65,21 @@ def test_changes_only_from_the_private_origin(monkeypatch):
         headers = {**gate, **({"origin": origin} if origin else {})}
         assert c.post("/api/upload", headers=headers).status_code == 403
     assert c.post("/api/upload", headers={**gate, "origin": main.PRIVATE_ORIGIN}).status_code != 403
+
+
+def test_documents_in_folder_skips_overlapping_pages(monkeypatch):
+    from app import main as m
+
+    docs = [{"ID": f"d{i}"} for i in range(150)]
+
+    class Paging:
+        def call(self, service, operation, **p):
+            # 1-based startRecord: each later page repeats the last document of the previous one.
+            s = max(p["startRecord"] - 1, 0)
+            return docs[s:s + p["numberOfRecords"]]
+
+    monkeypatch.setattr(m, "get_client", lambda: Paging())
+    monkeypatch.setattr(m, "rows_from", lambda x: x)
+    m.clear_cache()
+    got = m.documents_in_folder(1, 2026)
+    assert [d["ID"] for d in got] == [d["ID"] for d in docs]

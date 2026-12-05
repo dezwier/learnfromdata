@@ -10,7 +10,7 @@ Features the apps (Talivo, Mesozoica, Encyclopia, Cycle Travels) have in common,
 | 4 | Force update (`min_app_version`) | all | [`app_update/`](app_update/): spec and `lfd_app_update` (Flutter) | Done in all four apps |
 | 5 | Push notifications: device tokens, sending, taps | Talivo, Mesozoica | [`push/`](push/): spec, `lfd_push` (Flutter), `lfd-push` (Python) | Done in both apps; each keeps its messages and preferences |
 | 6 | Feedback and content reports | Talivo, Mesozoica, Encyclopia | — | To do |
-| 7 | Crash reporting (Sentry) | Talivo, Encyclopia | — | To do |
+| 7 | Crash reporting (Sentry) | all | [`errors/`](errors/): spec, `lfd_errors` (Flutter), `lfd-errors` (Python); free plan, errors only | Done in all four apps |
 | 8 | Admin behind the learnfromdata.ai login | Talivo, Mesozoica | — | Write down as a pattern |
 | 9 | Media storage (R2) | Talivo, Cycle Travels | — | To do |
 | 10 | Release builds: phone, TestFlight, Google Play | all | [`release/`](release/): one script, `make phone\|ios\|android` in every repo | Done in all four apps |
@@ -18,4 +18,4 @@ Features the apps (Talivo, Mesozoica, Encyclopia, Cycle Travels) have in common,
 
 Not shared until a second app needs it: analytics.
 
-Suggested order: 7, then 3.
+Suggested order: 3, then 6.

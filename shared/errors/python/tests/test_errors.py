@@ -1,0 +1,49 @@
+from unittest import mock
+
+import lfd_errors
+
+DSN = "https://public@o1.ingest.de.sentry.io/1"
+
+
+def test_off_without_dsn():
+    with mock.patch("sentry_sdk.init") as init:
+        assert lfd_errors.init("", app="x-api", environment="production") is False
+        assert lfd_errors.init(None, app="x-api", environment="production") is False
+    init.assert_not_called()
+    assert not lfd_errors.is_on()
+
+
+def test_off_in_development_and_tests(monkeypatch):
+    with mock.patch("sentry_sdk.init") as init:
+        for env in ("development", "dev", "local", "test", "TEST"):
+            assert lfd_errors.init(DSN, app="x-api", environment=env) is False
+        monkeypatch.setenv("ENVIRONMENT", "development")
+        assert lfd_errors.init(DSN, app="x-api") is False
+    init.assert_not_called()
+
+
+def test_on_errors_only_with_railway_release(monkeypatch):
+    monkeypatch.delenv("ENVIRONMENT", raising=False)
+    monkeypatch.setenv("RAILWAY_GIT_COMMIT_SHA", "abcdef1234567890")
+    with mock.patch("sentry_sdk.init") as init, mock.patch("sentry_sdk.set_tag"):
+        assert lfd_errors.init(DSN, app="x-api") is True
+    kwargs = init.call_args.kwargs
+    assert kwargs["release"] == "x-api@abcdef123456"
+    assert kwargs["environment"] == "production"
+    assert kwargs["traces_sample_rate"] == 0
+    assert kwargs["profiles_sample_rate"] == 0
+    assert kwargs["send_default_pii"] is False
+    assert lfd_errors.is_on()
+
+    with mock.patch("sentry_sdk.capture_exception") as capture:
+        err = ValueError("boom")
+        lfd_errors.capture(err)
+    capture.assert_called_once_with(err)
+
+
+def test_capture_is_a_no_op_when_off():
+    lfd_errors.init("", app="x-api")
+    with mock.patch("sentry_sdk.capture_exception") as capture:
+        lfd_errors.capture(ValueError("boom"))
+        lfd_errors.tag("request_id", "r1")
+    capture.assert_not_called()

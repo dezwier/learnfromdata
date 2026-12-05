@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const srcRoot = path.resolve(here, "../../artifacts");
 const outRoot = path.resolve(here, "../public/artifacts");
-const ARTIFACTS = ["budget", "neural-net", "israel-palestine", "dino-tree"];
+const ARTIFACTS = ["budget", "neural-net", "llm", "israel-palestine", "dino-tree"];
 const ASSETS = [".json", ".csv", ".png", ".svg", ".jpg", ".webp"];
 
 if (!fs.existsSync(srcRoot)) {

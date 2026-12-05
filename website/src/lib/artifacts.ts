@@ -32,6 +32,14 @@ export const artifacts: Artifact[] = [
     thumb: { light: "/work/artifacts/neural-net-light.jpg", dark: "/work/artifacts/neural-net-dark.jpg" },
   },
   {
+    slug: "llm",
+    topic: "Machine learning",
+    title: "Large Language Models",
+    blurb:
+      "A tiny language model learning in your browser. Build up from there: tokens, embeddings, attention, the transformer block, temperature, and how a text predictor becomes an assistant.",
+    thumb: { light: "/work/artifacts/llm-light.jpg", dark: "/work/artifacts/llm-dark.jpg" },
+  },
+  {
     slug: "israel-palestine",
     topic: "History",
     title: "Palestine and Israel",

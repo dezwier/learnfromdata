@@ -16,7 +16,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
-from .code import CODE_RANGES, store as code_store, summarize as code_summary
+from .code import CODE_RANGES, health_view, store as code_store, summarize as code_summary
 
 ROOT = Path(__file__).resolve().parent
 GATE_SECRET = os.getenv("PRIVATE_GATE_SECRET", "")
@@ -71,6 +71,13 @@ def code(range: str = "30d") -> JSONResponse:
         with _lock:
             _cache[range] = (code_store.version, data)
     return JSONResponse({k: v for k, v in data.items() if k != "_at"})
+
+
+@app.get("/api/health")
+def health() -> JSONResponse:
+    """Dead code, duplication and longest files of each app at its newest commit (app/health.py)."""
+    code_store.start()
+    return JSONResponse(health_view(code_store))
 
 
 @app.post(WEBHOOK_PATH)

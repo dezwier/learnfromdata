@@ -279,10 +279,119 @@ for (const b of document.querySelectorAll("#code-ranges button")) {
     codeRange = b.dataset.range;
     store("lfd-code-range", codeRange);
     loadCode();
+loadHealth();
   });
+}
+
+
+// ---- Code health at each app's newest commit: dead code, duplication, longest files (app/health.py).
+let health = null;
+
+async function loadHealth() {
+  try {
+    const res = await fetch("api/health");
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    health = await res.json();
+    $("#health-error").hidden = true;
+  } catch (err) {
+    $("#health-error").textContent = `Could not load code health: ${err.message}`;
+    $("#health-error").hidden = false;
+    return;
+  }
+  renderHealth();
+}
+
+const ghLink = (app, path, line) => {
+  const a = el("a", "", line > 1 ? `${path}:${line}` : path);
+  a.href = `https://github.com/${app.github}/blob/${app.head}/${path}${line > 1 ? `#L${line}` : ""}`;
+  a.target = "_blank";
+  a.rel = "noopener";
+  return a;
+};
+const appCell = (app) => {
+  const td = el("td");
+  const dot = el("span", "dot");
+  dot.style.background = app.color;
+  td.append(dot, el("span", "", app.name));
+  return td;
+};
+function fillTable(table, heads, rows, empty) {
+  table.replaceChildren();
+  const tr = el("tr");
+  for (const h of heads) tr.append(el("th", "", h));
+  table.append(el("thead"));
+  table.tHead.append(tr);
+  const body = el("tbody");
+  if (!rows.length) {
+    const td = el("td", "muted", empty);
+    td.colSpan = heads.length;
+    const r = el("tr");
+    r.append(td);
+    body.append(r);
+  }
+  for (const cells of rows) {
+    const r = el("tr");
+    r.append(...cells);
+    body.append(r);
+  }
+  table.append(body);
+}
+
+function renderHealth() {
+  const apps = health.apps.filter((a) => (!ONLY || a.slug === ONLY));
+  const ready = apps.filter((a) => a.ready);
+  if (ready.length < apps.length) setTimeout(loadHealth, 15000);
+  const one = ONLY ? apps[0] : null;
+  $("#health-head").textContent = one && one.head ? `at ${one.head.slice(0, 7)}` : "";
+  const sum = (f) => ready.reduce((s, a) => s + f(a.health), 0);
+  const sig = sum((h) => h.duplication.significantLines);
+  const dupPct = sig ? (100 * sum((h) => h.duplication.duplicatedLines)) / sig : 0;
+  const deadBox = kpi("Dead code", `${sum((h) => h.dead.lines).toLocaleString()} lines`,
+    `${sum((h) => h.dead.count)} candidates, plus ${sum((h) => h.dead.testsOnlyLines).toLocaleString()} lines only tests use`);
+  const dupBox = kpi("Duplicated", `${dupPct.toFixed(1)}%`, `${sum((h) => h.duplication.duplicatedLines).toLocaleString()} of ${sig.toLocaleString()} significant lines`);
+  const longBox = kpi("Files over 800 lines", sum((h) => h.longest.over800).toLocaleString(), `${sum((h) => h.longest.over500).toLocaleString()} over 500`);
+  const longest = ready.flatMap((a) => a.health.longest.files.map((f) => ({ ...f, app: a }))).sort((x, y) => y.lines - x.lines);
+  const top = longest[0];
+  const topBox = kpi("Longest file", top ? `${top.lines.toLocaleString()} lines` : "–", top ? top.path.split("/").pop() : "");
+  topBox.querySelector(".kpi-sub")?.classList.add("clip");
+  $("#health-kpis").replaceChildren(deadBox, dupBox, longBox, topBox);
+  if (!ready.length) {
+    for (const id of ["#health-dead", "#health-dup", "#health-long"]) fillTable($(id), [""], [], "Analysing the newest commit…");
+    return;
+  }
+  const withApp = (cells, a) => (one ? cells : [appCell(a), ...cells]);
+  const appHead = one ? [] : ["App"];
+
+  const dead = ready.flatMap((a) => a.health.dead.items.map((i) => ({ ...i, app: a })))
+    .sort((x, y) => (x.where === y.where ? y.lines - x.lines : x.where === "nowhere" ? -1 : 1)).slice(0, 30);
+  fillTable($("#health-dead"), [...appHead, "Where", "What", "Lines", "Used by"], dead.map((i) => {
+    const where = el("td", "path");
+    where.append(ghLink(i.app, i.path, i.line));
+    const tag = el("td");
+    tag.append(el("span", "tag", i.where));
+    return withApp([where, el("td", "", `${i.name} (${i.kind})`), el("td", "num", i.lines.toLocaleString()), tag], i.app);
+  }), "No dead code found");
+
+  const dups = ready.flatMap((a) => a.health.duplication.blocks.map((b) => ({ ...b, app: a })))
+    .sort((x, y) => y.significant - x.significant).slice(0, 15);
+  fillTable($("#health-dup"), [...appHead, "Block", "Also at", "Lines"], dups.map((b) => {
+    const a = el("td", "path");
+    a.append(ghLink(b.app, b.a.path, b.a.line));
+    const c = el("td", "path");
+    c.append(ghLink(b.app, b.b.path, b.b.line));
+    return withApp([a, c, el("td", "num", b.lines.toLocaleString())], b.app);
+  }), "No duplicated blocks");
+
+  fillTable($("#health-long"), [...appHead, "File", "Part", "Feature", "Lines"], longest.slice(0, 15).map((f) => {
+    const p = el("td", "path");
+    p.append(ghLink(f.app, f.path, 1));
+    const n = el("td", `num ${f.lines > 800 ? "delta-down" : ""}`, f.lines.toLocaleString());
+    return withApp([p, el("td", "muted", f.part), el("td", "muted", f.feature), n], f.app);
+  }), "No files");
 }
 
 window.addEventListener("lfd-theme", () => {
   if (code) renderCode();
 });
 loadCode();
+loadHealth();

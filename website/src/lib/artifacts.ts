@@ -84,7 +84,7 @@ export const sitePages: Artifact[] = [
     topic: "Studio",
     title: "Code Analysis",
     blurb:
-      "Keep vibe-coded codebases in shape: every app's lines of code over time, by part, language or feature, updated on every push.",
+      "Keep vibe-coded codebases in shape: every app's lines of code over time, dead code, duplication and the longest files, updated on every push.",
     thumb: { light: "", dark: "" },
     href: "/code/all/",
   },

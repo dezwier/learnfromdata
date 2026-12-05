@@ -1,6 +1,7 @@
 # Code Analysis
 
-Keeping vibe-coded codebases in shape, starting with every app's lines of code over time.
+Keeping vibe-coded codebases in shape: every app's lines of code over time, and its code health
+(dead code, duplication, longest files).
 Public at [learnfromdata.ai/code/](https://learnfromdata.ai/code/all/) (page
 `website/src/pages/code/[app].astro`, the same app switcher as Usage), served by nginx at
 `/code/app/` from the Railway service `private-code` (no public domain, `X-Private-Gate`).
@@ -13,6 +14,12 @@ Public at [learnfromdata.ai/code/](https://learnfromdata.ai/code/all/) (page
   falls in one category per split: part (folder), language (extension), feature (words in the
   path, the rest "App-specific"). Lines as git counts them, blank lines included; lockfiles,
   generated and vendored files left out.
+- `GET /api/health`: code health of each app at its newest commit (`app/health.py`, run once per
+  new head after the history is read): dead code candidates (Dart files under `lib/` nothing
+  imports; Python functions and classes vulture finds unused, minus routes, validators, framework
+  hooks and names that appear in strings; "tests only" when only tests use them), duplicated
+  blocks (8+ significant lines repeated in the same language, tests and migrations left out) and
+  the longest files.
 - New commits come in on GitHub push webhooks (`POST /api/github/webhook`, signed with
   `GITHUB_WEBHOOK_SECRET`; nginx passes `learnfromdata.ai/code/app/api/github/webhook` and the
   first URL the hooks got, `/usage/app/api/github/webhook`), and every 5 minutes as a fallback.

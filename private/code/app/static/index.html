@@ -62,6 +62,17 @@
     </section>
     <div class="panel"><div class="panel-head"><h2 id="code-table-title">Categories</h2><span class="muted" id="code-range-label"></span></div><div class="table-wrap"><table id="code-table"></table></div></div>
     <div class="panel"><div class="panel-head"><h2>Biggest commits</h2><span class="muted">by net lines, in this range</span></div><div class="table-wrap"><table id="code-commits"></table></div></div>
+    <h2 class="section-title">Code health <span class="muted" id="health-head"></span></h2>
+    <p class="error" id="health-error" hidden></p>
+    <section class="kpis" id="health-kpis"></section>
+    <div class="panel"><div class="panel-head"><h2>Dead code</h2><span class="muted">candidates: check before deleting</span></div><div class="table-wrap"><table id="health-dead"></table></div></div>
+    <div class="panel"><div class="panel-head"><h2>Duplicated blocks</h2><span class="muted">8+ lines repeated, biggest first</span></div><div class="table-wrap"><table id="health-dup"></table></div></div>
+    <div class="panel"><div class="panel-head"><h2>Longest files</h2><span class="muted">over 800 lines is hard to maintain</span></div><div class="table-wrap"><table id="health-long"></table></div></div>
+    <p class="note">Code health is measured on each app's newest commit. Dead code: Dart files under lib/ that nothing
+      imports, and Python functions and classes nothing calls (found with vulture; routes, validators, framework hooks
+      and names that appear in strings are left out). "Tests only" means only tests use it: dead in the app, with its
+      tests. Duplication: share of significant lines (no blank lines, comments, imports or lone brackets) inside a
+      block of 8 or more lines that appears elsewhere in the same language; tests and migrations are left out.</p>
     <p class="note">From each app's git history on GitHub (default branch), read again on every push. Lines are as git counts them,
       blank lines included, for code and Markdown files; lockfiles, generated and vendored files are left out. Each file
       falls in one category per split: the part from its folder, the language from its extension, the feature from words in

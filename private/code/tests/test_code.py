@@ -84,7 +84,8 @@ def test_sync_and_summarize(tmp_path, monkeypatch):
     run("commit", "-qm", "Drop push", d="2026-12-05T10:00:00Z")
     v = store.version
     store.sync_all()
-    assert store.version == v + 1 and len(repo.commits) == 4
+    assert store.version > v and len(repo.commits) == 4
+    assert repo.health is not None and repo.health_head == repo.head
     assert code.summarize(store, "all", now)["apps"][0]["totals"]["part"] == {"App (Flutter)": 3}
 
 

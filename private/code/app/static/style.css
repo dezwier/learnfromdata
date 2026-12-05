@@ -78,3 +78,8 @@ td a { color: inherit; }
   .cost-row { grid-template-columns: 1fr; gap: 4px; }
   .cost-val { text-align: left; }
 }
+
+.section-title { font-size: 18px; font-weight: 500; margin: 28px 0 12px; }
+.section-title .muted { font-size: 13px; font-weight: 400; margin-left: 6px; }
+.tag { display: inline-block; font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--line); color: var(--muted); white-space: nowrap; }
+td.path { white-space: normal; word-break: break-all; min-width: 200px; font-size: 13px; }

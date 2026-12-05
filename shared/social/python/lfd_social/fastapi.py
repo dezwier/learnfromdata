@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Any, Callable
+from datetime import datetime
+from typing import Any, Callable, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
@@ -12,6 +13,14 @@ from lfd_social.relationships import Relationships, SocialError
 
 class TargetBody(BaseModel):
     target_user_id: int
+
+
+class RelationshipOut(BaseModel):
+    target_user_id: int
+    relationship_type: str
+    action_user_id: Optional[int] = None
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
 
 
 def router(
@@ -36,8 +45,8 @@ def router(
         except SocialError as exc:
             raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
 
-    @r.get("/friends/me")
-    def my_friend_ids(user=Depends(current_user), session=Depends(get_session)) -> list:
+    @r.get("/friends/me", response_model=list[int])
+    def my_friend_ids(user=Depends(current_user), session=Depends(get_session)):
         return rel.friend_ids(session, user.id)
 
     @r.get("/friends/me/list")
@@ -59,35 +68,35 @@ def router(
             "total_pages": (total + limit - 1) // limit,
         }
 
-    @r.get("/{target_user_id}")
+    @r.get("/{target_user_id}", response_model=RelationshipOut)
     def get_state(target_user_id: int, user=Depends(current_user), session=Depends(get_session)):
         return run(rel.state, session, user.id, target_user_id)
 
-    @r.post("/friend-request")
+    @r.post("/friend-request", response_model=RelationshipOut)
     def send(body: TargetBody, user=Depends(current_user), session=Depends(get_session)):
         return run(rel.send_request, session, user.id, body.target_user_id)
 
-    @r.post("/friend-request/{target_user_id}/accept")
+    @r.post("/friend-request/{target_user_id}/accept", response_model=RelationshipOut)
     def accept(target_user_id: int, user=Depends(current_user), session=Depends(get_session)):
         return run(rel.accept, session, user.id, target_user_id)
 
-    @r.post("/friend-request/{target_user_id}/reject")
+    @r.post("/friend-request/{target_user_id}/reject", response_model=RelationshipOut)
     def reject(target_user_id: int, user=Depends(current_user), session=Depends(get_session)):
         return run(rel.reject, session, user.id, target_user_id)
 
-    @r.post("/friend-request/{target_user_id}/cancel")
+    @r.post("/friend-request/{target_user_id}/cancel", response_model=RelationshipOut)
     def cancel(target_user_id: int, user=Depends(current_user), session=Depends(get_session)):
         return run(rel.cancel, session, user.id, target_user_id)
 
-    @r.post("/friend/{target_user_id}/remove")
+    @r.post("/friend/{target_user_id}/remove", response_model=RelationshipOut)
     def remove(target_user_id: int, user=Depends(current_user), session=Depends(get_session)):
         return run(rel.remove_friend, session, user.id, target_user_id)
 
-    @r.post("/block")
+    @r.post("/block", response_model=RelationshipOut)
     def block(body: TargetBody, user=Depends(current_user), session=Depends(get_session)):
         return run(rel.block, session, user.id, body.target_user_id)
 
-    @r.post("/unblock")
+    @r.post("/unblock", response_model=RelationshipOut)
     def unblock(body: TargetBody, user=Depends(current_user), session=Depends(get_session)):
         return run(rel.unblock, session, user.id, body.target_user_id)
 

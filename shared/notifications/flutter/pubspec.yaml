@@ -1,5 +1,5 @@
-name: lfd_push
-description: Push notifications for the Learn from Data apps. See ../SPEC.md.
+name: lfd_notifications
+description: Notifications for the Learn from Data apps (push, in-app inbox). See ../SPEC.md.
 version: 0.1.0
 publish_to: none
 

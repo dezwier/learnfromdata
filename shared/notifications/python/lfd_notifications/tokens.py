@@ -11,7 +11,7 @@ from typing import Any, Callable
 
 from sqlalchemy import delete, select
 
-from lfd_push import fcm
+from lfd_notifications import fcm
 
 PLATFORMS = ("android", "ios", "web")
 

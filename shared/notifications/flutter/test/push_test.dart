@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lfd_push/lfd_push.dart';
+import 'package:lfd_notifications/lfd_notifications.dart';
 
 void main() {
   test('onOpen gives the launch message first, then later taps', () async {

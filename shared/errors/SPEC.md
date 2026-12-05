@@ -8,7 +8,7 @@ Sentry's free Developer plan: 5,000 errors a month for the whole `learnfromdataa
 
 ## Where
 
-One Sentry project per app (in organization `learnfromdataai`, region EU), shared by the backend and the phone app: the release tells them apart (`mesozoica-api@<commit>`, `<package>@1.4.0+12`). Talivo has two older projects (`talivo-api`, `talivo-flutter`); keep them.
+Two Sentry projects per app in organization `learnfromdataai` (region EU): `<app>-api` (python-fastapi) and `<app>-flutter`: `talivo-`, `mesozoica-`, `encyclopia-`, `cycletravels-`. The API's DSN is the Railway variable `SENTRY_DSN`; the app's is a constant in its `main.dart`.
 
 Off in debug builds, local runs and tests (`ENVIRONMENT` is `development`, `dev`, `local` or `test`), and whenever the DSN is empty.
 

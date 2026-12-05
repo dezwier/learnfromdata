@@ -113,8 +113,15 @@ def test_mail_lines_are_concrete():
     b = inv("Druk & Zo", 214.75, "2026-10-16", status="overdue")
     a["reference"], b["reference"] = "DZ 2026/118", "DZ2026118"
     mail = checks.duplicate_invoices([a, b])[0]["mail"]
-    assert mail["items"] == ["Druk & Zo · 16 Oct 2026 · € 214,75 · DZ 2026/118 (booked) and DZ2026118 (booked)"]
+    assert mail["items"] == ["Druk & Zo DZ 2026/118 / DZ2026118 (16/10/26, € 214,75)"]
     assert checks.eur(-1234.5) == "-€ 1.234,50"
     # Fresh unbooked documents are nothing to mail about yet.
     pending = checks.pending_documents([inv("Woest", 88.0, "2026-11-30", status="pending")], date(2026, 12, 5))
     assert pending[0]["mail"] is None
+
+
+def test_mail_shows_a_few_and_sums_the_rest():
+    rows = [inv(f"Shop {i}", 10.0 * (i + 1), "2026-01-05") for i in range(6)]
+    mail = checks.old_unpaid_invoices(rows, date(2026, 12, 5))[0]["mail"]
+    assert len(mail["items"]) == 4 and mail["items"][0].startswith("Shop 5 r (5/1/26, € 60,00)")
+    assert mail["items"][-1] == "and 3 more (€ 60,00)"

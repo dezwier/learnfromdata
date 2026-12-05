@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lfd-moderation"
+version = "0.1.0"
+description = "User content moderation for the Learn from Data apps: reports on content and users, the admin queue (see ../SPEC.md)"
+requires-python = ">=3.10"
+dependencies = ["sqlalchemy>=2.0", "Pillow>=10.0"]
+
+[project.optional-dependencies]
+fastapi = ["fastapi>=0.100", "python-multipart>=0.0.6"]
+test = ["pytest", "httpx", "fastapi>=0.100", "python-multipart>=0.0.6"]
+
+[tool.setuptools]
+packages = ["lfd_moderation"]

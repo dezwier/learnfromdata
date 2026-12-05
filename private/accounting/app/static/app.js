@@ -171,8 +171,8 @@ function renderPnl() {
   p.expenses.forEach(addGroup);
   body.append(row("total", "Total expenses", t.expenses));
   body.append(row("result", "Profit before tax", t.beforeTax));
-  if (p.tax.accounts.length) addGroup({ ...p.tax, category: "− Corporate tax (vennootschapsbelasting)" });
-  else body.append(row("", "− Corporate tax (vennootschapsbelasting)", t.tax));
+  if (p.tax.accounts.length) addGroup(p.tax);
+  else body.append(row("", "Corporate tax", t.tax));
   body.append(row("result", "Result after tax", t.result));
   const ap = p.appropriation;
   if (ap) {

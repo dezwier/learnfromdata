@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lfd-media"
+version = "0.1.0"
+description = "Media storage for the Learn from Data apps: one Cloudflare R2 bucket per app, local disk without one (see ../SPEC.md)"
+requires-python = ">=3.10"
+dependencies = ["boto3>=1.28"]
+
+[project.optional-dependencies]
+fastapi = ["fastapi>=0.100"]
+
+[tool.setuptools]
+packages = ["lfd_media"]

@@ -209,7 +209,8 @@ def income_expenses(admin_id: str) -> dict:
     )
     # Drop years without any bookings (e.g. a founding year of a few days).
     result["years"] = [
-        y for y in result["years"] if result["totals"]["income"][y] or result["totals"]["expenses"][y]
+        y for y in result["years"]
+        if result["totals"]["income"][y] or result["totals"]["expenses"][y] or result["totals"]["tax"][y]
     ]
     return result
 

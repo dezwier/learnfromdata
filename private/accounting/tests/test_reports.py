@@ -40,7 +40,10 @@ def test_income_and_expenses_per_year_and_category():
             bal("615200", "Erelonen boekhouders", 200), bal("610301", "Huurlasten bedrijfswagens- Tesla", 100),
             bal("694000", "Dividenden", 9999), bal("550000", "Bank", 50),
         ],
-        2026: [bal("700000", "Omzet", -400), bal("615200", "Erelonen boekhouders", 50), bal("750300", "Rente lening aan {0}", -10)],
+        2026: [
+            bal("700000", "Omzet", -400), bal("615200", "Erelonen boekhouders", 50), bal("750300", "Rente lening aan {0}", -10),
+            bal("670200", "Voorafbetalingen vennootschapsbelasting", 100), bal("771000", "Regularisatie belastingen", -20),
+        ],
     }
     r = reports.income_and_expenses(data)
     assert r["years"] == [2026, 2025]
@@ -55,10 +58,14 @@ def test_income_and_expenses_per_year_and_category():
     assert [d["code"] for d in ap["distributions"]] == ["694000"]
     # 2025: 500 brought forward + 700 result - 9999 dividend
     assert ap["broughtForward"] == {2025: 500, 2026: -8799}  # open year continues from 2025
-    assert ap["carriedForward"] == {2025: -8799, 2026: -8439}
+    assert ap["carriedForward"] == {2025: -8799, 2026: -8519}  # after 80 tax
     cats = {c["category"]: c["years"] for c in r["expenses"]}
     assert cats == {"Accountant & advisors": {2026: 50, 2025: 200}, "Company car": {2026: 0, 2025: 100}}
-    assert r["totals"]["result"] == {2026: 360, 2025: 700}
+    # Corporate tax (67) less regularisations (77) is neither an expense nor income.
+    assert [a["code"] for a in r["tax"]["accounts"]] == ["670200", "771000"]
+    assert r["totals"]["tax"] == {2026: 80, 2025: 0}
+    assert r["totals"]["beforeTax"] == {2026: 360, 2025: 700}
+    assert r["totals"]["result"] == {2026: 280, 2025: 700}
 
 
 def test_key_balances_finds_bank_and_rekening_courant():

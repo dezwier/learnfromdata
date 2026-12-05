@@ -7,6 +7,8 @@ Assumes a Belgian (MAR/PCMN) chart of accounts:
   499700 / 499900  Vraagposten / Rekening onbekend: Yuki's holding accounts for unmatched items
   6       costs, 7 income; 69 and 79 are profit appropriation (dividends,
           carried-over profit) and are neither costs nor income
+  67 / 77 corporate tax (vennootschapsbelasting) and its regularisations: kept
+          apart from the costs, as the tax on the profit before tax
 """
 
 from __future__ import annotations
@@ -38,7 +40,6 @@ EXPENSE_CATEGORIES = {
     "64": "Other operating costs",
     "65": "Interest & bank costs",
     "66": "Exceptional costs",
-    "67": "Income taxes",
 }
 CAR_PATTERN = re.compile(r"bedrijfswagen|wagen|tesla|auto|brandstof|opladen", re.I)
 
@@ -111,9 +112,7 @@ def first_year_is_extended(first_balances: list[dict], second_balances: list[dic
     return abs(first) >= 0.01 and abs(second - own - first) < 0.01 and abs(second - own) >= 0.01
 
 
-def profit_appropriation(
-    years: list[int], accounts: dict[str, dict], income: dict[int, float], expenses: dict[int, float]
-) -> dict:
+def profit_appropriation(years: list[int], accounts: dict[str, dict], result: dict[int, float]) -> dict:
     """What happened to the profit, per year:
 
         brought forward + result - distributions (dividends, reserves) = carried forward
@@ -133,7 +132,7 @@ def profit_appropriation(
         booked = sum(a["years"].get(y, 0.0) for code, a in accounts.items() if code.startswith("79"))
         brought[y] = round(booked if booked else carried.get(y - 1, 0.0), 2)
         out = sum(d["years"][y] for d in distributions)
-        carried[y] = round(brought[y] + income[y] - expenses[y] - out, 2)
+        carried[y] = round(brought[y] + result[y] - out, 2)
     return {
         "broughtForward": {y: brought[y] for y in years},
         "distributions": distributions,
@@ -150,6 +149,7 @@ def income_and_expenses(balances_by_year: dict[int, list[dict]]) -> dict:
     years = sorted(balances_by_year, reverse=True)
     income: dict[str, dict] = {}
     categories: dict[str, dict] = {}
+    taxes: dict[str, dict] = {}
     appropriation: dict[str, dict] = {}
     for year, rows in balances_by_year.items():
         for row in rows:
@@ -162,6 +162,11 @@ def income_and_expenses(balances_by_year: dict[int, list[dict]]) -> dict:
                 # brought in), 69 debit (dividends, profit carried forward): both shown positive.
                 acc = appropriation.setdefault(code, {"code": code, "name": name, "years": defaultdict(float)})
                 acc["years"][year] += -value if code.startswith("79") else value
+                continue
+            if code.startswith(("67", "77")):
+                # Corporate tax (67) less tax refunds and regularisations (77, credit).
+                acc = taxes.setdefault(code, {"code": code, "name": name, "years": defaultdict(float)})
+                acc["years"][year] += value
                 continue
             if code.startswith("7"):
                 acc = income.setdefault(code, {"code": code, "name": name, "years": defaultdict(float)})
@@ -203,16 +208,23 @@ def income_and_expenses(balances_by_year: dict[int, list[dict]]) -> dict:
             income_groups.append({"category": label, "years": total, "accounts": accounts})
     income_total = {y: round(sum(r["years"][y] for r in income_rows), 2) for y in years}
     expense_total = {y: round(sum(r["years"][y] for r in expense_rows), 2) for y in years}
+    tax_accounts = order([{**a, "years": by_year(a["years"])} for a in taxes.values()])
+    tax_total = {y: round(sum(a["years"][y] for a in tax_accounts), 2) for y in years}
+    before_tax = {y: round(income_total[y] - expense_total[y], 2) for y in years}
+    result = {y: round(before_tax[y] - tax_total[y], 2) for y in years}
     return {
         "years": years,
         "income": income_rows,
         "incomeGroups": income_groups,
         "expenses": expense_rows,
-        "appropriation": profit_appropriation(years, appropriation, income_total, expense_total),
+        "tax": {"category": "Corporate tax", "years": tax_total, "accounts": tax_accounts},
+        "appropriation": profit_appropriation(years, appropriation, result),
         "totals": {
             "income": income_total,
             "expenses": expense_total,
-            "result": {y: round(income_total[y] - expense_total[y], 2) for y in years},
+            "beforeTax": before_tax,
+            "tax": tax_total,
+            "result": result,
         },
     }
 

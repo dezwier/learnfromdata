@@ -49,8 +49,31 @@ def day(d: str) -> str:
     return f"{x.day} {MONTH_ABBR[x.month - 1]} {x.year}"
 
 
-def _mail(line: str, bullets: list[str]) -> dict:
-    return {"line": line, "items": bullets}
+MAIL_ITEMS = 3  # per point; the rest becomes "and 12 more (€ …)"
+
+
+def short_day(d: str) -> str:
+    """2026-10-16 -> 16/10/26."""
+    try:
+        x = date.fromisoformat(d[:10])
+    except ValueError:
+        return d
+    return f"{x.day}/{x.month}/{x.year % 100:02d}"
+
+
+def _ref(r: dict) -> str:
+    """'Druk & Zo DZ2026118 (16/10/26, € 214,75)'."""
+    name = " ".join(x for x in (r.get("contact") or "", r.get("reference") or "") if x) or "Unknown"
+    return f"{name} ({short_day(r['date'])}, {eur(r['amount'])})"
+
+
+def _mail(line: str, entries: list[tuple[str, float]]) -> dict:
+    """A point of the mail: a short line, then a few examples; the rest summed up."""
+    shown = [text for text, _ in entries[:MAIL_ITEMS]]
+    rest = entries[MAIL_ITEMS:]
+    if rest:
+        shown.append(f"and {len(rest)} more ({eur(sum(a for _, a in rest))})")
+    return {"line": line, "items": shown}
 
 
 def _month(d: str) -> int:
@@ -153,10 +176,13 @@ def unmatched_bank_lines(bank_rows: list[dict], invoice_rows: list[dict] | None 
                 sum(i["amount"] for i in missing),
                 [{k: v for k, v in i.items() if k != "accounts"} for i in missing],
                 _mail(
-                    "Bank transactions not linked to a document, parked on "
+                    "Bank lines on "
                     + (", ".join(sorted({f"{a['code']} {a['name']}".strip() for i in missing for a in i["accounts"]})) or "an unknown account")
-                    + " (bank statements):",
-                    [f"{day(i['date'])} · {eur(i['amount'])} · {i['text']}" for i in missing],
+                    + ", not linked yet:",
+                    [
+                        (f"{short_day(i['date'])} {eur(i['amount'])} {i['text'].split(' · ')[-1]}", i["amount"])
+                        for i in sorted(missing, key=lambda i: -abs(i["amount"]))
+                    ],
                 ),
             )
         )
@@ -197,9 +223,9 @@ def duplicate_invoices(invoice_rows: list[dict]) -> list[dict]:
     if not dupes:
         return []
     booked = [rows for rows in dupes if all(r.get("status") in BOOKED for r in rows)]
-    bullets = [
-        f"{rows[0]['contact']} · {day(rows[0]['date'])} · {eur(rows[0]['amount'])} · "
-        + " and ".join(f"{r.get('reference') or 'no number'} ({'booked' if r.get('status') in BOOKED else 'not booked'})" for r in rows)
+    entries = [
+        (_ref({**rows[0], "reference": " / ".join(dict.fromkeys(r.get("reference") or "" for r in rows)).strip(" /")}),
+         rows[0]["amount"])
         for rows in dupes
     ]
     items = []
@@ -228,11 +254,7 @@ def duplicate_invoices(invoice_rows: list[dict]) -> list[dict]:
             "copies are booked yet. If a copy is a duplicate, ask your accountant to delete it before it gets booked."
         )
         amount = sum(rows[0]["amount"] * (len(rows) - 1) for rows in dupes)
-    mail = _mail(
-        "Purchase invoices in twice, same supplier, date and amount (purchase documents and outstanding "
-        "supplier items). Could you remove one copy and link the payment to the other?",
-        bullets,
-    )
+    mail = _mail("In Yuki twice, could you remove one copy:", entries)
     return [_check("invoice-duplicates", "action", title, text, amount, items, mail)]
 
 
@@ -264,12 +286,8 @@ def old_unpaid_invoices(invoice_rows: list[dict], today: date) -> list[dict]:
             sum(r["open"] for r in rows),
             items,
             _mail(
-                f"Supplier invoices still open after {OLD_AFTER_DAYS} days (outstanding supplier items). I believe they "
-                "are paid; could you link the payments?",
-                [
-                    f"{r['contact'] or 'Unknown supplier'} · {r.get('reference') or 'no number'} of {day(r['date'])} · {eur(r['open'])} open"
-                    for r in sorted(rows, key=lambda r: r["date"])
-                ],
+                f"Still open after {OLD_AFTER_DAYS} days but paid, could you link the payments:",
+                [(_ref({**r, "amount": r["open"]}), r["open"]) for r in sorted(rows, key=lambda r: -r["open"])],
             ),
         )
     ]
@@ -287,10 +305,7 @@ def open_credit_notes(invoice_rows: list[dict]) -> list[dict]:
             "A credit note should be set off against an invoice or a refund. If it stays open, both sides look unpaid.",
             sum(r["open"] for r in rows),
             [_item(r["date"], f"{r['contact']} · {r['description']}", r["open"]) for r in rows],
-            _mail(
-                "Credit notes still open (outstanding supplier items). Could you offset them?",
-                [f"{r['contact']} · {r.get('reference') or 'no number'} of {day(r['date'])} · {eur(r['open'])}" for r in rows],
-            ),
+            _mail("Credit notes to offset:", [(_ref({**r, "amount": r["open"]}), r["open"]) for r in rows]),
         )
     ]
 
@@ -313,8 +328,7 @@ def pending_documents(invoice_rows: list[dict], today: date | None = None) -> li
             sum(r["amount"] for r in rows),
             [_item(r["date"], r["contact"] or r["reference"] or "Unknown", r["amount"]) for r in rows],
             _mail(
-                f"Documents in the archive for over {PENDING_MAIL_DAYS} days, not booked yet:",
-                [f"{r['contact'] or 'Unknown'} · {r.get('reference') or 'no number'} of {day(r['date'])} · {eur(r['amount'])}" for r in old],
+                f"Not booked after {PENDING_MAIL_DAYS} days:", [(_ref(r), r["amount"]) for r in old]
             ) if old else None,
         )
     ]
@@ -369,8 +383,7 @@ def balance_checks(balances: list[dict], on: date | None = None) -> list[dict]:
             side = "debit" if value > 0 else "credit"
             when = f" on {day(on.isoformat())}" if on else ""
             mail = _mail(
-                f"{title} (general ledger balance):",
-                [f"{', '.join(accounts[prefix]) or prefix} · {eur(abs(value))} {side}{when}"],
+                f"{title}:", [(f"{', '.join(accounts[prefix]) or prefix}: {eur(abs(value))} {side}{when}", abs(value))]
             ) if level == "action" else None
             out.append(_check(cid, level, title, text, abs(value), None, mail))
     return out

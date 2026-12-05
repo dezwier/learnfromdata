@@ -413,12 +413,13 @@ function mailParts() {
 
 function accountantMail() {
   const points = mailParts().map((m) => [`• ${m.line}`, ...m.items.map((i) => `   – ${i}`)].join("\n"));
+  // Points go one after another, without blank lines in between: shorter to read.
   return [
     "Dear accountant,",
     "",
     "A few things in Yuki caught my attention. Would you be able to take a look at them?",
     "",
-    points.join("\n\n"),
+    points.join("\n"),
     "",
     "Kind regards,",
     "",

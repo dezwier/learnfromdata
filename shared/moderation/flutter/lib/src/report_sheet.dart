@@ -19,7 +19,8 @@ class ReportResult {
 ///
 /// Shows the user's pending report instead of the form while it is being
 /// reviewed. [extra] goes along as form fields (the app's own, e.g. which side
-/// of a card). [describeError] turns an API error into a message.
+/// of a card). [describeError] turns an API error into a message; [onMessage]
+/// shows it (a SnackBar by default).
 Future<ReportResult?> showReportSheet(
   BuildContext context, {
   required ReportApi api,
@@ -32,7 +33,7 @@ Future<ReportResult?> showReportSheet(
   String? option,
   String? optionHint,
   String Function(Object error)? describeError,
-  void Function(String message)? onMessage,
+  void Function(String message, bool isError)? onMessage,
 }) {
   return showModalBottomSheet<ReportResult>(
     context: context,
@@ -91,7 +92,7 @@ class ReportSheet extends StatefulWidget {
   final String? option;
   final String? optionHint;
   final String Function(Object error)? describeError;
-  final void Function(String message)? onMessage;
+  final void Function(String message, bool isError)? onMessage;
   final ScrollController? scrollController;
 
   @override
@@ -166,9 +167,9 @@ class _ReportSheetState extends State<ReportSheet> {
     }
   }
 
-  void _say(String message) {
+  void _say(String message, {bool error = false}) {
     if (widget.onMessage != null) {
-      widget.onMessage!(message);
+      widget.onMessage!(message, error);
     } else {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(message)));
     }
@@ -206,7 +207,7 @@ class _ReportSheetState extends State<ReportSheet> {
       _say(s.sent);
       Navigator.of(context).pop(ReportResult(option: _option));
     } catch (e) {
-      if (mounted) _say(_error(e));
+      if (mounted) _say(_error(e), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -220,7 +221,7 @@ class _ReportSheetState extends State<ReportSheet> {
       _say(s.cancelled);
       await _load();
     } catch (e) {
-      if (mounted) _say(_error(e));
+      if (mounted) _say(_error(e), error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }

@@ -1,11 +1,13 @@
 ---
-// The studio's apps under one switcher: "All apps", then each app. Used twice:
+// The studio's apps under one switcher: "All apps", then each app. Views for the scope picked
+// there: Railway (default), OpenAI and Google (private/platform with ?view=), and Admin, only for
+// an app with an admin of its own. Used twice:
 // - private (private.learnfromdata.ai/admin/<slug>/, page src/pages/private/admin/[app].astro,
-//   behind the login): two views per app, Usage (default, with Railway's own bill) and the app's
-//   own Admin (#admin: its admin UI, proxied by nginx at /admin/<slug>/app/, or a placeholder).
-// - public (learnfromdata.ai/usage/<slug>/, page src/pages/usage/[app].astro): Usage only, the
-//   public view of private/platform (no bill, no ids, private services as one row); admins get an
-//   Admin link to the private page.
+//   behind the login): the usage views with Railway's own bill; Admin (#admin) is the app's admin
+//   UI, proxied by nginx at /admin/<slug>/app/, or a placeholder.
+// - public (learnfromdata.ai/usage/<slug>/, page src/pages/usage/[app].astro): the public view of
+//   private/platform (no bill, no ids, private services as one row); admins get Admin as a link
+//   to the private page.
 // Usage is private/platform in an iframe, proxied by nginx at /admin/usage/app/ (private, full) or
 // /usage/app/ (public). See adminApps in src/lib/private.ts.
 import { PRIVATE_ORIGIN, adminApps, type AdminApp } from "../lib/private";
@@ -21,7 +23,14 @@ const base = isPublic ? "/usage" : "/admin";
 const slug = app?.slug ?? "all";
 const title = app ? app.name : "All apps";
 const usageSrc = `${isPublic ? "/usage/app/" : "/admin/usage/app/"}?embed=1${app ? `&app=${app.slug}` : ""}`;
-const privateHref = `${PRIVATE_ORIGIN}/admin/${slug}/${app && !app.usageOnly ? "#admin" : ""}`;
+const hasAdmin = Boolean(app && !app.usageOnly);
+const privateHref = `${PRIVATE_ORIGIN}/admin/${slug}/#admin`;
+// Each usage view is private/platform with ?view=, in its own frame (loaded when first shown).
+const usageViews = [
+  { view: "railway", label: "Railway" },
+  { view: "openai", label: "OpenAI" },
+  { view: "google", label: "Google" },
+];
 ---
 
 <nav aria-label="Apps" class="admin-switch">
@@ -38,26 +47,23 @@ const privateHref = `${PRIVATE_ORIGIN}/admin/${slug}/${app && !app.usageOnly ? "
         </a>
       ))}
     </div>
-    {isPublic ? (
-      // Public: Usage only. Admins (asked from the private origin's /session) also get a link to
-      // the private page: the app's own admin, or the full numbers with Railway's bill.
-      <div aria-label="View" class="admin-views" data-admin-only hidden role="tablist">
-        <a aria-selected="true" class="admin-view" href="#usage" role="tab">Usage</a>
-        <a class="admin-view" data-private-href={privateHref} href={privateHref} role="tab">Admin</a>
-      </div>
-    ) : (
-      app && !app.usageOnly && (
-        <div aria-label="View" class="admin-views" role="tablist">
-          <a class="admin-view" data-view="usage" href="#usage" role="tab">Usage</a>
+    <div aria-label="View" class="admin-views" role="tablist">
+      {usageViews.map((v) => (
+        <a class="admin-view" data-view={v.view} href={`#${v.view}`} role="tab">{v.label}</a>
+      ))}
+      {hasAdmin &&
+        (isPublic ? (
+          // Public: admins only (asked from the private origin's /session), a link to the private page.
+          <a class="admin-view" data-admin-only hidden href={privateHref} role="tab">Admin</a>
+        ) : (
           <a class="admin-view" data-view="admin" href="#admin" role="tab">Admin</a>
-        </div>
-      )
-    )}
+        ))}
+    </div>
   </div>
 </nav>
 
 <div class="admin-body">
-  {!isPublic && app && !app.usageOnly && (
+  {!isPublic && app && hasAdmin && (
     <div class="admin-pane" data-pane="admin" hidden>
       {app.live ? (
         <iframe class="artifact-app" data-frame data-src={`/admin/${app.slug}/app/?embed=1`} title={`${app.name} admin`}></iframe>
@@ -80,15 +86,17 @@ const privateHref = `${PRIVATE_ORIGIN}/admin/${slug}/${app && !app.usageOnly ? "
           <p class="admin-placeholder-how">
             It will plug in like Talivo's: an admin UI in the app's repo, built for the gateway; the app's API
             trusting the gateway key; and its routes added here, behind the same sign-in. Its Railway usage and
-            cost are already under <a href="#usage">Usage</a>.
+            cost are already under <a href="#railway">Railway</a>.
           </p>
         </section>
       )}
     </div>
   )}
-  <div class="admin-pane" data-pane="usage" hidden>
-    <iframe class="artifact-app" data-frame data-src={usageSrc} title={`${title}: usage`}></iframe>
-  </div>
+  {usageViews.map((v) => (
+    <div class="admin-pane" data-pane={v.view} hidden>
+      <iframe class="artifact-app" data-frame data-src={`${usageSrc}&view=${v.view}`} title={`${title}: ${v.label}`}></iframe>
+    </div>
+  ))}
 </div>
 <script>
   // Fill the viewport under the header and switcher; follow the theme; switch Admin / Usage by
@@ -120,8 +128,7 @@ const privateHref = `${PRIVATE_ORIGIN}/admin/${slug}/${app && !app.usageOnly ? "
   // Public page: show the Admin link to admins only (the theme cookie is shared with the private
   // origin, so the link needs no ?theme=).
   const adminOnly = document.querySelector<HTMLElement>("[data-admin-only]");
-  const privateLink = document.querySelector<HTMLAnchorElement>("[data-private-href]");
-  if (adminOnly && privateLink) {
+  if (adminOnly) {
     const session = (window as unknown as { lfdSession?: Promise<{ admin?: boolean }> }).lfdSession;
     session?.then((s) => {
       if (s.admin) adminOnly.hidden = false;
@@ -132,7 +139,7 @@ const privateHref = `${PRIVATE_ORIGIN}/admin/${slug}/${app && !app.usageOnly ? "
   const tabs = [...document.querySelectorAll<HTMLAnchorElement>(".admin-view")];
   const show = () => {
     const asked = location.hash.slice(1);
-    const view = panes.some((p) => p.dataset.pane === asked) ? asked : "usage";
+    const view = panes.some((p) => p.dataset.pane === asked) ? asked : "railway";
     const pane = panes.find((p) => p.dataset.pane === view) ?? panes[0];
     for (const p of panes) p.hidden = p !== pane;
     for (const t of tabs) if (t.dataset.view) t.setAttribute("aria-selected", String(t.dataset.view === pane.dataset.pane));

@@ -17,7 +17,9 @@ a login check. Old `learnfromdata.ai/private/...` links redirect there.
 
 First entry **All apps**: Railway usage and cost of every app together (CPU, memory, volumes,
 egress over 24 hours, 7 or 30 days; cost so far and projected), from `platform/`. Then
-learnfromdata.ai itself and each app, with two views: **Usage** (the default) and **Admin** (`#admin`).
+learnfromdata.ai itself and each app. For whichever is picked, one view per service, as each
+counts cost its own way: **Railway** (the default, `#railway`), **OpenAI** (`#openai`), **Google**
+(`#google`, not connected yet) and, for an app with an admin of its own, **Admin** (`#admin`).
 
 **Usage is public** at `learnfromdata.ai/usage/<app>/` (and `/usage/all/`): the same switcher, Usage
 only, from the platform's public view (no Railway bill, workspace or plan, no service ids, the

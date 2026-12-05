@@ -1,6 +1,10 @@
 // Usage and cost on Railway: all apps (default) or one (?app=<slug>), over 24 hours, 7 or 30 days.
+// ?view= shows one service: railway, openai or google (not connected yet); without it, Railway and OpenAI.
 const params = new URLSearchParams(location.search);
 const ONLY = params.get("app");
+const VIEW = ["railway", "openai", "google"].includes(params.get("view")) ? params.get("view") : "both";
+// Google services each app is known to use, until Google's billing export is read.
+const GOOGLE_KNOWN = { talivo: "Talivo: Cloud Text-to-Speech, for the audio." };
 const SERIES = ["CPU_USAGE", "MEMORY_USAGE_GB", "DISK_USAGE_GB", "NETWORK_TX_GB"];
 const SERVICE_COLORS = ["#c9962f", "#d0574b", "#5f9e6e", "#6f95c4", "#a77bc2", "#c27b4f", "#4fa3a5", "#9a8f5a", "#b5667f", "#7c8a99"];
 const $ = (s) => document.querySelector(s);
@@ -20,6 +24,8 @@ let llm = null;
 const charts = {};
 
 async function load(fresh = false) {
+  if (VIEW === "openai") return loadLlm(fresh);
+  if (VIEW === "google") return renderGoogle();
   $("#error").hidden = true;
   document.body.classList.add("loading");
   try {
@@ -32,7 +38,7 @@ async function load(fresh = false) {
     if (!res.ok) throw new Error(body.detail || `HTTP ${res.status}`);
     data = body;
     render();
-    loadLlm(fresh);
+    if (VIEW === "both") loadLlm(fresh);
   } catch (err) {
     $("#error").textContent = `Could not load Railway data: ${err.message}`;
     $("#error").hidden = false;
@@ -215,12 +221,13 @@ function render() {
 // ---- OpenAI: per app from each app's own record (shared lfd-llm). Public and admin.
 async function loadLlm(fresh = false) {
   const section = $("#llm");
-  if (!data) {
-    section.hidden = true;
-    return;
-  }
+  if (VIEW === "openai") document.body.classList.add("loading");
   try {
     const res = await fetch(`api/llm?range=${range}${fresh ? "&fresh=1" : ""}`, { redirect: "manual" });
+    if (res.type === "opaqueredirect") {
+      (window.top || window).location.reload(); // signed out: the page around us signs in again
+      return;
+    }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     llm = await res.json();
   } catch (err) {
@@ -229,8 +236,20 @@ async function loadLlm(fresh = false) {
     $("#llm-error").textContent = `Could not load OpenAI usage: ${err.message}`;
     $("#llm-error").hidden = false;
     return;
+  } finally {
+    document.body.classList.remove("loading");
   }
   renderLlm();
+}
+
+function renderGoogle() {
+  $("#kicker").textContent = ONLY ? "Google" : "Google · all apps";
+  $("#title").textContent = "Usage and cost";
+  $("#google").hidden = false;
+  const known = ONLY ? [GOOGLE_KNOWN[ONLY]].filter(Boolean) : Object.values(GOOGLE_KNOWN);
+  $("#google-known").textContent = known.length
+    ? `Known so far: ${known.join(" ")}`
+    : "No paid Google services known for this app.";
 }
 
 const int = (v) => (v == null ? "–" : v.toLocaleString());
@@ -243,7 +262,12 @@ function llmApps() {
 function renderLlm() {
   const apps = llmApps();
   const section = $("#llm");
-  section.hidden = apps.length === 0;
+  if (VIEW === "openai") {
+    $("#kicker").textContent = `OpenAI · ${ONLY ? (apps[0]?.name ?? ONLY) : "all apps"}`;
+    $("#title").textContent = ONLY && apps[0] ? `${apps[0].name}: usage and cost` : "Usage and cost";
+    $("#refresh").hidden = llm.scope !== "admin";
+  }
+  section.hidden = apps.length === 0 && VIEW !== "openai";
   if (!apps.length) return;
   const err = $("#llm-error");
   err.hidden = !llm.errors.length;
@@ -348,6 +372,10 @@ for (const b of document.querySelectorAll("#ranges button")) {
   });
 }
 $("#refresh").addEventListener("click", () => load(true));
+// One service per view: hide the others' sections.
+if (VIEW !== "railway" && VIEW !== "both") for (const id of ["#railway", "#services", "#railway-note"]) $(id).hidden = true;
+if (VIEW === "openai") $("#llm").classList.add("only");
+if (VIEW === "google") $("#ranges").hidden = true;
 window.addEventListener("lfd-theme", () => {
   if (data) drawCharts();
   if (llm) drawLlmChart();

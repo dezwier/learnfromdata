@@ -1,7 +1,9 @@
 # Platform: usage and cost on Railway
 
 What every app uses on Railway (CPU, memory, volumes, egress) and what it costs, shown in the
-Admin at `private.learnfromdata.ai/admin/all/` (all apps) and under each app's **Usage** view.
+Admin at `private.learnfromdata.ai/admin/all/` (all apps) and per app, as the **Railway**,
+**OpenAI** and **Google** views (`?view=railway|openai|google`; Google is a placeholder until its
+billing export is read; without `view`, Railway and OpenAI on one page).
 
 - Railway service `private-platform` (root `/private/platform`), no public domain. The website's
   nginx proxies `/admin/usage/app/` to it after the Google login, with `X-Private-Gate`.

@@ -19,7 +19,17 @@ class AppSettings extends ChangeNotifier {
   static const themeModeKey = 'theme_mode';
   static const languageKey = 'app_language';
 
-  final SharedPreferences _prefs;
+  /// Null for [AppSettings.fixed]: nothing is saved.
+  final SharedPreferences? _prefs;
+
+  /// Settings that are not saved, for tests and previews.
+  AppSettings.fixed({
+    ThemeMode themeMode = ThemeMode.system,
+    this.languages = const [],
+    String? language,
+  })  : _prefs = null,
+        _themeMode = themeMode,
+        _language = language ?? (languages.isEmpty ? null : languages.first);
 
   /// UI language codes the app is translated into; the first is the fallback.
   /// Empty: the app has no language setting.
@@ -63,7 +73,7 @@ class AppSettings extends ChangeNotifier {
     if (_themeMode == mode) return;
     _themeMode = mode;
     notifyListeners();
-    await _prefs.setString(themeModeKey, mode.name);
+    await _prefs?.setString(themeModeKey, mode.name);
   }
 
   /// Whether the app is dark now, for [platform] brightness (before MaterialApp, e.g. the splash).
@@ -85,7 +95,7 @@ class AppSettings extends ChangeNotifier {
     if (!languages.contains(code) || code == _language) return;
     _language = code;
     notifyListeners();
-    await _prefs.setString(languageKey, code);
+    await _prefs?.setString(languageKey, code);
   }
 
   static ThemeMode? parseThemeMode(String? raw) => switch (raw) {

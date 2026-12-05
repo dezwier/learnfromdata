@@ -46,6 +46,13 @@ void main() {
     expect((await SharedPreferences.getInstance()).getString('app_language'), 'en');
   });
 
+  test('fixed: not saved', () async {
+    final s = AppSettings.fixed(languages: ['en', 'nl']);
+    expect(s.language, 'en');
+    await s.setThemeMode(ThemeMode.dark);
+    expect(s.themeMode, ThemeMode.dark);
+  });
+
   testWidgets('rows change the settings', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final s = await AppSettings.load(languages: ['en', 'nl'], deviceLanguage: 'en');

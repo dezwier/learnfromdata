@@ -216,7 +216,7 @@ def old_unpaid_invoices(invoice_rows: list[dict], today: date) -> list[dict]:
         _check(
             "invoice-old-open",
             "action",
-            f"{len(rows)} supplier invoices still open after {OLD_AFTER_DAYS} days",
+            f"{len(rows)} supplier invoice{'s' * (len(rows) > 1)} still open after {OLD_AFTER_DAYS} days",
             "These are usually paid already (privately, by card or direct debit) but not linked to the payment. "
             "Check how each was paid and tell your accountant. Invoices in a foreign currency booked as euro "
             "also end up here.",

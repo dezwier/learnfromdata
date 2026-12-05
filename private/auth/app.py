@@ -47,14 +47,10 @@ THUMBS = Path(__file__).resolve().parent / "thumbs"
 # Private apps: shown on the public homepage among the web apps, for admins only (via
 # /session). Each also needs its own nginx locations in website/nginx.conf. (The admin is reached
 # from the public Usage card instead: learnfromdata.ai/usage/, whose Admin toggle admins see.)
-APPS = [
-    {
-        "name": "Accounting",
-        "path": "/accounting/",
-        "topic": "Finance",
-        "blurb": "The company books from Yuki: income and expenses, bank, invoices, and checks on what needs action.",
-        "thumb": {"light": "/thumbs/accounting-light.jpg", "dark": "/thumbs/accounting-dark.jpg"},
-    },
+APPS: list[dict] = [
+    # {"name": ..., "path": "/<app>/", "topic": ..., "blurb": ..., "thumb": {"light": ..., "dark": ...}}
+    # Accounting used to be here; it is now public (demo for visitors, own Yuki once signed in)
+    # and on the homepage for everyone.
 ]
 
 
@@ -239,6 +235,13 @@ def check(request: Request) -> Response:
     """For nginx: 204 for admins, 401 when signed out, 403 when signed in without access."""
     u = user(request)
     return Response(status_code=204 if is_admin(u) else 403 if u else 401)
+
+
+@app.get("/_who")
+def who(request: Request) -> Response:
+    """For nginx, in front of apps anyone may open: always 204, with the signed-in email (or "")."""
+    u = user(request)
+    return Response(status_code=204, headers={"X-User-Email": str(u.get("e", "")).lower() if u else ""})
 
 
 @app.get("/login")

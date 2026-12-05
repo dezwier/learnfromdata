@@ -1,6 +1,6 @@
 ---
 // A private app inside the site chrome, like the artifacts: the standard top bar, and the
-// app (proxied by nginx at /<slug>/app/, after the login check) filling the rest. nginx serves
+// app (proxied by nginx at /<slug>/app/, after the login check, or for Accounting open to all) filling the rest. nginx serves
 // this page at private.learnfromdata.ai/<slug>/, also behind the login.
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { privateApps } from "../../lib/private";

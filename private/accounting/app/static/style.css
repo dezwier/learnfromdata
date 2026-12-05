@@ -68,11 +68,27 @@ dialog h2 { font-size: 16px; margin: 0; }
 dialog p.muted { margin: -8px 0 0; font-size: 14px; }
 dialog label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; }
 dialog label .muted { font-size: 13px; }
-dialog input[type=number], dialog input[type=text], dialog select { padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); font-weight: 400; }
+dialog input[type=number], dialog input[type=text], dialog input[type=password], dialog select { padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); font-weight: 400; }
 dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
-#upload-msg { padding: 10px 14px; border-radius: 10px; font-size: 14px; }
+#upload-msg, #conn-msg { padding: 10px 14px; border-radius: 10px; font-size: 14px; background: var(--accent-soft); }
 #upload-msg.ok { background: var(--accent-soft); color: var(--accent); }
-#upload-msg.bad { background: var(--neg-soft); color: var(--neg); }
+#upload-msg.bad, #conn-msg.bad { background: var(--neg-soft); color: var(--neg); }
+dialog p.small { font-size: 13px; margin: 0; }
+dialog .spacer { flex: 1; }
+.ghost.danger { color: var(--neg); }
+fieldset.access { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+fieldset.access legend { font-size: 14px; font-weight: 500; padding: 0; margin-bottom: 6px; }
+label.radio { flex-direction: row; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+label.radio:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+label.radio input { margin-top: 3px; accent-color: var(--accent); }
+label.radio span { display: flex; flex-direction: column; gap: 2px; }
+label.radio small { color: var(--muted); font-weight: 400; font-size: 13px; }
+
+/* demo banner */
+.banner { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; margin-bottom: 16px; border: 1px solid var(--accent); border-radius: 12px; background: var(--accent-soft); }
+.banner p { margin: 0; flex: 1 1 240px; font-size: 14px; }
+.banner-tag { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.banner[hidden] { display: none; }
 
 .chips { display: flex; gap: 4px; flex-wrap: wrap; }
 .chips button { border: 1px solid var(--line); background: var(--card); padding: 5px 12px; border-radius: 999px; cursor: pointer; font-size: 14px; }

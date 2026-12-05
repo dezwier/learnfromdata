@@ -449,11 +449,93 @@ $("#upload-form").onsubmit = async (ev) => {
   }
 };
 
+// ---- who is looking: demo company or their own Yuki -----------------------
+let me = { mode: "demo", signedIn: false, write: false };
+const connDlg = $("#conn");
+const connMsg = (text, cls) => {
+  const m = $("#conn-msg");
+  m.hidden = !text;
+  m.className = cls || "";
+  m.textContent = text || "";
+};
+// The login page must open in the whole window, not inside the site's iframe.
+const login = () => { (window.top || window).location.href = me.loginUrl; };
+
+function renderMe() {
+  const banner = $("#banner");
+  banner.replaceChildren();
+  banner.hidden = me.mode !== "demo";
+  if (me.mode === "demo") {
+    const text = me.signedIn
+      ? "This is a demo company with made-up numbers. Connect your Yuki to see your own books here."
+      : "This is a demo company with made-up numbers. Log in and connect your Yuki to see your own company.";
+    banner.append(
+      h("span", { class: "banner-tag" }, "Demo"),
+      h("p", {}, text),
+      me.signedIn
+        ? h("button", { class: "primary", onclick: openConn }, "Connect Yuki")
+        : h("button", { class: "primary", onclick: login }, "Log in"));
+  }
+  $("#conn-open").hidden = !me.signedIn;
+  $("#upload-open").hidden = !me.write;
+}
+
+function openConn() {
+  connMsg(me.canConnect ? null : "Connecting is not available yet: the server has no key for storing access keys safely.", me.canConnect ? "" : "bad");
+  const connected = me.mode === "yuki";
+  const form = $("#conn-form");
+  form.reset();
+  form.querySelector(`input[name=write][value="${me.write && connected ? 1 : 0}"]`).checked = true;
+  $("#conn-key").required = !connected;
+  $("#conn-key-hint").textContent = connected ? `connected to ${me.company || "Yuki"}; leave empty to keep it` : "";
+  $("#conn-delete").hidden = !connected;
+  $("#conn-submit").textContent = connected ? "Save" : "Connect";
+  $("#conn-submit").disabled = !me.canConnect;
+  connDlg.showModal();
+}
+$("#conn-open").onclick = openConn;
+$("#conn-cancel").onclick = () => connDlg.close();
+
+async function reloadAll() {
+  me = await api("/api/me");
+  state.admin = null;
+  await start();
+}
+
+const jsonBody = (method, data) => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+$("#conn-form").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const form = new FormData(ev.target);
+  const write = form.get("write") === "1";
+  const key = String(form.get("accessKey") || "").trim();
+  const btn = $("#conn-submit");
+  btn.disabled = true;
+  connMsg("Checking the key with Yuki…");
+  try {
+    if (key) await api("/api/connection", jsonBody("POST", { accessKey: key, region: form.get("region"), write }));
+    else await api("/api/connection", jsonBody("PATCH", { write }));
+    connDlg.close();
+    await reloadAll();
+  } catch (e) {
+    connMsg(e.message, "bad");
+  } finally {
+    btn.disabled = false;
+  }
+};
+$("#conn-delete").onclick = async () => {
+  if (!confirm("Disconnect Yuki? The stored key is deleted and you see the demo company again.")) return;
+  try {
+    await api("/api/connection", { method: "DELETE" });
+    connDlg.close();
+    await reloadAll();
+  } catch (e) { connMsg(e.message, "bad"); }
+};
+
 // ---- boot ----------------------------------------------------------------
-(async function boot() {
+async function start() {
   await guarded(async () => {
+    renderMe();
     const cfg = await api("/api/config");
-    if (!cfg.configured) throw new Error("YUKI_ACCESS_KEY is missing. Copy .env.example to .env, add your key and restart.");
     const admins = await api("/api/administrations");
     if (!admins.length) throw new Error("No administrations available for this access key.");
     const pickAdmin = (id) => {
@@ -467,8 +549,9 @@ $("#upload-form").onsubmit = async (ev) => {
       renderYears();
     };
     const sel = $("#admin");
+    sel.replaceChildren();
+    sel.hidden = admins.length < 2;
     if (admins.length > 1) {
-      sel.hidden = false;
       admins.forEach((a) => sel.add(new Option(a.name, a.id)));
       sel.onchange = () => { pickAdmin(sel.value); showTab(state.tab); };
     }
@@ -478,4 +561,9 @@ $("#upload-form").onsubmit = async (ev) => {
     showTab(state.tab);
     if (openRc) $("#b-rc-tile").click();
   });
+}
+
+(async function boot() {
+  try { me = await api("/api/me"); } catch (e) { showError(e); }
+  await start();
 })();

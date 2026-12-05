@@ -55,7 +55,7 @@ def test_rows_from_nested_fields_are_flattened():
     assert rows_from(result)[0] == {"Contact.Name": "Acme", "Amount": "1.5"}
 
 
-def make_client(responses: list[str], seen: list[httpx.Request]) -> YukiClient:
+def make_client(responses: list[str], seen: list[httpx.Request], can_write: bool = True) -> YukiClient:
     queue = list(responses)
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -63,7 +63,7 @@ def make_client(responses: list[str], seen: list[httpx.Request]) -> YukiClient:
         body = queue.pop(0)
         return httpx.Response(500 if "Fault" in body else 200, text=body)
 
-    return YukiClient("key", region="be", transport=httpx.MockTransport(handler))
+    return YukiClient("key", region="be", transport=httpx.MockTransport(handler), can_write=can_write)
 
 
 def test_reauthenticates_on_expired_session():
@@ -124,3 +124,14 @@ def test_network_error_becomes_yuki_error():
     yc = YukiClient("key", transport=httpx.MockTransport(fail))
     with pytest.raises(YukiError, match="could not reach Yuki"):
         yc.administrations()
+
+
+def test_read_only_client_refuses_upload():
+    import pytest
+    from app.yuki import YukiError
+
+    seen: list[httpx.Request] = []
+    yc = make_client([], seen, can_write=False)
+    with pytest.raises(YukiError, match="does not allow"):
+        yc.upload_document("adm", "bon.pdf", b"%PDF", 88.0, 10)
+    assert seen == []

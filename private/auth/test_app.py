@@ -41,7 +41,12 @@ def sign_in(client, monkeypatch, email=ADMIN, next="/accounting/", over=None):
     return client.get(auth.CALLBACK, params={"code": "c", "state": q["state"][0]}, follow_redirects=False)
 
 
+APP = {"name": "Books", "path": "/accounting/", "topic": "Finance", "blurb": "b",
+       "thumb": {"light": "/thumbs/accounting-light.jpg", "dark": "/thumbs/accounting-dark.jpg"}}
+
+
 def test_admin_signs_in_and_gets_the_private_apps(client, monkeypatch):
+    monkeypatch.setattr(auth, "APPS", [APP])
     r = sign_in(client, monkeypatch)
     assert r.status_code == 303 and r.headers["location"] == PRIV + "/accounting/"
     cookie = r.headers["set-cookie"].lower()
@@ -131,3 +136,11 @@ def test_thumbs_only_for_admins(client, tmp_path, monkeypatch):
 def test_not_configured(client, monkeypatch):
     monkeypatch.delenv("GOOGLE_CLIENT_ID")
     assert client.get("/login").status_code == 503
+
+
+def test_who_names_the_signed_in_user_or_nobody(client, monkeypatch):
+    r = client.get("/_who")
+    assert r.status_code == 204 and r.headers["x-user-email"] == ""
+    sign_in(client, monkeypatch, email="Someone@Example.com", next="/")
+    r = client.get("/_who")
+    assert r.status_code == 204 and r.headers["x-user-email"] == "someone@example.com"

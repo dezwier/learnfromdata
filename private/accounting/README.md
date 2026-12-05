@@ -1,6 +1,21 @@
-# Accounting (Yuki MVP)
+# Accounting (Yuki)
 
-A small local web app on top of the [Yuki](https://www.yuki.be) SOAP web services.
+A web app on top of the [Yuki](https://www.yuki.be) SOAP web services, at
+`private.learnfromdata.ai/accounting/` (short link `learnfromdata.ai/accounting`).
+
+## Who sees what
+
+- **Visitors** (not logged in) see **Atelier Noord BV**, a fictional company (`app/demo.py`), with a
+  banner to log in and connect their own Yuki. Every page and check runs on it as on real books.
+- **Signed in** (any Google account): **Connect Yuki** asks for a Yuki access key (Yuki → Settings →
+  Integrations → Webservices), the country (be/nl) and the access: **Read only** or **Read and upload**.
+  The key is checked with a read-only call, stored encrypted (`app/connections.py`, Fernet with
+  `ACCOUNTING_SECRET`, SQLite at `ACCOUNTING_DB`) and never sent back to the browser. The Yuki button
+  in the header changes the access or disconnects (deletes the key).
+- **Owners** (`ACCOUNTING_OWNERS`) without a stored key fall back to `YUKI_ACCESS_KEY` from the
+  environment, with uploads allowed. Locally (no gate secret) the app is single-user on that key.
+
+Cached Yuki data is kept per user and key, so nobody ever sees another user's numbers.
 
 ## Features
 
@@ -11,7 +26,7 @@ Four views, each for a selectable year:
 3. **Invoices**: sales and purchase invoices with status *paid*, *unpaid*, *partly paid*, *overdue* or *not booked yet*.
 4. **Checks**: things that look wrong or need action. It flags monthly standing orders with missing months (e.g. rent), unlinked bank lines, duplicate purchase invoices, supplier invoices still open after 60 days, credit notes not offset, documents not booked yet, and unusual balances (suppliers in your favour, unpaid net salary, withholding tax, dividend still to pay). The tab shows how many items need action.
 
-The app only reads from Yuki, with one exception: **Upload receipt** sends a purchase document to Yuki, with a payment method such as "Privé betaald (onkosten nota)". It assumes a Belgian chart of accounts.
+The app only reads from Yuki, with one exception, and only for connections set to **Read and upload**: **Upload** sends a purchase document to Yuki, with a payment method such as "Privé betaald (onkosten nota)". It assumes a Belgian chart of accounts.
 
 ## Setup
 
@@ -38,4 +53,11 @@ WSDLs: `https://api.yukiworks.be/ws/<Service>.asmx?WSDL`.
 
 - Writes: the client refuses every Yuki operation that writes (`Upload*`, `Process*`, `Set*`, …) except `UploadDocumentWithData`. Yuki's API can set the payment method only when a document is uploaded, not on documents that are already in Yuki.
 - Column names in the tables are whatever Yuki returns. Totals use the first column whose name looks like an open/outstanding amount.
-- No login of its own. Online it runs as a private Railway service behind the `private/auth` login at `learnfromdata.ai/private/accounting/` (see `../README.md`); locally, keep it on 127.0.0.1.
+- No login of its own. Online it runs as a Railway service without a public domain; the website's
+  nginx asks `private/auth` who is signed in (`/_who`, never blocks) and passes the email as
+  `X-User-Email` together with the gate secret. A browser cannot set that header itself.
+
+## Railway settings
+
+`private-accounting` needs: `PRIVATE_GATE_SECRET` (as before), `ACCOUNTING_SECRET` (a Fernet key),
+and a volume mounted on `/data`. Without `ACCOUNTING_SECRET`, the demo works but nobody can connect.

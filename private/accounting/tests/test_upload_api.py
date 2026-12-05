@@ -15,10 +15,10 @@ class FakeClient:
         return "doc-1"
 
 
-def setup(monkeypatch):
+def setup(monkeypatch, write=True):
     fake = FakeClient()
-    monkeypatch.setattr(main, "get_client", lambda: fake)
-    main.clear_cache()
+    monkeypatch.setattr(main, "resolve_viewer", lambda request: main.Viewer("me@example.com", fake, "yuki", write))
+    main.clear_cache(everyone=True)
     return fake, TestClient(main.app)
 
 
@@ -68,21 +68,23 @@ def test_changes_only_from_the_private_origin(monkeypatch):
 
 
 def test_documents_in_folder_skips_overlapping_pages(monkeypatch):
-    from app import main as m
+    from datetime import date
+
+    from app.yuki import YukiClient
 
     docs = [{"ID": f"d{i}"} for i in range(150)]
-
-    class Paging:
-        def call(self, service, operation, **p):
-            # 1-based startRecord: each later page repeats the last document of the previous one.
-            s = max(p["startRecord"] - 1, 0)
-            return docs[s:s + p["numberOfRecords"]]
-
-    monkeypatch.setattr(m, "get_client", lambda: Paging())
-    monkeypatch.setattr(m, "rows_from", lambda x: x)
-    m.clear_cache()
-    got = m.documents_in_folder(1, 2026)
+    yc = YukiClient("key")
+    # 1-based startRecord: each later page repeats the last document of the previous one.
+    monkeypatch.setattr(yc, "call", lambda service, operation, **p: docs[max(p["startRecord"] - 1, 0):][:p["numberOfRecords"]])
+    monkeypatch.setattr("app.yuki.rows_from", lambda x: x)
+    got = yc.documents_in_folder(1, date(2026, 1, 1), date(2026, 12, 31))
     assert [d["ID"] for d in got] == [d["ID"] for d in docs]
+
+
+def test_upload_needs_write_access(monkeypatch):
+    fake, client = setup(monkeypatch, write=False)
+    res = client.post("/api/adm/upload", files={"file": ("bon.pdf", b"%PDF", "application/pdf")}, data={"amount": "5"})
+    assert res.status_code == 403 and fake.uploads == []
 
 
 def test_large_phone_photo_is_shrunk_before_upload(monkeypatch):

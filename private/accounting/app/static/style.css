@@ -187,3 +187,16 @@ p.intro { margin: 0; font-size: 14px; }
   .toolbar input { margin-left: 0; width: 100%; }
 }
 dialog h2:focus { outline: none; }
+
+/* checks: mail to the accountant */
+.checks-head { display: flex; align-items: flex-start; gap: 16px; }
+.checks-head .intro { flex: 1; margin: 0; }
+.checks-head + .checks { margin-top: 16px; }
+#c-mail { flex-shrink: 0; white-space: nowrap; }
+#c-mail[hidden] { display: none; }
+dialog#mail { width: min(640px, calc(100vw - 32px)); }
+#mail-text { width: 100%; box-sizing: border-box; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); color: var(--fg); font-family: inherit; font-size: 14px; line-height: 1.55; resize: vertical; white-space: pre-wrap; }
+a.ghost { text-decoration: none; color: inherit; display: inline-flex; align-items: center; }
+@media (max-width: 600px) {
+  .checks-head { flex-direction: column; }
+}

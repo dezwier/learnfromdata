@@ -376,6 +376,7 @@ const SHOW_ITEMS = 6;
 
 function renderChecks() {
   updateChecksBadge();
+  $("#c-mail").hidden = !mailParts().length;
   const list = state.checks.checks;
   if (!list.length) {
     $("#c-list").replaceChildren(h("div", { class: "check ok" },
@@ -404,6 +405,51 @@ function renderChecks() {
       details);
   }));
 }
+
+// ---- mail to the accountant ------------------------------------------------
+function mailParts() {
+  return (state.checks ? state.checks.checks : []).map((c) => c.mail).filter((m) => m && m.items.length);
+}
+
+function accountantMail() {
+  const points = mailParts().map((m) => [`• ${m.line}`, ...m.items.map((i) => `   – ${i}`)].join("\n"));
+  return [
+    "Dear accountant,",
+    "",
+    "A few things in Yuki caught my attention. Would you be able to take a look at them?",
+    "",
+    points.join("\n\n"),
+    "",
+    "Kind regards,",
+    "",
+  ].join("\n");
+}
+
+const mailDlg = $("#mail");
+const mailMsg = (text) => { $("#mail-msg").hidden = !text; $("#mail-msg").textContent = text || ""; };
+$("#c-mail").onclick = () => {
+  $("#mail-text").value = accountantMail();
+  mailMsg(null);
+  $("#mail-copy").textContent = "Copy";
+  mailDlg.showModal();
+};
+$("#mail-close").onclick = () => mailDlg.close();
+$("#mail-copy").onclick = async () => {
+  const text = $("#mail-text").value;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    $("#mail-text").select();
+    document.execCommand("copy");
+  }
+  $("#mail-copy").textContent = "Copied";
+};
+$("#mail-open").onclick = (ev) => {
+  ev.preventDefault();
+  const company = $("#company").textContent;
+  const subject = `Questions about the books${company ? ` of ${company}` : ""}`;
+  (window.top || window).location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent($("#mail-text").value)}`;
+};
 
 const loaders = { pnl: loadPnl, bank: loadBank, invoices: loadInvoices, checks: loadChecks };
 

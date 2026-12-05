@@ -435,7 +435,7 @@ def invoice_rows(admin_id: str, year: int) -> list[dict]:
 @app.get("/api/{admin_id}/checks")
 def run_checks(admin_id: str, year: int) -> dict:
     bank_rows = reports.bank_lines(year_lines(admin_id, year), account_names(admin_id))
-    found = checks.run_all(bank_rows, invoice_rows(admin_id, year), balances_at(admin_id, year_end(year)), date.today())
+    found = checks.run_all(bank_rows, invoice_rows(admin_id, year), balances_at(admin_id, year_end(year)), date.today(), year_end(year))
     return {"asOf": year_end(year).isoformat(), "checks": found}
 
 

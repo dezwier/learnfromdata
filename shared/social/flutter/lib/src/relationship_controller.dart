@@ -25,7 +25,8 @@ class RelationshipController extends ChangeNotifier {
 
   final SocialApi api;
   final int userId;
-  final String userName;
+  /// Shown in the confirm dialogs; set it later if the name loads after the controller.
+  String userName;
   final SocialStrings strings;
   final String Function(Object error)? describeError;
   final void Function(BuildContext context, String message, bool isError)? onMessage;

@@ -62,7 +62,7 @@ IconButton(icon: Icon(controller.icon), onPressed: () => controller.primary(cont
 if (controller.showRequestBar()) FriendRequestBar(controller: controller, onDeclined: close);
 ```
 
-`primary` sends a request, or cancels yours, removes a friend or lifts your block after a confirm dialog. The app keeps its own profile layout and friends list.
+`primary` sends a request, or cancels yours, removes a friend or lifts your block after a confirm dialog. The app keeps its own profile layout and friends list. Data layers import `package:lfd_social/api.dart` (no widgets).
 
 ## Status
 

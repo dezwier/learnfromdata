@@ -66,8 +66,6 @@ T = TypeVar("T")
 
 
 Client = Union[YukiClient, DemoClient]
-# The owner's own key from the environment, used when the owner has not stored one (and locally).
-OWNER_EMAILS = {e.strip().lower() for e in os.getenv("ACCOUNTING_OWNERS", "dewaele.desire@gmail.com").split(",") if e.strip()}
 LOGIN_URL = os.getenv("ACCOUNTING_LOGIN_URL", f"{PRIVATE_ORIGIN}/login?next=/accounting/")
 
 
@@ -75,7 +73,7 @@ LOGIN_URL = os.getenv("ACCOUNTING_LOGIN_URL", f"{PRIVATE_ORIGIN}/login?next=/acc
 class Viewer:
     email: str  # "" when not signed in
     client: Client
-    mode: str  # "demo" | "yuki" | "owner"
+    mode: str  # "demo" | "yuki" | "local" (running locally on the key in .env)
     write: bool
     company: str = ""
 
@@ -102,23 +100,19 @@ def yuki_client(key: str, region: str, write: bool) -> YukiClient:
         return _clients[k]
 
 
-def owner_key_allowed(email: str) -> bool:
-    return bool(os.getenv("YUKI_ACCESS_KEY")) and (email in OWNER_EMAILS or not GATE_SECRET)
-
-
 def resolve_viewer(request: Request) -> Viewer:
-    # Online, nginx sets X-User-Email from the login (empty when signed out); without the gate
-    # (locally) the app is single-user and uses the key in .env.
-    email = request.headers.get("x-user-email", "").strip().lower() if GATE_SECRET else "local"
-    if email:
-        conn = connections.get(email) if GATE_SECRET or os.getenv("ACCOUNTING_SECRET") else None
-        if conn and conn.access_key:
-            return Viewer(email, yuki_client(conn.access_key, conn.region, conn.write), "yuki", conn.write, conn.company)
-        env_key = os.getenv("YUKI_ACCESS_KEY", "")
-        # An owner who disconnected keeps a row without a key: show them the demo, not the server key.
-        if env_key and not conn and owner_key_allowed(email):
-            return Viewer(email, yuki_client(env_key, os.getenv("YUKI_REGION", "be"), True), "owner", True)
-    return Viewer("" if email == "local" else email, DemoClient(), "demo", False)
+    # Locally (no gate secret) the app is single-user on the key in .env.
+    if not GATE_SECRET:
+        key = os.getenv("YUKI_ACCESS_KEY", "")
+        if key:
+            return Viewer("local", yuki_client(key, os.getenv("YUKI_REGION", "be"), True), "local", True)
+        return Viewer("", DemoClient(), "demo", False)
+    # Online, nginx sets X-User-Email from the login (empty when signed out).
+    email = request.headers.get("x-user-email", "").strip().lower()
+    conn = connections.get(email) if email else None
+    if conn and conn.access_key:
+        return Viewer(email, yuki_client(conn.access_key, conn.region, conn.write), "yuki", conn.write, conn.company)
+    return Viewer(email, DemoClient(), "demo", False)
 
 
 def viewer() -> Viewer:
@@ -235,7 +229,7 @@ def config() -> dict:
     v = viewer()
     return {
         "configured": True,
-        "defaultAdministrationId": os.getenv("YUKI_ADMINISTRATION_ID", "") if v.mode == "owner" else "",
+        "defaultAdministrationId": os.getenv("YUKI_ADMINISTRATION_ID", "") if v.mode == "local" else "",
     }
 
 
@@ -244,7 +238,7 @@ def me() -> dict:
     """Who is looking, and at what: the demo company or their own Yuki."""
     v = viewer()
     company = v.company
-    if v.mode == "owner" and not company:
+    if v.mode == "local" and not company:
         try:
             names = [a["name"] for a in admin_list()]
             company = names[0] if len(names) == 1 else f"{len(names)} administrations"
@@ -256,8 +250,6 @@ def me() -> dict:
         "mode": v.mode,
         "write": v.write,
         "company": company,
-        # Owners can go back from the demo to the key on the server.
-        "serverKey": v.mode == "demo" and bool(v.email) and owner_key_allowed(v.email),
         "canConnect": bool(os.getenv("ACCOUNTING_SECRET")),
         "loginUrl": LOGIN_URL,
     }
@@ -298,19 +290,10 @@ def connect(payload: dict = Body(...)) -> dict:
 
 @app.delete("/api/connection")
 def disconnect() -> dict:
-    """Deletes the stored key. An owner on the server's key gets a row without a key, so they see the demo.
-
-    From the demo, an owner's DELETE removes that row again: back to the server's key.
-    """
+    """Deletes the stored key: the user sees the demo company until they connect again."""
     v = _signed_in()
     clear_cache()
-    if v.mode == "owner":
-        try:
-            connections.save(v.email, "", "be", False, "")
-        except connections.ConnectionError_ as exc:
-            raise HTTPException(503, str(exc)) from exc
-    else:
-        connections.delete(v.email)
+    connections.delete(v.email)
     return {"ok": True}
 
 

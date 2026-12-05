@@ -72,7 +72,7 @@ that `private-auth` serves to admins only. The light/dark choice is a cookie on 
 Secrets live only in Railway variables, never in git:
 
 - `private-auth`: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `PRIVATE_SESSION_KEY`, `PRIVATE_ADMINS`
-- `private-accounting`: `PRIVATE_GATE_SECRET`, `ACCOUNTING_SECRET` (Fernet key for users' Yuki keys), a volume on `/data`, and your own `YUKI_ACCESS_KEY`, `YUKI_REGION` (fallback for `ACCOUNTING_OWNERS`)
+- `private-accounting`: `PRIVATE_GATE_SECRET`, `ACCOUNTING_SECRET` (Fernet key for users' Yuki keys), and a volume on `/data` (users connect their own Yuki key in the app)
 - `learnfromdata-web`: `PRIVATE_GATE_SECRET` (same value as on `private-accounting`)
 
 The Google OAuth client lives in Google Cloud project `learnfromdata` (APIs & Services >

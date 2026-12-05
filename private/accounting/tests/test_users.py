@@ -45,9 +45,7 @@ def test_connect_stores_key_encrypted_and_switches_to_yuki(monkeypatch, tmp_path
     assert "secret-key-123" not in str(me)
     # Another user still sees the demo.
     assert c.get("/api/me", headers=headers("bob@x.be")).json()["mode"] == "demo"
-    # Allow uploads, then disconnect.
-    assert c.patch("/api/connection", headers={**headers("ann@x.be"), **ORIGIN}, json={"write": True}).json()["write"]
-    assert c.get("/api/me", headers=headers("ann@x.be")).json()["write"] is True
+    # Changing access means disconnect, then connect again.
     assert c.delete("/api/connection", headers={**headers("ann@x.be"), **ORIGIN}).status_code == 200
     assert connections.get("ann@x.be") is None
 

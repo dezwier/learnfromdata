@@ -296,15 +296,6 @@ def connect(payload: dict = Body(...)) -> dict:
     return {"ok": True, "company": company, "write": write}
 
 
-@app.patch("/api/connection")
-def change_access(payload: dict = Body(...)) -> dict:
-    v = _signed_in()
-    if v.mode != "yuki":
-        raise HTTPException(400, "No Yuki connection to change")
-    connections.set_write(v.email, bool(payload.get("write", False)))
-    return {"ok": True, "write": bool(payload.get("write", False))}
-
-
 @app.delete("/api/connection")
 def disconnect() -> dict:
     """Deletes the stored key. An owner on the server's key gets a row without a key, so they see the demo.

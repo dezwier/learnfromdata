@@ -1,9 +1,0 @@
-Metadata-Version: 2.4
-Name: lfd-jobs
-Version: 0.1.0
-Summary: Background jobs for the Learn from Data apps: scheduled jobs, run history, worker loop (see ../SPEC.md)
-Requires-Python: >=3.10
-Requires-Dist: croniter>=2.0
-Requires-Dist: PyYAML>=6.0
-Provides-Extra: sql
-Requires-Dist: SQLAlchemy>=2.0; extra == "sql"

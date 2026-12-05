@@ -1,0 +1,29 @@
+# Analyze and test the shared Flutter packages (shared/*/flutter) when they change.
+name: Shared Flutter packages
+
+on:
+  push:
+    branches: [main]
+    paths: ["shared/*/flutter/**", ".github/workflows/shared-flutter.yml"]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.38.5"
+          cache: true
+      - name: Analyze and test each package
+        run: |
+          status=0
+          for pkg in shared/*/flutter; do
+            echo "::group::$pkg"
+            (cd "$pkg" && flutter pub get && flutter analyze --no-fatal-infos && { [ ! -d test ] || flutter test; }) || { echo "::error::$pkg failed"; status=1; }
+            echo "::endgroup::"
+          done
+          exit $status

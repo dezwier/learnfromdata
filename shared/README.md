@@ -16,11 +16,11 @@ Features the apps (Talivo, Mesozoica, Encyclopia, Cycle Travels) have in common,
 | 10 | Release builds: phone, TestFlight, Google Play | all | [`release/`](release/): one script, `make phone\|ios\|android` in every repo | Done in all four apps |
 | 11 | Premium: store subscriptions, who has premium | Talivo | [`premium/`](premium/): spec, `lfd_premium` (Flutter), `lfd-premium` (Python) | Done in Talivo; a new app gets premium from here |
 | 12 | Background jobs: scheduled jobs, worker loop, Railway worker and cron services | all | [`jobs/`](jobs/): spec and `lfd-jobs` (Python) | Done: scheduled jobs in Talivo, Mesozoica and Encyclopia; worker loop in Mesozoica, Encyclopia and Cycle Travels. Talivo's ARQ workers stay |
-| 13 | Friends and social: friend requests, blocking and reporting users | Talivo, Mesozoica | — | To do |
+| 13 | Friends and social: friend requests, friends, blocking | Talivo, Mesozoica | [`social/`](social/): spec, `lfd_social` (Flutter), `lfd-social` (Python) | Done |
 | 14 | AI image generation on top of `lfd-llm` and `lfd-media` | Mesozoica, Encyclopia | — | To do |
 | 15 | Admin-edited config with versions | Mesozoica (game config), Talivo (platform config) | — | To do |
 | 16 | Feedback (send feedback from the app) | Talivo, Mesozoica, Encyclopia | — | To do |
 
 Not shared until a second app needs it: analytics.
 
-Suggested order: 13 (it reuses moderation for reporting users), then 16.
+Suggested order: 16, then 14.

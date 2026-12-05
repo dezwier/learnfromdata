@@ -1,0 +1,21 @@
+name: lfd_push
+description: Push notifications for the Learn from Data apps. See ../SPEC.md.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Ranges cover every app: Talivo is on firebase_core 3.8 / permission_handler 11, Mesozoica on 3.13 / 12.
+  firebase_core: ">=3.8.0 <5.0.0"
+  firebase_messaging: ">=15.1.0 <17.0.0"
+  permission_handler: ">=11.3.0 <13.0.0"
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0

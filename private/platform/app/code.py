@@ -1,0 +1,351 @@
+"""Lines of code per app over time, from each app's git history (the GitHub view).
+
+Each repo is kept as a bare partial clone (blobs over 256 kB left on GitHub: images, not code) in
+CODE_DIR. One pass of `git log --numstat` along the default branch's first parents gives every
+commit's lines added and removed per file; summed from the first commit, that is the size of the
+code at every point in time, with no database. New commits are read incrementally: on a GitHub push
+webhook (POST /api/github/webhook) and, as a fallback, every POLL_SECONDS.
+
+Every file counts toward one category in each split:
+- part: the app (Flutter), backend, admin web, website, shared library, tests, docs, ...
+- language: Dart, Python, TypeScript/JavaScript, ...
+- feature: sign-in, push, premium, AI, media, ... from words in the path (rest: app-specific)
+Lines are physical lines, blank lines included, as git counts them. Lockfiles, generated and
+vendored files are left out.
+"""
+from __future__ import annotations
+
+import base64
+import logging
+import os
+import re
+import subprocess
+import threading
+import time
+from collections import defaultdict
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from .apps import APPS
+
+log = logging.getLogger("platform.code")
+
+CODE_DIR = Path(os.getenv("CODE_DIR", "/tmp/lfd-code"))
+POLL_SECONDS = int(os.getenv("CODE_POLL_SECONDS", "300"))
+GIT_URL = os.getenv("CODE_GIT_URL", "https://github.com/{repo}.git")  # tests and local runs: file:// clones
+SPLITS = ("part", "language", "feature")
+CODE_RANGES = {"7d": 7, "30d": 30, "90d": 90, "1y": 365, "all": None}
+
+LANGUAGES = {
+    ".dart": "Dart", ".py": "Python",
+    ".ts": "TypeScript/JS", ".tsx": "TypeScript/JS", ".js": "TypeScript/JS", ".jsx": "TypeScript/JS",
+    ".mjs": "TypeScript/JS", ".cjs": "TypeScript/JS",
+    ".astro": "Web (HTML/CSS)", ".html": "Web (HTML/CSS)", ".css": "Web (HTML/CSS)", ".scss": "Web (HTML/CSS)",
+    ".swift": "Native (Swift/Kotlin)", ".kt": "Native (Swift/Kotlin)", ".kts": "Native (Swift/Kotlin)",
+    ".m": "Native (Swift/Kotlin)", ".java": "Native (Swift/Kotlin)",
+    ".sql": "SQL", ".sh": "Shell", ".md": "Markdown",
+}
+PATHSPEC = [f"*{ext}" for ext in LANGUAGES]
+SKIP = re.compile(
+    r"(\.g\.dart$|\.freezed\.dart$|\.mocks\.dart$|generated|(^|/)build/|node_modules/|(^|/)Pods/|\.min\.(js|css)$"
+    r"|(^|/)vendor/|chart\.umd|(^|/)dist/|\.lock$|lock\.json$)"
+)
+TEST = re.compile(r"(^|/)(tests?|integration_test|__tests__)/|(^|/)test_[^/]+\.py$|_test\.(dart|py)$|\.(test|spec)\.[jt]sx?$")
+
+# First folder of the path -> part of the app.
+PARTS = {
+    "app": "App (Flutter)", "flutter": "App (Flutter)", "frontend": "App (Flutter)", "mobile": "App (Flutter)",
+    "api": "Backend", "backend": "Backend", "server": "Backend",
+    "admin-web": "Admin web",
+    "shared": "Shared library (lfd)",
+    "website": "Website",
+    "private": "Private apps",
+    "artifacts": "Artifacts",
+}
+NATIVE_DIRS = re.compile(r"^[^/]+/(ios|android|macos|windows|linux|web)/")
+MIGRATIONS = re.compile(r"(^|/)(alembic|migrations)/")
+
+# Words in the path -> feature; first match wins, so the more specific ones come first.
+FEATURES = [
+    ("Moderation", r"moderation|report"),
+    ("App update", r"app_update|force_update|min_app_version"),
+    ("Crash reporting", r"(^|[/_-])errors?([/_.-]|$)|sentry|crash"),
+    ("Push", r"push|notification|fcm|apns"),
+    ("Premium", r"premium|subscription|purchase|paywall|revenuecat|entitlement"),
+    ("Sign-in & account", r"(^|[/_-])auth|account|login|sign_?in|signup|firebase|session|password|profile"),
+    ("AI (LLM)", r"llm|openai|gemini|imagen|prompt|(^|[/_-])ai([/_.-]|$)|enrich|rag/"),
+    ("Media", r"media|upload|storage|(^|[/_-])r2([/_.-]|$)|photo|image"),
+    ("Background jobs", r"(^|[/_-])jobs?([/_.-]|$)|cron|worker|schedul|queue"),
+    ("Settings & theme", r"settings|theme|preferences|l10n|i18n|locale|localization"),
+    ("Admin", r"admin"),
+    ("Accounting", r"accounting|yuki|exact"),
+    ("Usage & platform", r"(^|/)platform/|usage"),
+    ("Release & CI", r"(^|/)(\.github|release|scripts|tool|ci)/|makefile|dockerfile"),
+]
+FEATURES_RE = [(name, re.compile(rx)) for name, rx in FEATURES]
+OTHER_FEATURE = "App-specific"
+
+
+def language_of(path: str) -> str | None:
+    if SKIP.search(path):
+        return None
+    dot = path.rfind(".")
+    return LANGUAGES.get(path[dot:].lower()) if dot >= 0 else None
+
+
+def part_of(path: str) -> str:
+    if path.endswith(".md"):
+        return "Docs"
+    if TEST.search(path):
+        return "Tests"
+    if MIGRATIONS.search(path):
+        return "Migrations"
+    top = path.split("/", 1)[0] if "/" in path else ""
+    part = PARTS.get(top)
+    if part == "App (Flutter)" and NATIVE_DIRS.match(path):
+        return "Native shells"
+    return part or "Other"
+
+
+def feature_of(path: str) -> str:
+    p = path.lower()
+    for name, rx in FEATURES_RE:
+        if rx.search(p):
+            return name
+    return OTHER_FEATURE
+
+
+def categories(path: str) -> dict[str, str] | None:
+    lang = language_of(path)
+    if lang is None:
+        return None
+    return {"part": part_of(path), "language": lang, "feature": feature_of(path)}
+
+
+@dataclass
+class Commit:
+    sha: str
+    ts: int
+    subject: str
+    added: int = 0
+    removed: int = 0
+    # split -> category -> net lines
+    net: dict[str, dict[str, int]] = field(default_factory=lambda: {s: defaultdict(int) for s in SPLITS})
+
+
+@dataclass
+class Repo:
+    slug: str
+    name: str
+    color: str
+    github: str  # owner/name
+    commits: list[Commit] = field(default_factory=list)
+    head: str | None = None
+    branch: str = "main"
+    error: str | None = None
+    updated: float = 0.0
+
+    @property
+    def path(self) -> Path:
+        return CODE_DIR / f"{self.slug}.git"
+
+
+def _auth_args() -> list[str]:
+    token = os.getenv("GITHUB_TOKEN", "").strip()
+    if not token:
+        return []
+    basic = base64.b64encode(f"x-access-token:{token}".encode()).decode()
+    return ["-c", f"http.https://github.com/.extraheader=Authorization: Basic {basic}"]
+
+
+def _git(repo: Repo | None, *args: str, timeout: int = 600) -> str:
+    cmd = ["git", *_auth_args()]
+    if repo is not None:
+        cmd += ["--git-dir", str(repo.path)]
+    res = subprocess.run(cmd + list(args), capture_output=True, text=True, errors="replace", timeout=timeout,
+                         env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+    if res.returncode != 0:
+        # Never echo the command: it can hold the token.
+        raise RuntimeError((res.stderr.strip().splitlines() or ["git failed"])[-1][:300])
+    return res.stdout
+
+
+def parse_log(text: str) -> list[Commit]:
+    """`git log --numstat --format=@@%H %ct %s` -> commits, oldest last as git prints them."""
+    out: list[Commit] = []
+    cur: Commit | None = None
+    for line in text.split("\n"):
+        if line.startswith("@@"):
+            sha, ts, *subject = line[2:].split(" ", 2)
+            cur = Commit(sha, int(ts), subject[0] if subject else "")
+            out.append(cur)
+        elif line and cur is not None:
+            parts = line.split("\t", 2)
+            if len(parts) != 3 or parts[0] == "-":
+                continue  # binary
+            cats = categories(parts[2])
+            if cats is None:
+                continue
+            a, d = int(parts[0]), int(parts[1])
+            cur.added += a
+            cur.removed += d
+            for split, cat in cats.items():
+                cur.net[split][cat] += a - d
+    return out
+
+
+class CodeStore:
+    """The five repos, cloned and read in a background thread; the API reads snapshots."""
+
+    def __init__(self, apps=APPS):
+        self.repos = {a.slug: Repo(a.slug, a.name, a.color, a.github) for a in apps if a.github}
+        self.lock = threading.Lock()
+        self.wake = threading.Event()
+        self.version = 0
+        self.started = False
+
+    def start(self) -> None:
+        if self.started:
+            return
+        self.started = True
+        threading.Thread(target=self._loop, name="code-sync", daemon=True).start()
+
+    def poke(self) -> None:
+        self.wake.set()
+
+    def _loop(self) -> None:
+        while True:
+            self.sync_all()
+            self.wake.wait(POLL_SECONDS)
+            self.wake.clear()
+
+    def sync_all(self) -> None:
+        for repo in self.repos.values():
+            try:
+                self.sync(repo)
+                repo.error = None
+            except Exception as e:  # noqa: BLE001 - one repo failing must not stop the others
+                log.warning("code sync %s failed: %s", repo.slug, e)
+                repo.error = str(e)
+
+    def sync(self, repo: Repo) -> None:
+        CODE_DIR.mkdir(parents=True, exist_ok=True)
+        url = GIT_URL.format(repo=repo.github, name=repo.github.split("/")[-1])
+        if not (repo.path / "HEAD").exists():
+            _git(None, "clone", "--quiet", "--bare", "--filter=blob:limit=256k", url, str(repo.path), timeout=1200)
+            repo.branch = _git(repo, "symbolic-ref", "--short", "HEAD").strip() or "main"
+        else:
+            _git(repo, "fetch", "--quiet", "--filter=blob:limit=256k", "origin",
+                 f"+refs/heads/{repo.branch}:refs/heads/{repo.branch}", timeout=600)
+        head = _git(repo, "rev-parse", repo.branch).strip()
+        if head == repo.head:
+            repo.updated = time.time()
+            return
+        known = repo.head
+        # Incremental when the old head is still on the first-parent line; else read it all again.
+        rev = head
+        if known:
+            try:
+                _git(repo, "merge-base", "--is-ancestor", known, head, timeout=60)
+                rev = f"{known}..{head}"
+            except RuntimeError:  # force-pushed: the old head is gone from the branch
+                known = None
+        text = _git(repo, "log", "--first-parent", "--diff-merges=first-parent", "--no-renames",
+                    "--numstat", "--format=@@%H %ct %s", rev, "--", *PATHSPEC, timeout=1200)
+        new = parse_log(text)
+        new.reverse()  # oldest first
+        with self.lock:
+            repo.commits = (repo.commits if known else []) + new
+            repo.head = head
+            repo.updated = time.time()
+            self.version += 1
+
+
+def _ranges_start(days: int | None, first_ts: int, now: datetime) -> datetime:
+    if days is None:
+        return datetime.fromtimestamp(first_ts, timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
+    return (now - timedelta(days=days)).replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+def summarize(store: CodeStore, range_: str, now: datetime | None = None) -> dict:
+    """Totals, a time series per category and the biggest commits, per repo, for one range."""
+    now = now or datetime.now(timezone.utc)
+    days = CODE_RANGES[range_]
+    with store.lock:
+        repos = [(r, list(r.commits)) for r in store.repos.values()]
+    firsts = [cs[0].ts for _, cs in repos if cs]
+    start = _ranges_start(days, min(firsts) if firsts else int(now.timestamp()), now)
+    span = (now - start).days + 1
+    step = 1 if span <= 120 else 7 if span <= 800 else 30  # days per point
+    points = []
+    t = start
+    while t <= now:
+        points.append(int(t.timestamp()))
+        t += timedelta(days=step)
+    end_ts = int(now.timestamp())
+    if points[-1] != end_ts:
+        points.append(end_ts)
+    start_ts = int(start.timestamp())
+
+    out = []
+    for repo, commits in repos:
+        totals = {s: defaultdict(int) for s in SPLITS}
+        before = {s: defaultdict(int) for s in SPLITS}  # at the start of the range
+        series = {s: defaultdict(list) for s in SPLITS}
+        churn = [[p, 0, 0] for p in points]  # lines added and removed per point's interval
+        in_range = []
+        i = 0
+        for k, p in enumerate(points):
+            while i < len(commits) and commits[i].ts <= p:
+                c = commits[i]
+                for s in SPLITS:
+                    for cat, n in c.net[s].items():
+                        totals[s][cat] += n
+                if c.ts > start_ts:
+                    in_range.append(c)
+                    churn[k][1] += c.added
+                    churn[k][2] += c.removed
+                i += 1
+            if k == 0:
+                for s in SPLITS:
+                    before[s] = dict(totals[s])
+            for s in SPLITS:
+                for cat in set(totals[s]) | set(series[s]):
+                    series[s][cat].append(totals[s].get(cat, 0))
+        # Categories that came in later: pad their series with zeros at the start.
+        for s in SPLITS:
+            for cat, vals in series[s].items():
+                if len(vals) < len(points):
+                    series[s][cat] = [0] * (len(points) - len(vals)) + vals
+        biggest = sorted(in_range, key=lambda c: abs(c.added - c.removed), reverse=True)[:12]
+        out.append({
+            "slug": repo.slug,
+            "name": repo.name,
+            "color": repo.color,
+            "github": repo.github,
+            "branch": repo.branch,
+            "ready": repo.head is not None,
+            "error": "could not be read" if repo.error else None,
+            "head": repo.head,
+            "lastCommit": ({"sha": commits[-1].sha, "ts": commits[-1].ts, "subject": commits[-1].subject} if commits else None),
+            "commitsTotal": len(commits),
+            "commitsInRange": len(in_range),
+            "added": sum(c.added for c in in_range),
+            "removed": sum(c.removed for c in in_range),
+            "totals": {s: {k: v for k, v in totals[s].items() if v} for s in SPLITS},
+            "start": {s: {k: v for k, v in before[s].items() if v} for s in SPLITS},
+            "series": {s: {k: v for k, v in series[s].items() if any(v)} for s in SPLITS},
+            "churn": churn,
+            "biggest": [{"sha": c.sha, "ts": c.ts, "subject": c.subject, "added": c.added, "removed": c.removed} for c in biggest],
+        })
+    return {
+        "range": range_,
+        "points": points,
+        "stepDays": step,
+        "generatedAt": now.isoformat(),
+        "apps": out,
+    }
+
+
+store = CodeStore()

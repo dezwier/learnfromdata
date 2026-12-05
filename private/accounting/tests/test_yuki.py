@@ -111,3 +111,16 @@ def test_upload_document_sends_fields_in_wsdl_order():
 def test_rows_from_empty_wrapper_is_no_rows():
     result = parse_response("OutstandingDebtorItems", ok("OutstandingDebtorItems", "<OutstandingDebtorItems />"))
     assert rows_from(result) == []
+
+
+def test_network_error_becomes_yuki_error():
+    import httpx
+    import pytest
+    from app.yuki import YukiClient, YukiError
+
+    def fail(request):
+        raise httpx.ReadTimeout("slow", request=request)
+
+    yc = YukiClient("key", transport=httpx.MockTransport(fail))
+    with pytest.raises(YukiError, match="could not reach Yuki"):
+        yc.administrations()

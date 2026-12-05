@@ -44,7 +44,8 @@ async function api(path, opts) {
     throw new Error("Signed out");
   }
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.detail || `HTTP ${res.status}`);
+  const why = { 413: "the file is too large", 502: "the app could not be reached", 504: "Yuki took too long to answer" };
+  if (!res.ok) throw new Error(body.detail || `HTTP ${res.status}${why[res.status] ? `: ${why[res.status]}` : ""}`);
   return body;
 }
 function showError(err) {

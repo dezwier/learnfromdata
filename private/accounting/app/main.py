@@ -8,6 +8,8 @@ The only write to Yuki is uploading a purchase document (e.g. a receipt paid pri
 from __future__ import annotations
 
 import hmac
+import io
+import logging
 import os
 import threading
 import time
@@ -63,6 +65,16 @@ def get_client() -> YukiClient:
         return client()
     except ValueError as exc:
         raise HTTPException(500, str(exc)) from exc
+
+
+log = logging.getLogger("accounting")
+
+
+@app.exception_handler(Exception)
+async def unexpected_error(_: Request, exc: Exception) -> JSONResponse:
+    # Show the reason instead of a bare "HTTP 500"; the full traceback goes to the logs.
+    log.exception("Unhandled error")
+    return JSONResponse({"detail": f"Unexpected error: {type(exc).__name__}: {exc}"}, status_code=500)
 
 
 @app.exception_handler(YukiError)
@@ -246,6 +258,27 @@ def rekening_courant(admin_id: str, year: int) -> dict:
 
 MAX_UPLOAD_BYTES = 15 * 1024 * 1024
 UPLOAD_TYPES = (".pdf", ".png", ".jpg", ".jpeg", ".heic", ".xml", ".tif", ".tiff")
+PHOTO_TYPES = (".jpg", ".jpeg", ".png")
+PHOTO_MAX_SIDE = 2400  # px: a receipt stays sharp, a phone photo drops from ~4 MB to a few hundred KB
+PHOTO_SHRINK_FROM = 1_000_000  # bytes
+
+
+def shrink_photo(name: str, data: bytes) -> tuple[str, bytes]:
+    """Phone photos are large and slow to send to Yuki: resize them to a sharp JPEG."""
+    if not name.lower().endswith(PHOTO_TYPES) or len(data) < PHOTO_SHRINK_FROM:
+        return name, data
+    from PIL import Image, ImageOps
+
+    try:
+        img = ImageOps.exif_transpose(Image.open(io.BytesIO(data)))
+    except Exception:  # not a readable image: send it as it is
+        return name, data
+    img.thumbnail((PHOTO_MAX_SIDE, PHOTO_MAX_SIDE))
+    out = io.BytesIO()
+    img.convert("RGB").save(out, "JPEG", quality=85, optimize=True)
+    if out.tell() >= len(data):
+        return name, data
+    return f"{Path(name).stem}.jpg", out.getvalue()
 
 
 @app.get("/api/payment-methods")
@@ -275,6 +308,7 @@ async def upload(
         raise HTTPException(400, "Enter the invoice amount")
     if paymentMethod not in {m["id"] for m in payment_methods()}:
         raise HTTPException(400, "Unknown payment method")
+    name, data = shrink_photo(name, data)
     result = get_client().upload_document(admin_id, name, data, amount, paymentMethod, remarks.strip())
     clear_cache()
     return {"ok": True, "fileName": name, "result": result}

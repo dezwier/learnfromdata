@@ -3,21 +3,24 @@ from fastapi.testclient import TestClient
 from app import main
 
 
-class FakeClient:
+class FakeLedger:
+    platform = "yuki"
+    can_upload = True
+
     def __init__(self):
         self.uploads = []
 
     def payment_methods(self):
-        return [{"ID": "10", "Description": "Privé betaald (onkosten nota)"}, {"ID": "4", "Description": "Bancontact"}]
+        return [{"id": 10, "name": "Privé betaald (onkosten nota)"}, {"id": 4, "name": "Bancontact"}]
 
-    def upload_document(self, admin_id, name, data, amount, method, remarks):
+    def upload(self, admin_id, name, data, amount, method, remarks):
         self.uploads.append((admin_id, name, data, amount, method, remarks))
         return "doc-1"
 
 
 def setup(monkeypatch, write=True):
-    fake = FakeClient()
-    monkeypatch.setattr(main, "resolve_viewer", lambda request: main.Viewer("me@example.com", fake, "yuki", write))
+    fake = FakeLedger()
+    monkeypatch.setattr(main, "resolve_viewer", lambda request: main.Viewer("me@example.com", fake, "connected", write))
     main.clear_cache(everyone=True)
     return fake, TestClient(main.app)
 
@@ -109,7 +112,7 @@ def test_unexpected_error_explains_itself(monkeypatch):
     def boom(*a):
         raise RuntimeError("disk full")
 
-    fake.upload_document = boom
+    fake.upload = boom
     client = TestClient(main.app, raise_server_exceptions=False)
     res = client.post("/api/adm/upload", files={"file": ("bon.pdf", b"%PDF", "application/pdf")}, data={"amount": "5"})
     assert res.status_code == 500 and "disk full" in res.json()["detail"]

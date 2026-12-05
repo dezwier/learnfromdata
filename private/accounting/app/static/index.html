@@ -42,8 +42,8 @@
   </nav>
   <div class="year">
     <div class="chips" id="years" aria-label="Year"></div>
-    <button id="refresh" class="ghost" title="Reload data from Yuki">↻</button>
-    <button id="conn-open" class="ghost" title="Your Yuki connection" hidden>Yuki</button>
+    <button id="refresh" class="ghost" title="Reload your books">↻</button>
+    <button id="conn-open" class="ghost" title="Your connection" hidden>Books</button>
     <button id="upload-open" class="primary" hidden>Upload</button>
   </div>
 </header>
@@ -74,23 +74,36 @@
 
 <dialog id="conn">
   <form id="conn-form" method="dialog">
-    <h2 id="conn-title" tabindex="-1" autofocus>Connect your Yuki</h2>
-    <!-- Connected: only what is connected, and Disconnect. To use another key: disconnect, then connect. -->
+    <h2 id="conn-title" tabindex="-1" autofocus>Connect your books</h2>
+    <!-- Connected: only what is connected, and Disconnect. To switch: disconnect, then connect. -->
     <p class="muted" id="conn-status" hidden></p>
     <div id="conn-fields" class="fields">
-      <p class="muted">See your own company here instead of the demo. Create a key in Yuki under <b>Settings → Integrations → Webservices</b>: tap <b>+</b>, choose <b>Administration</b>, and allow all web services (or just Accounting, AccountingInfo and Archive).</p>
-      <label>Access key
-        <input type="password" name="accessKey" id="conn-key" autocomplete="off" spellcheck="false" required>
-      </label>
-      <label>Yuki country
-        <select name="region"><option value="be">Belgium (yukiworks.be)</option><option value="nl">Netherlands (yukiworks.nl)</option></select>
-      </label>
-      <fieldset class="access">
-        <legend>Access</legend>
-        <label class="radio"><input type="radio" name="write" value="0" checked><span><b>Read only</b><small>Charts, bank, invoices and checks. Nothing is ever sent to Yuki.</small></span></label>
-        <label class="radio"><input type="radio" name="write" value="1"><span><b>Read and upload</b><small>Also lets you upload receipts to your purchase folder.</small></span></label>
-      </fieldset>
-      <p class="muted small">Your key is stored encrypted, used only to talk to Yuki for you, and never shown again, not even to you. No page or person in this app can see it. Disconnect at any time to delete it.</p>
+      <div class="seg" role="radiogroup" aria-label="Bookkeeping platform">
+        <label><input type="radio" name="platform" value="yuki" checked><span>Yuki</span></label>
+        <label><input type="radio" name="platform" value="exact"><span>Exact Online</span></label>
+      </div>
+      <div id="conn-yuki" class="fields">
+        <p class="muted">Create a key in Yuki under <b>Settings → Integrations → Webservices</b>: tap <b>+</b>, choose <b>Administration</b>, and allow all web services (or just Accounting, AccountingInfo and Archive).</p>
+        <label>Access key
+          <input type="password" name="accessKey" id="conn-key" autocomplete="off" spellcheck="false">
+        </label>
+        <label>Country
+          <select name="region"><option value="be">Belgium (yukiworks.be)</option><option value="nl">Netherlands (yukiworks.nl)</option></select>
+        </label>
+        <fieldset class="access">
+          <legend>Access</legend>
+          <label class="radio"><input type="radio" name="write" value="0" checked><span><b>Read only</b><small>Charts, bank, invoices and checks. Nothing is ever sent to Yuki.</small></span></label>
+          <label class="radio"><input type="radio" name="write" value="1"><span><b>Read and upload</b><small>Also lets you upload receipts to your purchase folder.</small></span></label>
+        </fieldset>
+      </div>
+      <div id="conn-exact" class="fields" hidden>
+        <p class="muted">You sign in on Exact Online's own site and allow this app to read your books. Read only: nothing is ever sent to Exact Online.</p>
+        <label>Country
+          <select name="exactRegion" id="conn-exact-region"></select>
+        </label>
+        <p class="muted small" id="conn-exact-none" hidden>Exact Online is not available here yet.</p>
+      </div>
+      <p class="muted small">Your key or sign-in is stored encrypted, used only to read your books for you, and never shown again, not even to you. No page or person in this app can see it. Disconnect at any time to delete it.</p>
     </div>
     <div id="conn-msg" hidden></div>
     <div class="actions">
@@ -196,7 +209,7 @@
   <!-- 4. Checks -->
   <section id="checks" class="tab" hidden>
     <div class="checks-head">
-      <p class="muted intro">Things that look wrong or still need action, found automatically in Yuki. Bank statements reach Yuki a day or two late, so a payment made today may still show up here.</p>
+      <p class="muted intro">Things that look wrong or still need action, found automatically in your books. Bank statements reach them a day or two late, so a payment made today may still show up here.</p>
       <button id="c-mail" class="primary" hidden>Mail to accountant</button>
     </div>
     <div id="c-list" class="checks"></div>

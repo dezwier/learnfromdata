@@ -44,7 +44,7 @@ async function api(path, opts) {
     throw new Error("Signed out");
   }
   const body = await res.json().catch(() => ({}));
-  const why = { 413: "the file is too large", 502: "the app could not be reached", 504: "Yuki took too long to answer" };
+  const why = { 413: "the file is too large", 502: "the app could not be reached", 504: "your books took too long to answer" };
   if (!res.ok) throw new Error(body.detail || `HTTP ${res.status}${why[res.status] ? `: ${why[res.status]}` : ""}`);
   return body;
 }
@@ -417,7 +417,7 @@ function accountantMail() {
   return [
     "Dear accountant,",
     "",
-    "A few things in Yuki caught my attention. Would you be able to take a look at them?",
+    `A few things in ${me.mode === "demo" ? "the books" : me.platformName} caught my attention. Would you be able to take a look at them?`,
     "",
     points.join("\n"),
     "",
@@ -454,7 +454,7 @@ $("#mail-open").onclick = (ev) => {
 
 const loaders = { pnl: loadPnl, bank: loadBank, invoices: loadInvoices, checks: loadChecks };
 
-// ---- upload (the only write to Yuki) -------------------------------------
+// ---- upload (Yuki only; the only write the app does) ----------------------
 const PRIVATE_PAYMENT = 10; // "Privé betaald (onkosten nota)"
 const dlg = $("#upload");
 const uploadMsg = (text, cls) => {
@@ -496,7 +496,7 @@ $("#upload-form").onsubmit = async (ev) => {
   }
 };
 
-// ---- who is looking: demo company or their own Yuki -----------------------
+// ---- who is looking: demo company or their own books ----------------------
 let me = { mode: "demo", signedIn: false, write: false };
 const connDlg = $("#conn");
 const connMsg = (text, cls) => {
@@ -514,34 +514,51 @@ function renderMe() {
   banner.hidden = me.mode !== "demo";
   if (me.mode === "demo") {
     const text = me.signedIn
-      ? "This is a demo company with made-up numbers. Connect your Yuki to see your own books here."
-      : "This is a demo company with made-up numbers. Log in and connect your Yuki to see your own company.";
+      ? "This is a demo company with made-up numbers. Connect Yuki or Exact Online to see your own books here."
+      : "This is a demo company with made-up numbers. Log in and connect Yuki or Exact Online to see your own company.";
     banner.append(
       h("span", { class: "banner-tag" }, "Demo"),
       h("p", {}, text),
       me.signedIn
-        ? h("button", { class: "primary", onclick: openConn }, "Connect Yuki")
+        ? h("button", { class: "primary", onclick: openConn }, "Connect your books")
         : h("button", { class: "primary", onclick: login }, "Log in"));
   }
   $("#conn-open").hidden = !me.signedIn;
-  $("#upload-open").hidden = !me.write;
+  $("#upload-open").hidden = !me.canUpload;
+  $("#conn-open").textContent = me.mode === "connected" ? me.platformName : "Connect";
 }
 
+const ACCESS = { yuki: (w) => (w ? "Read and upload" : "Read only"), exact: () => "Read only" };
+const REGIONS = { be: "Belgium", nl: "Netherlands" };
+
+function pickPlatform() {
+  const exact = $("#conn-form").platform.value === "exact";
+  $("#conn-yuki").hidden = exact;
+  $("#conn-exact").hidden = !exact;
+  $("#conn-key").required = !exact;
+  const none = exact && !(me.exactRegions || []).length;
+  $("#conn-exact-none").hidden = !none;
+  $("#conn-submit").textContent = exact ? "Sign in with Exact Online" : "Connect";
+  $("#conn-submit").disabled = !me.canConnect || none;
+}
+$$("#conn-form input[name=platform]").forEach((r) => (r.onchange = pickPlatform));
+
 function openConn() {
-  const connected = me.mode === "yuki";
+  const connected = me.mode === "connected";
   $("#conn-form").reset();
-  connMsg(connected || me.canConnect ? null : "Connecting is not available yet: the server has no key for storing access keys safely.", "bad");
-  $("#conn-title").textContent = connected ? `Connected to ${me.company || "Yuki"}` : "Connect your Yuki";
+  connMsg(connected || me.canConnect ? null : "Connecting is not available yet: the server has no key for storing secrets safely.", "bad");
+  $("#conn-title").textContent = connected ? `Connected to ${me.company || me.platformName}` : "Connect your books";
   $("#conn-status").hidden = !connected;
   $("#conn-status").textContent = connected
-    ? `${me.write ? "Read and upload" : "Read only"}. To use another key, disconnect first.`
+    ? `${me.platformName}, ${(ACCESS[me.platform] || ACCESS.exact)(me.write).toLowerCase()}. To use other books, disconnect first.`
     : "";
   $("#conn-fields").hidden = connected;
-  $("#conn-key").required = !connected;
   $("#conn-delete").hidden = !connected;
   $("#conn-submit").hidden = connected;
-  $("#conn-submit").disabled = !me.canConnect;
   $("#conn-cancel").textContent = connected ? "Close" : "Cancel";
+  const sel = $("#conn-exact-region");
+  sel.replaceChildren(...(me.exactRegions || []).map((r) => new Option(REGIONS[r] || r, r)));
+  if (!connected) pickPlatform();
   connDlg.showModal();
 }
 $("#conn-open").onclick = openConn;
@@ -557,12 +574,19 @@ const jsonBody = (method, data) => ({ method, headers: { "Content-Type": "applic
 $("#conn-form").onsubmit = async (ev) => {
   ev.preventDefault();
   const form = new FormData(ev.target);
-  const write = form.get("write") === "1";
-  const key = String(form.get("accessKey") || "").trim();
   const btn = $("#conn-submit");
   btn.disabled = true;
-  connMsg("Checking the key with Yuki…");
   try {
+    if (form.get("platform") === "exact") {
+      connMsg("Opening Exact Online…");
+      const { url } = await api("/api/exact/start", jsonBody("POST", { region: form.get("exactRegion") }));
+      // Exact Online's sign-in page must fill the whole window, not the site's iframe.
+      (window.top || window).location.href = url;
+      return;
+    }
+    connMsg("Checking the key with Yuki…");
+    const write = form.get("write") === "1";
+    const key = String(form.get("accessKey") || "").trim();
     await api("/api/connection", jsonBody("POST", { accessKey: key, region: form.get("region"), write }));
     connDlg.close();
     await reloadAll();
@@ -573,7 +597,7 @@ $("#conn-form").onsubmit = async (ev) => {
   }
 };
 $("#conn-delete").onclick = async () => {
-  if (!confirm("Disconnect Yuki? The stored key is deleted and you see the demo company again.")) return;
+  if (!confirm(`Disconnect ${me.platformName}? What is stored is deleted and you see the demo company again.`)) return;
   try {
     await api("/api/connection", { method: "DELETE" });
     connDlg.close();
@@ -587,7 +611,7 @@ async function start() {
     renderMe();
     const cfg = await api("/api/config");
     const admins = await api("/api/administrations");
-    if (!admins.length) throw new Error("No administrations available for this access key.");
+    if (!admins.length) throw new Error("No companies found in your books.");
     const pickAdmin = (id) => {
       const a = admins.find((x) => x.id === id) || admins[0];
       state.admin = a.id;
@@ -615,5 +639,8 @@ async function start() {
 
 (async function boot() {
   try { me = await api("/api/me"); } catch (e) { showError(e); }
+  const failed = location.hash === "#connect-failed";
+  if (failed) history.replaceState(null, "", location.pathname + location.search);
   await start();
+  if (failed) showError(new Error("Connecting was cancelled or failed. Try again from Connect."));
 })();

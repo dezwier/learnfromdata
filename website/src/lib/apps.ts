@@ -1,3 +1,4 @@
+import { BUILD } from "./artifacts";
 import type { PromoBlock } from "./products";
 import { mesozoicaPromo, talivoPromo } from "./products";
 import {
@@ -45,7 +46,7 @@ export const apps: App[] = [
     slug: "talivo",
     name: "Talivo",
     href: "/talivo",
-    logo: "/work/logos/talivo-mark.png",
+    logo: `/work/logos/talivo-mark.png?v=${BUILD}`,
     status: "live",
     platform: "iOS & Android",
     tagline: "Learn any language with cards from your own world: pronunciation, spaced repetition, 115+ languages.",
@@ -60,7 +61,7 @@ export const apps: App[] = [
     slug: "mesozoica",
     name: "Mesozoica",
     href: "/mesozoica",
-    logo: "/work/logos/mesozoica-mark.png",
+    logo: `/work/logos/mesozoica-mark.png?v=${BUILD}`,
     status: MESOZOICA_APP_STORE_URL || MESOZOICA_PLAY_STORE_URL ? "live" : "soon",
     platform: "iOS & Android",
     tagline: "Find fossils where you walk. A location-based paleontology game with museum-grade catalogs.",
@@ -75,7 +76,7 @@ export const apps: App[] = [
     slug: "cycletravels",
     name: "Cycle Travels",
     href: "/cycletravels",
-    logo: "/work/logos/cycletravels-mark.png",
+    logo: `/work/logos/cycletravels-mark.png?v=${BUILD}`,
     status: "dev",
     platform: "iOS & Android",
     tagline: "Travel by bike. Every ride on one map, every trip summed up, with the photos and climbs to remember it by.",
@@ -103,7 +104,7 @@ export const apps: App[] = [
     slug: "encyclopia",
     name: "Encyclopia",
     href: "/encyclopia",
-    logo: "/work/logos/encyclopia-mark.png",
+    logo: `/work/logos/encyclopia-mark.png?v=${BUILD}`,
     status: "dev",
     platform: "iOS, Android & web",
     tagline: "Learn anything, one idea at a time, on a living map of every topic, from dinosaurs to diapers.",

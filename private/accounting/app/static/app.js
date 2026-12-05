@@ -481,20 +481,19 @@ function renderMe() {
 }
 
 function openConn() {
-  const connected = me.mode === "yuki" || me.mode === "owner";
+  const connected = me.mode === "yuki";
   $("#conn-form").reset();
   connMsg(connected || me.canConnect ? null : "Connecting is not available yet: the server has no key for storing access keys safely.", "bad");
   $("#conn-title").textContent = connected ? `Connected to ${me.company || "Yuki"}` : "Connect your Yuki";
   $("#conn-status").hidden = !connected;
   $("#conn-status").textContent = connected
-    ? `${me.write ? "Read and upload" : "Read only"}${me.mode === "owner" ? ", with the key on the server" : ""}. To use another key, disconnect first.`
+    ? `${me.write ? "Read and upload" : "Read only"}. To use another key, disconnect first.`
     : "";
   $("#conn-fields").hidden = connected;
   $("#conn-key").required = !connected;
   $("#conn-delete").hidden = !connected;
   $("#conn-submit").hidden = connected;
   $("#conn-submit").disabled = !me.canConnect;
-  $("#conn-server").hidden = connected || !me.serverKey;
   $("#conn-cancel").textContent = connected ? "Close" : "Cancel";
   connDlg.showModal();
 }
@@ -526,18 +525,8 @@ $("#conn-form").onsubmit = async (ev) => {
     btn.disabled = false;
   }
 };
-$("#conn-server").onclick = async () => {
-  try {
-    await api("/api/connection", { method: "DELETE" });
-    connDlg.close();
-    await reloadAll();
-  } catch (e) { connMsg(e.message, "bad"); }
-};
 $("#conn-delete").onclick = async () => {
-  const msg = me.mode === "owner"
-    ? "Disconnect Yuki? You see the demo company until you connect again."
-    : "Disconnect Yuki? The stored key is deleted and you see the demo company again.";
-  if (!confirm(msg)) return;
+  if (!confirm("Disconnect Yuki? The stored key is deleted and you see the demo company again.")) return;
   try {
     await api("/api/connection", { method: "DELETE" });
     connDlg.close();

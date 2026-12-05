@@ -12,8 +12,7 @@ A web app on top of the [Yuki](https://www.yuki.be) SOAP web services, at
   The key is checked with a read-only call, stored encrypted (`app/connections.py`, Fernet with
   `ACCOUNTING_SECRET`, SQLite at `ACCOUNTING_DB`) and never sent back to the browser. The Yuki button
   in the header shows what is connected and offers Disconnect (deletes the key); to change the key or access, disconnect and connect again.
-- **Owners** (`ACCOUNTING_OWNERS`) without a stored key fall back to `YUKI_ACCESS_KEY` from the
-  environment, with uploads allowed. Locally (no gate secret) the app is single-user on that key.
+- **Locally** (no gate secret) the app is single-user on `YUKI_ACCESS_KEY` from `.env`.
 
 Cached Yuki data is kept per user and key, so nobody ever sees another user's numbers.
 

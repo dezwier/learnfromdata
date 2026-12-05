@@ -148,7 +148,11 @@ def duplicate_invoices(invoice_rows: list[dict]) -> list[dict]:
     groups: dict[tuple, list[dict]] = defaultdict(list)
     for r in invoice_rows:
         if r["kind"] == "purchase" and r["contact"] and r["amount"]:
-            groups[(r["contact"], r["amount"], r["date"])].append(r)
+            group = groups[(r["contact"], r["amount"], r["date"])]
+            # The same Yuki document read twice is not a second upload.
+            if r.get("id") and any(o.get("id") == r["id"] for o in group):
+                continue
+            group.append(r)
     dupes = [rows for rows in groups.values() if len(rows) > 1]
     if not dupes:
         return []
@@ -157,8 +161,9 @@ def duplicate_invoices(invoice_rows: list[dict]) -> list[dict]:
         _check(
             "invoice-duplicates",
             "action",
-            f"{len(dupes)} purchase invoice{'s' * (len(dupes) > 1)} uploaded twice",
-            "Same supplier, amount and date. The cost may be counted twice; ask your accountant to remove the copy.",
+            f"{len(dupes)} purchase invoice{'s' * (len(dupes) > 1)} possibly uploaded twice",
+            "Each row is a supplier with more than one document for the same amount on the same date. "
+            "Check in Yuki whether both are booked; if one is a copy, ask your accountant to remove it.",
             sum(rows[0]["amount"] * (len(rows) - 1) for rows in dupes),
             items,
         )

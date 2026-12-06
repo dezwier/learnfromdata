@@ -29,6 +29,7 @@ class AdminApp:
     user_model: its User class, with id, email, created_at and is_admin.
     name_fields: attributes shown as the name (first one set wins) and searched, with email.
     delete_user(session, user_id): the app's own account deletion; it commits.
+    gateway_key, gateway_user_email: values, or functions read on every request (settings).
     premium_ids(session, ids) -> set of ids with premium; None when the app has no premium.
     user_columns(session, users) -> {user_id: {label: value}}: the app's own columns.
     jobs: its lfd_jobs JobQueue; scheduled() -> its JobDefs; runs: a run log with
@@ -38,8 +39,8 @@ class AdminApp:
     session: Callable[..., Any]
     user_model: Any
     delete_user: Callable[[Session, int], None]
-    gateway_key: str
-    gateway_user_email: str
+    gateway_key: str | Callable[[], str]
+    gateway_user_email: str | Callable[[], str]
     name_fields: tuple[str, ...] = ("full_name", "username")
     premium_ids: Optional[Callable[[Session, list[int]], Iterable[int]]] = None
     user_columns: Optional[Callable[[Session, list[Any]], dict[int, dict[str, Any]]]] = None
@@ -69,6 +70,10 @@ class AdminUpdate(BaseModel):
     is_admin: bool
 
 
+def _value(setting: Any) -> Any:
+    return setting() if callable(setting) else setting
+
+
 def _escape_like(text: str) -> str:
     return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
@@ -85,8 +90,8 @@ def admin_router(app: AdminApp) -> APIRouter:
 
     def acting_admin(request: Request, session: Session = Depends(app.session)) -> Any:
         sent = request.headers.get(GATEWAY_HEADER)
-        key = app.gateway_key or ""
-        email = (app.gateway_user_email or "").strip().lower()
+        key = _value(app.gateway_key) or ""
+        email = (_value(app.gateway_user_email) or "").strip().lower()
         refused = HTTPException(status_code=401, detail="Invalid gateway key")
         if not sent or not key or not email or not hmac.compare_digest(sent.encode(), key.encode()):
             raise refused

@@ -4,13 +4,14 @@ from typing import Optional
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from lfd_admin import AdminApp, admin_router
 from lfd_jobs import JobDef
 from lfd_jobs.queue import JobQueue
 from lfd_jobs.runlog import SqlRunLog
 from sqlalchemy import Boolean, DateTime, String, create_engine, update
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 from sqlalchemy.pool import StaticPool
+
+from lfd_admin import AdminApp, admin_router
 
 KEY = "gateway-secret"
 ADMIN = "boss@example.com"
@@ -221,3 +222,11 @@ def test_ops_queue_failed_jobs_scheduled_runs_and_figures():
     assert len(trophies["runs"]) == 1  # the 9-day-old run is outside the week
     assert cleanup["enabled"] is False and cleanup["last_run"] is None and cleanup["runs"] == []
     assert body["figures"] == [{"label": "DB pool", "value": "3/20", "hint": None}]
+
+
+def test_gateway_settings_can_be_read_per_request():
+    settings = {"key": "", "email": ADMIN}
+    client, _ = client_for(gateway_key=lambda: settings["key"], gateway_user_email=lambda: settings["email"])
+    assert client.get("/admin/lfd/users").status_code == 401
+    settings["key"] = KEY
+    assert client.get("/admin/lfd/users").status_code == 200

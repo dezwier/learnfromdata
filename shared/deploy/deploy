@@ -1,0 +1,142 @@
+#!/usr/bin/env bash
+# Build and release a studio Flutter app. See README.md.
+#
+#   deploy phone [device-id]          release build, installed and started on the connected phone
+#   deploy ios [flutter args]         IPA for the App Store            -> build/ios/ipa/
+#   deploy android [flutter args]     App Bundle for Google Play       -> build/app/outputs/bundle/release/
+#   deploy bump [patch|minor|major] [beta]
+#                                     raise the version, commit, tag and push: CI then releases it
+#                                     (vX.Y.Z goes to everyone, vX.Y.Z-beta to testers only)
+#   deploy notes <tag-or-ref>         the release notes for that release (store/release_notes.txt)
+#
+# phone, ios and android run from the app's Flutter folder (where pubspec.yaml is) or with APP_DIR set;
+# bump and notes run anywhere in the app repo.
+set -euo pipefail
+
+die() { echo "deploy: $*" >&2; exit 1; }
+usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+
+DEFAULT_NOTES="Bug fixes and improvements."
+
+# The Flutter folder of the app repo we're in: ., app, flutter or frontend.
+flutter_dir() {
+  local root; root="$(git rev-parse --show-toplevel 2>/dev/null)" || die "not inside a git repo"
+  for d in . app flutter frontend; do
+    [ -f "$root/$d/pubspec.yaml" ] && { (cd "$root/$d" && pwd); return; }
+  done
+  die "no pubspec.yaml in $root, app, flutter or frontend"
+}
+
+cmd_notes() {
+  local ref="${1:-}"; [ -n "$ref" ] || die "notes needs a tag or ref"
+  local file=store/release_notes.txt root text prev
+  root="$(git rev-parse --show-toplevel)"; cd "$root"
+  text="$(git show "$ref:$file" 2>/dev/null | sed -e 's/[[:space:]]*$//')" || text=""
+  # The previous public release: the newest vX.Y.Z tag before this one (betas don't count, so notes
+  # first tried in a beta still reach everyone).
+  prev="$(git describe --tags --abbrev=0 --match 'v*' --exclude '*-beta' "$ref^" 2>/dev/null || true)"
+  if [ -n "$prev" ] && [ "$(git show "$prev:$file" 2>/dev/null)" = "$(git show "$ref:$file" 2>/dev/null)" ]; then
+    text=""
+  fi
+  if [ -n "${text//[[:space:]]/}" ]; then printf '%s\n' "$text"; else echo "$DEFAULT_NOTES"; fi
+}
+
+cmd_bump() {
+  local part=patch beta=""
+  for a in "$@"; do
+    case "$a" in patch|minor|major) part="$a" ;; beta) beta=-beta ;; *) die "bump: unknown '$a' (patch, minor, major, beta)" ;; esac
+  done
+  local dir pubspec current version build major minor patch next tag
+  dir="$(flutter_dir)"; pubspec="$dir/pubspec.yaml"
+  cd "$(git rev-parse --show-toplevel)"
+  [ "$(git symbolic-ref --short HEAD 2>/dev/null)" = main ] || die "bump runs on main"
+  [ -z "$(git status --porcelain)" ] || die "commit or stash your changes first"
+  git fetch -q origin main --tags
+  [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || die "main is not in sync with origin/main: pull or push first"
+
+  current="$(sed -n 's/^version: *//p' "$pubspec" | tr -d ' ')"
+  [[ "$current" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(\+([0-9]+))?$ ]] || die "can't read version '$current' in $pubspec"
+  major="${BASH_REMATCH[1]}"; minor="${BASH_REMATCH[2]}"; patch="${BASH_REMATCH[3]}"; build="${BASH_REMATCH[5]:-0}"
+  case "$part" in
+    major) major=$((major + 1)); minor=0; patch=0 ;;
+    minor) minor=$((minor + 1)); patch=0 ;;
+    patch) patch=$((patch + 1)) ;;
+  esac
+  version="$major.$minor.$patch"; next="$version+$((build + 1))"; tag="v$version$beta"
+  git rev-parse -q --verify "refs/tags/$tag" >/dev/null && die "tag $tag already exists"
+
+  sed -i.bak "s/^version: *.*/version: $next/" "$pubspec" && rm -f "$pubspec.bak"
+  git commit -q -m "Release $version" -- "$pubspec"
+  git tag -a "$tag" -m "Release $version${beta:+ (testers)}"
+  git push -q --atomic origin main "$tag"
+  echo "deploy: $tag pushed ($next). GitHub Actions now builds and releases it."
+}
+
+cmd="${1:-}"
+case "$cmd" in
+  phone|ios|android) ;;
+  bump) shift; cmd_bump "$@"; exit ;;
+  notes) shift; cmd_notes "$@"; exit ;;
+  *) usage ;;
+esac
+
+cd "${APP_DIR:-$PWD}"
+[ -f pubspec.yaml ] || die "no pubspec.yaml in $PWD; run from the app's Flutter folder or set APP_DIR"
+
+# Keys: .dart_defines.json (gitignored) must have every key of .dart_defines.json.example.
+# A key whose example value is "" is optional.
+args=()
+if [ -f .dart_defines.json.example ]; then
+  [ -f .dart_defines.json ] || die "copy .dart_defines.json.example to .dart_defines.json and fill it in"
+  python3 - <<'PY' || exit 1
+import json, sys
+example = json.load(open(".dart_defines.json.example"))
+actual = json.load(open(".dart_defines.json"))
+missing = [k for k, v in example.items() if v != "" and not str(actual.get(k, "")).strip()]
+if missing:
+    sys.exit("deploy: fill in " + ", ".join(missing) + " in .dart_defines.json")
+PY
+fi
+[ -f .dart_defines.json ] && args+=(--dart-define-from-file=.dart_defines.json)
+
+version="$(sed -n 's/^version: *//p' pubspec.yaml | tr -d ' ')"
+args+=(--dart-define=APP_VERSION="${version%%+*}")
+
+# App-specific steps before any build (generated files, plugin patches).
+if [ -x tool/prebuild.sh ]; then tool/prebuild.sh; fi
+
+case "$cmd" in
+  phone)
+    device="${2:-}"
+    platform=""
+    found="$(flutter devices --machine --device-timeout 10 2>/dev/null | DEVICE="$device" python3 -c '
+import json, os, sys
+want = os.environ["DEVICE"]
+devices = [d for d in json.load(sys.stdin)
+           if not d.get("emulator") and d.get("isSupported", True)
+           and (d.get("targetPlatform") == "ios" or str(d.get("targetPlatform", "")).startswith("android"))
+           and (not want or d["id"] == want)]
+print(devices[0]["id"], devices[0]["targetPlatform"]) if devices else None')"
+    [ -n "$found" ] || die "no phone found: plug it in (or same Wi-Fi), unlock it, and check 'flutter devices'"
+    device="${found% *}"; platform="${found#* }"
+    echo "deploy: $(basename "$PWD") $version -> $device"
+    if [ "$platform" = ios ]; then
+      # flutter run's launch goes through the debugger and often fails over Wi-Fi;
+      # devicectl installs and launches a release build without it.
+      flutter build ios --release "${args[@]}"
+      app=build/ios/iphoneos/Runner.app
+      bundle="$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")"
+      xcrun devicectl device install app --device "$device" "$app"
+      xcrun devicectl device process launch --device "$device" "$bundle" \
+        || echo "deploy: installed; unlock the phone and open the app"
+    else
+      exec flutter run --release --no-resident -d "$device" "${args[@]}"
+    fi
+    ;;
+  ios)
+    shift; exec flutter build ipa --release "${args[@]}" "$@"
+    ;;
+  android)
+    shift; exec flutter build appbundle --release "${args[@]}" "$@"
+    ;;
+esac

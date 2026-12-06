@@ -1,31 +1,104 @@
-"""Code Analysis: lines of code of every app over time, by part, language or feature.
+"""Code Analysis: lines of code and code health of git repos over time, by part, language or feature.
 
-Runs as the Railway service `private-code`: no public domain; the website's nginx shows it to
-everyone at learnfromdata.ai/code/app/ (page /code/<slug>/), with X-Private-Gate. Read-only for
-visitors; the one write is GitHub's push webhook, checked against GITHUB_WEBHOOK_SECRET.
-The data comes from each app's git history (app/code.py).
+Runs as the Railway service `private-code`: no public domain; the website's nginx shows it at
+private.learnfromdata.ai/code/ (page /code/, the app in an iframe at /code/app/), with
+X-Private-Gate, and X-User-Email from the learnfromdata.ai login (empty for visitors), like
+Accounting:
+- visitors see the studio's own apps as a demo;
+- the owner (CODE_OWNERS) sees those same apps as their own;
+- anyone else who signs in adds GitHub repos of their own: public ones by name, private ones with
+  a token (stored encrypted, app/repos.py). Until they add one, they see the demo.
+The data comes from each repo's git history (app/code.py). Writes: adding and removing repos (only
+from the private origin's own pages), GitHub's push webhook for the studio's apps (checked against
+GITHUB_WEBHOOK_SECRET) and Stripe's webhook (lfd-billing, off for now: everything is free).
 """
+import contextvars
 import hashlib
 import hmac
 import os
+import shutil
 import threading
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
+from lfd_billing import Billing
+from lfd_billing.router import WEBHOOK_PATH as BILLING_WEBHOOK_PATH
 
-from .code import CODE_RANGES, health_view
+from . import code as codemod
+from . import repos as user_repos
+from .code import CODE_RANGES, IDLE_SECONDS, USER_POLL_SECONDS, CodeStore, Repo, health_view
 from .code import store as code_store
 from .code import summarize as code_summary
 
 ROOT = Path(__file__).resolve().parent
 GATE_SECRET = os.getenv("PRIVATE_GATE_SECRET", "")
+PRIVATE_ORIGIN = os.getenv("PRIVATE_ORIGIN", "https://private.learnfromdata.ai")
+LOGIN_URL = os.getenv("CODE_LOGIN_URL", f"{PRIVATE_ORIGIN}/login?next=/code/")
+APP_URL = os.getenv("CODE_APP_URL", f"{PRIVATE_ORIGIN}/code/")
+OWNERS = {e.strip().lower() for e in os.getenv("CODE_OWNERS", "dewaele.desire@gmail.com").split(",") if e.strip()}
 WEBHOOK_PATH = "/api/github/webhook"
 CACHE_SECONDS = 300
+# Colours for users' repos, in the order they were added.
+COLORS = ["#c9962f", "#d0574b", "#5f9e6e", "#6f95c4", "#a77bc2", "#c27b4f", "#4fa3a5", "#9a8f5a", "#b5667f", "#7c8a99"]
 
 app = FastAPI(title="Code Analysis", docs_url=None, redoc_url=None, openapi_url=None)
+billing = Billing.from_env(app="code", default_db=os.getenv("BILLING_DB_DEFAULT", str(ROOT.parent / "data" / "billing.db")))
+
+
+@dataclass
+class Viewer:
+    email: str  # "" for visitors
+    mode: str  # "demo" | "owner" | "connected" | "local"
+    store: CodeStore
+    scope: str  # cache namespace: "studio", or one per user
+
+
+_viewer: contextvars.ContextVar["Viewer | None"] = contextvars.ContextVar("viewer", default=None)
+_users: dict[str, tuple[tuple, CodeStore]] = {}
+_users_lock = threading.Lock()
+
+
+def _scope(email: str) -> str:
+    return "u" + hashlib.sha256(email.lower().encode()).hexdigest()[:16]
+
+
+def user_store(email: str, rows: list[user_repos.UserRepo]) -> CodeStore:
+    """One store per user, rebuilt when their repos (or tokens) change; clones stay on disk."""
+    scope = _scope(email)
+    sig = tuple((r.id, r.github, hashlib.sha256(r.token.encode()).hexdigest()) for r in rows)
+    with _users_lock:
+        hit = _users.get(scope)
+        if hit and hit[0] == sig:
+            return hit[1]
+        if hit:
+            hit[1].stop()
+        store = CodeStore(repos=[
+            Repo(f"r{r.id}", r.github.split("/")[-1], COLORS[i % len(COLORS)], r.github, token=r.token,
+                 folder=f"users/{scope}", private=r.private)
+            for i, r in enumerate(rows)
+        ], poll=USER_POLL_SECONDS, idle=IDLE_SECONDS)
+        _users[scope] = (sig, store)
+        return store
+
+
+def resolve_viewer(request: Request) -> Viewer:
+    if not GATE_SECRET:  # locally: the owner's view of the studio's apps
+        return Viewer("local", "local", code_store, "studio")
+    email = request.headers.get("x-user-email", "").strip().lower()
+    if email and email in OWNERS:
+        return Viewer(email, "owner", code_store, "studio")
+    rows = user_repos.list_for(email) if email else []
+    if rows:
+        return Viewer(email, "connected", user_store(email, rows), _scope(email))
+    return Viewer(email, "demo", code_store, "studio")
+
+
+def viewer() -> Viewer:
+    return _viewer.get() or Viewer("", "demo", code_store, "studio")
 
 
 @app.middleware("http")
@@ -34,17 +107,28 @@ async def require_gate(request: Request, call_next):
         return PlainTextResponse("ok")
     if GATE_SECRET and not hmac.compare_digest(request.headers.get("x-private-gate", ""), GATE_SECRET):
         return PlainTextResponse("Forbidden", status_code=403)
-    if request.method not in ("GET", "HEAD") and not (request.method == "POST" and request.url.path == WEBHOOK_PATH):
-        return PlainTextResponse("Method not allowed", status_code=405)
-    response = await call_next(request)
+    webhook = request.method == "POST" and request.url.path in (WEBHOOK_PATH, BILLING_WEBHOOK_PATH)
+    if request.method not in ("GET", "HEAD") and not webhook:
+        if request.method not in ("POST", "DELETE"):
+            return PlainTextResponse("Method not allowed", status_code=405)
+        # Changes only from the app's own pages (browsers send Origin with every POST/DELETE).
+        if GATE_SECRET and request.headers.get("origin") != PRIVATE_ORIGIN:
+            return PlainTextResponse("Forbidden", status_code=403)
+    token = _viewer.set(resolve_viewer(request))
+    try:
+        response = await call_next(request)
+    finally:
+        _viewer.reset(token)
     response.headers["Cache-Control"] = "no-store"
     return response
 
 
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
+app.include_router(billing.router(email_of=lambda request: viewer().email if viewer().email != "local" else "",
+                                  return_url=APP_URL))
 
 _lock = threading.Lock()
-_cache: dict[str, tuple[int, dict]] = {}
+_cache: dict[tuple[str, str], tuple[int, int, dict]] = {}
 
 
 @app.on_event("startup")
@@ -58,33 +142,98 @@ def index() -> FileResponse:
     return FileResponse(ROOT / "static" / "index.html")
 
 
+@app.get("/api/me")
+def me() -> dict:
+    """Who is looking, and at what: the demo (the studio's apps), the owner's own apps, or their repos."""
+    v = viewer()
+    signed_in = bool(v.email) and v.email != "local"
+    mine = user_repos.list_for(v.email) if signed_in and v.mode != "owner" else []
+    return {
+        "signedIn": signed_in,
+        "email": v.email if signed_in else "",
+        "mode": v.mode,
+        "loginUrl": LOGIN_URL,
+        "canAddRepos": signed_in and v.mode != "owner",
+        "canStoreTokens": user_repos.can_store_tokens(),
+        "maxRepos": user_repos.MAX_REPOS,
+        "repos": [{"id": r.id, "slug": f"r{r.id}", "github": r.github, "private": r.private} for r in mine],
+    }
+
+
+@app.post("/api/repos")
+def add_repo(payload: dict = Body(...)) -> dict:
+    """Checks the repo on GitHub with the user's own token (or none), then saves it."""
+    v = viewer()
+    if not v.email or v.email == "local":
+        raise HTTPException(401, "Log in first")
+    if v.mode == "owner":
+        raise HTTPException(400, "Your own apps are already here")
+    token = str(payload.get("token", "")).strip()
+    try:
+        github = user_repos.parse(str(payload.get("repo", "")))
+        info = user_repos.check_on_github(github, token)
+        if not info["private"]:
+            token = ""  # a public repo needs none: don't keep it
+        rid = user_repos.add(v.email, info["github"], token, info["private"])
+    except user_repos.RepoError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    user_store(v.email, user_repos.list_for(v.email)).start()
+    return {"ok": True, "id": rid, "slug": f"r{rid}", "github": info["github"], "private": info["private"]}
+
+
+@app.delete("/api/repos/{repo_id}")
+def remove_repo(repo_id: int) -> dict:
+    """Forgets the repo and its token, and deletes its clone."""
+    v = viewer()
+    if not v.email or v.email == "local":
+        raise HTTPException(401, "Log in first")
+    if not user_repos.remove(v.email, repo_id):
+        raise HTTPException(404, "No such repo")
+    rows = user_repos.list_for(v.email)
+    if rows:
+        user_store(v.email, rows)
+    else:
+        with _users_lock:
+            hit = _users.pop(_scope(v.email), None)
+        if hit:
+            hit[1].stop()
+    shutil.rmtree(codemod.CODE_DIR / "users" / _scope(v.email) / f"r{repo_id}.git", ignore_errors=True)
+    with _lock:
+        for k in [k for k in _cache if k[0] == _scope(v.email)]:
+            del _cache[k]
+    return {"ok": True}
+
+
 @app.get("/api/code")
 def code(range: str = "30d") -> JSONResponse:
     if range not in CODE_RANGES:
         raise HTTPException(400, "range must be one of " + ", ".join(CODE_RANGES))
-    code_store.start()
+    v = viewer()
+    v.store.start()
+    key = (v.scope, range)
     with _lock:
-        hit = _cache.get(range)
+        hit = _cache.get(key)
     # New commits change the version; otherwise recompute at most every 5 minutes (the day moves on).
-    if hit and hit[0] == code_store.version and time.time() - hit[1]["_at"] < CACHE_SECONDS:
-        data = hit[1]
+    if hit and hit[0] == id(v.store) and hit[1] == v.store.version and time.time() - hit[2]["_at"] < CACHE_SECONDS:
+        data = hit[2]
     else:
-        data = {**code_summary(code_store, range), "_at": time.time()}
+        data = {**code_summary(v.store, range), "_at": time.time()}
         with _lock:
-            _cache[range] = (code_store.version, data)
-    return JSONResponse({k: v for k, v in data.items() if k != "_at"})
+            _cache[key] = (id(v.store), v.store.version, data)
+    return JSONResponse({k: val for k, val in data.items() if k != "_at"})
 
 
 @app.get("/api/health")
 def health() -> JSONResponse:
-    """Dead code, duplication and longest files of each app at its newest commit (app/health.py)."""
-    code_store.start()
-    return JSONResponse(health_view(code_store))
+    """Dead code, duplication and longest files of each repo at its newest commit (app/health.py)."""
+    v = viewer()
+    v.store.start()
+    return JSONResponse(health_view(v.store))
 
 
 @app.post(WEBHOOK_PATH)
 async def github_webhook(request: Request) -> PlainTextResponse:
-    """GitHub push webhook: read the new commits now instead of at the next poll."""
+    """GitHub push webhook (the studio's apps): read the new commits now instead of at the next poll."""
     secret = os.getenv("GITHUB_WEBHOOK_SECRET", "")
     body = await request.body()
     sent = request.headers.get("x-hub-signature-256", "")

@@ -29,13 +29,40 @@
 </script>
 </head>
 <body>
+
+<dialog id="repos">
+  <form id="repos-form" method="dialog">
+    <h2 tabindex="-1" autofocus>Your repos</h2>
+    <p class="muted">Add a GitHub repo to see its lines of code over time, dead code, duplication and longest files.</p>
+    <ul class="repo-list" id="repo-list"></ul>
+    <div class="fields" id="repo-fields">
+      <label>Repo
+        <input type="text" name="repo" id="repo-name" placeholder="owner/name or github.com link" autocomplete="off" spellcheck="false">
+      </label>
+      <label>Token <span class="muted">only for a private repo</span>
+        <input type="password" name="token" id="repo-token" autocomplete="off" spellcheck="false" placeholder="github_pat_…">
+      </label>
+      <p class="muted small">For a private repo, <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">create a fine-grained token</a> on GitHub: pick the repo under <b>Repository access</b>, and under <b>Permissions</b> give <b>Contents</b> read-only (nothing else). It is stored encrypted, used only to read that repo for you, and never shown again. Remove the repo here to delete it.</p>
+    </div>
+    <div id="repo-msg" hidden></div>
+    <div class="actions">
+      <button type="button" class="ghost" id="repos-close">Close</button>
+      <button type="submit" class="primary" id="repo-add">Add repo</button>
+    </div>
+  </form>
+</dialog>
 <main>
+  <div id="banner" class="banner" hidden></div>
   <div class="bar">
     <div>
       <p class="kicker" id="kicker">Code Analysis · all apps</p>
       <h1 id="title">Lines of code</h1>
     </div>
+    <div class="controls">
+      <button class="ghost" id="repos-open" hidden>Your repos</button>
+    </div>
   </div>
+  <nav class="switch" id="switch" aria-label="Repos"></nav>
   <section id="code">
     <div class="code-controls">
       <div class="seg" id="code-splits" role="group" aria-label="Split by">

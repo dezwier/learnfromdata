@@ -7,7 +7,10 @@ export const PRIVATE_ORIGIN = "https://private.learnfromdata.ai";
 // under the standard top bar, with the app itself in an iframe at /<slug>/app/ (nginx proxies
 // that to the service). The homepage lists them among the web apps only when signed in (from
 // PRIVATE_ORIGIN/session).
-export const privateApps = [{ slug: "accounting", title: "Accounting" }];
+export const privateApps = [
+  { slug: "accounting", title: "Accounting" },
+  { slug: "code", title: "Code Analysis" },
+];
 
 // ---- Admin: one private app with a switcher over the studio's apps, at PRIVATE_ORIGIN/admin/<slug>/,
 // after an "All apps" overview at /admin/all/. Every app page has two views: its own Admin, and

@@ -6,6 +6,7 @@ by signing in there (read-only). Secrets are stored encrypted (app/connections.p
 sent back to the browser. Everything below works on the neutral shapes of app/ledger.py.
 Run locally with `make run`, then open http://127.0.0.1:8000.
 The only write is uploading a purchase document to Yuki, for connections that allow it.
+Billing (lfd-billing, Stripe) is built in but off: everything is free.
 """
 
 from __future__ import annotations
@@ -28,6 +29,8 @@ from dotenv import load_dotenv
 from fastapi import Body, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from lfd_billing import Billing
+from lfd_billing.router import WEBHOOK_PATH as BILLING_WEBHOOK_PATH
 
 from . import checks, connections, exact, reports
 from .demo import DemoLedger
@@ -53,7 +56,10 @@ async def require_gate(request: Request, call_next):
         return PlainTextResponse("ok")
     if GATE_SECRET and not hmac.compare_digest(request.headers.get("x-private-gate", ""), GATE_SECRET):
         return PlainTextResponse("Forbidden", status_code=403)
-    if GATE_SECRET and request.method not in ("GET", "HEAD", "OPTIONS") and request.headers.get("origin") != PRIVATE_ORIGIN:
+    # Stripe's webhook comes from Stripe, not these pages: it is checked by its signature instead.
+    stripe_webhook = request.method == "POST" and request.url.path == BILLING_WEBHOOK_PATH
+    if (GATE_SECRET and not stripe_webhook and request.method not in ("GET", "HEAD", "OPTIONS")
+            and request.headers.get("origin") != PRIVATE_ORIGIN):
         return PlainTextResponse("Forbidden", status_code=403)
     token = _viewer.set(resolve_viewer(request))
     try:
@@ -148,6 +154,14 @@ def viewer() -> Viewer:
 
 def ledger() -> Ledger:
     return viewer().ledger
+
+
+# Off until BILLING_ENABLED=1 and a Stripe key are set (shared/billing/SPEC.md): everything is free.
+billing = Billing.from_env(
+    app="accounting", default_db=Path(os.getenv("ACCOUNTING_DB", str(ROOT.parent / "data" / "accounting.db"))).parent / "billing.db"
+)
+app.include_router(billing.router(email_of=lambda request: "" if viewer().email == "local" else viewer().email,
+                                  return_url=APP_URL))
 
 
 log = logging.getLogger("accounting")

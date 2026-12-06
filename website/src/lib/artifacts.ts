@@ -84,8 +84,8 @@ export const sitePages: Artifact[] = [
     topic: "Studio",
     title: "Code Analysis",
     blurb:
-      "Keep vibe-coded codebases in shape: every app's lines of code over time, dead code, duplication and the longest files, updated on every push.",
+      "Keep vibe-coded codebases in shape: lines of code over time, dead code, duplication and the longest files. Try it on the studio's own apps, or log in and add your own GitHub repos.",
     thumb: { light: "", dark: "" },
-    href: "/code/all/",
+    href: "https://private.learnfromdata.ai/code/",
   },
 ];

@@ -1,3 +1,5 @@
 fastapi>=0.110
 uvicorn[standard]>=0.29
 vulture>=2.11
+cryptography>=42
+lfd-billing[fastapi] @ https://github.com/dezwier/learnfromdata/archive/106917e1881e6ad2337a045e82c24fb1b3aa0598.tar.gz#subdirectory=shared/billing/python

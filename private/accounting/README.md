@@ -21,6 +21,9 @@ link `learnfromdata.ai/accounting`). Supported: [Yuki](https://www.yuki.be) and
 
 Cached data is kept per user and connection, so nobody ever sees another user's numbers.
 
+Billing: `lfd-billing` ([`shared/billing/`](../../shared/billing/SPEC.md), Stripe) is built in but off, so
+everything is free.
+
 ## Features
 
 Four views, each for a selectable year:

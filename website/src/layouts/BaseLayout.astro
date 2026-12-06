@@ -83,7 +83,7 @@ const ogImageUrl = new URL(og.path, site).href;
         }
       })();
     </script>
-    <script is:inline define:vars={{ privateOrigin: PRIVATE_ORIGIN, onPrivate: Boolean(privatePath), siteHome: `${site.origin}/` }}>
+    <script is:inline define:vars={{ privateOrigin: PRIVATE_ORIGIN, leaveOnLogout: Boolean(privatePath?.startsWith("/admin/")), siteHome: `${site.origin}/` }}>
       // Signed in (Google)? Asked early, from the private origin (the session cookie lives only
       // there); the top bar then offers "Log out", and pages can read the private apps from
       // window.lfdSession (the homepage adds them to the web apps; only PRIVATE_ADMINS get any).
@@ -95,9 +95,10 @@ const ogImageUrl = new URL(og.path, site).href;
         const logout = document.getElementById("nav-logout");
         // Sign in with Google, then come back to this page.
         if (login) login.href = `${privateOrigin}/login?next=${encodeURIComponent(location.href)}`;
-        // Log out back to this page, or to the site's homepage from a private app.
+        // Log out and stay on this page: apps open to everyone (Accounting, Code Analysis) then
+        // show their demo. Only the admin, which needs the login, goes back to the homepage.
         const next = logout?.querySelector("input[name=next]");
-        if (next) next.value = onPrivate ? siteHome : location.href;
+        if (next) next.value = leaveOnLogout ? siteHome : location.href;
         window.lfdSession.then((session) => {
           if (session.signedIn && login && logout) {
             login.hidden = true;

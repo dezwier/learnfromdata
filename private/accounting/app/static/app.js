@@ -521,9 +521,29 @@ const uploadMsg = (text, cls) => {
   m.className = cls || "";
   m.textContent = text || "";
 };
+// AI help is opt-in: where it would help, offer to turn it on right here.
+function offerAi(note, after) {
+  if (me.ai || !me.aiConfigured || me.mode !== "connected") return false;
+  note.hidden = false;
+  note.classList.remove("bad");
+  note.replaceChildren("AI help can read the receipt and fill in the amount for you. ",
+    h("button", { type: "button", class: "link", onclick: async () => {
+      try {
+        await api("/api/connection/ai", jsonBody("PUT", { on: true }));
+        me.ai = true;
+        renderMe();
+        note.hidden = true;
+        if (after) after();
+      } catch (e) { note.textContent = e.message; note.classList.add("bad"); }
+    } }, "Turn on AI help"),
+    " (receipts and the figures a question needs go to OpenAI; turn it off under Books).");
+  return true;
+}
+
 $("#upload-open").onclick = async () => {
   uploadMsg(null);
   aiNote(null);
+  offerAi($("#upload-ai"), () => { const f = $("#upload-form").file; if (f.files[0]) f.dispatchEvent(new Event("change")); });
   dlg.showModal();
   const sel = $("#upload-method");
   if (!sel.options.length) {
@@ -538,9 +558,10 @@ $("#upload-cancel").onclick = () => dlg.close();
 const aiNote = (text, bad) => { const n = $("#upload-ai"); n.hidden = !text; n.textContent = text || ""; n.classList.toggle("bad", !!bad); };
 let aiFilled = { amount: "", remarks: "" };
 $("#upload-form").file.onchange = async (ev) => {
-  aiNote(null);
   const file = ev.target.files[0];
-  if (!file || !me.ai) return;
+  if (!me.ai) return; // the offer to turn it on stays
+  aiNote(null);
+  if (!file) return;
   const form = $("#upload-form");
   aiNote("Reading the receipt with AI…");
   const body = new FormData();

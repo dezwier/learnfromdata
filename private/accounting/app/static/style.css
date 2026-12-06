@@ -239,3 +239,4 @@ dialog#chart { width: min(760px, calc(100vw - 24px)); }
 .chart-table select { width: 100%; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); font-size: 13px; }
 #chart-msg { padding: 10px 14px; border-radius: 10px; font-size: 14px; background: var(--accent-soft); }
 #chart-msg.bad { background: var(--neg-soft); color: var(--neg); }
+button.link { padding: 0; border: none; background: none; color: var(--accent); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }

@@ -124,6 +124,25 @@ run_queue_worker(jobs, {"survey": run_survey}, threads=4, limits={"survey": 2})
   Use a second queue (and worker service) only when one kind of job must never wait behind
   another (Talivo: admin batches vs. users).
 
+In the apps (all four use `lfd_jobs`):
+
+| App | Kinds and subjects |
+| --- | --- |
+| Talivo | lemma, image, audio, practice jobs; `concept:`, `lemma:`, `catalog:`; a second `admin` queue |
+| Encyclopia | `expand_neighborhood`, `expand_content`, `generate_image`, `generate_pack_image`; `node:<id>` |
+| Cycle Travels | `sync` and `ingest` on `profile:<id>:<provider>`, `webhook` on `strava:<athlete>` |
+| Mesozoica | `field_ensure` on `cell:<key>`, `field_survey` on `site:<id>` (capped at 2 running each) |
+
+- What a job produced that the app must remember goes in the app's own table, not only on the
+  job, because finished jobs are purged (Mesozoica: `site.survey_fossil_count`).
+- An app whose API exposes whole-number job ids passes `job_id` from its own sequence
+  (Mesozoica: `field_job_id_seq`); otherwise ids are UUID strings.
+- The app keeps its own status words at its API when its clients expect them (Encyclopia:
+  queued/succeeded, Mesozoica: done); map them from the job's status, don't store them.
+- Resumable work keeps its cursor in the payload and saves it with `progress(payload=…)` at each
+  checkpoint (Cycle Travels syncs); a paused job is `cancelled`, and resuming starts a new job
+  from its cursor.
+
 The loop under it is also usable alone, for work that is not a queue (a poller, a sweep):
 
 ```python

@@ -88,11 +88,13 @@ String _platform() {
 }
 
 /// The send sheet. [source] names the app (`talivo`, `mesozoica`, ...); [email]
-/// prefills the signed-in user's address. True when a message was sent.
+/// prefills the signed-in user's address; [appVersion] defaults to the installed
+/// version. True when a message was sent.
 Future<bool> showFeedbackSheet(
   BuildContext context, {
   required String source,
   String? email,
+  String? appVersion,
   FeedbackStrings strings = const FeedbackStrings(),
   String url = kFeedbackUrl,
   http.Client? client,
@@ -101,7 +103,14 @@ Future<bool> showFeedbackSheet(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (_) => FeedbackSheet(source: source, email: email, strings: strings, url: url, client: client),
+    builder: (_) => FeedbackSheet(
+      source: source,
+      email: email,
+      appVersion: appVersion,
+      strings: strings,
+      url: url,
+      client: client,
+    ),
   );
   return sent ?? false;
 }
@@ -111,6 +120,7 @@ class FeedbackSheet extends StatefulWidget {
     super.key,
     required this.source,
     this.email,
+    this.appVersion,
     this.strings = const FeedbackStrings(),
     this.url = kFeedbackUrl,
     this.client,
@@ -118,6 +128,9 @@ class FeedbackSheet extends StatefulWidget {
 
   final String source;
   final String? email;
+
+  /// Defaults to the installed version (package_info_plus).
+  final String? appVersion;
   final FeedbackStrings strings;
   final String url;
   final http.Client? client;
@@ -142,8 +155,9 @@ class _FeedbackSheetState extends State<FeedbackSheet> {
   }
 
   Future<String?> _version() async {
+    if (widget.appVersion != null) return widget.appVersion;
     try {
-      final info = await PackageInfo.fromPlatform();
+      final info = await PackageInfo.fromPlatform().timeout(const Duration(seconds: 2));
       return '${info.version}+${info.buildNumber}';
     } catch (_) {
       return null;

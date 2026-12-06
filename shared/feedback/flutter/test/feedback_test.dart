@@ -22,6 +22,7 @@ void main() {
               context,
               source: 'talivo',
               email: 'ann@example.com',
+              appVersion: '1.2.3',
               client: client,
             ),
             child: const Text('open'),
@@ -42,6 +43,7 @@ void main() {
     expect(sent!['source'], 'talivo');
     expect(sent!['email'], 'ann@example.com');
     expect(sent!['message'], 'More dinosaurs please');
+    expect(sent!['app_version'], '1.2.3');
   });
 
   test('a refused message throws with its status', () async {

@@ -32,5 +32,5 @@ The sheet asks for an email (prefilled when signed in) and a message, adds the a
 
 | Where | Uses |
 | --- | --- |
-| learnfromdata.ai contact pages (Talivo, Mesozoica) | `/api/feedback` |
+| learnfromdata.ai contact pages (Talivo, Mesozoica) | Still Talivo's `POST /api/v1/feedback` until the `FEEDBACK_*` variables are on `private-platform`; then `/api/feedback` |
 | Talivo, Mesozoica, Encyclopia, Cycle Travels | `lfd_feedback` sheet in the App tab |

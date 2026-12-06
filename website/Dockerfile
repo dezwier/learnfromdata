@@ -5,10 +5,6 @@ FROM --platform=linux/amd64 node:20-alpine AS build
 
 WORKDIR /app/website
 
-# Contact forms post to the Talivo API; baked in at build time.
-ARG PUBLIC_API_BASE_URL=https://archipelago-production.up.railway.app
-ENV PUBLIC_API_BASE_URL=${PUBLIC_API_BASE_URL}
-
 COPY website/package.json website/package-lock.json ./
 RUN npm ci
 

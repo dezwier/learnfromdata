@@ -20,6 +20,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
+from lfd_feedback import router as feedback_router
 
 from .data import RANGES, collect, public_view
 from .gcp import collect_google
@@ -34,17 +35,36 @@ RETRY_SECONDS = 30  # a partial result (a project failed) is kept only briefly
 app = FastAPI(title="Platform", docs_url=None, redoc_url=None, openapi_url=None)
 
 
+FEEDBACK_PATH = "/api/feedback"
+# Public: the website's contact forms and every app post here (any origin: web builds of the apps).
+_FEEDBACK_CORS = {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Max-Age": "86400",
+}
+
+
 @app.middleware("http")
 async def require_gate(request: Request, call_next):
     if request.url.path == "/health":
         return PlainTextResponse("ok")
     if GATE_SECRET and not hmac.compare_digest(request.headers.get("x-private-gate", ""), GATE_SECRET):
         return PlainTextResponse("Forbidden", status_code=403)
-    if request.method not in ("GET", "HEAD"):
+    feedback = request.url.path == FEEDBACK_PATH
+    if feedback and request.method == "OPTIONS":
+        return PlainTextResponse("", status_code=204, headers=_FEEDBACK_CORS)
+    if request.method not in ("GET", "HEAD") and not (feedback and request.method == "POST"):
         return PlainTextResponse("Method not allowed", status_code=405)
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"
+    if feedback:
+        response.headers.update(_FEEDBACK_CORS)
     return response
+
+
+# Feedback from the website and the apps, mailed with the FEEDBACK_* variables (shared/feedback).
+app.include_router(feedback_router(), prefix="/api")
 
 
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")

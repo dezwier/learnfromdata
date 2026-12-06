@@ -224,19 +224,32 @@ class CodeStore:
     they visit.
     """
 
-    def __init__(self, apps=APPS, repos: list[Repo] | None = None, poll: int = POLL_SECONDS, idle: int | None = None):
+    def __init__(self, apps=APPS, repos: list[Repo] | None = None, poll: int = POLL_SECONDS, idle: int | None = None,
+                 shown_with: "CodeStore | None" = None):
         self.repos = ({r.slug: r for r in repos} if repos is not None
                       else {a.slug: Repo(a.slug, a.name, a.color, a.github) for a in apps if a.github})
         self.lock = threading.Lock()
         self.wake = threading.Event()
-        self.version = 0
+        self._version = 0
+        # The owner's own repos are shown after the studio's apps: those stay synced by their own store.
+        self.shown_with = shown_with
         self.started = False
         self.stopped = False
         self.poll = poll
         self.idle = idle  # None: never stops
         self.seen = time.time()
 
+    @property
+    def version(self) -> int:
+        return self._version + (self.shown_with.version if self.shown_with else 0)
+
+    def shown(self) -> list[Repo]:
+        """The repos on the page: the studio's apps first when shown with them, then this store's own."""
+        return (self.shown_with.shown() if self.shown_with else []) + list(self.repos.values())
+
     def start(self) -> None:
+        if self.shown_with:
+            self.shown_with.start()
         with self.lock:
             self.seen = time.time()
             if self.started or self.stopped:
@@ -304,7 +317,7 @@ class CodeStore:
             repo.commits = (repo.commits if known else []) + new
             repo.head = head
             repo.updated = time.time()
-            self.version += 1
+            self._version += 1
         self.check_health(repo)
 
     def check_health(self, repo: Repo) -> None:
@@ -319,7 +332,7 @@ class CodeStore:
             health = None
         with self.lock:
             repo.health, repo.health_head = health, head
-            self.version += 1
+            self._version += 1
 
 
 def _ranges_start(days: int | None, first_ts: int, now: datetime) -> datetime:
@@ -333,7 +346,7 @@ def summarize(store: CodeStore, range_: str, now: datetime | None = None) -> dic
     now = now or datetime.now(timezone.utc)
     days = CODE_RANGES[range_]
     with store.lock:
-        repos = [(r, list(r.commits)) for r in store.repos.values()]
+        repos = [(r, list(r.commits)) for r in store.shown()]
     firsts = [cs[0].ts for _, cs in repos if cs]
     start = _ranges_start(days, min(firsts) if firsts else int(now.timestamp()), now)
     span = (now - start).days + 1
@@ -411,7 +424,7 @@ def summarize(store: CodeStore, range_: str, now: datetime | None = None) -> dic
 
 def health_view(store: CodeStore) -> dict:
     with store.lock:
-        repos = list(store.repos.values())
+        repos = store.shown()
         return {"apps": [{
             "slug": r.slug, "name": r.name, "color": r.color, "github": r.github, "branch": r.branch,
             "head": r.health_head, "ready": r.health is not None, "health": r.health,

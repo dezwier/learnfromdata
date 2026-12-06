@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lfd-admin"
+version = "0.1.0"
+description = "The shared admin pages of the Learn from Data apps: Users and Ops, behind the admin gateway (see ../SPEC.md)"
+requires-python = ">=3.10"
+dependencies = ["fastapi>=0.100", "sqlalchemy>=2.0"]
+
+[project.optional-dependencies]
+test = ["pytest", "httpx"]
+
+[tool.setuptools]
+packages = ["lfd_admin"]
+
+# The Ops tests use a real lfd-jobs queue and run log.
+[tool.lfd]
+local-deps = ["shared/jobs/python[sql]"]

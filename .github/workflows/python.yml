@@ -1,0 +1,37 @@
+# Tests of the shared Python packages (shared/*/python) and the private services (private/*).
+name: Python packages
+
+on:
+  push:
+    branches: [main]
+    paths: ["shared/*/python/**", "private/**", "scripts/test_python_package.sh", ".github/workflows/python.yml"]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        package:
+          - shared/account/python
+          - shared/errors/python
+          - shared/feedback/python
+          - shared/jobs/python
+          - shared/llm/python
+          - shared/media/python
+          - shared/moderation/python
+          - shared/notifications/python
+          - shared/premium/python
+          - shared/social/python
+          - private/accounting
+          - private/auth
+          - private/code
+          - private/platform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: VENV_DIR=/tmp/venv sh scripts/test_python_package.sh ${{ matrix.package }}

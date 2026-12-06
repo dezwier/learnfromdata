@@ -291,8 +291,9 @@ def test_collect_google_per_app_service_and_day():
     assert talivo["breakdown"] == [{"service": "Cloud Text-to-Speech API", "sku": "WaveNet", "cost": 2.0}]  # zero rows dropped
     assert list(talivo["dailyByService"]) == ["Cloud Text-to-Speech API"]
     assert talivo["dailyByService"]["Cloud Text-to-Speech API"][-1] == ["2026-12-04", 0.5]
-    assert [a["slug"] for a in out["apps"]] == ["talivo", "mesozoica", "encyclopia", "cycletravels"]
+    assert [a["slug"] for a in out["apps"]] == ["learnfromdata", "talivo", "mesozoica", "encyclopia", "cycletravels"]
     assert out["otherProjects"] == [{"project": "someone-else", "cost": 3.0}]
+    assert out["otherDaily"][-1] == ["2026-12-04", 3.0]  # counted in the all-apps total, not dropped
 
 
 def test_collect_google_not_connected_or_failing():
@@ -315,7 +316,8 @@ def test_google_endpoint_hides_project_ids_from_visitors(monkeypatch):
     main._google_cache.clear()
     c = TestClient(main.app)
     public = c.get("/api/google?range=7d").json()
-    assert public["apps"] == [{"slug": "talivo", "cost": 1}] and public["otherProjects"] == []
+    assert public["apps"] == [{"slug": "talivo", "cost": 1}]
+    assert public["otherProjects"] == [{"project": "Other Cloud projects", "cost": 1}]  # no ids
     assert public["errors"] == ["Google billing could not be read"]
     admin = c.get("/api/google?range=7d", headers={"x-usage-scope": "admin"}).json()
     assert admin["apps"][0]["projects"] == ["talivo-367f8"] and admin["errors"] == ["Access Denied"]

@@ -153,6 +153,10 @@ def google_usage(request: Request, range: str = "7d", fresh: bool = False) -> JS
     return JSONResponse({
         **data,
         "apps": [{k: v for k, v in a.items() if k != "projects"} for a in data["apps"]],
-        "otherProjects": [],
+        # Other Cloud projects as one row, without their ids.
+        "otherProjects": (
+            [{"project": "Other Cloud projects", "cost": round(sum(o["cost"] for o in data["otherProjects"]), 4)}]
+            if data["otherProjects"] else []
+        ),
         "errors": ["Google billing could not be read"] if data["errors"] else [],
     })

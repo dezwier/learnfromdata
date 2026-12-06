@@ -17,11 +17,11 @@ Features the apps (Talivo, Mesozoica, Encyclopia, Cycle Travels) have in common,
 | 11 | Premium: store subscriptions, who has premium | Talivo | [`premium/`](premium/): spec, `lfd_premium` (Flutter), `lfd-premium` (Python) | Done in Talivo; a new app gets premium from here |
 | 12 | Background jobs: scheduled jobs, job queue in Postgres (no Redis), worker loop, Railway worker and cron services | all | [`jobs/`](jobs/): spec and `lfd-jobs` (Python) | Scheduled jobs in Talivo, Mesozoica and Encyclopia; worker loop in Mesozoica, Encyclopia and Cycle Travels. Shared queue (`lfd_jobs`, 0.3.1) in all four: Talivo (off ARQ/Redis), Encyclopia (generation jobs), Cycle Travels (syncs, uploads, webhooks), Mesozoica (field ensure and survey); no app keeps job state in its own tables |
 | 13 | Friends and social: friend requests, friends, blocking | Talivo, Mesozoica | [`social/`](social/): spec, `lfd_social` (Flutter), `lfd-social` (Python) | Done |
-| 14 | AI image generation on top of `lfd-llm` and `lfd-media` | Mesozoica, Encyclopia | — | To do |
+| 14 | AI image generation on top of `lfd-llm` and `lfd-media` | Mesozoica, Encyclopia | [`images/`](images/): spec and `lfd-images` (Python): generate with retries, shape to the app's sizes | Done in both apps; prompts stay in each app |
 | 15 | Admin-edited config with versions | Mesozoica (game config), Talivo (platform config) | — | To do |
 | 16 | Feedback: the contact forms and "Send feedback" in every app, one endpoint at learnfromdata.ai | all, and the website | [`feedback/`](feedback/): spec, `lfd_feedback` (Flutter sheet), `lfd-feedback` (Python, served by `private-platform`) | Done |
 | 17 | Legal pages: privacy, terms, community, account and data deletion | all | [`legal/`](legal/): spec, `lfd_legal` (Flutter); texts in `website/src/legal/<app>/` | Done in all four apps |
 
 Not shared until a second app needs it: analytics.
 
-Suggested order: 14, then 8 and 15.
+Suggested order: 8, then 15.

@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lfd-images"
+version = "0.1.0"
+description = "AI image generation on top of lfd-llm: retries, shaping to the app's sizes (see ../SPEC.md)"
+requires-python = ">=3.10"
+# lfd-llm too: every app installs it, pinned in its own requirements.
+dependencies = ["Pillow>=10.4"]
+
+[tool.setuptools]
+packages = ["lfd_images"]
+
+# Other shared packages the tests need (scripts/test_python_package.sh installs them first).
+[tool.lfd]
+local-deps = ["shared/llm/python"]

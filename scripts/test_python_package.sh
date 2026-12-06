@@ -8,6 +8,10 @@ python3 -m venv "$venv"
 . "$venv/bin/activate"
 pip install -q --upgrade pip
 if [ -f "$d/pyproject.toml" ]; then
+  # Other shared packages the tests need: [tool.lfd] local-deps in pyproject.toml.
+  for dep in $(python3 -c "import tomllib,sys;print(' '.join(tomllib.load(open(sys.argv[1],'rb')).get('tool',{}).get('lfd',{}).get('local-deps',[])))" "$d/pyproject.toml"); do
+    pip install -q -e "$dep"
+  done
   extras=$(python3 -c "import tomllib,sys;print(','.join(tomllib.load(open(sys.argv[1],'rb')).get('project',{}).get('optional-dependencies',{})))" "$d/pyproject.toml")
   pip install -q -e "$d${extras:+[$extras]}" pytest httpx
 else

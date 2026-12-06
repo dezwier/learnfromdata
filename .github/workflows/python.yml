@@ -18,6 +18,7 @@ jobs:
           - shared/account/python
           - shared/errors/python
           - shared/feedback/python
+          - shared/images/python
           - shared/jobs/python
           - shared/llm/python
           - shared/media/python

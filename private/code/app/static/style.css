@@ -91,9 +91,12 @@ td.path { white-space: normal; word-break: break-all; min-width: 200px; font-siz
 .banner .spacer { flex: 1; }
 .primary { border: 1px solid var(--gold); background: var(--gold); color: var(--card); border-radius: 8px; padding: 6px 14px; font-weight: 500; }
 .primary:disabled { opacity: 0.6; cursor: progress; }
-.switch { display: flex; flex-wrap: wrap; gap: 6px; margin: -6px 0 18px; }
+/* One line that scrolls sideways, no scrollbar. */
+.switch { position: relative; display: flex; flex-wrap: nowrap; gap: 6px; margin: -6px 0 18px; overflow-x: auto;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.switch::-webkit-scrollbar { display: none; }
 .switch:empty { display: none; }
-.switch a { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line);
+.switch a { flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line);
   color: var(--muted); text-decoration: none; font-size: 14px; background: var(--card); }
 .switch a[aria-current="page"] { color: var(--fg); border-color: var(--gold); }
 .switch .dot { margin-right: 0; }
@@ -102,6 +105,8 @@ dialog { border: 1px solid var(--line); border-radius: 14px; padding: 0; backgro
 dialog::backdrop { background: rgb(0 0 0 / 0.35); }
 dialog form { padding: 22px 24px; display: flex; flex-direction: column; gap: 14px; }
 dialog h2 { font-size: 16px; margin: 0; }
+/* The title takes the dialog's first focus (so no field does, and phones don't zoom): no ring on it. */
+dialog h2:focus { outline: none; }
 dialog p.muted { margin: -6px 0 0; font-size: 14px; }
 dialog .fields { display: flex; flex-direction: column; gap: 12px; }
 dialog label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; }

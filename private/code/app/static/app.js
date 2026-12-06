@@ -122,6 +122,9 @@ function renderSwitch() {
   };
   nav.append(link("all", `All ${noun()}s`));
   for (const a of code.apps) nav.append(link(a.slug, a.name, a.color, a.private));
+  // Keep the picked one in view on the scrolling line.
+  const cur = nav.querySelector("[aria-current]");
+  if (cur && cur.offsetLeft + cur.offsetWidth > nav.clientWidth) nav.scrollLeft = cur.offsetLeft - 24;
 }
 
 function renderCode() {

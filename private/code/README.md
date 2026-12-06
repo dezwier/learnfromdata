@@ -11,7 +11,8 @@ public domain, `X-Private-Gate`), with `X-User-Email` from the login, like Accou
 
 - **Visitors** (not logged in) see the studio's own apps (`app/apps.py`) as a demo, with a banner
   to log in.
-- **The owner** (`CODE_OWNERS`, default dewaele.desire@gmail.com) sees those same apps as their own.
+- **The owner** (`CODE_OWNERS`, default dewaele.desire@gmail.com) sees those same apps as their own,
+  and can add more repos under **Your repos**: they come after the studio's apps.
 - **Anyone else signed in** (any Google account) adds GitHub repos under **Your repos**, up to
   `CODE_MAX_REPOS` (10): a public repo by `owner/name` or its link; a private one with a
   [fine-grained token](https://github.com/settings/personal-access-tokens/new) (that repo only,

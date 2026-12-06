@@ -5,7 +5,7 @@ private.learnfromdata.ai/code/ (page /code/, the app in an iframe at /code/app/)
 X-Private-Gate, and X-User-Email from the learnfromdata.ai login (empty for visitors), like
 Accounting:
 - visitors see the studio's own apps as a demo;
-- the owner (CODE_OWNERS) sees those same apps as their own;
+- the owner (CODE_OWNERS) sees those same apps as their own, and can add more repos after them;
 - anyone else who signs in adds GitHub repos of their own: public ones by name, private ones with
   a token (stored encrypted, app/repos.py). Until they add one, they see the demo.
 The data comes from each repo's git history (app/code.py). Writes: adding and removing repos (only
@@ -30,6 +30,7 @@ from lfd_billing.router import WEBHOOK_PATH as BILLING_WEBHOOK_PATH
 
 from . import code as codemod
 from . import repos as user_repos
+from .apps import APPS
 from .code import CODE_RANGES, IDLE_SECONDS, USER_POLL_SECONDS, CodeStore, Repo, health_view
 from .code import store as code_store
 from .code import summarize as code_summary
@@ -66,10 +67,12 @@ def _scope(email: str) -> str:
     return "u" + hashlib.sha256(email.lower().encode()).hexdigest()[:16]
 
 
-def user_store(email: str, rows: list[user_repos.UserRepo]) -> CodeStore:
-    """One store per user, rebuilt when their repos (or tokens) change; clones stay on disk."""
+def user_store(email: str, rows: list[user_repos.UserRepo], shown_with: CodeStore | None = None) -> CodeStore:
+    """One store per user, rebuilt when their repos (or tokens) change; clones stay on disk.
+    The owner's is shown after the studio's apps (`shown_with`), in the colours after theirs."""
     scope = _scope(email)
-    sig = tuple((r.id, r.github, hashlib.sha256(r.token.encode()).hexdigest()) for r in rows)
+    sig = (id(shown_with),) + tuple((r.id, r.github, hashlib.sha256(r.token.encode()).hexdigest()) for r in rows)
+    offset = len(APPS) if shown_with else 0
     with _users_lock:
         hit = _users.get(scope)
         if hit and hit[0] == sig:
@@ -77,10 +80,10 @@ def user_store(email: str, rows: list[user_repos.UserRepo]) -> CodeStore:
         if hit:
             hit[1].stop()
         store = CodeStore(repos=[
-            Repo(f"r{r.id}", r.github.split("/")[-1], COLORS[i % len(COLORS)], r.github, token=r.token,
+            Repo(f"r{r.id}", r.github.split("/")[-1], COLORS[(i + offset) % len(COLORS)], r.github, token=r.token,
                  folder=f"users/{scope}", private=r.private)
             for i, r in enumerate(rows)
-        ], poll=USER_POLL_SECONDS, idle=IDLE_SECONDS)
+        ], poll=USER_POLL_SECONDS, idle=IDLE_SECONDS, shown_with=shown_with)
         _users[scope] = (sig, store)
         return store
 
@@ -88,13 +91,23 @@ def user_store(email: str, rows: list[user_repos.UserRepo]) -> CodeStore:
 def resolve_viewer(request: Request) -> Viewer:
     if not GATE_SECRET:  # locally: the owner's view of the studio's apps
         return Viewer("local", "local", code_store, "studio")
-    email = request.headers.get("x-user-email", "").strip().lower()
-    if email and email in OWNERS:
-        return Viewer(email, "owner", code_store, "studio")
+    return resolve_viewer_from(request.headers.get("x-user-email", "").strip().lower())
+
+
+def resolve_viewer_from(email: str) -> Viewer:
     rows = user_repos.list_for(email) if email else []
+    if email and email in OWNERS:
+        if rows:
+            return Viewer(email, "owner", user_store(email, rows, shown_with=code_store), _scope(email))
+        return Viewer(email, "owner", code_store, "studio")
     if rows:
         return Viewer(email, "connected", user_store(email, rows), _scope(email))
     return Viewer(email, "demo", code_store, "studio")
+
+
+def resolve_viewer_for(email: str) -> Viewer:
+    """The viewer as the next request will see it (after adding or removing a repo)."""
+    return resolve_viewer_from(email)
 
 
 def viewer() -> Viewer:
@@ -147,13 +160,13 @@ def me() -> dict:
     """Who is looking, and at what: the demo (the studio's apps), the owner's own apps, or their repos."""
     v = viewer()
     signed_in = bool(v.email) and v.email != "local"
-    mine = user_repos.list_for(v.email) if signed_in and v.mode != "owner" else []
+    mine = user_repos.list_for(v.email) if signed_in else []
     return {
         "signedIn": signed_in,
         "email": v.email if signed_in else "",
         "mode": v.mode,
         "loginUrl": LOGIN_URL,
-        "canAddRepos": signed_in and v.mode != "owner",
+        "canAddRepos": signed_in,
         "canStoreTokens": user_repos.can_store_tokens(),
         "maxRepos": user_repos.MAX_REPOS,
         "repos": [{"id": r.id, "slug": f"r{r.id}", "github": r.github, "private": r.private} for r in mine],
@@ -166,8 +179,6 @@ def add_repo(payload: dict = Body(...)) -> dict:
     v = viewer()
     if not v.email or v.email == "local":
         raise HTTPException(401, "Log in first")
-    if v.mode == "owner":
-        raise HTTPException(400, "Your own apps are already here")
     token = str(payload.get("token", "")).strip()
     try:
         github = user_repos.parse(str(payload.get("repo", "")))
@@ -177,7 +188,7 @@ def add_repo(payload: dict = Body(...)) -> dict:
         rid = user_repos.add(v.email, info["github"], token, info["private"])
     except user_repos.RepoError as exc:
         raise HTTPException(400, str(exc)) from exc
-    user_store(v.email, user_repos.list_for(v.email)).start()
+    resolve_viewer_for(v.email).store.start()
     return {"ok": True, "id": rid, "slug": f"r{rid}", "github": info["github"], "private": info["private"]}
 
 
@@ -191,7 +202,7 @@ def remove_repo(repo_id: int) -> dict:
         raise HTTPException(404, "No such repo")
     rows = user_repos.list_for(v.email)
     if rows:
-        user_store(v.email, rows)
+        resolve_viewer_for(v.email)
     else:
         with _users_lock:
             hit = _users.pop(_scope(v.email), None)

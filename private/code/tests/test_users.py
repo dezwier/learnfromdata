@@ -58,8 +58,23 @@ def test_visitor_and_owner_see_the_studio(client):
     assert (me["signedIn"], me["mode"], me["canAddRepos"]) == (False, "demo", False)
     assert [a["slug"] for a in client.get("/api/code", headers=h()).json()["apps"]][:2] == ["learnfromdata", "talivo"]
     owner = client.get("/api/me", headers=h("owner@x.com")).json()
-    assert (owner["mode"], owner["canAddRepos"]) == ("owner", False)
-    assert client.post("/api/repos", json={"repo": "a/b"}, headers={**h("owner@x.com"), **ORIGIN}).status_code == 400
+    assert (owner["mode"], owner["canAddRepos"]) == ("owner", True)
+
+
+def test_owner_adds_repos_after_the_studio_apps(client):
+    own = {**h("owner@x.com"), **ORIGIN}
+    assert client.post("/api/repos", json={"repo": "someone/lib"}, headers=own).status_code == 200
+    me = client.get("/api/me", headers=h("owner@x.com")).json()
+    assert me["mode"] == "owner" and [r["github"] for r in me["repos"]] == ["someone/lib"]
+    apps = client.get("/api/code", headers=h("owner@x.com")).json()["apps"]
+    assert [a["slug"] for a in apps][:5] == ["learnfromdata", "talivo", "mesozoica", "encyclopia", "cycletravels"]
+    assert apps[-1]["github"] == "someone/lib"
+    assert len(client.get("/api/health", headers=h("owner@x.com")).json()["apps"]) == 6
+    # Visitors still see only the studio's apps.
+    assert len(client.get("/api/code", headers=h()).json()["apps"]) == 5
+    rid = me["repos"][0]["id"]
+    assert client.delete(f"/api/repos/{rid}", headers=own).json()["ok"]
+    assert len(client.get("/api/code", headers=h("owner@x.com")).json()["apps"]) == 5
 
 
 def test_user_adds_public_and_private_repos(client):

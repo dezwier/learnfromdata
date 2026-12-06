@@ -1,0 +1,236 @@
+# Release a studio Flutter app to Google Play and the App Store when a version tag is pushed.
+# Each app calls it from .github/workflows/release.yml; `make release` creates the tag
+# (shared/deploy/README.md). vX.Y.Z goes to everyone, vX.Y.Z-beta to testers only.
+name: App release
+
+on:
+  workflow_call:
+    inputs:
+      directory:
+        description: The Flutter app folder (app, flutter, frontend).
+        type: string
+        required: true
+      bundle-id:
+        description: iOS bundle ID. Empty skips iOS.
+        type: string
+        default: ""
+      package-name:
+        description: Android package name. Empty skips Android.
+        type: string
+        default: ""
+      setup:
+        description: Commands in the Flutter folder before the build (files the build expects).
+        type: string
+        default: ""
+    secrets:
+      DART_DEFINES: { required: false }
+      ASC_KEY_ID: { required: false }
+      ASC_ISSUER_ID: { required: false }
+      ASC_KEY_P8: { required: false }
+      MATCH_PASSWORD: { required: false }
+      MATCH_GIT_TOKEN: { required: false }
+      PLAY_SERVICE_ACCOUNT_JSON: { required: false }
+      ANDROID_KEYSTORE_BASE64: { required: false }
+      ANDROID_KEY_ALIAS: { required: false }
+      ANDROID_KEY_PASSWORD: { required: false }
+      ANDROID_STORE_PASSWORD: { required: false }
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.repository }}
+  cancel-in-progress: false
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  FLUTTER_VERSION: "3.38.5"
+  MATCH_GIT_URL: https://github.com/dezwier/ios-certificates.git
+
+jobs:
+  check:
+    name: Check the tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      track: ${{ steps.release.outputs.track }}
+      version: ${{ steps.release.outputs.version }}
+      build: ${{ steps.release.outputs.build }}
+      notes: ${{ steps.release.outputs.notes }}
+      android: ${{ steps.release.outputs.android }}
+      ios: ${{ steps.release.outputs.ios }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: ${{ github.event.repository.name }}
+          fetch-depth: 0
+      - uses: actions/checkout@v5
+        with:
+          repository: dezwier/learnfromdata
+          path: learnfromdata
+      - id: release
+        working-directory: ${{ github.event.repository.name }}
+        env:
+          DIRECTORY: ${{ inputs.directory }}
+          PACKAGE_NAME: ${{ inputs.package-name }}
+          BUNDLE_ID: ${{ inputs.bundle-id }}
+          HAS_PLAY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' && secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+          HAS_APPLE: ${{ secrets.ASC_KEY_P8 != '' && secrets.MATCH_PASSWORD != '' && secrets.MATCH_GIT_TOKEN != '' }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          [[ "$tag" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-beta)?$ ]] || { echo "::error::$tag is not vX.Y.Z or vX.Y.Z-beta"; exit 1; }
+          want="${BASH_REMATCH[1]}"; track=production; [ -n "${BASH_REMATCH[2]}" ] && track=beta
+          pubspec="$(sed -n 's/^version: *//p' "$DIRECTORY/pubspec.yaml" | tr -d ' ')"
+          [ "${pubspec%%+*}" = "$want" ] || { echo "::error::$tag doesn't match pubspec.yaml version $pubspec"; exit 1; }
+          build="${pubspec#*+}"; [ "$build" != "$pubspec" ] || { echo "::error::pubspec.yaml version $pubspec has no +build number"; exit 1; }
+          android=false; [ -n "$PACKAGE_NAME" ] && [ "$HAS_PLAY" = true ] && android=true
+          ios=false; [ -n "$BUNDLE_ID" ] && [ "$HAS_APPLE" = true ] && ios=true
+          [ "$android$ios" != falsefalse ] || { echo "::error::no store set up: see learnfromdata shared/deploy/README.md for the secrets"; exit 1; }
+          notes="$(../learnfromdata/shared/deploy/deploy notes "$tag")"
+          {
+            echo "track=$track"; echo "version=$want"; echo "build=$build"
+            echo "android=$android"; echo "ios=$ios"
+            echo "notes<<NOTES_EOF"; echo "$notes"; echo "NOTES_EOF"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "### $tag: $track"
+            echo "Version $want ($build). Android: $android, iOS: $ios."
+            echo; echo "$notes"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  android:
+    name: Google Play
+    needs: check
+    if: needs.check.outputs.android == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      APP_DIR: ${{ github.workspace }}/${{ github.event.repository.name }}/${{ inputs.directory }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: ${{ github.event.repository.name }}
+      - uses: actions/checkout@v5
+        with:
+          repository: dezwier/learnfromdata
+          path: learnfromdata
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+          working-directory: learnfromdata/shared/deploy
+      - name: Keys and signing
+        working-directory: ${{ env.APP_DIR }}
+        env:
+          SETUP: ${{ inputs.setup }}
+          DART_DEFINES: ${{ secrets.DART_DEFINES }}
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+        run: |
+          [ -z "$SETUP" ] || sh -ec "$SETUP"
+          [ -z "$DART_DEFINES" ] || printf '%s' "$DART_DEFINES" > .dart_defines.json
+          printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
+            "$RUNNER_TEMP/upload.jks" "$STORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > android/key.properties
+      - name: Build
+        working-directory: ${{ env.APP_DIR }}
+        run: $GITHUB_WORKSPACE/learnfromdata/shared/deploy/deploy android
+      - name: Upload
+        working-directory: learnfromdata/shared/deploy
+        env:
+          TRACK: ${{ needs.check.outputs.track }}
+          RELEASE_NOTES: ${{ needs.check.outputs.notes }}
+          PACKAGE_NAME: ${{ inputs.package-name }}
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: bundle exec fastlane android upload
+
+  ios:
+    name: App Store upload
+    needs: check
+    if: needs.check.outputs.ios == 'true'
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      APP_DIR: ${{ github.workspace }}/${{ github.event.repository.name }}/${{ inputs.directory }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: ${{ github.event.repository.name }}
+      - uses: actions/checkout@v5
+        with:
+          repository: dezwier/learnfromdata
+          path: learnfromdata
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+          working-directory: learnfromdata/shared/deploy
+      - name: Keys
+        working-directory: ${{ env.APP_DIR }}
+        env:
+          SETUP: ${{ inputs.setup }}
+          DART_DEFINES: ${{ secrets.DART_DEFINES }}
+          MATCH_GIT_TOKEN: ${{ secrets.MATCH_GIT_TOKEN }}
+        run: |
+          [ -z "$SETUP" ] || sh -ec "$SETUP"
+          [ -z "$DART_DEFINES" ] || printf '%s' "$DART_DEFINES" > .dart_defines.json
+          auth="$(printf 'x-access-token:%s' "$MATCH_GIT_TOKEN" | base64 | tr -d '\n')"
+          echo "::add-mask::$auth"
+          echo "MATCH_GIT_BASIC_AUTHORIZATION=$auth" >> "$GITHUB_ENV"
+      - name: Build and upload
+        working-directory: learnfromdata/shared/deploy
+        env:
+          BUNDLE_ID: ${{ inputs.bundle-id }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+        run: |
+          bundle exec fastlane ios build
+          bundle exec fastlane ios upload
+
+  ios-submit:
+    name: App Store review
+    needs: [check, ios]
+    if: needs.check.outputs.track == 'production' && needs.ios.result == 'success'
+    runs-on: ubuntu-latest
+    # Apple usually processes a build in 10 to 30 minutes; waiting here costs Linux minutes, not macOS.
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          repository: dezwier/learnfromdata
+          path: learnfromdata
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+          working-directory: learnfromdata/shared/deploy
+      - name: Submit for review
+        working-directory: learnfromdata/shared/deploy
+        env:
+          APP_DIR: ${{ github.workspace }}
+          BUNDLE_ID: ${{ inputs.bundle-id }}
+          VERSION: ${{ needs.check.outputs.version }}
+          BUILD_NUMBER: ${{ needs.check.outputs.build }}
+          RELEASE_NOTES: ${{ needs.check.outputs.notes }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: bundle exec fastlane ios submit

@@ -1231,6 +1231,8 @@ a {
   background: none;
   cursor: pointer;
   font-family: inherit;
+  /* A button centres its text; in the phone menu it spans the row, like the links above it. */
+  text-align: left;
 }
 
 .private-thumb {

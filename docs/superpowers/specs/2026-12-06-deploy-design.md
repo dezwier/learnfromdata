@@ -52,7 +52,7 @@ Android and iOS run in parallel; one failing doesn't stop the other.
 ### Shared module `shared/deploy/`
 
 - `deploy`: the single script. `phone`, `ios`, `android` (today's `shared/release/release`, moved) and `bump`.
-- `fastlane/Fastfile` + `Gemfile`: lanes `android_upload`, `ios_upload`, `ios_submit`, `ios_certificates` (one-time, creates the match certificates).
+- `fastlane/Fastfile` + `Gemfile`: lanes `android upload`, `ios build` (creates the match certificates on its first run), `ios upload`, `ios submit`.
 - `README.md`: usage, and the one-time checklist per app with links.
 - `shared/release/release` stays as a two-line forwarder until the other three apps' Makefiles point at `shared/deploy`.
 

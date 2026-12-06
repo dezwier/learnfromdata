@@ -1,8 +1,6 @@
 #!/bin/sh
 # Railway provides PORT; nginx config defaults to 80.
 PORT=${PORT:-80}
-# Talivo admin UI (dezwier/talivo, admin-web/), reached over Railway private networking (private server, /admin/talivo/app/).
-ADMIN_UPSTREAM=${ADMIN_UPSTREAM:-http://admin-web.railway.internal:8080}
 
 # Private apps (../private/), also over private networking. PRIVATE_GATE_SECRET must match
 # the accounting service's; without it the accounting app answers 403.
@@ -22,7 +20,6 @@ MESOZOICA_API_UPSTREAM=${MESOZOICA_API_UPSTREAM:-https://mesozoica-production.up
 
 CONF=/etc/nginx/conf.d/default.conf
 sed -i "s/listen 80;/listen $PORT;/; s/listen \[::\]:80;/listen [::]:$PORT;/" "$CONF"
-sed -i "s#__ADMIN_UPSTREAM__#$ADMIN_UPSTREAM#g" "$CONF"
 sed -i "s#__PRIVATE_AUTH_UPSTREAM__#$PRIVATE_AUTH_UPSTREAM#g; s#__ACCOUNTING_UPSTREAM__#$ACCOUNTING_UPSTREAM#g; s#__PLATFORM_UPSTREAM__#$PLATFORM_UPSTREAM#g; s#__CODE_UPSTREAM__#$CODE_UPSTREAM#g" "$CONF"
 sed -i "s#__PRIVATE_GATE_SECRET__#$PRIVATE_GATE_SECRET#g" "$CONF"
 sed -i "s#__TALIVO_API_UPSTREAM__#$TALIVO_API_UPSTREAM#g; s#__TALIVO_API_CLIENT_KEY__#$TALIVO_API_CLIENT_KEY#g" "$CONF"

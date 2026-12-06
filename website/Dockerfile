@@ -17,9 +17,20 @@ COPY website/ ./
 # prebuild copies ../artifacts/<slug>/ into public/artifacts/<slug>/
 RUN npm run build && test -f dist/artifacts/budget/index.html && test -f dist/artifacts/dino-tree/index.html
 
+# The admin UI (private/admin): served by this nginx on the private host only, after the login.
+FROM --platform=linux/amd64 node:22-alpine AS admin
+
+WORKDIR /app/private/admin
+COPY private/admin/package.json private/admin/package-lock.json ./
+RUN npm ci
+COPY private/admin/ ./
+RUN npm run build && test -f dist/index.html
+
 FROM --platform=linux/amd64 nginx:alpine
 
 COPY --from=build /app/website/dist /usr/share/nginx/html
+# Outside the public root, so learnfromdata.ai itself can never serve it.
+COPY --from=admin /app/private/admin/dist /usr/share/nginx/admin
 COPY website/nginx.conf /etc/nginx/conf.d/default.conf
 COPY website/start.sh /start.sh
 

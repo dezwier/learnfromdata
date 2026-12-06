@@ -95,4 +95,4 @@ docker build -f website/Dockerfile -t learnfromdata-web .
 docker run -p 8080:8080 -e PORT=8080 learnfromdata-web
 ```
 
-Open `http://localhost:8080`, `/talivo/` and `/mesozoica/`. `/talivo/admin/` returns 502 locally unless `ADMIN_UPSTREAM` points to a reachable admin build.
+Open `http://localhost:8080`, `/talivo/` and `/mesozoica/`. The admin (`private.learnfromdata.ai/admin/<app>/`) is built from `private/admin` into the image; run `npm run dev` there to work on it.

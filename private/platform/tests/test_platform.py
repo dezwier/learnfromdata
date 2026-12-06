@@ -320,3 +320,17 @@ def test_google_endpoint_hides_project_ids_from_visitors(monkeypatch):
     assert public["errors"] == ["Google billing could not be read"]
     admin = c.get("/api/google?range=7d", headers={"x-usage-scope": "admin"}).json()
     assert admin["apps"][0]["projects"] == ["talivo-367f8"] and admin["errors"] == ["Access Denied"]
+
+
+def test_feedback_is_public_post_with_cors(monkeypatch):
+    import lfd_feedback
+
+    sent = []
+    monkeypatch.setattr(lfd_feedback.Mailer, "send", lambda self, subject, body, reply_to: sent.append(subject) or "fake")
+    c = TestClient(main.app)
+    assert c.options("/api/feedback").status_code == 204
+    r = c.post("/api/feedback", json={"email": "ann@example.com", "message": "Hi", "source": "encyclopia"})
+    assert r.json() == {"ok": True}
+    assert r.headers["access-control-allow-origin"] == "*"
+    assert sent == ["Encyclopia feedback"]
+    assert c.post("/api/usage").status_code == 405

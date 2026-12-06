@@ -1,0 +1,19 @@
+name: lfd_feedback
+description: Feedback from the Learn from Data apps (the send sheet). See ../SPEC.md.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ">=1.1.0 <2.0.0"
+  package_info_plus: ">=8.0.0 <10.0.0"
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0

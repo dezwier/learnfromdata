@@ -19,8 +19,8 @@ Features the apps (Talivo, Mesozoica, Encyclopia, Cycle Travels) have in common,
 | 13 | Friends and social: friend requests, friends, blocking | Talivo, Mesozoica | [`social/`](social/): spec, `lfd_social` (Flutter), `lfd-social` (Python) | Done |
 | 14 | AI image generation on top of `lfd-llm` and `lfd-media` | Mesozoica, Encyclopia | — | To do |
 | 15 | Admin-edited config with versions | Mesozoica (game config), Talivo (platform config) | — | To do |
-| 16 | Feedback (send feedback from the app) | Talivo, Mesozoica, Encyclopia | — | To do |
+| 16 | Feedback: the contact forms and "Send feedback" in every app, one endpoint at learnfromdata.ai | all, and the website | [`feedback/`](feedback/): spec, `lfd_feedback` (Flutter sheet), `lfd-feedback` (Python, served by `private-platform`) | Done |
 
 Not shared until a second app needs it: analytics.
 
-Suggested order: 16 (feedback), then legal pages, then 14.
+Suggested order: legal pages, then 14.

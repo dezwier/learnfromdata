@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lfd-feedback"
+version = "0.1.0"
+description = "Feedback from the website and the apps, mailed to the studio (see ../SPEC.md)"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+fastapi = ["fastapi>=0.100"]
+test = ["pytest", "httpx", "fastapi>=0.100"]
+
+[tool.setuptools]
+packages = ["lfd_feedback"]

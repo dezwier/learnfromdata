@@ -5,14 +5,12 @@ interface Props {
 }
 
 const { source, submitLabel = "Send feedback" } = Astro.props;
-const apiBase = (import.meta.env.PUBLIC_API_BASE_URL || "https://archipelago-production.up.railway.app").replace(
-  /\/$/,
-  "",
-);
+// Feedback goes to learnfromdata.ai itself (shared/feedback): same origin, mailed by the platform service.
+const endpoint = "/api/feedback";
 ---
 
 <form
-  action={`${apiBase}/api/v1/feedback`}
+  action={endpoint}
   class="contact-form"
   id="contact-form"
   method="post"
@@ -41,7 +39,7 @@ const apiBase = (import.meta.env.PUBLIC_API_BASE_URL || "https://archipelago-pro
   <p class="contact-form-status" id="contact-status" role="status"></p>
 </form>
 
-<script define:vars={{ apiBase, source }}>
+<script define:vars={{ endpoint, source }}>
   const form = document.getElementById("contact-form");
   const statusNode = document.getElementById("contact-status");
   const submitButton = document.getElementById("contact-submit");
@@ -64,7 +62,7 @@ const apiBase = (import.meta.env.PUBLIC_API_BASE_URL || "https://archipelago-pro
     statusNode.textContent = "Sending…";
     submitButton.disabled = true;
     try {
-      const response = await fetch(`${apiBase}/api/v1/feedback`, {
+      const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),

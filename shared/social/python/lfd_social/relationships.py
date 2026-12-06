@@ -118,10 +118,6 @@ class Relationships:
     def friend_ids(self, session, me: Any) -> list:
         return self._ids(session, me, FRIEND)
 
-    def blocked_ids(self, session, me: Any) -> list:
-        """Users either side has blocked: hide them from each other in lists and search."""
-        return self._ids(session, me, BLOCKED)
-
     def friends(self, session, me: Any, *, offset: int = 0, limit: int = 20, order_by: str = "username"):
         """``(users, total)``: one page of friends, by ``order_by``."""
         ids = self.friend_ids(session, me)

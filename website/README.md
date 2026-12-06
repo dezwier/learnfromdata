@@ -85,7 +85,7 @@ Do not attach `talivo.org`, `www.talivo.org` or `admin.talivo.org`. Keep `media.
 ### Talivo API settings this site relies on
 
 - `CORS_ORIGINS` on the API service includes `https://learnfromdata.ai,https://www.learnfromdata.ai`. This is needed for admin login and the contact forms.
-- Contact forms post to `/api/feedback` on this site (nginx sends it to `private-platform`, see `shared/feedback/SPEC.md`). The platform service needs `FEEDBACK_TO_EMAIL` and `FEEDBACK_FROM_EMAIL`, plus either `FEEDBACK_RESEND_API_KEY` or the `FEEDBACK_SMTP_*` settings.
+- Contact form email (`POST /api/v1/feedback`) needs `FEEDBACK_TO_EMAIL` and `FEEDBACK_FROM_EMAIL`, plus either `FEEDBACK_RESEND_API_KEY` or the `FEEDBACK_SMTP_*` settings.
 
 ### Local Docker smoke test
 

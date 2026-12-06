@@ -7,7 +7,7 @@ side is [`lfd-admin`](python/) (Python), which each app's API mounts.
 
 ## Users
 
-- Sign-ups per day over 30, 90 or 365 days.
+- Users over 30, 90 or 365 days: the total (default) or sign-ups per day.
 - The users: search on email and name, sort (newest, email, id), 50 per page. Columns: id, name,
   email, created, admin, premium (when the app has premium), then the app's own columns.
 - Make someone admin or take it away; delete an account (the app's own deletion, the same as
@@ -51,7 +51,7 @@ admin endpoints refuse everything.
 | Endpoint | |
 | --- | --- |
 | `GET users?search&sort&dir&skip&limit` | `{items: [{id, name, email, created_at, is_admin, is_premium, columns}], total, columns}` |
-| `GET users/over-time?days=30\|90\|365` | `{buckets: [{date, count}]}`, every day |
+| `GET users/over-time?days=30\|90\|365` | `{buckets: [{date, count}], before}`, every day; `before`: users who joined earlier |
 | `PATCH users/{id}` `{is_admin}` | the user |
 | `DELETE users/{id}` | 204 |
 | `GET ops` | `{queue, failed, scheduled, figures}`; `queue` and `scheduled` are null when the app has none |

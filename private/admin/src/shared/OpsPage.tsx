@@ -3,6 +3,9 @@ import { apiFetch } from '../lib/api'
 import { adminPath } from './adminApi'
 import { STATUSES, formatDuration, queueRows, runState, type Ops, type Run } from './opsData'
 
+/** Columns left out on a phone, to keep the queue table on one screen. */
+const HIDDEN_ON_PHONE = new Set(['completed', 'cancelled'])
+
 const STATE_LABEL = { ok: 'OK', failed: 'Failed', running: 'Running', never: 'Never ran' } as const
 
 function when(value: string | null | undefined): string {
@@ -22,12 +25,12 @@ export function OpsPage() {
   return (
     <div className="lfd-page">
       <section className="panel">
-        <div className="chart-panel-header">
-          <div className="chart-panel-header-text">
+        <div className="lfd-head">
+          <div>
             <h2>Is the app keeping up?</h2>
-            <p className="muted">Jobs in the queue per kind. Refreshes every 30 seconds.</p>
+            <p className="muted">Refreshes every 30 seconds.</p>
           </div>
-          <button type="button" className="btn" onClick={() => void ops.refetch()}>
+          <button type="button" className="btn btn-sm" onClick={() => void ops.refetch()}>
             Refresh
           </button>
         </div>
@@ -35,25 +38,26 @@ export function OpsPage() {
         {ops.isLoading && <p className="muted">Loading…</p>}
         {data && data.figures.length > 0 && (
           <div className="lfd-figures">
-            {data.figures.map((f) => (
-              <div key={f.label} className="lfd-figure">
+            {data.figures.map((f, i) => (
+              <div key={`${f.label}-${i}`} className="lfd-figure">
                 <span className="lfd-figure-label">{f.label}</span>
                 <span className="lfd-figure-value">{f.value}</span>
-                {f.hint && <span className="muted">{f.hint}</span>}
+                {f.hint && <span className="lfd-figure-hint">{f.hint}</span>}
               </div>
             ))}
           </div>
         )}
+        <h3 className="lfd-subhead">Job queue</h3>
         {data && data.queue === null && <p className="muted">This app has no job queue.</p>}
         {data && data.queue !== null && rows.length === 0 && <p className="muted">No jobs in the queue.</p>}
         {rows.length > 0 && (
           <div className="table-wrap">
-            <table className="data-table">
+            <table className="data-table lfd-queue">
               <thead>
                 <tr>
                   <th>Kind</th>
                   {STATUSES.map((s) => (
-                    <th key={s} className="num">
+                    <th key={s} className={HIDDEN_ON_PHONE.has(s) ? 'num col-hide-mobile' : 'num'}>
                       {s[0].toUpperCase() + s.slice(1)}
                     </th>
                   ))}
@@ -64,7 +68,15 @@ export function OpsPage() {
                   <tr key={r.kind} className={r.kind === 'All' ? 'lfd-total' : undefined}>
                     <td>{r.kind}</td>
                     {STATUSES.map((s) => (
-                      <td key={s} className={s === 'failed' && r[s] > 0 ? 'num error' : 'num'}>
+                      <td
+                        key={s}
+                        className={[
+                          'num',
+                          HIDDEN_ON_PHONE.has(s) ? 'col-hide-mobile' : '',
+                          s === 'failed' && r[s] > 0 ? 'error' : '',
+                          r[s] === 0 ? 'lfd-zero' : '',
+                        ].join(' ')}
+                      >
                         {r[s]}
                       </td>
                     ))}
@@ -79,31 +91,23 @@ export function OpsPage() {
       {data && data.failed.length > 0 && (
         <section className="panel">
           <h2>Latest failed jobs</h2>
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>When</th>
-                  <th>Kind</th>
-                  <th>About</th>
-                  <th>Error</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.failed.map((j) => (
-                  <tr key={j.id}>
-                    <td className="col-created">{when(j.finished_at)}</td>
-                    <td>{j.kind}</td>
-                    <td>{j.subject ?? '—'}</td>
-                    <td className="lfd-wrap">
-                      {j.error_code ? `${j.error_code}: ` : ''}
-                      {j.error ?? '—'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ul className="lfd-list">
+            {data.failed.map((j) => (
+              <li key={j.id}>
+                <div className="lfd-list-top">
+                  <span>
+                    <strong>{j.kind}</strong>
+                    {j.subject && <span className="muted"> · {j.subject}</span>}
+                  </span>
+                  <span className="muted lfd-nowrap">{when(j.finished_at)}</span>
+                </div>
+                <div className="lfd-list-detail error">
+                  {j.error_code ? `${j.error_code}: ` : ''}
+                  {j.error ?? 'No error message'}
+                </div>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 
@@ -111,43 +115,31 @@ export function OpsPage() {
         <h2>Scheduled jobs</h2>
         {data && data.scheduled === null && <p className="muted">This app has no scheduled jobs.</p>}
         {data && data.scheduled && data.scheduled.length > 0 && (
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Job</th>
-                  <th>Schedule (UTC)</th>
-                  <th>Last run</th>
-                  <th>Took</th>
-                  <th>Last 7 days</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.scheduled.map((job) => {
-                  const state = runState(job.last_run)
-                  return (
-                    <tr key={job.id}>
-                      <td>
-                        {job.id}
-                        {!job.enabled && <span className="muted"> (off)</span>}
-                      </td>
-                      <td>
-                        <code>{job.schedule}</code>
-                      </td>
-                      <td className={state === 'failed' ? 'error' : undefined}>
-                        {STATE_LABEL[state]}
-                        {job.last_run && <span className="muted"> {when(job.last_run.started_at)}</span>}
-                      </td>
-                      <td>{formatDuration(job.last_run?.duration_s)}</td>
-                      <td>
-                        <RunStrip runs={job.runs} />
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
+          <ul className="lfd-list">
+            {data.scheduled.map((job) => {
+              const state = runState(job.last_run)
+              return (
+                <li key={job.id} className={job.enabled ? undefined : 'lfd-off'}>
+                  <div className="lfd-list-top">
+                    <span>
+                      <strong>{job.id}</strong>
+                      {!job.enabled && <span className="muted"> · off</span>}
+                    </span>
+                    <span className={`lfd-pill lfd-pill--${state}`}>{STATE_LABEL[state]}</span>
+                  </div>
+                  <div className="lfd-list-meta muted">
+                    <code>{job.schedule}</code> UTC
+                    {job.last_run && (
+                      <>
+                        {' · '}last {when(job.last_run.started_at)}, took {formatDuration(job.last_run.duration_s)}
+                      </>
+                    )}
+                  </div>
+                  <RunStrip runs={job.runs} />
+                </li>
+              )
+            })}
+          </ul>
         )}
       </section>
     </div>
@@ -155,7 +147,7 @@ export function OpsPage() {
 }
 
 function RunStrip({ runs }: { runs: Run[] }) {
-  if (runs.length === 0) return <span className="muted">No runs</span>
+  if (runs.length === 0) return <span className="muted lfd-runs-none">No runs in the last 7 days</span>
   return (
     <span className="lfd-runs" aria-label={`${runs.length} runs`}>
       {[...runs].reverse().map((r, i) => {

@@ -31,3 +31,9 @@ export function formatCell(value: unknown): string {
   if (Array.isArray(value)) return value.join(', ')
   return String(value)
 }
+
+/** Total users at the end of each day: those before the range plus each day's sign-ups. */
+export function runningTotal(before: number, daily: number[]): number[] {
+  let total = before
+  return daily.map((n) => (total += n))
+}

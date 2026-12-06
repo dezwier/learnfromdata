@@ -156,6 +156,8 @@ def test_over_time_fills_every_day():
     assert by_date[NOW.date().isoformat()] == 1
     assert by_date[(NOW - timedelta(days=2)).date().isoformat()] == 2
     assert sum(by_date.values()) == 3  # the 40-day-old admin is outside the range
+    body = client.get("/admin/lfd/users/over-time", params={"days": 30}).json()
+    assert body["before"] == 1  # for the cumulative line: users who joined before the range
     assert client.get("/admin/lfd/users/over-time", params={"days": 7}).status_code == 422
 
 

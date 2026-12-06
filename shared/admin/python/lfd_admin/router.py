@@ -178,11 +178,12 @@ def admin_router(app: AdminApp) -> APIRouter:
         for d, n in rows:
             key = d.isoformat() if isinstance(d, (date, datetime)) else str(d)[:10]
             counts[key] = counts.get(key, 0) + n
+        before = session.execute(select(func.count()).select_from(User).where(User.created_at < since)).scalar_one()
         buckets = []
         for i in range(days):
             d = (start + timedelta(days=i)).isoformat()
             buckets.append({"date": d, "count": counts.get(d, 0)})
-        return {"buckets": buckets}
+        return {"buckets": buckets, "before": before}
 
     @router.patch("/users/{user_id}", response_model=UserItem)
     def set_admin(

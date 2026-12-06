@@ -5,14 +5,19 @@ import { ChartStatus } from '../components/ChartStatus'
 import { apiFetch } from '../lib/api'
 import { chartTheme } from '../lib/chartTheme'
 import { adminPath } from './adminApi'
-import { PAGE_SIZE, formatCell, usersQuery, type Sort, type UserItem, type UserList } from './usersData'
+import { PAGE_SIZE, formatCell, runningTotal, usersQuery, type Sort, type UserItem, type UserList } from './usersData'
 
-const RANGES = [30, 90, 365] as const
+const RANGES = [
+  { days: 30, label: '30 days' },
+  { days: 90, label: '90 days' },
+  { days: 365, label: '1 year' },
+] as const
 
 /** Users of the app: sign-ups over time, the list, make admin, delete (lfd-admin). */
 export function UsersPage() {
   const qc = useQueryClient()
-  const [days, setDays] = useState<(typeof RANGES)[number]>(30)
+  const [days, setDays] = useState<number>(30)
+  const [cumulative, setCumulative] = useState(true)
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState<Sort>('created_at')
@@ -22,7 +27,8 @@ export function UsersPage() {
 
   const overTime = useQuery({
     queryKey: ['lfd-admin', 'users-over-time', days],
-    queryFn: () => apiFetch<{ buckets: { date: string; count: number }[] }>(adminPath(`users/over-time?days=${days}`)),
+    queryFn: () =>
+      apiFetch<{ buckets: { date: string; count: number }[]; before: number }>(adminPath(`users/over-time?days=${days}`)),
   })
   const list = useQuery({
     queryKey: ['lfd-admin', 'users', search, sort, dir, page],
@@ -32,12 +38,13 @@ export function UsersPage() {
 
   const lineData = useMemo(() => {
     const buckets = overTime.data?.buckets ?? []
+    const daily = buckets.map((b) => b.count)
     return {
       labels: buckets.map((b) => b.date),
       datasets: [
         {
-          label: 'Sign-ups per day',
-          data: buckets.map((b) => b.count),
+          label: cumulative ? 'Users' : 'Sign-ups',
+          data: cumulative ? runningTotal(overTime.data?.before ?? 0, daily) : daily,
           borderColor: chartTheme.line.borderColor,
           backgroundColor: chartTheme.line.backgroundColor,
           tension: 0.15,
@@ -46,14 +53,19 @@ export function UsersPage() {
         },
       ],
     }
-  }, [overTime.data])
+  }, [overTime.data, cumulative])
 
   const items = list.data?.items ?? []
   const columns = list.data?.columns ?? []
   const total = list.data?.total ?? 0
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
-  const hasPremium = items.some((u) => u.is_premium !== null)
   const signUps = (overTime.data?.buckets ?? []).reduce((n, b) => n + b.count, 0)
+  const rangeLabel = RANGES.find((r) => r.days === days)?.label ?? `${days} days`
+  const summary = !overTime.data
+    ? 'Users over time (UTC).'
+    : cumulative
+      ? `${overTime.data.before + signUps} users, ${signUps} joined in the last ${rangeLabel}.`
+      : `${signUps} new users in the last ${rangeLabel}, per day (UTC).`
 
   function sortBy(column: Sort) {
     if (sort === column) setDir(dir === 'asc' ? 'desc' : 'asc')
@@ -68,20 +80,30 @@ export function UsersPage() {
   return (
     <div className="lfd-page">
       <section className="panel">
-        <div className="chart-panel-header">
-          <div className="chart-panel-header-text">
-            <h2>Sign-ups</h2>
-            <p className="muted">
-              {overTime.data ? `${signUps} new users in the last ${days} days (UTC).` : 'New users per day (UTC).'}
-            </p>
+        <div className="lfd-head">
+          <div>
+            <h2>Users over time</h2>
+            <p className="muted">{summary}</p>
           </div>
-          <div className="seg" role="group" aria-label="Range">
+        </div>
+        <div className="lfd-controls">
+          <div className="lfd-seg" role="group" aria-label="Range">
             {RANGES.map((r) => (
-              <button key={r} type="button" className={r === days ? 'btn active' : 'btn'} onClick={() => setDays(r)}>
-                {r} days
+              <button
+                key={r.days}
+                type="button"
+                className={r.days === days ? 'active' : undefined}
+                aria-pressed={r.days === days}
+                onClick={() => setDays(r.days)}
+              >
+                {r.label}
               </button>
             ))}
           </div>
+          <label className="lfd-check">
+            <input type="checkbox" checked={cumulative} onChange={(e) => setCumulative(e.target.checked)} />
+            Cumulative
+          </label>
         </div>
         <div className="chart-wrap">
           <ChartStatus loading={overTime.isLoading} error={overTime.error?.message}>
@@ -92,8 +114,8 @@ export function UsersPage() {
                 maintainAspectRatio: false,
                 plugins: { legend: { display: false } },
                 scales: {
-                  x: { grid: { display: false } },
-                  y: { beginAtZero: true, grid: { display: false }, ticks: { precision: 0 } },
+                  x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 5 } },
+                  y: { beginAtZero: !cumulative, grid: { display: false }, ticks: { precision: 0 } },
                 },
               }}
             />
@@ -102,31 +124,31 @@ export function UsersPage() {
       </section>
 
       <section className="panel">
-        <div className="chart-panel-header">
-          <div className="chart-panel-header-text">
+        <div className="lfd-head">
+          <div>
             <h2>Users</h2>
             <p className="muted">{list.data ? `${total} ${total === 1 ? 'user' : 'users'}` : ' '}</p>
           </div>
-          <form
-            className="lfd-search"
-            onSubmit={(e) => {
-              e.preventDefault()
-              setSearch(searchInput)
-              setPage(0)
-            }}
-          >
-            <input
-              type="search"
-              placeholder="Email or name"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              aria-label="Search users"
-            />
-            <button type="submit" className="btn">
-              Search
-            </button>
-          </form>
         </div>
+        <form
+          className="lfd-search"
+          onSubmit={(e) => {
+            e.preventDefault()
+            setSearch(searchInput)
+            setPage(0)
+          }}
+        >
+          <input
+            type="search"
+            placeholder="Email or name"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            aria-label="Search users"
+          />
+          <button type="submit" className="btn">
+            Search
+          </button>
+        </form>
         {list.error && <p className="error">{list.error.message}</p>}
         {list.isLoading ? (
           <p className="muted">Loading…</p>
@@ -134,54 +156,49 @@ export function UsersPage() {
           <p className="muted">{search ? `No users match "${search}".` : 'No users yet.'}</p>
         ) : (
           <div className="table-wrap">
-            <table className="data-table">
+            <table className="data-table lfd-users">
               <thead>
                 <tr>
-                  <th className="col-id col-sticky">
+                  <th className="col-hide-mobile">
                     <button type="button" className="th-sort" onClick={() => sortBy('id')}>
                       ID{arrow('id')}
                     </button>
                   </th>
-                  <th>Name</th>
                   <th>
                     <button type="button" className="th-sort" onClick={() => sortBy('email')}>
-                      Email{arrow('email')}
+                      User{arrow('email')}
                     </button>
                   </th>
-                  <th className="col-created">
+                  <th className="lfd-right">
                     <button type="button" className="th-sort" onClick={() => sortBy('created_at')}>
                       Joined{arrow('created_at')}
                     </button>
                   </th>
-                  <th>Admin</th>
-                  {hasPremium && <th>Premium</th>}
                   {columns.map((c) => (
                     <th key={c} className="col-hide-mobile">
                       {c}
                     </th>
                   ))}
-                  <th className="col-actions" aria-label="Actions" />
                 </tr>
               </thead>
               <tbody>
                 {items.map((u) => (
-                  <tr key={u.id}>
-                    <td className="col-id col-sticky">{u.id}</td>
-                    <td>{u.name ?? '—'}</td>
-                    <td>{u.email ?? '—'}</td>
-                    <td className="col-created">{u.created_at?.slice(0, 10) ?? '—'}</td>
-                    <td>{u.is_admin ? 'Yes' : ''}</td>
-                    {hasPremium && <td>{u.is_premium ? 'Yes' : ''}</td>}
+                  <tr key={u.id} className="lfd-row" onClick={() => setSelected(u)}>
+                    <td className="col-hide-mobile lfd-muted-cell">{u.id}</td>
+                    <td className="lfd-user">
+                      <button type="button" className="lfd-user-name" onClick={() => setSelected(u)}>
+                        {u.name ?? u.email ?? `User ${u.id}`}
+                      </button>
+                      {u.is_admin && <span className="lfd-badge">Admin</span>}
+                      {u.is_premium && <span className="lfd-badge lfd-badge--premium">Premium</span>}
+                      {u.name && u.email && <span className="lfd-user-email">{u.email}</span>}
+                    </td>
+                    <td className="lfd-right lfd-nowrap">{u.created_at?.slice(0, 10) ?? '—'}</td>
                     {columns.map((c) => (
                       <td key={c} className="col-hide-mobile">
                         {formatCell(u.columns[c])}
                       </td>
                     ))}
-                    <td className="col-actions">
-                      <button type="button" className="btn-sm" onClick={() => setSelected(u)}>
-                        Open
-                      </button>
-                    </td>
                   </tr>
                 ))}
               </tbody>

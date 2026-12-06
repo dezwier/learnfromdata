@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatCell, usersQuery } from './usersData'
+import { formatCell, runningTotal, usersQuery } from './usersData'
 
 describe('usersQuery', () => {
   it('builds the list query, leaving out an empty search', () => {
@@ -21,5 +21,12 @@ describe('formatCell', () => {
     expect(formatCell(12)).toBe('12')
     expect(formatCell(['nl', 'fr'])).toBe('nl, fr')
     expect(formatCell('fr')).toBe('fr')
+  })
+})
+
+describe('runningTotal', () => {
+  it('adds each day to the users before the range', () => {
+    expect(runningTotal(10, [0, 2, 1])).toEqual([10, 12, 13])
+    expect(runningTotal(0, [])).toEqual([])
   })
 })

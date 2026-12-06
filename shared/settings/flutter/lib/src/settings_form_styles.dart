@@ -119,20 +119,7 @@ class SettingsFormStyles {
                 ),
               )
               .toList(),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-            child: Row(
-              children: [
-                Expanded(child: selectedChild),
-                Icon(
-                  Icons.arrow_drop_down,
-                  color: enabled
-                      ? IconTheme.of(context).color
-                      : Theme.of(context).disabledColor,
-                ),
-              ],
-            ),
-          ),
+          child: _dropdownFace(context, selectedChild, enabled: enabled),
         ),
       ),
     );
@@ -161,6 +148,29 @@ class SettingsFormStyles {
       ],
     );
   }
+
+  /// The closed popup: the selection and a drop-down arrow.
+  static Widget _dropdownFace(
+    BuildContext context,
+    Widget selectedChild, {
+    required bool enabled,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      child: Row(
+        children: [
+          Expanded(child: selectedChild),
+          Icon(
+            Icons.arrow_drop_down,
+            color: enabled
+                ? IconTheme.of(context).color
+                : Theme.of(context).disabledColor,
+          ),
+        ],
+      ),
+    );
+  }
+
   /// Multi-select companion to [densePopupField] — same chrome, checkboxes
   /// inside a [MenuAnchor] so the menu stays open while toggling.
   static Widget multiSelectDensePopup({
@@ -197,20 +207,7 @@ class SettingsFormStyles {
                         controller.open();
                       }
                     },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                child: Row(
-                  children: [
-                    Expanded(child: selectedChild),
-                    Icon(
-                      Icons.arrow_drop_down,
-                      color: enabled
-                          ? IconTheme.of(context).color
-                          : Theme.of(context).disabledColor,
-                    ),
-                  ],
-                ),
-              ),
+              child: _dropdownFace(context, selectedChild, enabled: enabled),
             );
           },
           menuChildren: [

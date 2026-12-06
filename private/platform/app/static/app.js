@@ -277,7 +277,9 @@ function renderGoogle() {
   if (!gcp.connected) return;
   const cur = gcp.currency || "";
   const fmt = (v) => (v == null ? "–" : `${v < 0 ? "−" : ""}${cur === "EUR" ? "€" : cur === "USD" ? "$" : ""}${Math.abs(v).toFixed(Math.abs(v) < 100 ? 2 : 0)}${cur && !["EUR", "USD"].includes(cur) ? ` ${cur}` : ""}`);
-  const total = apps.reduce((s, a) => s + a.cost, 0);
+  // All apps: cost on Cloud projects that are no app's counts too, so the total is the whole bill.
+  const other = ONLY ? 0 : (gcp.otherProjects || []).reduce((s, o) => s + o.cost, 0);
+  const total = apps.reduce((s, a) => s + a.cost, 0) + other;
   const days = gcp.days.length;
   const projects = apps.flatMap((a) => a.projects || []);
   $("#g-kpis").replaceChildren(
@@ -320,9 +322,9 @@ function renderGoogle() {
   }
   if (!ONLY && gcp.otherProjects?.length) {
     const td = el("td");
-    td.colSpan = 3;
-    td.append(el("span", "muted", "Other Cloud projects on the billing account"));
-    rows([td], "app-row");
+    td.colSpan = 2;
+    td.append(el("span", "", "Other Cloud projects on the billing account"));
+    rows([td, el("td", "num", fmt(other))], "app-row");
     for (const o of gcp.otherProjects) rows([el("td", "", o.project), el("td", "muted", "not mapped to an app"), el("td", "num", fmt(o.cost))]);
   }
   table.append(body);
@@ -337,6 +339,7 @@ function drawGoogleChart(apps, fmt) {
     bars = Object.entries(apps[0].dailyByService || {}).map(([s, pts], i) => ({ label: s, color: SERVICE_COLORS[i % SERVICE_COLORS.length], pts }));
   } else {
     bars = apps.filter((a) => a.cost).map((a) => ({ label: a.name, color: a.color, pts: a.daily }));
+    if (gcp.otherDaily?.some(([, v]) => v)) bars.push({ label: "Other Cloud projects", color: "#7c8a99", pts: gcp.otherDaily });
   }
   const label = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString([], { day: "numeric", month: "short", timeZone: "UTC" });
   charts.google?.destroy();

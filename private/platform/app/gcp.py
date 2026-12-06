@@ -93,7 +93,7 @@ def collect_google(range_key: str, *, table: str | None = None, query: Query = b
     today = (now or datetime.now(timezone.utc)).date()
     days = _days(n, today)
     out = {"range": range_key, "days": days, "connected": bool(table), "currency": None,
-           "apps": [], "otherProjects": [], "errors": []}
+           "apps": [], "otherProjects": [], "otherDaily": [[d, 0.0] for d in days], "errors": []}
     if not table:
         return out
     if not TABLE_PATTERN.match(table):
@@ -111,6 +111,7 @@ def collect_google(range_key: str, *, table: str | None = None, query: Query = b
     by: dict[str, dict[tuple[str, str], float]] = defaultdict(lambda: defaultdict(float))
     by_service: dict[str, dict[str, dict[str, float]]] = defaultdict(lambda: defaultdict(lambda: defaultdict(float)))
     other: dict[str, float] = defaultdict(float)
+    other_daily: dict[str, float] = defaultdict(float)
     for r in rows:
         if r["day"] not in days:
             continue
@@ -119,6 +120,7 @@ def collect_google(range_key: str, *, table: str | None = None, query: Query = b
         app = project_app.get(r["project"] or "")
         if not app:
             other[r["project"] or "(no project)"] += cost
+            other_daily[r["day"]] += cost
             continue
         daily[app.slug][r["day"]] += cost
         by[app.slug][(r["service"] or "", r["sku"] or "")] += cost
@@ -138,6 +140,8 @@ def collect_google(range_key: str, *, table: str | None = None, query: Query = b
                                if round(sum(v.values()), 4) != 0},
             "breakdown": breakdown,
         })
+    # Cost on Cloud projects that are not an app's: counted in the all-apps total, never dropped.
+    out["otherDaily"] = [[d, round(other_daily.get(d, 0.0), 4)] for d in days]
     out["otherProjects"] = [{"project": p, "cost": round(v, 4)} for p, v in sorted(other.items(), key=lambda kv: -kv[1])
                             if round(v, 4) != 0]
     return out

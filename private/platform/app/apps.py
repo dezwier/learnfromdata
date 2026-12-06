@@ -20,7 +20,7 @@ class App:
 
 
 APPS = [
-    App("learnfromdata", "learnfromdata.ai", LEARNFROMDATA_PROJECT, "#c9962f"),
+    App("learnfromdata", "learnfromdata.ai", LEARNFROMDATA_PROJECT, "#c9962f", gcp_projects=("learnfromdata",)),
     App("talivo", "Talivo", TALIVO_PROJECT, "#d0574b", "https://archipelago-production.up.railway.app",
         ("talivo-367f8",)),
     App("mesozoica", "Mesozoica", "5d3b1c93-dc81-496e-96cb-dac829f0c673", "#5f9e6e",

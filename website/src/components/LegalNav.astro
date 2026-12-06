@@ -3,7 +3,7 @@ import type { ProductId } from "../lib/products";
 import { CONTACT_EMAIL } from "../lib/stores";
 
 interface Props {
-  product: ProductId | "cycletravels";
+  product: ProductId | "cycletravels" | "encyclopia";
   current?: string;
 }
 
@@ -20,6 +20,15 @@ const links =
         { href: "/talivo/delete-data", label: "Delete data" },
         { href: "/talivo#contact", label: "Contact" },
       ]
+    : product === "encyclopia"
+      ? [
+          { href: "/encyclopia", label: "Encyclopia" },
+          { href: "/encyclopia/privacy", label: "Privacy" },
+          { href: "/encyclopia/terms", label: "Terms" },
+          { href: "/encyclopia/delete-account", label: "Delete account" },
+          { href: "/encyclopia/delete-data", label: "Delete data" },
+          { href: `mailto:${CONTACT_EMAIL}`, label: "Contact" },
+        ]
     : product === "cycletravels"
       ? [
           { href: "/cycletravels", label: "Cycle Travels" },

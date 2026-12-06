@@ -20,7 +20,7 @@ Features the apps (Talivo, Mesozoica, Encyclopia, Cycle Travels) have in common,
 | 14 | AI image generation on top of `lfd-llm` and `lfd-media` | Mesozoica, Encyclopia | — | To do |
 | 15 | Admin-edited config with versions | Mesozoica (game config), Talivo (platform config) | — | To do |
 | 16 | Feedback: the contact forms and "Send feedback" in every app, one endpoint at learnfromdata.ai | all, and the website | [`feedback/`](feedback/): spec, `lfd_feedback` (Flutter sheet), `lfd-feedback` (Python, served by `private-platform`) | Done |
-| 17 | Legal pages: privacy, terms, community, account and data deletion | all | [`legal/`](legal/): spec, `lfd_legal` (Flutter); texts in `website/src/legal/<app>/` | Done in Talivo, Mesozoica, Cycle Travels; Encyclopia needs its texts first |
+| 17 | Legal pages: privacy, terms, community, account and data deletion | all | [`legal/`](legal/): spec, `lfd_legal` (Flutter); texts in `website/src/legal/<app>/` | Done in all four apps |
 
 Not shared until a second app needs it: analytics.
 

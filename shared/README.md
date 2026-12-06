@@ -22,6 +22,7 @@ Features the apps (Talivo, Mesozoica, Encyclopia, Cycle Travels) have in common,
 | 16 | Feedback: the contact forms and "Send feedback" in every app, one endpoint at learnfromdata.ai | all, and the website | [`feedback/`](feedback/): spec, `lfd_feedback` (Flutter sheet), `lfd-feedback` (Python, served by `private-platform`) | Done |
 | 17 | Legal pages: privacy, terms, community, account and data deletion | all | [`legal/`](legal/): spec, `lfd_legal` (Flutter); texts in `website/src/legal/<app>/` | Done in all four apps |
 | 18 | CI: lint, tests on Postgres, Flutter analyze and tests on every push | all | [`ci/`](ci/): spec, lint baseline, reusable workflows `app-backend.yml` and `app-flutter.yml` | Done in all four apps |
+| 19 | Billing for the web apps: Stripe Checkout, Customer Portal, webhook, who has paid | Accounting, Code Analysis | [`billing/`](billing/): spec and `lfd-billing` (Python) | Built in both, switched off (everything free) |
 
 Not shared until a second app needs it: analytics.
 

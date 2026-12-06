@@ -221,7 +221,14 @@ class InboxController<T extends InboxEntry> extends ChangeNotifier {
   Future<void> markRead(int id) async {
     if (id <= 0) return;
     final i = _items.indexWhere((e) => e.id == id);
-    if (i < 0 || _items[i].read) return;
+    if (i < 0) {
+      // Not loaded yet (e.g. opened from a push): mark it on the server anyway.
+      _pendingRead.add(id);
+      await _persist();
+      await _sendRead(id);
+      return;
+    }
+    if (_items[i].read) return;
     final before = _items[i];
     _items[i] = withRead(before);
     _pendingRead.add(id);

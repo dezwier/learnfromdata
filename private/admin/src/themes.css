@@ -1,0 +1,146 @@
+:root[data-theme='dark'] {
+  --app-gradient-a: rgba(59, 130, 246, 0.18);
+  --app-gradient-b: rgba(16, 185, 129, 0.08);
+  --app-bg: #0b0e14;
+  --app-text: #e8eaef;
+  --muted: #8b95a8;
+  --muted-2: #9aa3b5;
+  --border: #252b38;
+  --border-strong: #2a3142;
+  --surface-raised: #121722;
+  --surface: #151a24;
+  --surface-mid: #1c2333;
+  --surface-hover: #252d40;
+  --top-bar-bg: rgba(18, 23, 34, 0.92);
+  --panel-bg: rgba(18, 23, 34, 0.55);
+  --btn-border: #3a4559;
+  --tab-inactive: #9aa3b5;
+  --link: #60a5fa;
+  --error: #f87171;
+  --screenshot-bg: #0b0e14;
+  --modal-backdrop: rgba(0, 0, 0, 0.55);
+  --code-bg: #151a24;
+  --tab-active-border: #3b82f6;
+  --tab-active-bg: rgba(59, 130, 246, 0.12);
+  --primary-border: #2563eb;
+  --primary-bg: #1d4ed8;
+  --primary-bg-hover: #2563eb;
+  --shadow-card: 0 24px 48px -12px rgba(0, 0, 0, 0.55);
+  --success: #34d399;
+  --input-bg: #0f131c;
+  --input-focus-ring: rgba(59, 130, 246, 0.35);
+}
+
+:root[data-theme='light'] {
+  --app-gradient-a: rgba(59, 130, 246, 0.14);
+  --app-gradient-b: rgba(16, 185, 129, 0.08);
+  --app-bg: #eef2f7;
+  --app-text: #0f172a;
+  --muted: #64748b;
+  --muted-2: #475569;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --surface-raised: #ffffff;
+  --surface: #f8fafc;
+  --surface-mid: #f1f5f9;
+  --surface-hover: #e2e8f0;
+  --top-bar-bg: rgba(255, 255, 255, 0.94);
+  --panel-bg: rgba(255, 255, 255, 0.78);
+  --btn-border: #cbd5e1;
+  --tab-inactive: #64748b;
+  --link: #2563eb;
+  --error: #dc2626;
+  --screenshot-bg: #f1f5f9;
+  --modal-backdrop: rgba(15, 23, 42, 0.4);
+  --code-bg: #f1f5f9;
+  --tab-active-border: #2563eb;
+  --tab-active-bg: rgba(37, 99, 235, 0.1);
+  --primary-border: #2563eb;
+  --primary-bg: #2563eb;
+  --primary-bg-hover: #1d4ed8;
+  --shadow-card: 0 20px 40px -16px rgba(15, 23, 42, 0.12);
+  --success: #059669;
+  --input-bg: #ffffff;
+  --input-focus-ring: rgba(37, 99, 235, 0.2);
+}
+
+/* Inside learnfromdata.ai's page (private.learnfromdata.ai/admin/talivo/): the site's palette,
+   font and content width, so the app reads as part of the site under its top bar. */
+:root.lfd-embed {
+  --lfd-pad: max(24px, calc((100% - 1280px) / 2 + 24px));
+}
+:root.lfd-embed[data-theme='light'] {
+  --app-gradient-a: transparent;
+  --app-gradient-b: transparent;
+  --app-bg: #f3eee6;
+  --app-text: #1a1612;
+  --muted: #6a635a;
+  --muted-2: #5c564e;
+  --border: rgba(26, 22, 18, 0.12);
+  --border-strong: rgba(26, 22, 18, 0.2);
+  --surface-raised: #fffaf2;
+  --surface: #f8f3ea;
+  --surface-mid: #e7dfd2;
+  --surface-hover: #ebe4d8;
+  --top-bar-bg: #f3eee6;
+  --panel-bg: rgba(255, 250, 242, 0.8);
+  --btn-border: rgba(26, 22, 18, 0.2);
+  --tab-inactive: #6a635a;
+  --link: #8d5e12;
+  --screenshot-bg: #ebe4d8;
+  --code-bg: #ebe4d8;
+  --tab-active-border: #8d5e12;
+  --tab-active-bg: rgba(141, 94, 18, 0.12);
+  --primary-border: #8d5e12;
+  --primary-bg: #8d5e12;
+  --primary-bg-hover: #744c0e;
+  --input-bg: #fffaf2;
+  --input-focus-ring: rgba(141, 94, 18, 0.25);
+}
+:root.lfd-embed[data-theme='dark'] {
+  --app-gradient-a: transparent;
+  --app-gradient-b: transparent;
+  --app-bg: #07080b;
+  --app-text: #f3eee4;
+  --muted: #9b9488;
+  --muted-2: #b4ada2;
+  --border: rgba(243, 238, 228, 0.1);
+  --border-strong: rgba(243, 238, 228, 0.18);
+  --surface-raised: #12110e;
+  --surface: #0e1014;
+  --surface-mid: #1c1a16;
+  --surface-hover: #24221d;
+  --top-bar-bg: #07080b;
+  --panel-bg: rgba(18, 17, 14, 0.7);
+  --btn-border: rgba(243, 238, 228, 0.2);
+  --tab-inactive: #9b9488;
+  --link: #e8c37a;
+  --screenshot-bg: #0e1014;
+  --code-bg: #12110e;
+  --tab-active-border: #e8c37a;
+  --tab-active-bg: rgba(232, 195, 122, 0.16);
+  --primary-border: #e8c37a;
+  --primary-bg: #e8c37a;
+  --primary-bg-hover: #f0d293;
+  --input-bg: #12110e;
+  --input-focus-ring: rgba(232, 195, 122, 0.3);
+}
+:root.lfd-embed body {
+  font-family: Outfit, 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+:root.lfd-embed .app-chrome {
+  padding-left: var(--lfd-pad);
+  padding-right: var(--lfd-pad);
+  backdrop-filter: none;
+}
+:root.lfd-embed .main {
+  padding-left: var(--lfd-pad);
+  padding-right: var(--lfd-pad);
+}
+/* Text that reads on the gold primary buttons. */
+:root.lfd-embed[data-theme='light'] .btn.primary {
+  color: #fffaf2;
+}
+:root.lfd-embed[data-theme='dark'] .btn.primary {
+  color: #07080b;
+}

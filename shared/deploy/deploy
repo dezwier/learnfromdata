@@ -102,6 +102,8 @@ fi
 version="$(sed -n 's/^version: *//p' pubspec.yaml | tr -d ' ')"
 args+=(--dart-define=APP_VERSION="${version%%+*}")
 
+# Packages first, so app-specific steps can patch them (a fresh CI machine has none yet).
+flutter pub get
 # App-specific steps before any build (generated files, plugin patches).
 if [ -x tool/prebuild.sh ]; then tool/prebuild.sh; fi
 

@@ -1,7 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
 import pytest
-
 from lfd_jobs import JobDef, Scheduler, is_due, load_jobs
 
 UTC = timezone.utc

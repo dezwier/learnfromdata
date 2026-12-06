@@ -1,7 +1,7 @@
 """Gather Railway's numbers into one view: per app, per service, over a time range, with cost."""
-from collections import defaultdict
 import threading
 import time
+from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 
 from .apps import APPS, PROJECTS, app_for

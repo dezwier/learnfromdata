@@ -1,0 +1,97 @@
+# Backend CI for the Learn from Data apps: lint (one ruff baseline), app checks, tests on Postgres 16.
+# Each app calls it from .github/workflows/backend.yml (spec: shared/ci/SPEC.md).
+name: App backend
+
+on:
+  workflow_call:
+    inputs:
+      directory:
+        description: The backend folder (api, backend).
+        type: string
+        required: true
+      python-version:
+        description: The version the app runs on Railway.
+        type: string
+        default: "3.11"
+      install:
+        description: Install command. Default requirements.txt and requirements-dev.txt, else the project with its dev extra.
+        type: string
+        default: ""
+      checks:
+        description: The app's own checks, run before the tests.
+        type: string
+        default: ""
+      pytest-args:
+        description: What pytest runs, and any flags.
+        type: string
+        default: "tests/"
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  RUFF_VERSION: "0.16.9"
+  # Tests use these when set (each app's tests/conftest.py).
+  TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/test
+  TEST_MIGRATIONS_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/test_migrations
+
+jobs:
+  backend:
+    name: Lint and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}
+      cancel-in-progress: true
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: test
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 3s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: ${{ inputs.directory }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Lint (ruff, the shared baseline in learnfromdata shared/ci/ruff.toml)
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/dezwier/learnfromdata/main/shared/ci/ruff.toml" -o "$RUNNER_TEMP/ruff.toml"
+          pipx run "ruff==$RUFF_VERSION" check --config "$RUNNER_TEMP/ruff.toml" --output-format github .
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ inputs.python-version }}
+          cache: pip
+          cache-dependency-path: |
+            ${{ inputs.directory }}/requirements*.txt
+            ${{ inputs.directory }}/pyproject.toml
+
+      - name: Install
+        env:
+          INSTALL: ${{ inputs.install }}
+        run: |
+          python -m pip install -q --upgrade pip
+          if [ -n "$INSTALL" ]; then
+            sh -c "$INSTALL"
+          elif [ -f requirements.txt ]; then
+            pip install -q -r requirements.txt $( [ -f requirements-dev.txt ] && echo "-r requirements-dev.txt" ) pytest
+          else
+            pip install -q -e ".[dev]"
+          fi
+
+      - name: Spare database for migration tests
+        run: psql postgresql://postgres:postgres@localhost:5432/test -c "CREATE DATABASE test_migrations"
+
+      - name: App checks
+        if: inputs.checks != ''
+        env:
+          CHECKS: ${{ inputs.checks }}
+        run: sh -ec "$CHECKS"
+
+      - name: Tests (Postgres 16)
+        env:
+          PYTEST_ARGS: ${{ inputs.pytest-args }}
+        run: python -m pytest -q $PYTEST_ARGS

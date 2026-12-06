@@ -5,11 +5,6 @@ from typing import Optional
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from PIL import Image
-from sqlalchemy import DateTime, ForeignKey, Integer, String, create_engine
-from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
-from sqlalchemy.pool import StaticPool
-
 from lfd_moderation import (
     AlreadyPending,
     Filters,
@@ -22,6 +17,10 @@ from lfd_moderation import (
     user_target,
 )
 from lfd_moderation.fastapi import admin_router, user_router
+from PIL import Image
+from sqlalchemy import DateTime, ForeignKey, Integer, String, create_engine
+from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
+from sqlalchemy.pool import StaticPool
 
 
 class Base(DeclarativeBase):

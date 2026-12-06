@@ -4,10 +4,18 @@ name: Python packages
 on:
   push:
     branches: [main]
-    paths: ["shared/*/python/**", "private/**", "scripts/test_python_package.sh", ".github/workflows/python.yml"]
+    paths: ["shared/*/python/**", "private/**", "shared/ci/ruff.toml", "scripts/test_python_package.sh", ".github/workflows/python.yml"]
   workflow_dispatch:
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      # The same baseline and version as the apps (app-backend.yml).
+      - run: pipx run "ruff==0.16.9" check --config shared/ci/ruff.toml --output-format github shared private
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15

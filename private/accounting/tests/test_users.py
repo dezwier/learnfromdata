@@ -1,10 +1,9 @@
 """Visitors see the demo; signed-in users see their own Yuki, stored encrypted."""
 
-from cryptography.fernet import Fernet
-from fastapi.testclient import TestClient
-
 from app import connections, main
 from app.yuki import YukiClient
+from cryptography.fernet import Fernet
+from fastapi.testclient import TestClient
 
 GATE = "gate"
 ORIGIN = {"origin": "https://private.learnfromdata.ai"}
@@ -73,6 +72,7 @@ def test_server_key_is_never_used_online(monkeypatch, tmp_path):
 def test_connections_from_before_exact_still_work(monkeypatch, tmp_path):
     """Rows saved before Exact Online: no platform column and the plain Yuki key encrypted."""
     import sqlite3
+
     from cryptography.fernet import Fernet as F
 
     key = F.generate_key()

@@ -9,7 +9,19 @@ import logging
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import (
-    BigInteger, Column, DateTime, Float, Index, Integer, MetaData, String, Table, func, insert, select, update,
+    BigInteger,
+    Column,
+    DateTime,
+    Float,
+    Index,
+    Integer,
+    MetaData,
+    String,
+    Table,
+    func,
+    insert,
+    select,
+    update,
 )
 from sqlalchemy.engine import Engine
 

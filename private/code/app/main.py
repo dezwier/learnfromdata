@@ -16,7 +16,9 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 
-from .code import CODE_RANGES, health_view, store as code_store, summarize as code_summary
+from .code import CODE_RANGES, health_view
+from .code import store as code_store
+from .code import summarize as code_summary
 
 ROOT = Path(__file__).resolve().parent
 GATE_SECRET = os.getenv("PRIVATE_GATE_SECRET", "")

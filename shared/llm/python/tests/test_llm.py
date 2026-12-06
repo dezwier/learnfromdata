@@ -3,11 +3,10 @@ from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace as NS
 
 import pytest
-from sqlalchemy import create_engine
-from sqlalchemy.pool import StaticPool
-
 from lfd_llm import LLM, LLMError, SpendLimitReached, Usage, UsageStore, cost_usd
 from lfd_llm.pricing import text_cost
+from sqlalchemy import create_engine
+from sqlalchemy.pool import StaticPool
 
 
 def chat_response(text, prompt=1000, completion=200, cached=0):
@@ -153,7 +152,6 @@ def test_no_key_is_unavailable():
 def test_usage_router(store):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
-
     from lfd_llm.router import usage_router
 
     store.record(cost_usd_usage := Usage(feature="f", model="gpt-5-mini", input_tokens=10))

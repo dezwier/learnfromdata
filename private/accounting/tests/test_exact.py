@@ -7,10 +7,9 @@ from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import pytest
+from app import connections, exact, main
 from cryptography.fernet import Fernet
 from fastapi.testclient import TestClient
-
-from app import connections, exact, main
 
 
 @pytest.fixture(autouse=True)

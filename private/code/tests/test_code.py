@@ -4,10 +4,9 @@ import subprocess
 from datetime import datetime, timezone
 
 import pytest
-from fastapi.testclient import TestClient
-
 from app import code, main
 from app.apps import App
+from fastapi.testclient import TestClient
 
 
 def test_categories():
@@ -37,9 +36,10 @@ def _repo(tmp_path):
     """A small git repo: a file, a feature folder, then the folder moved to shared code."""
     src = tmp_path / "src"
     src.mkdir()
-    run = lambda *a, **env: subprocess.run(["git", "-C", str(src), *a], check=True, capture_output=True,
-                                            env={"GIT_AUTHOR_DATE": env.get("d", ""), "GIT_COMMITTER_DATE": env.get("d", ""),
-                                                 "HOME": str(tmp_path), "PATH": "/usr/bin:/bin"})
+    def run(*a, **env):
+        return subprocess.run(["git", "-C", str(src), *a], check=True, capture_output=True,
+                              env={"GIT_AUTHOR_DATE": env.get("d", ""), "GIT_COMMITTER_DATE": env.get("d", ""),
+                                   "HOME": str(tmp_path), "PATH": "/usr/bin:/bin"})
     run("init", "-q", "-b", "main")
     run("config", "user.email", "t@t")
     run("config", "user.name", "t")

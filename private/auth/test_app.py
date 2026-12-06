@@ -1,10 +1,9 @@
 import time
 from urllib.parse import parse_qs, urlsplit
 
+import app as auth
 import pytest
 from fastapi.testclient import TestClient
-
-import app as auth
 
 KEY = "test-session-key"
 CLIENT_ID = "client-123.apps.googleusercontent.com"

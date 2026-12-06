@@ -1,11 +1,11 @@
-from datetime import datetime, timezone, timedelta
+import base64
+from datetime import datetime, timedelta, timezone
+
+import jwt
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
-import base64
-import jwt
-
 from lfd_premium import StoreConfig
 from lfd_premium import apple as service
 from lfd_premium.apple import AppStoreVerificationError
@@ -54,7 +54,7 @@ def test_verify_app_store_subscription_falls_back_to_sandbox(monkeypatch):
 
     monkeypatch.setattr(service.requests, "post", _fake_post)
 
-    info = service.verify_app_store_subscription(config=CONFIG, 
+    info = service.verify_app_store_subscription(config=CONFIG,
         purchase_token="receipt-base64",
         expected_product_id="talivo_premium_monthly",
     )

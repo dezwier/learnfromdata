@@ -12,7 +12,7 @@ Home for [learnfromdata.ai](https://learnfromdata.ai) and the data artifacts pub
 | [`artifacts/dino-tree/`](artifacts/dino-tree/) | Tree of Dinosaurs: Mesozoica's whole catalogue as a family tree through time, a radial overview, the rise and fall by lineage, and Mesozoica's art. Reads Mesozoica's public API live, through a cache in the site's nginx (`/dino-tree/`). |
 | [`shared/`](shared/) | What the apps have in common, and what is shared yet ([`shared/README.md`](shared/README.md)). |
 | [`shared/account/`](shared/account/) | The account spec every app follows ([`SPEC.md`](shared/account/SPEC.md)) and `lfd_account`, the shared Flutter package for sign-in, linking, password, email and deletion. |
-| [`private/`](private/) | Apps only I can open at `private.learnfromdata.ai`, behind Sign in with Google (`private/auth/`). First one: `private/accounting/` (Yuki books). Also the services behind public pages: Usage (`private/platform/`) and [Code Analysis](https://learnfromdata.ai/code/all/) (`private/code/`). |
+| [`private/`](private/) | Apps at `private.learnfromdata.ai`, behind Sign in with Google (`private/auth/`). First one: `private/accounting/` (Yuki books). Also the services behind public pages: Usage (`private/platform/`). Two are open to everyone, with a demo for visitors and your own data once signed in: [Accounting](https://private.learnfromdata.ai/accounting/) (`private/accounting/`, your Yuki or Exact Online books) and [Code Analysis](https://private.learnfromdata.ai/code/) (`private/code/`, your GitHub repos). Both have Stripe billing built in, switched off ([`shared/billing/`](shared/billing/SPEC.md)). |
 
 ## Website
 

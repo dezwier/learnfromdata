@@ -34,6 +34,10 @@ log = logging.getLogger("platform.code")
 
 CODE_DIR = Path(os.getenv("CODE_DIR", "/tmp/lfd-code"))
 POLL_SECONDS = int(os.getenv("CODE_POLL_SECONDS", "300"))
+# Users' own repos have no webhook: read them again this often while someone looks at them, and
+# stop after IDLE_SECONDS without a visit (the next visit starts again).
+USER_POLL_SECONDS = int(os.getenv("CODE_USER_POLL_SECONDS", "900"))
+IDLE_SECONDS = int(os.getenv("CODE_IDLE_SECONDS", str(6 * 3600)))
 GIT_URL = os.getenv("CODE_GIT_URL", "https://github.com/{repo}.git")  # tests and local runs: file:// clones
 SPLITS = ("part", "language", "feature")
 CODE_RANGES = {"7d": 7, "30d": 30, "90d": 90, "1y": 365, "all": None}
@@ -148,23 +152,29 @@ class Repo:
     updated: float = 0.0
     health: dict | None = None  # app/health.py at `health_head`
     health_head: str | None = None
+    token: str | None = None  # a user's own token ("" for a public repo); None: the studio's GITHUB_TOKEN
+    folder: str = ""  # under CODE_DIR: "" for the studio's apps, users/<scope> for a user's repos
+    private: bool = False
 
     @property
     def path(self) -> Path:
-        return CODE_DIR / f"{self.slug}.git"
+        return CODE_DIR / self.folder / f"{self.slug}.git" if self.folder else CODE_DIR / f"{self.slug}.git"
+
+    def auth_token(self) -> str:
+        """Never the studio's token for a user's repo: that could read the studio's private repos."""
+        return os.getenv("GITHUB_TOKEN", "").strip() if self.token is None else self.token
 
 
-def _auth_args() -> list[str]:
-    token = os.getenv("GITHUB_TOKEN", "").strip()
+def _auth_args(token: str) -> list[str]:
     if not token:
         return []
     basic = base64.b64encode(f"x-access-token:{token}".encode()).decode()
     return ["-c", f"http.https://github.com/.extraheader=Authorization: Basic {basic}"]
 
 
-def _git(repo: Repo | None, *args: str, timeout: int = 600) -> str:
-    cmd = ["git", *_auth_args()]
-    if repo is not None:
+def _git(repo: Repo | None, *args: str, timeout: int = 600, git_dir: bool = True) -> str:
+    cmd = ["git", *_auth_args(repo.auth_token() if repo is not None else "")]
+    if repo is not None and git_dir:
         cmd += ["--git-dir", str(repo.path)]
     res = subprocess.run(cmd + list(args), capture_output=True, text=True, errors="replace", timeout=timeout,
                          env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
@@ -175,7 +185,7 @@ def _git(repo: Repo | None, *args: str, timeout: int = 600) -> str:
 
 
 def _git_bytes(repo: Repo, *args: str, input: bytes | None = None, timeout: int = 600) -> bytes:
-    res = subprocess.run(["git", *_auth_args(), "--git-dir", str(repo.path), *args], input=input, capture_output=True,
+    res = subprocess.run(["git", *_auth_args(repo.auth_token()), "--git-dir", str(repo.path), *args], input=input, capture_output=True,
                          timeout=timeout, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
     if res.returncode != 0:
         raise RuntimeError((res.stderr.decode("utf-8", "replace").strip().splitlines() or ["git failed"])[-1][:300])
@@ -207,32 +217,54 @@ def parse_log(text: str) -> list[Commit]:
 
 
 class CodeStore:
-    """The five repos, cloned and read in a background thread; the API reads snapshots."""
+    """A set of repos, cloned and read in a background thread; the API reads snapshots.
 
-    def __init__(self, apps=APPS):
-        self.repos = {a.slug: Repo(a.slug, a.name, a.color, a.github) for a in apps if a.github}
+    The studio's apps (the demo, and the owner's own view) are one store that never stops; each
+    signed-in user with repos of their own gets a store of theirs (`repos` given), polled while
+    they visit.
+    """
+
+    def __init__(self, apps=APPS, repos: list[Repo] | None = None, poll: int = POLL_SECONDS, idle: int | None = None):
+        self.repos = ({r.slug: r for r in repos} if repos is not None
+                      else {a.slug: Repo(a.slug, a.name, a.color, a.github) for a in apps if a.github})
         self.lock = threading.Lock()
         self.wake = threading.Event()
         self.version = 0
         self.started = False
+        self.stopped = False
+        self.poll = poll
+        self.idle = idle  # None: never stops
+        self.seen = time.time()
 
     def start(self) -> None:
-        if self.started:
-            return
-        self.started = True
+        with self.lock:
+            self.seen = time.time()
+            if self.started or self.stopped:
+                return
+            self.started = True
         threading.Thread(target=self._loop, name="code-sync", daemon=True).start()
+
+    def stop(self) -> None:
+        self.stopped = True
+        self.wake.set()
 
     def poke(self) -> None:
         self.wake.set()
 
     def _loop(self) -> None:
-        while True:
+        while not self.stopped:
             self.sync_all()
-            self.wake.wait(POLL_SECONDS)
+            self.wake.wait(self.poll)
             self.wake.clear()
+            if self.idle is not None and time.time() - self.seen > self.idle:
+                with self.lock:
+                    self.started = False  # the next visit starts it again
+                return
 
     def sync_all(self) -> None:
-        for repo in self.repos.values():
+        for repo in list(self.repos.values()):
+            if self.stopped:
+                return
             try:
                 self.sync(repo)
                 repo.error = None
@@ -241,10 +273,11 @@ class CodeStore:
                 repo.error = str(e)
 
     def sync(self, repo: Repo) -> None:
-        CODE_DIR.mkdir(parents=True, exist_ok=True)
+        repo.path.parent.mkdir(parents=True, exist_ok=True)
         url = GIT_URL.format(repo=repo.github, name=repo.github.split("/")[-1])
         if not (repo.path / "HEAD").exists():
-            _git(None, "clone", "--quiet", "--bare", "--filter=blob:limit=256k", url, str(repo.path), timeout=1200)
+            _git(repo, "clone", "--quiet", "--bare", "--filter=blob:limit=256k", url, str(repo.path), timeout=1200,
+                 git_dir=False)
             repo.branch = _git(repo, "symbolic-ref", "--short", "HEAD").strip() or "main"
         else:
             _git(repo, "fetch", "--quiet", "--filter=blob:limit=256k", "origin",
@@ -351,6 +384,7 @@ def summarize(store: CodeStore, range_: str, now: datetime | None = None) -> dic
             "name": repo.name,
             "color": repo.color,
             "github": repo.github,
+            "private": repo.private,
             "branch": repo.branch,
             "ready": repo.head is not None,
             "error": "could not be read" if repo.error else None,

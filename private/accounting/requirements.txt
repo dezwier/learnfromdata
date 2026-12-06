@@ -6,3 +6,4 @@ python-dotenv>=1.0
 pytest>=8
 Pillow>=10
 cryptography>=42
+lfd-billing[fastapi] @ https://github.com/dezwier/learnfromdata/archive/106917e1881e6ad2337a045e82c24fb1b3aa0598.tar.gz#subdirectory=shared/billing/python

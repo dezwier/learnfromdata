@@ -2,9 +2,26 @@
 
 Keeping vibe-coded codebases in shape: every app's lines of code over time, and its code health
 (dead code, duplication, longest files).
-Public at [learnfromdata.ai/code/](https://learnfromdata.ai/code/all/) (page
-`website/src/pages/code/[app].astro`, the same app switcher as Usage), served by nginx at
-`/code/app/` from the Railway service `private-code` (no public domain, `X-Private-Gate`).
+At [private.learnfromdata.ai/code/](https://private.learnfromdata.ai/code/) (short link
+[learnfromdata.ai/code](https://learnfromdata.ai/code), page `website/src/pages/private/[slug].astro`),
+the app in an iframe at `/code/app/`, served by nginx from the Railway service `private-code` (no
+public domain, `X-Private-Gate`), with `X-User-Email` from the login, like Accounting.
+
+## Who sees what
+
+- **Visitors** (not logged in) see the studio's own apps (`app/apps.py`) as a demo, with a banner
+  to log in.
+- **The owner** (`CODE_OWNERS`, default dewaele.desire@gmail.com) sees those same apps as their own.
+- **Anyone else signed in** (any Google account) adds GitHub repos under **Your repos**, up to
+  `CODE_MAX_REPOS` (10): a public repo by `owner/name` or its link; a private one with a
+  [fine-grained token](https://github.com/settings/personal-access-tokens/new) (that repo only,
+  Contents read-only). GitHub is asked first with the user's own token, never the studio's, so
+  nobody can add a repo they cannot read. Tokens are stored encrypted (`app/repos.py`, Fernet with
+  `CODE_SECRET`, SQLite at `CODE_DB`) and never sent back. Each user's repos are cloned under
+  `CODE_DIR/users/<user>/`, read every `CODE_USER_POLL_SECONDS` (15 min) while they visit, and
+  removing a repo deletes its token and clone. Until a user adds a repo, they see the demo.
+- **Billing**: `lfd-billing` ([`shared/billing/`](../../shared/billing/SPEC.md)) is built in but
+  off, so everything is free.
 
 - `GET /api/code?range=7d|30d|90d|1y|all`: per app, lines now and at the start of the range, a
   time series per category, lines added and removed, the biggest commits.
@@ -24,8 +41,10 @@ Public at [learnfromdata.ai/code/](https://learnfromdata.ai/code/all/) (page
   `GITHUB_WEBHOOK_SECRET`; nginx passes `learnfromdata.ai/code/app/api/github/webhook` and the
   first URL the hooks got, `/usage/app/api/github/webhook`), and every 5 minutes as a fallback.
 
-Variables: `GITHUB_TOKEN` (fine-grained, Contents read-only on the private Talivo repo),
-`GITHUB_WEBHOOK_SECRET`, `PRIVATE_GATE_SECRET` (same as the website's), `PORT=8080`.
+Variables: `GITHUB_TOKEN` (fine-grained, Contents read-only on the studio's private repos, only
+ever used for the studio's apps), `GITHUB_WEBHOOK_SECRET`, `PRIVATE_GATE_SECRET` (same as the
+website's), `CODE_SECRET` (Fernet key for users' tokens), `CODE_DB=/data/code.db` (volume on
+`/data`), `PORT=8080`.
 
 ```bash
 pip install -r requirements.txt pytest httpx

@@ -86,3 +86,14 @@ def test_connections_from_before_exact_still_work(monkeypatch, tmp_path):
     db.close()
     conn = connections.get("ann@x.be")
     assert conn.platform == "yuki" and conn.secret == {"key": "old-key"} and conn.write and conn.company == "Acme BV"
+
+
+def test_billing_is_off_and_free():
+    from app import main
+    from fastapi.testclient import TestClient
+
+    c = TestClient(main.app)
+    status = c.get("/api/billing").json()
+    assert status["enabled"] is False and status["access"] is True
+    assert c.post("/api/billing/checkout", json={}).status_code == 404
+    assert c.post("/api/billing/webhook", content=b"{}").status_code == 404

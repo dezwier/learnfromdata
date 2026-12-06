@@ -1,7 +1,12 @@
-// Code Analysis: lines of code of all apps (default) or one (?app=<slug>), over time, split by
-// app, part, language or feature, from each app's git history (app/code.py).
+// Code Analysis: lines of code of all repos (default) or one (#<slug>), over time, split by
+// repo, part, language or feature, from each repo's git history (app/code.py). Visitors see the
+// studio's apps as a demo; signed-in users add their own repos ("Your repos", api/repos).
 const params = new URLSearchParams(location.search);
-const ONLY = params.get("app");
+const fromHash = () => {
+  const s = decodeURIComponent(location.hash.slice(1));
+  return s && s !== "all" ? s : params.get("app") || null;
+};
+let ONLY = fromHash();
 const SERVICE_COLORS = ["#c9962f", "#d0574b", "#5f9e6e", "#6f95c4", "#a77bc2", "#c27b4f", "#4fa3a5", "#9a8f5a", "#b5667f", "#7c8a99"];
 const $ = (s) => document.querySelector(s);
 const el = (tag, cls, text) => {
@@ -98,13 +103,37 @@ function codeCategories() {
   }));
 }
 
+function renderSwitch() {
+  const nav = $("#switch");
+  nav.replaceChildren();
+  if (!code || code.apps.length < 2) return;
+  const link = (slug, label, color, locked) => {
+    const a = el("a");
+    a.href = `#${slug}`;
+    if ((slug === "all" && !ONLY) || slug === ONLY) a.setAttribute("aria-current", "page");
+    if (color) {
+      const dot = el("span", "dot");
+      dot.style.background = color;
+      a.append(dot);
+    }
+    a.append(el("span", "", label));
+    if (locked) a.append(el("span", "lock", "private"));
+    return a;
+  };
+  nav.append(link("all", `All ${noun()}s`));
+  for (const a of code.apps) nav.append(link(a.slug, a.name, a.color, a.private));
+}
+
 function renderCode() {
+  if (ONLY && !code.apps.some((a) => a.slug === ONLY)) ONLY = null;
+  renderSwitch();
   const apps = ONLY ? code.apps.filter((a) => a.slug === ONLY) : code.apps;
   const app = ONLY ? apps[0] : null;
-  $("#kicker").textContent = `Code Analysis · ${app ? app.github : "all apps"}`;
+  $("#kicker").textContent = `Code Analysis · ${app ? app.github : `all ${noun()}s`}${me && me.mode === "demo" ? " · demo" : ""}`;
   $("#title").textContent = app ? `${app.name}: lines of code` : "Lines of code";
   for (const b of document.querySelectorAll("#code-splits button")) {
     b.hidden = ONLY && b.dataset.split === "app";
+    if (b.dataset.split === "app") b.textContent = noun() === "repo" ? "Repo" : "App";
     b.classList.toggle("active", b.dataset.split === codeSplit);
   }
   for (const b of document.querySelectorAll("#code-ranges button")) b.classList.toggle("active", b.dataset.range === codeRange);
@@ -131,7 +160,7 @@ function renderCode() {
   const lastBox = lastC ? kpi("Last commit", ago(lastC.ts), `${app ? "" : `${lastC.app}: `}${lastC.subject}`) : kpi("Last commit", "–");
   lastBox.querySelector(".kpi-sub")?.classList.add("clip");
   $("#code-kpis").replaceChildren(
-    kpi("Lines now", now.toLocaleString(), app ? `${app.commitsTotal.toLocaleString()} commits` : `${apps.length} repos`),
+    kpi("Lines now", now.toLocaleString(), app ? `${app.commitsTotal.toLocaleString()} commits` : `${apps.length} ${apps.length === 1 ? "repo" : "repos"}`),
     changeBox,
     kpi("Added / removed", `${kfmt(added)} / ${kfmt(removed)}`, `${commits.toLocaleString()} commit${commits === 1 ? "" : "s"} ${rangeText}`),
     lastBox,
@@ -147,7 +176,7 @@ function renderCode() {
   const table = $("#code-table");
   table.replaceChildren();
   const head = el("tr");
-  for (const h of [{ app: "App", part: "Part", language: "Language", feature: "Feature" }[codeSplit], "Start", "Now", "Change", "%", "Share"]) head.append(el("th", "", h));
+  for (const h of [{ app: noun() === "repo" ? "Repo" : "App", part: "Part", language: "Language", feature: "Feature" }[codeSplit], "Start", "Now", "Change", "%", "Share"]) head.append(el("th", "", h));
   table.append(el("thead"));
   table.tHead.append(head);
   const body = el("tbody");
@@ -172,7 +201,7 @@ function renderCode() {
   const ct = $("#code-commits");
   ct.replaceChildren();
   const ch = el("tr");
-  for (const h of [...(app ? [] : ["App"]), "Commit", "When", "Added", "Removed", "Net"]) ch.append(el("th", "", h));
+  for (const h of [...(app ? [] : [noun() === "repo" ? "Repo" : "App"]), "Commit", "When", "Added", "Removed", "Net"]) ch.append(el("th", "", h));
   ct.append(el("thead"));
   ct.tHead.append(ch);
   const cb = el("tbody");
@@ -360,7 +389,7 @@ function renderHealth() {
     return;
   }
   const withApp = (cells, a) => (one ? cells : [appCell(a), ...cells]);
-  const appHead = one ? [] : ["App"];
+  const appHead = one ? [] : [noun() === "repo" ? "Repo" : "App"];
 
   const dead = ready.flatMap((a) => a.health.dead.items.map((i) => ({ ...i, app: a })))
     .sort((x, y) => (x.where === y.where ? y.lines - x.lines : x.where === "nowhere" ? -1 : 1)).slice(0, 30);
@@ -393,5 +422,129 @@ function renderHealth() {
 window.addEventListener("lfd-theme", () => {
   if (code) renderCode();
 });
-loadCode();
-loadHealth();
+window.addEventListener("hashchange", () => {
+  ONLY = fromHash();
+  if (ONLY && codeSplit === "app") codeSplit = "part";
+  if (code) renderCode();
+  if (health) renderHealth();
+});
+
+// ---- Who is looking: the demo (the studio's apps), the owner, or a user with repos of their own.
+let me = null;
+const noun = () => (me && me.mode === "connected" ? "repo" : "app");
+
+async function loadMe() {
+  try {
+    const res = await fetch("api/me");
+    if (res.ok) me = await res.json();
+  } catch {}
+  renderMe();
+}
+
+function renderMe() {
+  const banner = $("#banner");
+  banner.replaceChildren();
+  banner.hidden = !me || me.mode !== "demo";
+  if (me && me.mode === "demo") {
+    const action = el("button", "primary", me.signedIn ? "Add your repo" : "Log in");
+    action.type = "button";
+    action.onclick = me.signedIn ? openRepos : () => ((window.top || window).location.href = me.loginUrl);
+    banner.append(
+      el("span", "banner-tag", "Demo"),
+      el("span", "", me.signedIn
+        ? "These are the studio's own apps. Add a GitHub repo of yours, public or private, to analyse it instead."
+        : "These are the studio's own apps. Log in to analyse your own GitHub repos, public or private."),
+      el("span", "spacer"),
+      action,
+    );
+  }
+  $("#repos-open").hidden = !(me && me.canAddRepos);
+}
+
+const reposDlg = $("#repos");
+const repoMsg = (text, bad) => {
+  const m = $("#repo-msg");
+  m.textContent = text;
+  m.className = bad ? "bad" : "";
+  m.hidden = !text;
+};
+
+function renderRepoList() {
+  const list = $("#repo-list");
+  list.replaceChildren();
+  for (const r of me.repos) {
+    const li = el("li");
+    const remove = el("button", "", "Remove");
+    remove.type = "button";
+    remove.onclick = async () => {
+      if (remove.dataset.sure !== "1") {
+        remove.dataset.sure = "1";
+        remove.textContent = "Remove for good?";
+        return;
+      }
+      remove.disabled = true;
+      try {
+        const res = await fetch(`api/repos/${r.id}`, { method: "DELETE" });
+        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || `HTTP ${res.status}`);
+        await refreshAll();
+        repoMsg(`Removed ${r.github}, and deleted its token.`);
+      } catch (err) {
+        repoMsg(err.message, true);
+        remove.disabled = false;
+      }
+    };
+    li.append(el("span", "name", r.github), ...(r.private ? [el("span", "lock", "private")] : []), remove);
+    list.append(li);
+  }
+  const full = me.repos.length >= me.maxRepos;
+  $("#repo-fields").hidden = full;
+  $("#repo-add").hidden = full;
+  if (full) repoMsg(`Up to ${me.maxRepos} repos each: remove one to add another.`);
+  $("#repo-token").disabled = !me.canStoreTokens;
+  if (!me.canStoreTokens) $("#repo-token").placeholder = "Private repos are not available yet";
+}
+
+function openRepos() {
+  if (!me) return;
+  $("#repos-form").reset();
+  repoMsg("");
+  renderRepoList();
+  reposDlg.showModal();
+}
+
+async function refreshAll() {
+  await loadMe();
+  if (reposDlg.open) renderRepoList();
+  await Promise.all([loadCode(), loadHealth()]);
+}
+
+$("#repos-open").onclick = openRepos;
+$("#repos-close").onclick = () => reposDlg.close();
+$("#repos-form").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const btn = $("#repo-add");
+  btn.disabled = true;
+  repoMsg("Checking the repo on GitHub…");
+  try {
+    const res = await fetch("api/repos", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ repo: $("#repo-name").value, token: $("#repo-token").value }),
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.detail || `HTTP ${res.status}`);
+    $("#repos-form").reset();
+    location.hash = body.slug;
+    await refreshAll();
+    repoMsg(`Added ${body.github}. Reading its history now: big repos take a few minutes.`);
+  } catch (err) {
+    repoMsg(err.message, true);
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+loadMe().then(() => {
+  loadCode();
+  loadHealth();
+});

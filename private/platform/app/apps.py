@@ -17,10 +17,16 @@ class App:
     color: str  # chart line/bar colour, readable on the site's light and dark backgrounds
     api: str | None = None  # public API base; serves /api/v1/internal/llm-usage (shared lfd-llm)
     gcp_projects: tuple[str, ...] = ()  # Google Cloud projects whose cost is this app's (app/gcp.py)
+    gated: bool = False  # a private service: the request also carries X-Private-Gate
+
+
+# learnfromdata.ai's own AI use: the private accounting app, over Railway's private network.
+ACCOUNTING_API = "http://private-accounting.railway.internal:8080"
 
 
 APPS = [
-    App("learnfromdata", "learnfromdata.ai", LEARNFROMDATA_PROJECT, "#c9962f", gcp_projects=("learnfromdata",)),
+    App("learnfromdata", "learnfromdata.ai", LEARNFROMDATA_PROJECT, "#c9962f", ACCOUNTING_API,
+        gcp_projects=("learnfromdata",), gated=True),
     App("talivo", "Talivo", TALIVO_PROJECT, "#d0574b", "https://archipelago-production.up.railway.app",
         ("talivo-367f8",)),
     App("mesozoica", "Mesozoica", "5d3b1c93-dc81-496e-96cb-dac829f0c673", "#5f9e6e",

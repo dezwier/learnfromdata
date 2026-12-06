@@ -13,6 +13,7 @@ Assumes a Belgian (MAR/PCMN) chart of accounts:
 
 from __future__ import annotations
 
+import hashlib
 import html
 import re
 from collections import defaultdict
@@ -74,7 +75,8 @@ def short_description(text: str) -> str:
 
 
 def expense_category(code: str, name: str) -> str:
-    if CAR_PATTERN.search(name):
+    # 6149~: an account a Dutch chart mapping marks as company car (chartmap.py).
+    if CAR_PATTERN.search(name) or code.startswith("6149~"):
         return "Company car"
     for length in (3, 2):
         if code[:length] in EXPENSE_CATEGORIES:
@@ -262,6 +264,12 @@ def bank_lines(lines: list[dict], names: dict[str, str]) -> list[dict]:
             }
         )
     out.sort(key=lambda r: r["date"], reverse=True)
+    # A stable id per line (the AI's suggestions refer to it); equal lines get a counter.
+    seen: dict[str, int] = defaultdict(int)
+    for row in out:
+        base = f"{row['date']}|{row['amount']}|{row['description']}"
+        seen[base] += 1
+        row["id"] = hashlib.sha1(f"{base}|{seen[base]}".encode()).hexdigest()[:12]
     return out
 
 

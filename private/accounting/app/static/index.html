@@ -43,6 +43,7 @@
   <div class="year">
     <div class="chips" id="years" aria-label="Year"></div>
     <button id="refresh" class="ghost" title="Reload your books">↻</button>
+    <button id="ask-open" class="ghost" title="Ask a question about your books (AI)" hidden>Ask</button>
     <button id="conn-open" class="ghost" title="Your connection" hidden>Books</button>
     <button id="upload-open" class="primary" hidden>Upload</button>
   </div>
@@ -55,6 +56,7 @@
     <label>File <span class="muted">PDF or photo, max 15 MB</span>
       <input type="file" name="file" accept=".pdf,.png,.jpg,.jpeg,.heic,.xml,.tif,.tiff" required>
     </label>
+    <p class="ai-note" id="upload-ai" hidden></p>
     <label>Amount incl. VAT (€)
       <input type="number" name="amount" step="0.01" min="0.01" inputmode="decimal" required>
     </label>
@@ -105,6 +107,12 @@
       </div>
       <p class="muted small">Your key or sign-in is stored encrypted, used only to read your books for you, and never shown again, not even to you. No page or person in this app can see it. Disconnect at any time to delete it.</p>
     </div>
+    <!-- Connected: AI help is off until the user turns it on. -->
+    <div id="conn-ai" class="fields" hidden>
+      <label class="radio switch"><input type="checkbox" id="conn-ai-on"><span><b>AI help</b>
+        <small>Reads the receipts you upload, suggests what unmatched bank lines are, writes the mail to your accountant and answers questions about your books. For that, the receipt or the figures needed are sent to OpenAI, which does not train on them. Every number shown still comes straight from your books.</small></span></label>
+      <button type="button" class="ghost" id="conn-chart" hidden>Map your Dutch chart of accounts</button>
+    </div>
     <div id="conn-msg" hidden></div>
     <div class="actions">
       <span class="spacer"></span>
@@ -119,6 +127,10 @@
   <form method="dialog">
     <h2 tabindex="-1" autofocus>Mail to your accountant</h2>
     <p class="muted">Only the points your accountant can act on. Edit anything before you copy it.</p>
+    <div class="ai-bar" id="mail-ai-bar" hidden>
+      <select id="mail-lang" aria-label="Language"><option value="nl">Nederlands</option><option value="fr">Français</option><option value="en">English</option></select>
+      <button type="button" class="ghost" id="mail-ai">Write with AI</button>
+    </div>
     <textarea id="mail-text" rows="12" spellcheck="true"></textarea>
     <div id="mail-msg" hidden></div>
     <div class="actions">
@@ -126,6 +138,39 @@
       <span class="spacer"></span>
       <button type="button" class="ghost" id="mail-close">Close</button>
       <button type="button" class="primary" id="mail-copy">Copy</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="ask">
+  <form id="ask-form" method="dialog">
+    <h2 tabindex="-1" autofocus>Ask about your books</h2>
+    <p class="muted">Answered by AI from the figures in this app, for the selected year and the years before. No tax or legal advice.</p>
+    <div id="ask-log" class="ask-log"></div>
+    <label class="sr">Question
+      <input type="text" id="ask-q" maxlength="1000" placeholder="e.g. Why are my expenses higher than last year?" autocomplete="off">
+    </label>
+    <div class="actions">
+      <button type="button" class="ghost" id="ask-clear">New conversation</button>
+      <span class="spacer"></span>
+      <button type="button" class="ghost" id="ask-close">Close</button>
+      <button type="submit" class="primary" id="ask-send">Ask</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="chart">
+  <form id="chart-form" method="dialog">
+    <h2 tabindex="-1" autofocus>Your chart of accounts</h2>
+    <p class="muted">The reports read Belgian account numbers. Give each of your accounts a role once: AI proposes them, you check and save. Nothing changes until you save.</p>
+    <div id="chart-msg" hidden></div>
+    <div id="chart-table" class="chart-table"></div>
+    <div class="actions">
+      <button type="button" class="ghost danger" id="chart-delete" hidden>Remove mapping</button>
+      <span class="spacer"></span>
+      <button type="button" class="ghost" id="chart-propose">Propose with AI</button>
+      <button type="button" class="ghost" id="chart-close">Close</button>
+      <button type="submit" class="primary" id="chart-save">Save</button>
     </div>
   </form>
 </dialog>
@@ -172,8 +217,10 @@
           <button data-v="invoice">Matched to invoice <b></b></button>
           <button data-v="booked">Booked directly <b></b></button>
         </div>
+        <button id="b-ai" class="ghost" hidden>Suggest with AI</button>
         <input id="b-search" type="search" placeholder="Search">
       </div>
+      <div class="notice" id="b-ai-note" hidden></div>
       <div class="table" id="b-table"></div>
     </div>
   </section>

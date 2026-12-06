@@ -33,10 +33,35 @@ Four views, each for a selectable year:
 3. **Invoices**: sales and purchase invoices with status *paid*, *unpaid*, *partly paid*, *overdue* or *not booked yet*.
 4. **Checks**: things that look wrong or need action, and **Mail to accountant** to send them on. It flags monthly standing orders with missing months (e.g. rent), unlinked bank lines, duplicate purchase invoices, supplier invoices still open after 60 days, credit notes not offset, documents not booked yet, and unusual balances (suppliers in your favour, unpaid net salary, withholding tax, dividend still to pay).
 
+### AI help (opt-in)
+
+Off until a connected user turns on **AI help** under **Books** (signed-in users can try it on the
+demo company; visitors never get it). It suggests and explains; every number shown still comes
+from the books and `reports.py` / `checks.py`. `app/ai.py`, through the shared `lfd-llm` (OpenAI):
+
+| Where | What | Feature in the usage charts |
+| --- | --- | --- |
+| Upload | reads the receipt (photo, PDF or XML e-invoice) and fills in the amount and the note | `accounting_receipt` |
+| Bank → **Suggest with AI** | what each unmatched bank line probably is: an open invoice or an account (only real ones are kept) | `accounting_bank_match` |
+| Checks → Mail → **Write with AI** | the mail to the accountant from the checks' points, in Dutch, French or English | `accounting_mail` |
+| **Ask** (header) | questions about the books, answered from the figures the app computed | `accounting_question` |
+| Books → **Map your Dutch chart of accounts** | proposes a role per account; once saved, the reports use it (`app/chartmap.py`) | `accounting_chart_map` |
+
+What is sent: the receipt, or the figures a feature needs (no access keys, no emails: usage rows
+name the user by a hash). Each call is recorded in `llm_usage.db` next to `ACCOUNTING_DB`; the
+learnfromdata usage page reads it at `/api/v1/internal/llm-usage` over Railway's private network
+(`LFD_USAGE_KEY` and the gate). Railway variables: `OPENAI_API_KEY`, `LFD_USAGE_KEY`, optional
+`OPENAI_MODEL` and `LLM_DAILY_LIMIT_USD` ([`shared/llm/SPEC.md`](../../shared/llm/SPEC.md)).
+
+**Dutch charts (RGS)**: the reports read meaning from Belgian account numbers. A confirmed mapping
+gives each account a role; `MappedLedger` then reports it under a Belgian-style code
+(`<prefix>~<own code>`), so every report and check works unchanged, and responses show the
+account's own code again.
+
 The app only reads, with one exception: for Yuki connections set to **Read and upload**, **Upload**
 sends a purchase document to Yuki with a payment method such as "Privé betaald (onkosten nota)".
 It assumes a Belgian chart of accounts (PCMN): Dutch charts (RGS) number accounts differently, so
-categories and balance checks need a mapping before they make sense there.
+categories and balance checks need a mapping before they make sense there (AI help proposes one).
 
 ## How it works
 

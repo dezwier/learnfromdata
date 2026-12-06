@@ -28,7 +28,7 @@ function h(tag, props = {}, ...children) {
     else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
     else if (v !== undefined && v !== null && v !== false) e.setAttribute(k, v);
   }
-  for (const c of children.flat()) if (c !== null && c !== undefined) e.append(c instanceof Node ? c : String(c));
+  for (const c of children.flat(Infinity)) if (c !== null && c !== undefined) e.append(c instanceof Node ? c : String(c));
   return e;
 }
 const amountCell = (v, extra = "") => h("td", { class: `num ${v < 0 ? "neg" : ""} ${extra}` }, money(v));
@@ -97,7 +97,7 @@ function chipGroup(sel, key, onChange) {
 
 $("#refresh").onclick = () => guarded(async () => {
   await api("/api/refresh", { method: "POST" });
-  state.pnl = state.bank = state.invoices = state.rc = state.checks = null;
+  state.pnl = state.bank = state.invoices = state.rc = state.checks = state.bankAi = null;
   showTab(state.tab);
 });
 
@@ -259,6 +259,13 @@ function renderBank() {
   $("#b-unmatched").classList.toggle("neg", b.unmatched.count > 0);
   $("#b-unmatched-d").textContent = b.unmatched.count ? `${money(b.unmatched.total)} still to book` : "everything is booked";
 
+  $("#b-ai").hidden = !me.ai || !b.unmatched.count;
+  const ai = state.bankAi && state.bankAi.year === state.year ? state.bankAi : null;
+  $("#b-ai-note").hidden = !ai;
+  if (ai) {
+    $("#b-ai-note").textContent = `AI suggestions for ${ai.considered === ai.unmatched ? "the" : `the ${ai.considered} most recent of ${ai.unmatched}`} unmatched lines: check them before you ask your accountant to book them.`;
+  }
+
   const counts = { "": b.lines.length, ...b.counts };
   $$("#b-filter button").forEach((btn) => (btn.querySelector("b").textContent = counts[btn.dataset.v] ?? 0));
 
@@ -270,17 +277,52 @@ function renderBank() {
   const body = h("tbody", {}, rows.map((l) => {
     const [label, cls] = BANK_STATUS[l.status];
     const desc = l.description.replace(/\s+/g, " ");
-    return h("tr", {},
+    const row = h("tr", {},
       h("td", {}, fmtDate(l.date)),
       h("td", {}, h("span", { class: `pill ${cls}` }, label)),
       h("td", {}, l.contact),
       h("td", {}, l.bookedTo.map((x) => x.name || x.code).join(", ")),
       h("td", { class: "desc", "data-tip": desc }, l.summary),
       amountCell(l.amount));
+    const s = ai && l.status === "unmatched" ? ai.byId[l.id] : null;
+    return s ? [row, aiSuggestionRow(s)] : row;
   }));
   $("#b-table").replaceChildren(h("table", {}, h("thead", {}, head), body));
 }
 chipGroup("#b-filter", "bankFilter", renderBank);
+
+const CONFIDENCE = { high: ["likely", "good"], medium: ["maybe", "warn"], low: ["unsure", ""] };
+function aiSuggestionRow(s) {
+  const [word, cls] = CONFIDENCE[s.confidence] || CONFIDENCE.low;
+  let what = "AI: no good match";
+  if (s.type === "invoice") {
+    const i = s.invoice;
+    what = `AI: ${i.kind === "sales" ? "payment of sales invoice" : "payment of purchase invoice"} ${i.reference || ""} · ${i.contact} · ${money(i.amount)} (${fmtDate(i.date)})`;
+  } else if (s.type === "account") {
+    what = `AI: book on ${s.account.code} ${s.account.name}`;
+  }
+  return h("tr", { class: "ai-suggest" }, h("td", {}, ""),
+    h("td", { colspan: 5 }, h("span", { class: `pill ${cls}` }, word), what, s.why ? h("span", { class: "muted" }, ` — ${s.why}`) : null));
+}
+
+$("#b-ai").onclick = () => guarded(async () => {
+  const btn = $("#b-ai");
+  btn.disabled = true;
+  btn.textContent = "Thinking…";
+  try {
+    const res = await api(`/api/${state.admin}/ai/bank?year=${state.year}`, { method: "POST" });
+    state.bankAi = { year: state.year, considered: res.considered, unmatched: res.unmatched,
+      byId: Object.fromEntries(res.suggestions.map((x) => [x.id, x])) };
+    if (!state.bankFilter) {
+      state.bankFilter = "unmatched";
+      $$("#b-filter button").forEach((x) => x.classList.toggle("active", x.dataset.v === "unmatched"));
+    }
+    renderBank();
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Suggest with AI";
+  }
+});
 $("#b-search").oninput = renderBank;
 
 // ---- 3. invoices ---------------------------------------------------------
@@ -432,7 +474,23 @@ $("#c-mail").onclick = () => {
   $("#mail-text").value = accountantMail();
   mailMsg(null);
   $("#mail-copy").textContent = "Copy";
+  $("#mail-ai-bar").hidden = !me.ai;
   mailDlg.showModal();
+};
+$("#mail-ai").onclick = async () => {
+  const btn = $("#mail-ai");
+  btn.disabled = true;
+  btn.textContent = "Writing…";
+  mailMsg(null);
+  try {
+    const res = await api(`/api/${state.admin}/ai/mail?year=${state.year}`, jsonBody("POST", { language: $("#mail-lang").value }));
+    $("#mail-text").value = res.text;
+    $("#mail-copy").textContent = "Copy";
+  } catch (e) { mailMsg(e.message); }
+  finally {
+    btn.disabled = false;
+    btn.textContent = "Write with AI";
+  }
 };
 $("#mail-close").onclick = () => mailDlg.close();
 $("#mail-copy").onclick = async () => {
@@ -465,6 +523,7 @@ const uploadMsg = (text, cls) => {
 };
 $("#upload-open").onclick = async () => {
   uploadMsg(null);
+  aiNote(null);
   dlg.showModal();
   const sel = $("#upload-method");
   if (!sel.options.length) {
@@ -475,6 +534,36 @@ $("#upload-open").onclick = async () => {
   }
 };
 $("#upload-cancel").onclick = () => dlg.close();
+
+const aiNote = (text, bad) => { const n = $("#upload-ai"); n.hidden = !text; n.textContent = text || ""; n.classList.toggle("bad", !!bad); };
+let aiFilled = { amount: "", remarks: "" };
+$("#upload-form").file.onchange = async (ev) => {
+  aiNote(null);
+  const file = ev.target.files[0];
+  if (!file || !me.ai) return;
+  const form = $("#upload-form");
+  aiNote("Reading the receipt with AI…");
+  const body = new FormData();
+  body.append("file", file);
+  try {
+    const r = await api("/api/ai/receipt", { method: "POST", body });
+    if (form.file.files[0] !== file) return; // another file was chosen meanwhile
+    if (!r.isInvoice) { aiNote("This does not look like an invoice or receipt. Fill in the amount yourself.", true); return; }
+    // Only fill fields that are empty or still hold what the AI filled in before.
+    if (r.total != null && r.currency === "EUR" && (!form.amount.value || form.amount.value === aiFilled.amount)) {
+      form.amount.value = r.total.toFixed(2);
+      aiFilled.amount = form.amount.value;
+    }
+    if (r.remarks && (!form.remarks.value || form.remarks.value === aiFilled.remarks)) {
+      form.remarks.value = r.remarks;
+      aiFilled.remarks = r.remarks;
+    }
+    const vat = r.vat != null ? `, VAT ${money(r.vat)}` : "";
+    const total = r.total != null ? `${r.currency === "EUR" ? money(r.total) : `${r.total} ${r.currency}`}${vat}` : "no total found";
+    const check = r.confidence === "high" ? "Check before uploading." : "Not sure about the amount: check it.";
+    aiNote(`Filled in by AI: ${r.supplier || "unknown supplier"} · ${total}. ${check}`, r.currency !== "EUR" || r.total == null);
+  } catch (e) { aiNote(`AI could not read it: ${e.message}`, true); }
+};
 $("#upload-form").onsubmit = async (ev) => {
   ev.preventDefault();
   const form = ev.target;
@@ -486,6 +575,8 @@ $("#upload-form").onsubmit = async (ev) => {
     const res = await api(`/api/${state.admin}/upload`, { method: "POST", body: new FormData(form) });
     uploadMsg(`Uploaded ${res.fileName} to Yuki.`, "ok");
     form.reset();
+    aiNote(null);
+    aiFilled = { amount: "", remarks: "" };
     $("#upload-method").value = PRIVATE_PAYMENT;
     state.pnl = state.bank = state.invoices = state.rc = state.checks = null;
   } catch (e) {
@@ -526,6 +617,7 @@ function renderMe() {
   }
   $("#conn-open").hidden = !me.signedIn;
   $("#upload-open").hidden = !me.canUpload;
+  $("#ask-open").hidden = !me.ai;
   $("#conn-open").textContent = me.mode === "connected" ? me.platformName : "Connect";
 }
 
@@ -554,6 +646,9 @@ function openConn() {
     ? `${me.platformName}, ${(ACCESS[me.platform] || ACCESS.exact)(me.write).toLowerCase()}. To use other books, disconnect first.`
     : "";
   $("#conn-fields").hidden = connected;
+  $("#conn-ai").hidden = !connected || !me.aiConfigured;
+  $("#conn-ai-on").checked = !!me.ai;
+  $("#conn-chart").hidden = !(connected && me.region === "nl");
   $("#conn-delete").hidden = !connected;
   $("#conn-submit").hidden = connected;
   $("#conn-cancel").textContent = connected ? "Close" : "Cancel";
@@ -565,6 +660,19 @@ function openConn() {
   connDlg.showModal();
 }
 $("#conn-open").onclick = openConn;
+$("#conn-ai-on").onchange = async (ev) => {
+  const on = ev.target.checked;
+  try {
+    await api("/api/connection/ai", jsonBody("PUT", { on }));
+    me.ai = on;
+    connMsg(on ? "AI help is on." : "AI help is off: nothing is sent to OpenAI.", "ok");
+    renderMe();
+    if (state.tab === "bank" && state.bank) renderBank();
+  } catch (e) {
+    ev.target.checked = !on;
+    connMsg(e.message, "bad");
+  }
+};
 $("#conn-cancel").onclick = () => connDlg.close();
 
 async function reloadAll() {
@@ -606,6 +714,107 @@ $("#conn-delete").onclick = async () => {
     connDlg.close();
     await reloadAll();
   } catch (e) { connMsg(e.message, "bad"); }
+};
+
+// ---- ask about the books (AI) --------------------------------------------------
+const askDlg = $("#ask");
+let askHistory = [];
+function askLine(cls, text) {
+  const el = h("div", { class: cls }, text);
+  $("#ask-log").append(el);
+  el.scrollIntoView({ block: "nearest" });
+  return el;
+}
+$("#ask-open").onclick = () => { askDlg.showModal(); $("#ask-q").focus(); };
+$("#ask-close").onclick = () => askDlg.close();
+$("#ask-clear").onclick = () => { askHistory = []; $("#ask-log").replaceChildren(); $("#ask-q").focus(); };
+$("#ask-form").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const q = $("#ask-q").value.trim();
+  if (!q) return;
+  $("#ask-q").value = "";
+  askLine("q", q);
+  const wait = askLine("a muted", "Thinking…");
+  const btn = $("#ask-send");
+  btn.disabled = true;
+  try {
+    const res = await api(`/api/${state.admin}/ai/ask`, jsonBody("POST", { question: q, year: state.year, history: askHistory }));
+    wait.textContent = res.answer;
+    wait.className = "a";
+    askHistory.push({ role: "user", content: q }, { role: "assistant", content: res.answer });
+    askHistory = askHistory.slice(-6);
+  } catch (e) {
+    wait.textContent = e.message;
+    wait.className = "a bad";
+  } finally {
+    btn.disabled = false;
+    $("#ask-q").focus();
+  }
+};
+
+// ---- Dutch chart of accounts: a role per account ---------------------------------
+const chartDlg = $("#chart");
+let chartData = null;
+const chartMsg = (text, cls) => { const m = $("#chart-msg"); m.hidden = !text; m.className = cls || ""; m.textContent = text || ""; };
+function renderChart() {
+  const roles = Object.entries(chartData.roles);
+  const head = h("tr", {}, h("th", {}, "Account"), h("th", {}, "Role"));
+  const body = h("tbody", {}, chartData.accounts.map((a) => h("tr", {},
+    h("td", {}, `${a.code} ${a.name}`),
+    h("td", {}, h("select", { "data-code": a.code },
+      h("option", { value: "" }, "—"),
+      roles.map(([k, label]) => h("option", { value: k, selected: a.role === k ? "selected" : null }, label)))))));
+  $("#chart-table").replaceChildren(h("table", {}, h("thead", {}, head), body));
+  $("#chart-delete").hidden = !chartData.mapped;
+  $("#chart-propose").hidden = !me.ai;
+}
+$("#conn-chart").onclick = () => guarded(async () => {
+  connDlg.close();
+  chartMsg("Loading your accounts…");
+  $("#chart-table").replaceChildren();
+  chartDlg.showModal();
+  try {
+    chartData = await api(`/api/${state.admin}/chart`);
+    chartMsg(chartData.mapped
+      ? (chartData.unmapped ? `${chartData.unmapped} new account(s) have no role yet.` : null)
+      : "No mapping yet: let AI propose one, or choose the roles yourself.");
+    renderChart();
+  } catch (e) { chartMsg(e.message, "bad"); }
+});
+$("#chart-close").onclick = () => chartDlg.close();
+$("#chart-propose").onclick = async () => {
+  const btn = $("#chart-propose");
+  btn.disabled = true;
+  chartMsg("AI is proposing a role for each account… This can take a minute.");
+  try {
+    const res = await api(`/api/${state.admin}/ai/chart`, { method: "POST" });
+    chartData.accounts = res.accounts;
+    renderChart();
+    chartMsg("Proposed by AI: check the roles, then save.");
+  } catch (e) { chartMsg(e.message, "bad"); }
+  finally { btn.disabled = false; }
+};
+const resetData = () => { state.pnl = state.bank = state.invoices = state.rc = state.checks = state.bankAi = null; };
+$("#chart-form").onsubmit = async (ev) => {
+  ev.preventDefault();
+  const mapping = Object.fromEntries($$("#chart-table select").filter((s) => s.value).map((s) => [s.dataset.code, s.value]));
+  try {
+    const res = await api(`/api/${state.admin}/chart`, jsonBody("PUT", { mapping }));
+    chartDlg.close();
+    resetData();
+    showTab(state.tab);
+    showError(null);
+    chartMsg(`${res.mapped} accounts saved.`);
+  } catch (e) { chartMsg(e.message, "bad"); }
+};
+$("#chart-delete").onclick = async () => {
+  if (!confirm("Remove the mapping? The reports read your account numbers as Belgian ones again.")) return;
+  try {
+    await api(`/api/${state.admin}/chart`, { method: "DELETE" });
+    chartDlg.close();
+    resetData();
+    showTab(state.tab);
+  } catch (e) { chartMsg(e.message, "bad"); }
 };
 
 // ---- boot ----------------------------------------------------------------

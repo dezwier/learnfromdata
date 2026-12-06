@@ -215,3 +215,27 @@ a.ghost { text-decoration: none; color: inherit; display: inline-flex; align-ite
 .seg span { width: 100%; text-align: center; padding: 7px 10px; border-radius: 7px; }
 .seg input:checked + span { background: var(--card); box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
 .seg input:focus-visible + span { outline: 2px solid var(--accent); }
+
+/* AI help */
+.ai-note { margin: -6px 0 0; padding: 8px 12px; border-radius: 10px; font-size: 13px; background: var(--accent-soft); color: var(--fg); }
+.ai-note.bad { background: var(--neg-soft); color: var(--neg); }
+.ai-bar { display: flex; gap: 8px; align-items: center; }
+.ai-bar select { padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
+label.switch input { width: 16px; height: 16px; }
+#b-ai-note { margin: 0 0 16px; }
+tr.ai-suggest td { padding-top: 0; border-top: none; font-size: 13px; color: var(--fg); }
+tr.ai-suggest .pill { margin-right: 6px; }
+dialog#ask { width: min(640px, calc(100vw - 24px)); }
+.ask-log { display: flex; flex-direction: column; gap: 10px; max-height: 50vh; overflow: auto; }
+.ask-log:empty { display: none; }
+.ask-log .q { align-self: flex-end; max-width: 85%; padding: 8px 12px; border-radius: 12px; background: var(--accent-soft); font-size: 14px; }
+.ask-log .a { max-width: 95%; padding: 8px 12px; border-radius: 12px; background: var(--soft); font-size: 14px; white-space: pre-wrap; line-height: 1.45; }
+.ask-log .a.bad { background: var(--neg-soft); color: var(--neg); }
+label.sr { font-size: 0; gap: 0; }
+label.sr input { font-size: 14px; }
+dialog#chart { width: min(760px, calc(100vw - 24px)); }
+.chart-table { max-height: 55vh; overflow: auto; }
+.chart-table table { width: 100%; font-size: 13px; }
+.chart-table select { width: 100%; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); font-size: 13px; }
+#chart-msg { padding: 10px 14px; border-radius: 10px; font-size: 14px; background: var(--accent-soft); }
+#chart-msg.bad { background: var(--neg-soft); color: var(--neg); }

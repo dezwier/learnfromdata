@@ -32,6 +32,7 @@ class Connection:
     region: str  # be | nl
     write: bool
     company: str
+    ai: bool = False  # AI help switched on (app/ai.py); off until the user turns it on
 
 
 def _db_path() -> Path:
@@ -57,6 +58,14 @@ def _connect() -> sqlite3.Connection:
     columns = {row[1] for row in db.execute("PRAGMA table_info(connections)")}
     if "platform" not in columns:  # rows from before Exact Online are Yuki keys
         db.execute("ALTER TABLE connections ADD COLUMN platform TEXT NOT NULL DEFAULT 'yuki'")
+    if "ai" not in columns:
+        db.execute("ALTER TABLE connections ADD COLUMN ai INTEGER NOT NULL DEFAULT 0")
+    # Dutch charts of accounts: the role of each account (app/chartmap.py), once the user confirmed it.
+    db.execute(
+        "CREATE TABLE IF NOT EXISTS chart_mappings ("
+        " email TEXT NOT NULL, company TEXT NOT NULL, code TEXT NOT NULL, role TEXT NOT NULL,"
+        " PRIMARY KEY (email, company, code))"
+    )
     return db
 
 
@@ -75,7 +84,7 @@ def get(email: str) -> Connection | None:
         return None
     with _lock, _connect() as db:
         row = db.execute(
-            "SELECT key_enc, region, write, company, platform FROM connections WHERE email = ?", (email.lower(),)
+            "SELECT key_enc, region, write, company, platform, ai FROM connections WHERE email = ?", (email.lower(),)
         ).fetchone()
     if not row:
         return None
@@ -83,7 +92,7 @@ def get(email: str) -> Connection | None:
         secret = _open(row[0])
     except (InvalidToken, ConnectionError_, ValueError):
         return None
-    return Connection(email.lower(), row[4], secret, row[1], bool(row[2]), row[3])
+    return Connection(email.lower(), row[4], secret, row[1], bool(row[2]), row[3], bool(row[5]))
 
 
 def save(email: str, platform: str, secret: dict, region: str, write: bool, company: str) -> None:
@@ -107,6 +116,32 @@ def update_secret(email: str, secret: dict) -> None:
         )
 
 
+def set_ai(email: str, on: bool) -> None:
+    with _lock, _connect() as db:
+        db.execute("UPDATE connections SET ai = ? WHERE email = ?", (int(on), email.lower()))
+
+
+def chart_mappings(email: str) -> dict[str, dict[str, str]]:
+    """company -> account code -> role, for every company the user mapped."""
+    with _lock, _connect() as db:
+        rows = db.execute("SELECT company, code, role FROM chart_mappings WHERE email = ?", (email.lower(),)).fetchall()
+    out: dict[str, dict[str, str]] = {}
+    for company, code, role in rows:
+        out.setdefault(company, {})[code] = role
+    return out
+
+
+def save_chart_mapping(email: str, company: str, mapping: dict[str, str]) -> None:
+    with _lock, _connect() as db:
+        db.execute("DELETE FROM chart_mappings WHERE email = ? AND company = ?", (email.lower(), company))
+        db.executemany(
+            "INSERT INTO chart_mappings (email, company, code, role) VALUES (?, ?, ?, ?)",
+            [(email.lower(), company, code, role) for code, role in mapping.items()],
+        )
+
+
 def delete(email: str) -> None:
+    """Disconnect: the stored secret and everything kept for this user's books go."""
     with _lock, _connect() as db:
         db.execute("DELETE FROM connections WHERE email = ?", (email.lower(),))
+        db.execute("DELETE FROM chart_mappings WHERE email = ?", (email.lower(),))

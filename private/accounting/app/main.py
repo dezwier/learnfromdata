@@ -31,8 +31,9 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Red
 from fastapi.staticfiles import StaticFiles
 from lfd_billing import Billing
 from lfd_billing.router import WEBHOOK_PATH as BILLING_WEBHOOK_PATH
+from lfd_llm.router import usage_router
 
-from . import checks, connections, exact, reports
+from . import ai, chartmap, checks, connections, exact, reports
 from .demo import DemoLedger
 from .ledger import PLATFORM_NAMES, Ledger, LedgerError
 from .yuki import PRIVATE_PAYMENT, YukiClient, YukiError, YukiLedger
@@ -84,6 +85,8 @@ class Viewer:
     write: bool
     company: str = ""
     secret_id: str = ""  # identifies the stored key or token, for the cache
+    ai: bool = False  # AI help on: opted in for this connection, or trying it on the demo company
+    region: str = ""  # be | nl: a Dutch chart of accounts needs a mapping (chartmap.py)
 
     @property
     def scope(self) -> str:
@@ -132,17 +135,28 @@ def resolve_viewer(request: Request) -> Viewer:
     if not GATE_SECRET:
         key = os.getenv("YUKI_ACCESS_KEY", "")
         if key:
-            return Viewer("local", yuki_ledger(key, os.getenv("YUKI_REGION", "be"), True), "local", True, secret_id=_digest(key))
-        return Viewer("", DemoLedger(), "demo", False)
+            region = os.getenv("YUKI_REGION", "be")
+            return Viewer("local", _mapped("local", yuki_ledger(key, region, True)), "local", True,
+                          secret_id=_digest(key), ai=True, region=region)
+        return Viewer("", DemoLedger(), "demo", False, ai=True)
     # Online, nginx sets X-User-Email from the login (empty when signed out).
     email = request.headers.get("x-user-email", "").strip().lower()
     conn = connections.get(email) if email else None
     if conn and conn.platform == "yuki" and conn.secret.get("key"):
-        ledger = yuki_ledger(conn.secret["key"], conn.region, conn.write)
-        return Viewer(email, ledger, "connected", conn.write, conn.company, _digest(conn.secret["key"]))
+        ledger = _mapped(email, yuki_ledger(conn.secret["key"], conn.region, conn.write))
+        return Viewer(email, ledger, "connected", conn.write, conn.company, _digest(conn.secret["key"]),
+                      ai=conn.ai, region=conn.region)
     if conn and conn.platform == "exact" and exact.credentials(conn.region):
-        return Viewer(email, exact_ledger(conn), "connected", False, conn.company, conn.region)
-    return Viewer(email, DemoLedger(), "demo", False)
+        return Viewer(email, _mapped(email, exact_ledger(conn)), "connected", False, conn.company, conn.region,
+                      ai=conn.ai, region=conn.region)
+    # Signed in without books: AI help can be tried on the made-up company (no real data).
+    return Viewer(email, DemoLedger(), "demo", False, ai=bool(email))
+
+
+def _mapped(email: str, ledger: Ledger) -> Ledger:
+    """Dutch charts of accounts: the user's confirmed mapping, per company (chartmap.py)."""
+    mappings = connections.chart_mappings(email)
+    return chartmap.MappedLedger(ledger, mappings) if mappings else ledger
 
 
 def viewer() -> Viewer:
@@ -283,6 +297,10 @@ def me() -> dict:
         "company": company,
         "canConnect": bool(os.getenv("ACCOUNTING_SECRET")),
         "loginUrl": LOGIN_URL,
+        # AI help: on for this viewer, and whether the server can do it at all.
+        "ai": v.ai and ai.llm.configured,
+        "aiConfigured": ai.llm.configured,
+        "region": v.region,
     }
 
 
@@ -320,6 +338,17 @@ def connect(payload: dict = Body(...)) -> dict:
         raise HTTPException(503, str(exc)) from exc
     clear_cache()
     return {"ok": True, "company": company, "write": write}
+
+
+@app.put("/api/connection/ai")
+def set_ai(payload: dict = Body(...)) -> dict:
+    """Opt in or out of AI help for this connection."""
+    v = _signed_in()
+    if v.mode != "connected":
+        raise HTTPException(400, "Connect your books first")
+    on = bool(payload.get("on"))
+    connections.set_ai(v.email, on)
+    return {"ok": True, "ai": on}
 
 
 @app.delete("/api/connection")
@@ -416,20 +445,20 @@ def income_expenses(admin_id: str) -> dict:
         y for y in result["years"]
         if result["totals"]["income"][y] or result["totals"]["expenses"][y] or result["totals"]["tax"][y]
     ]
-    return result
+    return chartmap.unmap(result)
 
 
 @app.get("/api/{admin_id}/bank")
 def bank(admin_id: str, year: int) -> dict:
     lines = reports.bank_lines(year_lines(admin_id, year), account_names(admin_id))
     unmatched = [line for line in lines if line["status"] == "unmatched"]
-    return {
+    return chartmap.unmap({
         "asOf": year_end(year).isoformat(),
         **reports.key_balances(balances_at(admin_id, year_end(year))),
         "unmatched": {"count": len(unmatched), "total": round(sum(line["amount"] for line in unmatched), 2)},
         "counts": {s: sum(line["status"] == s for line in lines) for s in ("unmatched", "invoice", "booked")},
         "lines": lines,
-    }
+    })
 
 
 @app.get("/api/{admin_id}/rekening-courant")
@@ -442,7 +471,8 @@ def rekening_courant(admin_id: str, year: int) -> dict:
     }
     lines = year_lines(admin_id, year)
     bank_rows = reports.bank_lines(lines, account_names(admin_id))
-    return {"asOf": year_end(year).isoformat(), **reports.rekening_courant(accounts, opening, lines, bank_rows)}
+    return chartmap.unmap({"asOf": year_end(year).isoformat(),
+                           **reports.rekening_courant(accounts, opening, lines, bank_rows)})
 
 
 MAX_UPLOAD_BYTES = 15 * 1024 * 1024
@@ -519,7 +549,7 @@ def invoice_rows(admin_id: str, year: int) -> list[dict]:
 def run_checks(admin_id: str, year: int) -> dict:
     bank_rows = reports.bank_lines(year_lines(admin_id, year), account_names(admin_id))
     found = checks.run_all(bank_rows, invoice_rows(admin_id, year), balances_at(admin_id, year_end(year)), date.today(), year_end(year))
-    return {"asOf": year_end(year).isoformat(), "checks": found}
+    return chartmap.unmap({"asOf": year_end(year).isoformat(), "checks": found})
 
 
 @app.get("/api/{admin_id}/invoices")
@@ -540,3 +570,142 @@ def invoices(admin_id: str, year: int) -> dict:
         }
 
     return {"sales": summary("sales"), "purchase": summary("purchase"), "invoices": rows}
+
+
+# -- AI help (opt-in; app/ai.py) ---------------------------------------------
+# The usage page of learnfromdata.ai reads what the AI cost (behind X-Usage-Key and the gate).
+app.include_router(usage_router(ai.store, app="accounting"), prefix="/api/v1")
+
+
+@app.exception_handler(ai.AIError)
+async def ai_error(_: Request, exc: ai.AIError) -> JSONResponse:
+    return JSONResponse({"detail": str(exc)}, status_code=503 if isinstance(exc, ai.AIUnavailable) else 400)
+
+
+def _ai_viewer() -> Viewer:
+    v = viewer()
+    if not ai.llm.configured:
+        raise HTTPException(503, "AI help is not set up on the server")
+    if not v.ai:
+        raise HTTPException(403, "Log in to use AI help" if not v.email else "Turn on AI help under Books first")
+    return v
+
+
+@app.post("/api/ai/receipt")
+async def ai_receipt(file: UploadFile = File(...)) -> dict:
+    """Reads supplier, date, number, total and VAT from a receipt, to prefill the upload."""
+    v = _ai_viewer()
+    name = Path(file.filename or "").name
+    if not name.lower().endswith(UPLOAD_TYPES):
+        raise HTTPException(400, f"Unsupported file type: {name or 'no file'}")
+    data = await file.read(MAX_UPLOAD_BYTES + 1)
+    if not data or len(data) > MAX_UPLOAD_BYTES:
+        raise HTTPException(400, "The file is empty or larger than 15 MB")
+    return ai.read_receipt(name, data, user=ai.user_ref(v.email))
+
+
+@app.post("/api/{admin_id}/ai/bank")
+def ai_bank(admin_id: str, year: int) -> dict:
+    """What each unmatched bank line probably is: an open invoice or an account."""
+    v = _ai_viewer()
+    lines = [line for line in reports.bank_lines(year_lines(admin_id, year), account_names(admin_id))
+             if line["status"] == "unmatched"]
+    found = ai.bank_suggestions(lines, invoice_rows(admin_id, year), _own_accounts(admin_id), user=ai.user_ref(v.email))
+    return chartmap.unmap({"suggestions": found, "considered": min(len(lines), ai.MAX_BANK_LINES),
+                           "unmatched": len(lines)})
+
+
+@app.post("/api/{admin_id}/ai/mail")
+def ai_mail(admin_id: str, year: int, payload: dict = Body(...)) -> dict:
+    """The mail to the accountant, written from the checks' points."""
+    v = _ai_viewer()
+    found = run_checks(admin_id, year)["checks"]
+    points = [c["mail"] for c in found if c.get("mail") and c["mail"].get("items")]
+    company = next((a["name"] for a in company_list() if a["id"] == admin_id), v.company)
+    text = ai.accountant_mail(points, company=company, platform=PLATFORM_NAMES.get(v.ledger.platform, ""),
+                              language=str(payload.get("language", "nl")), user=ai.user_ref(v.email))
+    return {"text": text}
+
+
+def _facts(admin_id: str, year: int) -> dict:
+    """What the AI may answer from: figures computed by the code, never estimated."""
+    pnl = income_expenses(admin_id)
+    bank_now = bank(admin_id, year)
+    inv = invoices(admin_id, year)
+    open_rows = [r for r in inv["invoices"] if r["status"] in ("open", "partial", "overdue", "pending")]
+    company = next((a for a in company_list() if a["id"] == admin_id), {})
+    return {
+        "company": company.get("name", ""),
+        "selectedYear": year,
+        "resultsByYear": {k: pnl[k] for k in ("years", "totals", "incomeGroups", "expenses", "tax")},
+        "bank": {"asOf": bank_now["asOf"], "accounts": bank_now["bank"], "rekeningCourant": bank_now["rekeningCourant"],
+                 "unmatched": bank_now["unmatched"]},
+        "invoices": {"sales": inv["sales"], "purchase": inv["purchase"],
+                     "openOrNotBooked": [{k: r[k] for k in ("kind", "date", "contact", "reference", "amount", "open",
+                                                            "dueDate", "status")} for r in open_rows[:60]]},
+        "checks": [{"title": c["title"], "text": c["text"], "amount": c.get("amount")}
+                   for c in run_checks(admin_id, year)["checks"]],
+    }
+
+
+@app.post("/api/{admin_id}/ai/ask")
+def ai_ask(admin_id: str, payload: dict = Body(...)) -> dict:
+    """A question about the books, answered from the figures the app computed."""
+    v = _ai_viewer()
+    year = int(payload.get("year") or date.today().year)
+    history = payload.get("history") if isinstance(payload.get("history"), list) else []
+    text = ai.answer(str(payload.get("question", "")), history, _facts(admin_id, year), user=ai.user_ref(v.email))
+    return {"answer": text}
+
+
+def _own_accounts(admin_id: str) -> dict[str, str]:
+    """The company's accounts under their own codes (before any mapping)."""
+    inner = getattr(ledger(), "inner", ledger())
+    return {code: reports.clean_name(name) for code, name in inner.account_names(admin_id).items()}
+
+
+@app.get("/api/{admin_id}/chart")
+def chart(admin_id: str) -> dict:
+    """The stored mapping of a Dutch chart of accounts, with every account and the roles."""
+    v = _signed_in()
+    mapping = connections.chart_mappings(v.email).get(admin_id, {}) if v.mode in ("connected", "local") else {}
+    accounts = _own_accounts(admin_id)
+    return {
+        "roles": chartmap.ROLES,
+        "mapped": bool(mapping),
+        "accounts": [{"code": c, "name": n, "role": mapping.get(c)} for c, n in sorted(accounts.items())],
+        "unmapped": sum(1 for c in accounts if c not in mapping) if mapping else 0,
+    }
+
+
+@app.post("/api/{admin_id}/ai/chart")
+def ai_chart(admin_id: str) -> dict:
+    """Proposed roles for a Dutch chart of accounts; nothing changes until the user saves them."""
+    v = _ai_viewer()
+    accounts = _own_accounts(admin_id)
+    proposed = ai.map_chart(accounts, user=ai.user_ref(v.email))
+    return {"accounts": [{"code": c, "name": n, "role": proposed.get(c, "balance")} for c, n in sorted(accounts.items())]}
+
+
+@app.put("/api/{admin_id}/chart")
+def save_chart(admin_id: str, payload: dict = Body(...)) -> dict:
+    """Stores the confirmed roles: from then on the reports use them."""
+    v = _signed_in()
+    if v.mode not in ("connected", "local"):
+        raise HTTPException(400, "Connect your books first")
+    accounts = _own_accounts(admin_id)
+    raw = payload.get("mapping") if isinstance(payload.get("mapping"), dict) else {}
+    mapping = {str(c): r for c, r in raw.items() if str(c) in accounts and r in chartmap.ROLES}
+    if not mapping:
+        raise HTTPException(400, "Nothing to save")
+    connections.save_chart_mapping(v.email, admin_id, mapping)
+    clear_cache()
+    return {"ok": True, "mapped": len(mapping)}
+
+
+@app.delete("/api/{admin_id}/chart")
+def delete_chart(admin_id: str) -> dict:
+    v = _signed_in()
+    connections.save_chart_mapping(v.email, admin_id, {})
+    clear_cache()
+    return {"ok": True}

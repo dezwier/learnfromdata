@@ -215,6 +215,8 @@ LLM_ROWS = {
         {"day": "2026-11-01", "feature": "lemma", "model": "gpt-5-mini", "calls": 99, "cost_usd": 9},  # out of range
     ],
     "mesozoica": [],
+    "accounting": [{"day": "2026-12-04", "feature": "accounting_receipt", "model": "gpt-5-mini", "calls": 1,
+                    "cost_usd": 0.003}],
 }
 
 
@@ -223,18 +225,26 @@ def fake_get(seen):
         seen.append((url, headers))
         if "api-production" in url:
             raise llm.UsageError("HTTP 502")
+        if "railway.internal" in url:
+            return LLM_ROWS["accounting"]
         slug = "talivo" if "archipelago" in url else "mesozoica"
         return LLM_ROWS[slug]
     return get
 
 
-def test_collect_llm_totals_per_app_feature_and_day():
+def test_collect_llm_totals_per_app_feature_and_day(monkeypatch):
+    monkeypatch.setenv("PRIVATE_GATE_SECRET", "gate")
     seen = []
     out = llm.collect_llm("7d", key="k", get=fake_get(seen), now=NOW)
-    assert all(h == {"X-Usage-Key": "k"} for _, h in seen)
+    # The private accounting service also needs the gate; the public apps only the usage key.
+    assert {u.split("/api/")[0]: h for u, h in seen}["http://private-accounting.railway.internal:8080"] == {
+        "X-Usage-Key": "k", "X-Private-Gate": "gate"}
+    assert all(h == {"X-Usage-Key": "k"} for u, h in seen if "railway.internal" not in u)
     assert all(u.endswith("/api/v1/internal/llm-usage?days=7") for u, _ in seen)
-    assert [a["slug"] for a in out["apps"]] == ["talivo", "mesozoica", "encyclopia"]  # apps without an API skipped
-    talivo = out["apps"][0]
+    # Apps without an API are skipped; learnfromdata.ai's is the accounting app.
+    assert [a["slug"] for a in out["apps"]] == ["learnfromdata", "talivo", "mesozoica", "encyclopia"]
+    assert out["apps"][0]["breakdown"][0]["feature"] == "accounting_receipt"
+    talivo = out["apps"][1]
     assert talivo["costUsd"] == 0.52 and talivo["calls"] == 12 and talivo["images"] == 2
     assert out["days"][-1] == "2026-12-04" and len(out["days"]) == 7
     assert talivo["daily"][-2:] == [["2026-12-03", 0.5], ["2026-12-04", 0.02]]

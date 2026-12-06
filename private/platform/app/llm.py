@@ -56,8 +56,11 @@ def collect_llm(range_key: str, *, key: str | None = None, get: Fetch = fetch,
             continue
         rows: list[dict] = []
         if key:
+            headers = {"X-Usage-Key": key}
+            if app.gated:
+                headers["X-Private-Gate"] = os.getenv("PRIVATE_GATE_SECRET", "")
             try:
-                rows = get(f"{app.api}{PATH}?days={n}", {"X-Usage-Key": key})
+                rows = get(f"{app.api}{PATH}?days={n}", headers)
             except UsageError as e:
                 errors.append(f"{app.name}: {e}")
         daily: dict[str, float] = defaultdict(float)

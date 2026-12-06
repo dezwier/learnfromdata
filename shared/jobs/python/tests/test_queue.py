@@ -150,11 +150,12 @@ def test_cancel_pending_and_running(jobs):
 def test_retry_pauses_without_using_an_attempt(jobs):
     a = jobs.enqueue("sync", max_attempts=1)
     step = queue_step(jobs, {"sync": lambda job: (_ for _ in ()).throw(
-        Retry("rate limited", delay_seconds=3600, progress={"stage": "paused"}))})
+        Retry("rate limited", delay_seconds=3600, progress={"stage": "paused"}, code="RATE_LIMIT"))})
     assert step() is True
     job = jobs.get(a)
     assert job.status == PENDING and job.attempts == 0 and job.progress == {"stage": "paused"}
-    assert job.error == "rate limited" and job.run_after > _now() + timedelta(minutes=50)
+    assert job.error == "rate limited" and job.error_code == "RATE_LIMIT"
+    assert job.run_after > _now() + timedelta(minutes=50)
     assert step() is False  # not due yet
 
 
@@ -164,7 +165,8 @@ def test_queue_step_records_results_errors_job_failed_and_cancel(jobs):
     handlers = {
         "ok": lambda job: {"double": job.payload["n"] * 2},
         "boom": lambda job: 1 / 0,
-        "no": lambda job: (_ for _ in ()).throw(JobFailed("unsupported", code="LANG", result={"partial": True})),
+        "no": lambda job: (_ for _ in ()).throw(JobFailed("unsupported", code="LANG", result={"partial": True},
+                                                          progress={"stage": "failed"})),
         "stop": lambda job: (_ for _ in ()).throw(Cancelled()),
     }
     step = queue_step(jobs, handlers)
@@ -172,6 +174,7 @@ def test_queue_step_records_results_errors_job_failed_and_cancel(jobs):
     assert jobs.get(ok).result == {"double": 4}
     assert jobs.get(boom).status == FAILED and jobs.get(boom).error_code == "ZeroDivisionError"
     assert jobs.get(no).error_code == "LANG" and jobs.get(no).result == {"partial": True}
+    assert jobs.get(no).progress == {"stage": "failed"}
     assert jobs.get(stop).status == CANCELLED
 
 

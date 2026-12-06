@@ -92,7 +92,7 @@ def test_block_ownership(env):
         rel.accept(s, 2, 1)
         st = rel.block(s, 1, 2)
         assert (kind(st), st.action_user_id) == ("blocked", 1)
-        assert rel.friend_ids(s, 1) == [] and rel.blocked_ids(s, 2) == [1]
+        assert rel.friend_ids(s, 1) == []
         with pytest.raises(SocialError) as err:
             rel.block(s, 2, 1)
         assert err.value.status == 409

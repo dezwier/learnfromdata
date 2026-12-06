@@ -202,18 +202,6 @@ class YukiClient:
             self.call("Accounting", "GLAccountBalance", administrationID=admin_id, transactionDate=on)
         )
 
-    def gl_account_transactions(self, admin_id: str, code: str, start: date, end: date) -> list[dict[str, str]]:
-        return rows_from(
-            self.call(
-                "Accounting",
-                "GLAccountTransactions",
-                administrationID=admin_id,
-                GLAccountCode=code,
-                StartDate=start,
-                EndDate=end,
-            )
-        )
-
     def outstanding(self, admin_id: str, kind: str) -> list[dict[str, str]]:
         operation = {"debtors": "OutstandingDebtorItems", "creditors": "OutstandingCreditorItems"}[kind]
         return rows_from(

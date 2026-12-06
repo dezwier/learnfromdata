@@ -22,7 +22,6 @@ Rules:
 - A block belongs to whoever set it: the other user cannot take it over, unblock it, or block back (409).
 - Sending a request to a friend changes nothing.
 - Account deletion removes every row of the user (`relationships.delete_for_user`).
-- `blocked_ids` lists users either side blocked, for apps that hide them from each other.
 
 ## Backend
 

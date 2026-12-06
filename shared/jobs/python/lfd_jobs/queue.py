@@ -170,12 +170,14 @@ class Job:
 
 
 class JobFailed(Exception):
-    """Fail the job now, no retry, with this message (and an optional code and result)."""
+    """Fail the job now, no retry, with this message (and an optional code, result, progress)."""
 
-    def __init__(self, message: str, *, code: str | None = None, result: Any = None) -> None:
+    def __init__(self, message: str, *, code: str | None = None, result: Any = None,
+                 progress: Mapping[str, Any] | None = None) -> None:
         super().__init__(message)
         self.code = code
         self.result = result
+        self.progress = progress
 
 
 class Retry(Exception):
@@ -183,11 +185,13 @@ class Retry(Exception):
     limit, a dependency not ready yet). Does not use an attempt unless `count_attempt`."""
 
     def __init__(self, message: str = "", *, delay_seconds: float | None = None, at: datetime | None = None,
-                 progress: Mapping[str, Any] | None = None, count_attempt: bool = False) -> None:
+                 progress: Mapping[str, Any] | None = None, count_attempt: bool = False,
+                 code: str | None = None) -> None:
         super().__init__(message)
         self.at = at or (_now() + timedelta(seconds=delay_seconds or 0))
         self.progress = progress
         self.count_attempt = count_attempt
+        self.code = code
 
 
 class Cancelled(Exception):
@@ -445,10 +449,11 @@ class JobQueue:
         return False
 
     def retry_at(self, job: Job, at: datetime, *, message: str = "", progress: Mapping[str, Any] | None = None,
-                 count_attempt: bool = False) -> bool:
+                 count_attempt: bool = False, code: str | None = None) -> bool:
         """Back to pending until `at` (a rate limit, a pause). False when the lease is lost."""
         t = self.table
-        values: dict[str, Any] = dict(status=PENDING, run_after=at, updated_at=_now(), locked_until=None)
+        values: dict[str, Any] = dict(status=PENDING, run_after=at, updated_at=_now(), locked_until=None,
+                                      error_code=code)
         if not count_attempt:
             values["attempts"] = t.c.attempts - 1
         if progress is not None:
@@ -509,9 +514,9 @@ def run_job(jobs: JobQueue, handler: Handler, job: Job) -> None:
     except Cancelled:
         jobs.cancelled(job)
     except Retry as r:
-        jobs.retry_at(job, r.at, message=str(r), progress=r.progress, count_attempt=r.count_attempt)
+        jobs.retry_at(job, r.at, message=str(r), progress=r.progress, count_attempt=r.count_attempt, code=r.code)
     except JobFailed as e:
-        jobs.fail(job, str(e) or e.__class__.__name__, code=e.code, result=e.result, retry=False)
+        jobs.fail(job, str(e) or e.__class__.__name__, code=e.code, result=e.result, retry=False, progress=e.progress)
     except Exception as e:  # noqa: BLE001 - a job error must never stop the worker
         logger.exception("job %s (%s) failed", job.id, job.kind)
         jobs.fail(job, str(e) or e.__class__.__name__, code=e.__class__.__name__)

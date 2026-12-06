@@ -1,6 +1,5 @@
-from fastapi.testclient import TestClient
-
 from app import main
+from fastapi.testclient import TestClient
 
 
 class FakeLedger:
@@ -44,9 +43,8 @@ def test_upload_rejects_bad_input(monkeypatch):
 
 
 def test_gate_secret_required_when_set(monkeypatch):
-    from fastapi.testclient import TestClient
-
     from app import main
+    from fastapi.testclient import TestClient
 
     monkeypatch.setattr(main, "GATE_SECRET", "s3cret")
     c = TestClient(main.app)
@@ -57,9 +55,8 @@ def test_gate_secret_required_when_set(monkeypatch):
 
 
 def test_changes_only_from_the_private_origin(monkeypatch):
-    from fastapi.testclient import TestClient
-
     from app import main
+    from fastapi.testclient import TestClient
 
     monkeypatch.setattr(main, "GATE_SECRET", "s3cret")
     c = TestClient(main.app)
@@ -91,7 +88,9 @@ def test_upload_needs_write_access(monkeypatch):
 
 
 def test_large_phone_photo_is_shrunk_before_upload(monkeypatch):
-    import io, os
+    import io
+    import os
+
     from PIL import Image
 
     fake, client = setup(monkeypatch)

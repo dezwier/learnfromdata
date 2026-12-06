@@ -1,10 +1,9 @@
 import io
 
 import pytest
+from lfd_images import FAKE_PNG, Shape, generate_image, render, render_all, short_error
 from lfd_llm import LLMError, LLMUnavailable, Result, Usage
 from PIL import Image
-
-from lfd_images import FAKE_PNG, Shape, generate_image, render, render_all, short_error
 
 
 def _png(width=600, height=600, color="green") -> bytes:

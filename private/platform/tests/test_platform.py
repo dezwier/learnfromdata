@@ -1,12 +1,11 @@
 from datetime import datetime, timezone
 
 import pytest
-from fastapi.testclient import TestClient
-
 from app import data, main
 from app.apps import LEARNFROMDATA_PROJECT, TALIVO_PROJECT, app_for
 from app.pricing import cost
 from app.railway import Railway, RailwayError
+from fastapi.testclient import TestClient
 
 MESO = "5d3b1c93-dc81-496e-96cb-dac829f0c673"
 NOW = datetime(2026, 12, 4, 12, tzinfo=timezone.utc)

@@ -1,7 +1,6 @@
-from fastapi.testclient import TestClient
-
 from app import health, main
 from app.code import categories
+from fastapi.testclient import TestClient
 
 BLOCK = "\n".join(f"    total = total + values[{i}] * weight_{i}" for i in range(10))
 

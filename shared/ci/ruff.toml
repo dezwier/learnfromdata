@@ -1,0 +1,11 @@
+# The lint baseline for every Python backend and package (spec: SPEC.md next to this file).
+# Run it locally from a backend folder: ruff check --config <path to learnfromdata>/shared/ci/ruff.toml .
+
+line-length = 120
+extend-exclude = ["*.ipynb", "notebooks"]
+
+[lint]
+select = ["E", "F", "I", "W"]
+# E501 long lines, E402 imports after setup code, E741 short names, F403/F405 star imports,
+# F401 unused imports: the apps re-export through facades and alias modules, which ruff can't tell apart.
+ignore = ["E501", "E402", "E741", "F401", "F403", "F405"]

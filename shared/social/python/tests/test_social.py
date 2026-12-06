@@ -3,12 +3,11 @@ from datetime import datetime
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from lfd_social import REQUEST_ACCEPTED, REQUEST_RECEIVED, Relationships, SocialError
+from lfd_social.fastapi import router
 from sqlalchemy import DateTime, ForeignKey, String, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 from sqlalchemy.pool import StaticPool
-
-from lfd_social import REQUEST_ACCEPTED, REQUEST_RECEIVED, Relationships, SocialError
-from lfd_social.fastapi import router
 
 
 class Base(DeclarativeBase):

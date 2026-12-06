@@ -1,7 +1,6 @@
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-
 from lfd_feedback import DeliveryError, Mailer, RateLimit, Submission, router
 
 

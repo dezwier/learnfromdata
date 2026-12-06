@@ -18,7 +18,6 @@ import re
 from collections import defaultdict
 from datetime import date
 
-
 UNMATCHED_ACCOUNTS = {"499700", "499900"}
 INVOICE_ACCOUNTS = {"400000", "440000"}
 

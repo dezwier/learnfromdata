@@ -2,7 +2,6 @@ from datetime import date
 
 import httpx
 import pytest
-
 from app.yuki import YukiClient, YukiError, build_envelope, parse_response, rows_from
 
 SOAP = '<?xml version="1.0"?><soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body>{}</soap:Body></soap:Envelope>'

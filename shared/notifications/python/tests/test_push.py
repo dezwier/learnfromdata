@@ -1,11 +1,10 @@
 from datetime import datetime
 
 import pytest
+from lfd_notifications import DeviceTokens, send, send_badge
 from sqlalchemy import DateTime, Integer, String, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 from sqlalchemy.pool import StaticPool
-
-from lfd_notifications import DeviceTokens, send, send_badge
 
 
 class Base(DeclarativeBase):

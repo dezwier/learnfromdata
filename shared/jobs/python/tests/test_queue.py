@@ -6,13 +6,24 @@ import time
 from datetime import timedelta
 
 import pytest
+from lfd_jobs.queue import (
+    CANCELLED,
+    COMPLETED,
+    FAILED,
+    PENDING,
+    RUNNING,
+    Cancelled,
+    JobFailed,
+    JobQueue,
+    LeaseLost,
+    Retry,
+    _now,
+    jobs_table,
+    queue_step,
+    run_queue_worker,
+)
 from sqlalchemy import MetaData, create_engine, update
 from sqlalchemy.orm import Session
-
-from lfd_jobs.queue import (
-    CANCELLED, COMPLETED, FAILED, PENDING, RUNNING, Cancelled, JobFailed, JobQueue, LeaseLost, Retry, _now,
-    jobs_table, queue_step, run_queue_worker,
-)
 
 PG = os.environ.get("LFD_JOBS_TEST_PG")
 

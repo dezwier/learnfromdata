@@ -1,11 +1,11 @@
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from lfd_premium import StoreConfig, Subscriptions, VerificationError
+from lfd_premium import subscriptions as module
 from sqlalchemy import DateTime, Integer, String, UniqueConstraint, create_engine, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 from sqlalchemy.pool import StaticPool
-
-from lfd_premium import StoreConfig, Subscriptions, VerificationError, subscriptions as module
 
 
 class Base(DeclarativeBase):

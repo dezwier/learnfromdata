@@ -4,12 +4,11 @@ from typing import Optional
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from lfd_notifications import Inbox
+from lfd_notifications.inbox import router
 from sqlalchemy import Boolean, DateTime, Integer, String, create_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 from sqlalchemy.pool import StaticPool
-
-from lfd_notifications import Inbox
-from lfd_notifications.inbox import router
 
 
 class Base(DeclarativeBase):

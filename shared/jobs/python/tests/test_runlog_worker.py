@@ -1,10 +1,9 @@
 import threading
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import MetaData, create_engine
-
 from lfd_jobs import JobDef, Scheduler, Sweep, run_worker
 from lfd_jobs.runlog import SqlRunLog, advisory_lock, runs_table
+from sqlalchemy import MetaData, create_engine
 
 
 def test_sql_run_log_records_and_answers_last_start(tmp_path):

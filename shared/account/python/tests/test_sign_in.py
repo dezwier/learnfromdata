@@ -1,7 +1,6 @@
 from dataclasses import dataclass
 
 import pytest
-
 from lfd_account import Claims, EmailInUse, sign_in
 
 

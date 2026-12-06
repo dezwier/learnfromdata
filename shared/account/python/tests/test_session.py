@@ -1,9 +1,8 @@
 import pytest
+from lfd_account import Claims, InvalidToken, firebase, firebase_router
 from sqlalchemy import Integer, String, create_engine, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 from sqlalchemy.pool import StaticPool
-
-from lfd_account import Claims, InvalidToken, firebase, firebase_router
 
 
 class Base(DeclarativeBase):

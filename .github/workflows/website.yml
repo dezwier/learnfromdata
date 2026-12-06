@@ -1,4 +1,4 @@
-# The learnfromdata.ai site builds (Astro), and its nginx config is valid.
+# The learnfromdata.ai site builds (Astro).
 name: Website
 
 on:

@@ -35,4 +35,4 @@ Titles are English by default; a translated app passes `titles`.
 | Talivo | privacy, terms, community, delete account, delete data | `LegalLinks` |
 | Mesozoica | privacy, terms, delete account, delete data | `LegalLinks` |
 | Cycle Travels | privacy, terms, delete account, delete data | `LegalLinks` |
-| Encyclopia | none yet | none until its pages exist |
+| Encyclopia | privacy, terms, delete account, delete data | `LegalLinks` |

@@ -34,6 +34,13 @@ export const CYCLETRAVELS_LEGAL_PAGES: LegalPage[] = [
   { slug: "delete-data", file: "delete-data.md", title: "Delete data" },
 ];
 
+export const ENCYCLOPIA_LEGAL_PAGES: LegalPage[] = [
+  { slug: "privacy", file: "privacy-policy.md", title: "Privacy Policy" },
+  { slug: "terms", file: "terms-and-conditions.md", title: "Terms and Conditions" },
+  { slug: "delete-account", file: "delete-account.md", title: "Delete account" },
+  { slug: "delete-data", file: "delete-data.md", title: "Delete data" },
+];
+
 export const talivoPromo: PromoBlock[] = [
   {
     kicker: "Capture",

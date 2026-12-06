@@ -71,54 +71,67 @@ The app creates the history table in a migration:
 One table per app, `lfd_jobs` (`lfd_jobs.queue`), created in a migration:
 `jobs_table(MetaData()).create(op.get_bind(), checkfirst=True)`.
 
+**Rule: a job's execution state lives only on its `lfd_jobs` row.** Status, progress, result,
+error, attempts, schedule, pause and cancel are never copied into the app's tables. The app's
+tables keep only app data (rides imported, sites generated, graph nodes) and find "their" job by
+its `subject` (`site:12`, `profile:7:strava`, `node:<id>`) or keep its id. So there is one truth
+for "is this still running?", and a status can never disagree with itself.
+
 ```python
-from lfd_jobs.queue import JobFailed, JobQueue, run_queue_worker
+from lfd_jobs.queue import Cancelled, Job, JobFailed, JobQueue, Retry, run_queue_worker
 
-jobs = JobQueue(engine)                      # lease 15 min, retry delay 30 s (doubling)
+jobs = JobQueue(engine)                      # lease 15 min, retry delay 30 s (doubling), keep 7 days
 
-# API: enqueue and return the id; the app polls GET …/jobs/{id} (jobs.get(id).as_dict())
-job_id = jobs.enqueue("image", {"concept_id": 7}, priority=10, max_attempts=2)
-jobs.enqueue("quiz_top_up", {"catalog_id": 3}, dedupe_key="quiz:3")   # one active job per key
-jobs.enqueue("prefill", {"run_id": r}, queue="admin")                   # a second queue
+# API: enqueue and return the id; the app polls jobs.get(id).as_dict() or jobs.latest(subject)
+job_id = jobs.enqueue(
+    "survey", {"site_id": 12},
+    subject="site:12", owner=str(user_id),   # what it is about, who asked
+    dedupe_key="survey:12",                  # one active job per key
+    priority=10, max_attempts=2,
+    conn=session,                            # optional: same transaction as the app's own write
+)
+jobs.find(owner=str(user_id), statuses=["pending", "running"])   # "my jobs"
+jobs.cancel(job_id)
 
 # worker service: python -m app.workers
-run_queue_worker(jobs, {"image": run_image, "quiz_top_up": run_quiz}, queues=["default"], threads=4)
+def run_survey(job: Job) -> dict:
+    jobs.progress(job, {"stage": "digging", "fraction": 0.5})      # renews the lease
+    if jobs.cancel_requested(job):
+        raise Cancelled()
+    if rate_limited:
+        raise Retry("Strava limit", at=reset_time)                 # pause, no attempt used
+    if bad_input:
+        raise JobFailed("No such site", code="NOT_FOUND")          # fail now, no retry
+    return {"fossils": 4}                                          # completed, with this result
+
+run_queue_worker(jobs, {"survey": run_survey}, threads=4, limits={"survey": 2})
 ```
 
-- A job goes `pending` → `processing` → `completed` | `failed`, with `result` (JSON) and `error`.
-  Status, timestamps and attempts are on the row: polling reads one row by id.
-- Workers claim the highest-priority, oldest due job with `SELECT … FOR UPDATE SKIP LOCKED`, so
-  any number of threads and replicas never take the same job. A claim holds a lease
-  (`locked_until`); long jobs call `jobs.extend(id)`. A worker that dies leaves the lease to expire:
-  the job is retried, or failed once `max_attempts` is used up.
-- A handler gets the `Job` (kind, payload, attempts) and returns the result. An exception fails
-  the attempt (retried while attempts remain); `raise JobFailed(msg, result)` fails it for good.
-- `enqueue(..., conn=conn)` adds the job in the caller's transaction: no job without its data.
-- Housekeeping runs in the worker: expired leases every minute, finished jobs older than 7 days
-  every hour. `jobs.counts(queue)` feeds admin and ops pages.
+- Statuses: `pending` → `running` → `completed` | `failed` | `cancelled`. A row holds `progress`
+  and `result` (JSON), `error` and `error_code`, `attempts`, `run_after`, `cancel_requested`.
+- Claims take the highest-priority, oldest due job with `SELECT … FOR UPDATE SKIP LOCKED`: any
+  number of threads and replicas never share a job. `limits` caps running jobs per kind across
+  all workers.
+- A claim holds a lease and a `lease_token`. Progress, completion and failure only apply while the
+  token matches, so a worker that lost its job (lease expired, job retried elsewhere) cannot
+  overwrite it. Expired leases are swept every minute: retried, or failed (`WORKER_LOST`) once
+  attempts are used up, or cancelled when a cancel was asked.
+- Any other exception from a handler fails the attempt; it is retried while attempts remain.
+- `dedupe_key`: enqueueing a key that has an active job returns that job, raising its priority
+  and moving its start earlier when the new request asks for that (a user waking a paused sync).
+- Finished jobs are deleted after `keep_days`. `jobs.counts(by_kind=True)` feeds ops pages.
 - Threads suit jobs that mostly wait (LLM, HTTP, TTS); scale with Railway replicas beyond that.
   Use a second queue (and worker service) only when one kind of job must never wait behind
   another (Talivo: admin batches vs. users).
 
-Queues with app columns (priority rules, rate limits, watchers) that predate this table run on
-the same loop with their own claim step:
+The loop under it is also usable alone, for work that is not a queue (a poller, a sweep):
 
 ```python
 from lfd_jobs import Sweep, run_worker
 
-run_worker(
-    steps=[run_one_ingest, run_one_sync],     # each: claim and run one job, True if it did
-    sweeps=[Sweep(60, recover_stale_jobs)],   # periodic housekeeping
-    idle_seconds=5,
-)
+run_worker(steps=[do_one_thing], sweeps=[Sweep(60, housekeeping)], idle_seconds=5)
 ```
 
 Steps go in priority order; when none had work the worker sleeps `idle_seconds`. Errors are
 logged and never stop the worker. On SIGTERM (a deploy) the current job finishes, then the
-worker stops, so a deploy never cuts a job in half. New on-demand work goes on `lfd_jobs`; move
-an app's own queue table onto it when that code is next touched.
-
-## Not shared (yet)
-
-- Each app's older queue tables (Mesozoica's field ensure queue, Encyclopia's ingest jobs,
-  Cycle Travels' activity sync): they keep their own claim step on the shared loop until moved.
+worker stops, so a deploy never cuts a job in half.

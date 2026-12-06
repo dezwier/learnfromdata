@@ -45,8 +45,8 @@ class InboxCache {
 ///
 /// Stale-while-revalidate: [hydrate] shows the cached list, [refreshInBackground]
 /// fetches (concurrent calls share one request). Marking read is optimistic and
-/// rolls back on failure; marks that fail while offline are retried on the next
-/// refresh. [onUnread] gets the unread count whenever it may have changed (the
+/// rolls back on failure, and failed marks are retried (and shown read) on the
+/// next refresh. [onUnread] gets the unread count whenever it may have changed (the
 /// app icon badge); [onResponse] gets the full list response (extra fields).
 class InboxController<T extends InboxEntry> extends ChangeNotifier {
   InboxController({
@@ -216,7 +216,8 @@ class InboxController<T extends InboxEntry> extends ChangeNotifier {
     }
   }
 
-  /// Mark one item read: at once on screen, then on the server.
+  /// Mark one item read: at once on screen, then on the server. If that fails the
+/// item shows unread again and the next refresh retries.
   Future<void> markRead(int id) async {
     if (id <= 0) return;
     final i = _items.indexWhere((e) => e.id == id);
@@ -227,8 +228,11 @@ class InboxController<T extends InboxEntry> extends ChangeNotifier {
     _changed();
     await _persist();
     if (!await _sendRead(id)) {
-      // Kept as pending: retried on the next refresh.
-      debugPrint('InboxController.markRead: will retry $id');
+      // Shown unread again; still pending, so the next refresh retries it.
+      final j = _items.indexWhere((e) => e.id == id);
+      if (j >= 0) _items[j] = before;
+      _changed();
+      await _persist();
     }
   }
 

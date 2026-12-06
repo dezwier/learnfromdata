@@ -66,14 +66,14 @@ void main() {
 
     failRead = true;
     await c.markRead(1);
-    expect(c.items.first.read, isTrue);
-    expect(badges.last, 0);
+    expect(c.items.first.read, isFalse);
+    expect(badges.last, 1);
 
     failRead = false;
     final again = inbox();
     await again.hydrate(7);
-    expect(again.items.first.read, isTrue);
     await again.refreshInBackground();
+    expect(again.items.first.read, isTrue);
     await Future<void>.delayed(Duration.zero);
     expect(calls, ['PATCH /notifications/1/read', 'PATCH /notifications/1/read']);
   });

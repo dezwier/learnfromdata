@@ -1,0 +1,4 @@
+# fastlane for the release lanes (fastlane/Fastfile), installed by .github/workflows/app-release.yml.
+source "https://rubygems.org"
+
+gem "fastlane", "~> 2.228"

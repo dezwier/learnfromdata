@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lfd-billing"
+version = "0.1.0"
+description = "Billing for the Learn from Data web apps: Stripe Checkout, Customer Portal and webhook (see ../SPEC.md)"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+fastapi = ["fastapi>=0.100"]
+
+[tool.setuptools]
+packages = ["lfd_billing"]

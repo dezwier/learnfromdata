@@ -224,9 +224,7 @@ label.switch input { width: 16px; height: 16px; }
 #b-ai-note { margin: 0 0 16px; }
 tr.ai-suggest td { padding-top: 0; border-top: none; font-size: 13px; color: var(--fg); }
 tr.ai-suggest .pill { margin-right: 6px; }
-dialog#ask { width: min(640px, calc(100vw - 24px)); }
-.ask-log { display: flex; flex-direction: column; gap: 10px; max-height: 50vh; overflow: auto; }
-.ask-log:empty { display: none; }
+.ask-log { display: flex; flex-direction: column; gap: 10px; }
 .ask-log .q { align-self: flex-end; max-width: 85%; padding: 8px 12px; border-radius: 12px; background: var(--accent-soft); font-size: 14px; }
 .ask-log .a { max-width: 95%; padding: 8px 12px; border-radius: 12px; background: var(--soft); font-size: 14px; white-space: pre-wrap; line-height: 1.45; }
 .ask-log .a.bad { background: var(--neg-soft); color: var(--neg); }
@@ -274,7 +272,7 @@ dialog.drawer::backdrop { background: rgb(0 0 0 / .45); }
 .drawer-title b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .drawer-title small { color: var(--muted); font-size: 13px; }
 .drawer-head a.ghost { color: var(--fg); text-decoration: none; font-size: 14px; white-space: nowrap; }
-#doc-close { width: 34px; height: 34px; padding: 0; font-size: 15px; line-height: 1; }
+.drawer-x { width: 34px; height: 34px; padding: 0; font-size: 15px; line-height: 1; flex-shrink: 0; }
 .drawer-body { flex: 1; min-height: 0; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; background: var(--soft); overscroll-behavior: contain; }
 .doc-page { display: block; width: 100%; height: auto; border-radius: 6px; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .15); }
 .doc-text { margin: 0; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -301,3 +299,23 @@ body:has(.fab:not([hidden])) main { padding-bottom: 96px; }  /* the last rows st
 @media (prefers-reduced-motion: reduce) { .fab { transition: none; } .fab:hover { transform: none; } }
 /* Narrower screens: View shows only its icon, so the whole table still fits. */
 @media (max-width: 1100px) { a.doc-link { padding: 4px 6px; } a.doc-link span { display: none; } table.fit td.desc { min-width: 80px; } }
+
+/* Ask, in a drawer: the conversation scrolls, the question box stays at the bottom. */
+.ask-body { background: var(--card); }
+.drawer-head .ghost[aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); }
+dialog form.drawer-foot { flex-direction: row; align-items: center; gap: 8px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); overflow: visible; }
+.drawer-foot input { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font-size: 15px; }
+.drawer-foot input:focus { outline: none; border-color: var(--accent); }
+.drawer-foot .primary { padding: 10px 18px; border-radius: 10px; }
+.ask-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; color: var(--muted); font-size: 14px; }
+.ask-empty p { margin: 0 0 4px; }
+.ask-example { border: 1px solid var(--line); background: var(--soft); color: var(--fg); border-radius: 999px; padding: 7px 14px; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.ask-example:hover { border-color: var(--accent); background: var(--accent-soft); }
+.ask-saved { display: flex; flex-direction: column; gap: 8px; }
+.ask-saved .small { margin: 0 0 4px; font-size: 13px; }
+.ask-item { display: flex; align-items: center; gap: 8px; }
+.ask-open-conv { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font: inherit; cursor: pointer; }
+.ask-open-conv:hover { border-color: var(--accent); }
+.ask-open-conv b { font-weight: 500; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ask-open-conv small { color: var(--muted); font-size: 12px; }
+.ask-clear-all { align-self: flex-start; margin-top: 6px; font-size: 13px; }

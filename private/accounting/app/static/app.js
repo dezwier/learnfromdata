@@ -851,32 +851,94 @@ $("#conn-delete").onclick = async () => {
 };
 
 // ---- ask about the books (AI) --------------------------------------------------
+// Conversations are saved in this browser only (localStorage), never on the server: per
+// signed-in user and company. The server gets the last few messages with each question.
 const askDlg = $("#ask");
-let askHistory = [];
+const ASK_KEEP = 50;
+const ASK_EXAMPLES = [
+  "Why is my result different from last year?",
+  "What are my biggest expenses this year?",
+  "Which invoices are still unpaid?",
+];
+let askConv = null; // {id, title, updated, year, messages: [{role, content}]}
+
+const askKey = () => `lfd-ask:${me.email || me.mode}:${state.admin}`;
+function askLoad() {
+  try { return JSON.parse(storeGet(askKey()) || "[]"); } catch { return []; }
+}
+function askStore(list) { storeSet(askKey(), JSON.stringify(list.slice(0, ASK_KEEP))); }
+function askSave() {
+  if (!askConv || !askConv.messages.length) return;
+  askConv.updated = new Date().toISOString();
+  askStore([askConv, ...askLoad().filter((c) => c.id !== askConv.id)]);
+}
+
 function askLine(cls, text) {
   const el = h("div", { class: cls }, text);
   $("#ask-log").append(el);
   el.scrollIntoView({ block: "nearest" });
   return el;
 }
-$("#ask-open").onclick = () => { askDlg.showModal(); $("#ask-q").focus(); };
-$("#ask-close").onclick = () => askDlg.close();
-$("#ask-clear").onclick = () => { askHistory = []; $("#ask-log").replaceChildren(); $("#ask-q").focus(); };
-$("#ask-form").onsubmit = async (ev) => {
-  ev.preventDefault();
-  const q = $("#ask-q").value.trim();
+function askRender() {
+  const log = $("#ask-log");
+  if (!askConv || !askConv.messages.length) {
+    log.replaceChildren(h("div", { class: "ask-empty" },
+      h("p", {}, "Ask anything about your figures. For example:"),
+      ASK_EXAMPLES.map((q) => h("button", { type: "button", class: "ask-example", onclick: () => askSend(q) }, q))));
+    return;
+  }
+  log.replaceChildren(...askConv.messages.map((m) => h("div", { class: m.role === "user" ? "q" : "a" }, m.content)));
+  log.lastElementChild?.scrollIntoView({ block: "nearest" });
+}
+function askShowSaved(on) {
+  $("#ask-saved-btn").setAttribute("aria-pressed", String(on));
+  $("#ask-saved").hidden = !on;
+  $("#ask-log").hidden = on;
+  $("#ask-form").hidden = on;
+  if (on) renderAskSaved();
+}
+function renderAskSaved() {
+  const list = askLoad();
+  const box = $("#ask-saved");
+  if (!list.length) { box.replaceChildren(h("p", { class: "empty" }, "No saved conversations yet.")); return; }
+  box.replaceChildren(
+    h("p", { class: "muted small" }, "Saved in this browser only: the server never keeps them."),
+    ...list.map((c) => h("div", { class: "ask-item" },
+      h("button", { type: "button", class: "ask-open-conv", onclick: () => { askConv = c; askShowSaved(false); askRender(); $("#ask-q").focus(); } },
+        h("b", {}, c.title),
+        h("small", {}, `${fmtDate(c.updated.slice(0, 10))} · ${c.year} · ${c.messages.length / 2 | 0} ${c.messages.length < 4 ? "question" : "questions"}`)),
+      h("button", { type: "button", class: "ghost drawer-x", "aria-label": `Delete “${c.title}”`, title: "Delete",
+        onclick: () => {
+          askStore(askLoad().filter((x) => x.id !== c.id));
+          if (askConv?.id === c.id) askConv = null;
+          renderAskSaved();
+        } }, "✕"))),
+    h("button", { type: "button", class: "ghost ask-clear-all", onclick: () => {
+      if (!confirm("Delete all saved conversations in this browser?")) return;
+      askStore([]); askConv = null; renderAskSaved();
+    } }, "Delete all"));
+}
+
+async function askSend(q) {
+  q = q.trim();
   if (!q) return;
+  if (!askConv || !askConv.messages.length) {
+    askConv = { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+      title: q.length > 80 ? `${q.slice(0, 79)}…` : q, year: state.year, messages: [] };
+    $("#ask-log").replaceChildren();
+  }
+  const conv = askConv;
   $("#ask-q").value = "";
   askLine("q", q);
   const wait = askLine("a muted", "Thinking…");
   const btn = $("#ask-send");
   btn.disabled = true;
   try {
-    const res = await api(`/api/${state.admin}/ai/ask`, jsonBody("POST", { question: q, year: state.year, history: askHistory }));
-    wait.textContent = res.answer;
-    wait.className = "a";
-    askHistory.push({ role: "user", content: q }, { role: "assistant", content: res.answer });
-    askHistory = askHistory.slice(-6);
+    const history = conv.messages.slice(-6);
+    const res = await api(`/api/${state.admin}/ai/ask`, jsonBody("POST", { question: q, year: state.year, history }));
+    conv.messages.push({ role: "user", content: q }, { role: "assistant", content: res.answer });
+    if (askConv === conv) { wait.textContent = res.answer; wait.className = "a"; }
+    const keep = askConv; askConv = conv; askSave(); askConv = keep;
   } catch (e) {
     wait.textContent = e.message;
     wait.className = "a bad";
@@ -884,7 +946,19 @@ $("#ask-form").onsubmit = async (ev) => {
     btn.disabled = false;
     $("#ask-q").focus();
   }
+}
+
+$("#ask-open").onclick = () => {
+  askShowSaved(false);
+  askRender();
+  askDlg.showModal();
+  $("#ask-q").focus();
 };
+$("#ask-close").onclick = () => askDlg.close();
+askDlg.addEventListener("click", (ev) => { if (ev.target === askDlg) askDlg.close(); });
+$("#ask-new").onclick = () => { askConv = null; askShowSaved(false); askRender(); $("#ask-q").focus(); };
+$("#ask-saved-btn").onclick = () => askShowSaved($("#ask-saved").hidden);
+$("#ask-form").onsubmit = (ev) => { ev.preventDefault(); askSend($("#ask-q").value); };
 
 // ---- Dutch chart of accounts: a role per account ---------------------------------
 const chartDlg = $("#chart");

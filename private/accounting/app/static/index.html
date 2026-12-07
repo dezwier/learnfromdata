@@ -52,7 +52,7 @@
   <div class="drawer-head">
     <div class="drawer-title" tabindex="-1" autofocus><b id="doc-title"></b><small id="doc-sub"></small></div>
     <a class="ghost" id="doc-open" target="_blank" rel="noopener">Open file</a>
-    <button type="button" class="ghost" id="doc-close" aria-label="Close">✕</button>
+    <button type="button" class="ghost drawer-x" id="doc-close" aria-label="Close">✕</button>
   </div>
   <div class="drawer-body" id="doc-body"></div>
 </dialog>
@@ -154,20 +154,20 @@
   </form>
 </dialog>
 
-<dialog id="ask">
-  <form id="ask-form" method="dialog">
-    <h2 tabindex="-1" autofocus>Ask about your books</h2>
-    <p class="muted">Answered by AI from the figures in this app, for the selected year and the years before. No tax or legal advice.</p>
+<dialog id="ask" class="drawer" aria-labelledby="ask-title">
+  <div class="drawer-head">
+    <div class="drawer-title" tabindex="-1" autofocus><b id="ask-title">Ask about your books</b><small id="ask-sub">AI, from the figures in this app · no tax or legal advice</small></div>
+    <button type="button" class="ghost" id="ask-saved-btn" aria-pressed="false">Saved</button>
+    <button type="button" class="ghost" id="ask-new">New</button>
+    <button type="button" class="ghost drawer-x" id="ask-close" aria-label="Close">✕</button>
+  </div>
+  <div class="drawer-body ask-body" id="ask-body">
     <div id="ask-log" class="ask-log"></div>
-    <label class="sr">Question
-      <input type="text" id="ask-q" maxlength="1000" placeholder="e.g. Why are my expenses higher than last year?" autocomplete="off">
-    </label>
-    <div class="actions">
-      <button type="button" class="ghost" id="ask-clear">New conversation</button>
-      <span class="spacer"></span>
-      <button type="button" class="ghost" id="ask-close">Close</button>
-      <button type="submit" class="primary" id="ask-send">Ask</button>
-    </div>
+    <div id="ask-saved" class="ask-saved" hidden></div>
+  </div>
+  <form id="ask-form" class="drawer-foot">
+    <input type="text" id="ask-q" maxlength="1000" placeholder="Ask a question about your books" autocomplete="off" aria-label="Question">
+    <button type="submit" class="primary" id="ask-send">Ask</button>
   </form>
 </dialog>
 

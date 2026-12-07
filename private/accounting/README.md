@@ -44,7 +44,7 @@ from the books and `reports.py` / `checks.py`. `app/ai.py`, through the shared `
 | Upload | reads the receipt (photo, PDF or XML e-invoice) and fills in the amount and the note | `accounting_receipt` |
 | Bank → **Suggest with AI** | what each unmatched bank line probably is: an open invoice or an account (only real ones are kept) | `accounting_bank_match` |
 | Checks → Mail → **Write with AI** | the mail to the accountant from the checks' points, in Dutch, French or English | `accounting_mail` |
-| **Ask** (header) | questions about the books, answered from the figures the app computed | `accounting_question` |
+| **Ask** (floating button, opens a drawer) | questions about the books, answered from the figures the app computed; conversations are saved in the browser only (localStorage, per user and company), never on the server | `accounting_question` |
 | Books → **Map your Dutch chart of accounts** | proposes a role per account; once saved, the reports use it (`app/chartmap.py`) | `accounting_chart_map` |
 
 What is sent: the receipt, or the figures a feature needs (no access keys, no emails: usage rows

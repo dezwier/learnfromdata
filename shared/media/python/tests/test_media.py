@@ -3,6 +3,7 @@ import io
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+
 from lfd_media import MediaConfig, MediaStore
 from lfd_media.fastapi import media_router
 
@@ -109,3 +110,25 @@ def test_signed_url(tmp_path):
     assert MediaStore(MediaConfig(local_dir=str(tmp_path))).signed_url("a.jpg") is None
     store = MediaStore(BUCKET, client=FakeS3())
     assert store.signed_url("/uploads/a.jpg", expires_in=60) == "https://signed/x-media/uploads/a.jpg?exp=60"
+
+
+def test_serve_by_cache_policy(tmp_path):
+    from lfd_media import Cache
+    from lfd_media.fastapi import serve
+
+    remote = MediaStore(BUCKET, client=FakeS3())
+    rewritten = serve(remote, "nodes/1/full.png", cache=Cache.DAY)
+    assert rewritten.status_code == 302 and rewritten.headers["cache-control"] == Cache.DAY
+    private = serve(remote, "uploads/a.jpg", private=True)
+    assert private.status_code == 302 and "signed" in private.headers["location"]
+    assert "cache-control" not in private.headers  # a signed link must not be cached past its life
+
+    local = MediaStore(MediaConfig(local_dir=str(tmp_path)))
+    local.put("uploads/a.jpg", b"jpeg")
+    mine = serve(local, "uploads/a.jpg", private=True)
+    assert mine.status_code == 200 and mine.headers["cache-control"] == Cache.PRIVATE
+    assert serve(local, "uploads/missing.jpg") is None
+    remote.put("nodes/2/full.png", b"png", cache_control=Cache.DAY)
+    direct = serve(remote, "nodes/2/full.png", cache=Cache.DAY, redirect=False)
+    assert direct.status_code == 200 and direct.body == b"png"
+    assert serve(remote, "nodes/3/full.png", redirect=False) is None

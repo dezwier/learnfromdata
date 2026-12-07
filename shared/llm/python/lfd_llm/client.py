@@ -11,8 +11,9 @@ import json
 import logging
 import os
 import re
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from .pricing import Usage, cost_usd, image_cost, reserve_usd
@@ -34,8 +35,33 @@ class LLMUnavailable(LLMError):
     """No key, a rejected key, no credit left, or rate limited after retries: stop, don't loop."""
 
 
-class SpendLimitReached(LLMUnavailable):
-    """The app's daily spend cap is reached."""
+class LimitReached(LLMUnavailable):
+    """A daily spend cap is reached. `retry_after`: seconds until it resets (UTC midnight)."""
+
+    def __init__(self, message: str, *, retry_after: int):
+        super().__init__(message)
+        self.retry_after = retry_after
+
+
+class SpendLimitReached(LimitReached):
+    """The app's daily spend cap is reached: nobody's calls go through until tomorrow."""
+
+
+class UserLimitReached(LimitReached):
+    """One user's daily spend cap is reached: that user's calls stop until tomorrow."""
+
+
+@dataclass
+class Allowance:
+    """What one user may still spend today (`limit_usd` None: no cap)."""
+
+    limit_usd: float | None
+    spent_usd: float
+    resets_at: datetime
+
+    @property
+    def remaining_usd(self) -> float | None:
+        return None if self.limit_usd is None else max(0.0, self.limit_usd - self.spent_usd)
 
 
 @dataclass
@@ -80,6 +106,8 @@ class LLM:
         transcribe_model: str = DEFAULT_TRANSCRIBE_MODEL,
         embedding_model: str = DEFAULT_EMBEDDING_MODEL,
         daily_limit_usd: float | None = None,
+        user_daily_limit_usd: float | None = None,
+        user_limit: Callable[[str], float | None] | None = None,
         timeout: float = 120,
         max_retries: int = 2,
         client: Any = None,
@@ -93,6 +121,8 @@ class LLM:
         self.transcribe_model = transcribe_model
         self.embedding_model = embedding_model
         self.daily_limit_usd = daily_limit_usd
+        self.user_daily_limit_usd = user_daily_limit_usd
+        self._user_limit = user_limit
         self._api_key = api_key
         self._timeout = timeout
         self._max_retries = max_retries
@@ -101,9 +131,11 @@ class LLM:
     @classmethod
     def from_env(cls, app: str, *, store: UsageStore | None = None, **overrides: Any) -> "LLM":
         """OPENAI_API_KEY, OPENAI_MODEL, OPENAI_IMAGE_MODEL, OPENAI_IMAGE_SIZE, OPENAI_IMAGE_QUALITY,
-        OPENAI_TRANSCRIBE_MODEL, OPENAI_EMBEDDING_MODEL, LLM_DAILY_LIMIT_USD (all optional but the key)."""
+        OPENAI_TRANSCRIBE_MODEL, OPENAI_EMBEDDING_MODEL, LLM_DAILY_LIMIT_USD, LLM_USER_DAILY_LIMIT_USD
+        (all optional but the key)."""
         env = os.environ
         limit = env.get("LLM_DAILY_LIMIT_USD", "").strip()
+        user_limit = env.get("LLM_USER_DAILY_LIMIT_USD", "").strip()
         settings: dict[str, Any] = {
             "api_key": env.get("OPENAI_API_KEY", "").strip() or None,
             "model": env.get("OPENAI_MODEL", "").strip() or DEFAULT_MODEL,
@@ -113,6 +145,7 @@ class LLM:
             "transcribe_model": env.get("OPENAI_TRANSCRIBE_MODEL", "").strip() or DEFAULT_TRANSCRIBE_MODEL,
             "embedding_model": env.get("OPENAI_EMBEDDING_MODEL", "").strip() or DEFAULT_EMBEDDING_MODEL,
             "daily_limit_usd": float(limit) if limit else None,
+            "user_daily_limit_usd": float(user_limit) if user_limit else None,
         }
         settings.update(overrides)
         return cls(app=app, store=store, **settings)
@@ -133,13 +166,43 @@ class LLM:
             self._client = OpenAI(api_key=self._api_key, timeout=self._timeout, max_retries=self._max_retries)
         return self._client
 
-    def _guard(self, reserve: float) -> None:
-        if self.daily_limit_usd is None or self.store is None:
+    # ---- limits ---------------------------------------------------------------------------------
+
+    def limit_for(self, user_id: Any) -> float | None:
+        """One user's daily cap in USD: `user_limit(user_id)` when given (tiers), else
+        `user_daily_limit_usd`. None: no cap for this user."""
+        if self._user_limit is not None:
+            return self._user_limit(str(user_id))
+        return self.user_daily_limit_usd
+
+    def allowance(self, user_id: Any, *, now: datetime | None = None) -> Allowance:
+        """What `user_id` has spent today and may still spend."""
+        start = day_start(now)
+        spent = self.store.spent_usd(start, user_id=user_id) if self.store is not None else 0.0
+        return Allowance(self.limit_for(user_id), spent, start + timedelta(days=1))
+
+    def check(self, *, user_id: Any = None, reserve: float = 0.0) -> None:
+        """Raise `SpendLimitReached` or `UserLimitReached` when a call costing `reserve` USD would
+        go over today's caps. Every call runs this itself; call it before work that does not go
+        through `LLM` (or before queueing a job) to refuse early."""
+        if self.store is None:
             return
-        spent = self.store.spent_usd(day_start())
-        if spent + reserve >= self.daily_limit_usd:
+        start = day_start()
+        retry_after = max(1, int((start + timedelta(days=1) - datetime.now(timezone.utc)).total_seconds()))
+        if self.daily_limit_usd is not None and \
+                self.store.spent_usd(start) + reserve >= self.daily_limit_usd:
             raise SpendLimitReached(
-                f"Daily AI spend limit reached (${self.daily_limit_usd:g}). Try again tomorrow.")
+                f"Daily AI spend limit reached (${self.daily_limit_usd:g}). Try again tomorrow.",
+                retry_after=retry_after)
+        if user_id is None:
+            return
+        limit = self.limit_for(user_id)
+        if limit is not None and self.store.spent_usd(start, user_id=user_id) + reserve >= limit:
+            raise UserLimitReached("You have used today's AI allowance. Try again tomorrow.",
+                                   retry_after=retry_after)
+
+    def _guard(self, reserve: float, user_id: Any = None) -> None:
+        self.check(user_id=user_id, reserve=reserve)
 
     def _record(self, usage: Usage, *, quality: str | None = None) -> Usage:
         if not usage.cost_usd:
@@ -227,7 +290,7 @@ class LLM:
         model = model or self.model
         if isinstance(messages, str):
             messages = self.messages(messages)
-        self._guard(reserve_usd(model, max_output_tokens or 4_000))
+        self._guard(reserve_usd(model, max_output_tokens or 4_000), user_id)
         kwargs = self._chat_kwargs(model, messages, max_output_tokens=max_output_tokens,
                                    temperature=temperature, reasoning=reasoning)
         if json_mode:
@@ -272,7 +335,7 @@ class LLM:
         model = model or self.model
         if isinstance(messages, str):
             messages = self.messages(messages)
-        self._guard(reserve_usd(model, max_output_tokens or 4_000))
+        self._guard(reserve_usd(model, max_output_tokens or 4_000), user_id)
         kwargs = self._chat_kwargs(model, messages, max_output_tokens=max_output_tokens,
                                    temperature=temperature, reasoning=reasoning)
         kwargs.update(stream=True, stream_options={"include_usage": True})
@@ -298,7 +361,7 @@ class LLM:
         model = model or self.image_model
         size = size or self.image_size
         quality = quality or self.image_quality
-        self._guard(image_cost(model, quality=quality))
+        self._guard(image_cost(model, quality=quality), user_id)
         kwargs: dict[str, Any] = {"model": model, "prompt": prompt, "size": size, "n": 1}
         if model.startswith("dall-e"):
             kwargs["response_format"] = "b64_json"
@@ -324,7 +387,7 @@ class LLM:
                    seconds: float = 0.0) -> Result:
         """Speech to text. Pass `seconds` (clip length) for models that bill by duration."""
         model = model or self.transcribe_model
-        self._guard(0.01)
+        self._guard(0.01, user_id)
         kwargs: dict[str, Any] = {"model": model, "file": (filename, audio)}
         if language:
             kwargs["language"] = language
@@ -344,6 +407,7 @@ class LLM:
               user_id: Any = None) -> Result:
         """One vector per text, in order."""
         model = model or self.embedding_model
+        self._guard(0.0, user_id)
         response = self._call(self.client.embeddings.create, model=model, input=list(texts))
         vectors = [row.embedding for row in sorted(response.data, key=lambda r: r.index)]
         usage = Usage(feature=feature, model=model, user_id=None if user_id is None else str(user_id),

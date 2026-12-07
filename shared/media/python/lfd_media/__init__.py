@@ -5,6 +5,6 @@ domain. Without a bucket (local runs, tests) files go to a local directory.
 """
 from __future__ import annotations
 
-from .store import CACHE_CONTROL, MediaConfig, MediaStore, content_type_for
+from .store import CACHE_CONTROL, Cache, MediaConfig, MediaStore, content_type_for
 
-__all__ = ["CACHE_CONTROL", "MediaConfig", "MediaStore", "content_type_for"]
+__all__ = ["CACHE_CONTROL", "Cache", "MediaConfig", "MediaStore", "content_type_for"]

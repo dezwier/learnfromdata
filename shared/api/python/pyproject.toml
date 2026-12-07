@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lfd-api"
+version = "0.1.0"
+description = "The server side of how the Learn from Data apps talk to their API: request limits and the 429 they answer (see ../SPEC.md)"
+requires-python = ">=3.10"
+dependencies = ["starlette>=0.27"]
+
+[project.optional-dependencies]
+dev = ["fastapi>=0.100", "httpx", "pytest"]
+
+[tool.setuptools]
+packages = ["lfd_api"]

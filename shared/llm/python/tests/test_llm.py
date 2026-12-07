@@ -3,10 +3,11 @@ from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace as NS
 
 import pytest
-from lfd_llm import LLM, LLMError, SpendLimitReached, Usage, UsageStore, cost_usd
-from lfd_llm.pricing import text_cost
 from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
+
+from lfd_llm import LLM, LLMError, SpendLimitReached, Usage, UsageStore, cost_usd
+from lfd_llm.pricing import text_cost
 
 
 def chat_response(text, prompt=1000, completion=200, cached=0):
@@ -142,6 +143,53 @@ def test_daily_cap_stops_before_calling(store):
     LLM(app="t", client=FakeOpenAI([chat_response("ok")]), store=store2, daily_limit_usd=3.0).text("hi", feature="f")
 
 
+def test_user_cap_stops_that_user_only(store):
+    from lfd_llm import UserLimitReached
+
+    store.record(Usage(feature="x", model="gpt-5-mini", user_id="7", cost_usd=0.999))
+    fake = FakeOpenAI([chat_response("hi"), chat_response("hi")])
+    llm = LLM(app="t", client=fake, store=store, user_daily_limit_usd=1.0)
+    with pytest.raises(UserLimitReached) as caught:
+        llm.text("hi", feature="f", user_id=7)
+    assert 0 < caught.value.retry_after <= 86400 and fake.calls == []
+    llm.text("hi", feature="f", user_id=8)  # someone else
+    llm.text("hi", feature="f")  # no user: only the app's cap applies
+    allowance = llm.allowance(7)
+    assert allowance.limit_usd == 1.0 and allowance.remaining_usd == pytest.approx(0.001)
+    llm.check(user_id=7)  # a cent left: a check with no reserve passes
+    store.record(Usage(feature="x", model="m", user_id="7", cost_usd=0.001))
+    with pytest.raises(UserLimitReached):
+        llm.check(user_id=7)  # before work that does not go through LLM
+
+
+def test_user_limit_callable_sets_tiers(store):
+    store.record(Usage(feature="x", model="m", user_id="premium", cost_usd=2.0))
+    llm = LLM(app="t", client=FakeOpenAI([chat_response("hi")]), store=store, user_daily_limit_usd=1.0,
+              user_limit=lambda uid: 5.0 if uid == "premium" else 1.0)
+    llm.text("hi", feature="f", user_id="premium")
+    assert llm.allowance("nobody").limit_usd == 1.0
+
+
+def test_limit_response_is_a_429(store):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from lfd_llm.router import add_limit_handler
+
+    store.record(Usage(feature="x", model="m", user_id="7", cost_usd=5))
+    llm = LLM(app="t", client=FakeOpenAI([]), store=store, user_daily_limit_usd=1.0)
+    app = FastAPI()
+    add_limit_handler(app)
+
+    @app.get("/ask")
+    def ask():
+        llm.check(user_id=7)
+
+    response = TestClient(app).get("/ask")
+    assert response.status_code == 429 and response.json()["code"] == "ai_user_limit"
+    assert int(response.headers["Retry-After"]) == response.json()["retry_after"]
+
+
 def test_no_key_is_unavailable():
     from lfd_llm import LLMUnavailable
 
@@ -152,6 +200,7 @@ def test_no_key_is_unavailable():
 def test_usage_router(store):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
+
     from lfd_llm.router import usage_router
 
     store.record(cost_usd_usage := Usage(feature="f", model="gpt-5-mini", input_tokens=10))

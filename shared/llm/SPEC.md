@@ -19,7 +19,30 @@ Only through `lfd-llm` ([`python/`](python/)), one `LLM` per process: `LLM.from_
 split in the charts. Pass `user_id` when a user caused the call.
 
 Errors: `LLMUnavailable` (no key, key refused, out of credit, rate limited after the SDK's
-retries, or `SpendLimitReached`) means stop, don't retry in a loop; `LLMError` is any other failure.
+retries, or a `LimitReached`) means stop, don't retry in a loop; `LLMError` is any other failure.
+
+## Spend caps
+
+Two daily caps in USD, reset at UTC midnight, both read from `lfd_llm_usage`:
+
+| Cap | Set with | When reached |
+| --- | --- | --- |
+| The app's | `LLM_DAILY_LIMIT_USD` / `daily_limit_usd` | `SpendLimitReached`: every call stops |
+| Each user's | `LLM_USER_DAILY_LIMIT_USD` / `user_daily_limit_usd`; `user_limit=lambda user_id: …` for tiers (premium) | `UserLimitReached`: that user's calls stop |
+
+Both are `LimitReached`, which carries `retry_after` (seconds to the reset). Every call checks
+them itself before going to OpenAI; only calls given a `user_id` count against a user's cap,
+so pass it whenever a user caused the call. `llm.check(user_id=…)` checks without calling: use
+it before work that does not go through `LLM` (another provider, a RAG library) or before
+queueing a job, to refuse at once. `llm.allowance(user_id)` gives limit, spent, remaining and
+`resets_at`, for a "left today" in the app.
+
+The per-user cap is a cost safeguard, one number in dollars. Limits the user sees as product
+rules ("5 cards a day on the free plan") are the app's own.
+
+In the API, `lfd_llm.router.add_limit_handler(app)` answers any `LimitReached` with the apps'
+429: `{"detail", "code": "ai_user_limit" | "ai_spend_limit", "retry_after"}` and a
+`Retry-After` header, the same shape as request limits ([`api/`](../api/SPEC.md)).
 
 ## Configuration (env, the same names in every app)
 
@@ -31,6 +54,7 @@ retries, or `SpendLimitReached`) means stop, don't retry in a loop; `LLMError` i
 | `OPENAI_TRANSCRIBE_MODEL` | `gpt-4o-mini-transcribe` |
 | `OPENAI_EMBEDDING_MODEL` | `text-embedding-3-small` |
 | `LLM_DAILY_LIMIT_USD` | none; when set, calls stop for the rest of the UTC day once reached |
+| `LLM_USER_DAILY_LIMIT_USD` | none; when set, a user's calls stop for the rest of the UTC day once they reach it |
 | `LFD_USAGE_KEY` | none; the platform's key for the usage endpoint (404 without it) |
 
 ## Usage

@@ -25,6 +25,7 @@ jobs:
         package:
           - shared/account/python
           - shared/admin/python
+          - shared/api/python
           - shared/billing/python
           - shared/errors/python
           - shared/feedback/python

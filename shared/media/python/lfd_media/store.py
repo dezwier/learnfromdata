@@ -9,8 +9,18 @@ from typing import Any, Iterator, Optional
 
 logger = logging.getLogger(__name__)
 
-# Long-lived CDN cache; a ``?v=`` query is the bust when a key is overwritten.
-CACHE_CONTROL = "public, max-age=31536000"
+class Cache:
+    """Cache-Control policies, by how a key's content can change."""
+
+    # Never changes at its URL: new content gets a new key or a ``?v=`` bust. The default.
+    PERMANENT = "public, max-age=31536000"
+    # Rewritten in place under the same URL (regenerated images): kept a day.
+    DAY = "public, max-age=86400"
+    # One user's own file, served only after an access check: browsers only, no CDN.
+    PRIVATE = "private, max-age=86400"
+
+
+CACHE_CONTROL = Cache.PERMANENT  # older name of the default
 
 _CONTENT_TYPES = {
     "jpg": "image/jpeg",

@@ -39,8 +39,29 @@ media.signed_url(key)                     # private bucket: temporary link
 media.get(key), media.exists(key), media.delete(key), media.list(prefix)
 ```
 
-URLs already stored in the database keep working: `app.include_router(media_router(media, "/media/users", "users/"))` redirects (301) to the public origin, or serves from local disk without one.
+## Serving and caching
 
-Objects are written with `Cache-Control: public, max-age=31536000`; an overwritten key is busted with `?v=`.
+Pick the policy by how a key's content can change, and pass the same one when writing and serving:
+
+| Policy | Cache-Control | For |
+| --- | --- | --- |
+| `Cache.PERMANENT` (default) | `public, max-age=31536000` | content that never changes at its URL: a new key, or `?v=` on an overwritten one |
+| `Cache.DAY` | `public, max-age=86400` | rewritten in place under the same URL (regenerated images) |
+| `Cache.PRIVATE` | `private, max-age=86400` | a user's own file, served after an access check |
+
+```python
+from lfd_media import Cache
+from lfd_media.fastapi import media_router, serve
+
+media.put(key, data, cache_control=Cache.DAY)
+serve(media, key, cache=Cache.DAY)     # public: redirect to the origin, or the bytes; None if missing
+serve(media, key, private=True)        # private: redirect to a signed link, or the bytes
+app.include_router(media_router(media, "/media/users", "users/"))  # GET /media/users/<name>
+```
+
+A redirect is permanent (301) only for `Cache.PERMANENT`, 302 otherwise; a signed link's
+redirect carries no cache header, so nobody keeps it past its hour. `redirect=False` serves
+the bytes, for keys a migration may not have copied to the bucket yet. `media_router` keeps
+URLs already stored in the database working.
 
 Account deletion deletes the user's objects (`media.delete`) in the same request.

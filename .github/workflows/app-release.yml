@@ -168,7 +168,7 @@ jobs:
     name: App Store upload
     needs: check
     if: needs.check.outputs.ios == 'true'
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 60
     env:
       APP_DIR: ${{ github.workspace }}/${{ github.event.repository.name }}/${{ inputs.directory }}
@@ -180,6 +180,11 @@ jobs:
         with:
           repository: dezwier/learnfromdata
           path: learnfromdata
+      # App Store Connect takes only builds from Xcode 26 or later; macos-15 has it installed but
+      # defaults to Xcode 16 (macos-26 runners weren't available: the job was never picked up).
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
       - uses: subosito/flutter-action@v2
         with:
           channel: stable

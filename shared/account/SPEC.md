@@ -2,7 +2,7 @@
 
 What every app (Talivo, Mesozoica, Cycle Travels, Encyclopia, and any new one) does for sign-in, the account, the profile and app settings. Each app keeps its own look. The behaviour below is the same everywhere.
 
-The shared Flutter code is the [`lfd_account`](flutter/) package in this folder. The backend contract is in [Backend](#backend).
+The shared Flutter code is the [`lfd_account`](flutter/) package in this folder: `AccountController` for the logic, and the `AccountTab` and `ProfileTab` widgets for the settings sheet. The sign-in screen and the sheet around the tabs stay each app's own. The backend contract is in [Backend](#backend).
 
 ## Principles
 
@@ -53,11 +53,13 @@ One sheet, opened from the profile screen or drawer, with three tabs in this ord
 | Username | required, 3 to 30 characters, `a-z 0-9 _ .`, unique; checked as you type (debounced 500 ms) |
 | App-specific fields | for example bio and location in Cycle Travels |
 
-Saved with one Save button through the app's own profile endpoint.
+Saved with one Save button through the app's own profile endpoint. `ProfileTab` in `lfd_account` lays it out: the app's `avatar` widget (photo and its buttons), username (with the app's `usernameError` from its availability check), full name, then `extraFields`; the app owns the controllers and the Save.
 
 ### Account tab
 
-Sections in this order.
+`AccountTab(account: ..., deleteDataBody: ...)` in `lfd_account`. The app gives what is its own: `header` (Talivo's subscription), `deleteDataBody` (what its data is), `onDataDeleted` (clear caches, reload), `onAccountDeleted`, `onMessage` (its toasts or snackbars; default a line at the top of the tab), `errorMessage` (its API errors) and `strings` (`AccountStrings`, for translations).
+
+Sections in this order. Each has its own button, and one action runs at a time.
 
 **Email.** Shows the current email. Changing it asks for the current password when the account has one (otherwise it re-confirms with Google or Apple), then Firebase sends a confirmation link to the new address. The email changes only when that link is opened; the app syncs it on the next session exchange. Message: "We sent a confirmation link to {email}."
 
@@ -70,13 +72,13 @@ Sections in this order.
 
 Passwords need at least 8 characters.
 
-**Sign-in methods.** One row per method the app supports: Password, Google, Apple (iOS apps). Each row shows Linked or Not linked with one button.
+**Sign-in methods.** One row per method the app supports that this device can use (or that is already linked): Password, Google, Apple (iOS apps). Each row shows Linked or Not linked with one button.
 
 | Row state | Button |
 | --- | --- |
-| Not linked | **Link**: Google and Apple run their sign-in and link to this account; Password scrolls to the Password section. |
+| Not linked | **Link**: Google and Apple run their sign-in and link to this account. Password: **Add** shows the password fields, scrolls to them and puts the cursor in New password. |
 | Linked, other methods remain | **Unlink**, after a confirm dialog. |
-| Linked, the only method | No button; a hint says "Link another method before removing this one." |
+| Linked, the only method | No button; "Only method". |
 
 If the Google or Apple account already belongs to another user: "This {provider} account is already used by another account."
 
@@ -88,6 +90,8 @@ If the Google or Apple account already belongs to another user: "This {provider}
 | Delete account | type `DELETE` | Deletes all app data, the profile, the photo and the Firebase user. Signs out everywhere. Cannot be undone. |
 
 Paid subscriptions (Talivo) are shown above the Email section and are not part of this spec.
+
+With `hideCredentialsUntilPassword` (Mesozoica), an account without a password sees no Email or Password section until it taps **Add** on the Password row (App Store guideline 4: an Apple-only account is not asked for an email).
 
 ### Re-authentication
 
@@ -131,4 +135,4 @@ Update this table as each app moves onto `lfd_account`.
 1. Create a Firebase project; enable Email/Password, Google, and Apple if the app ships on iOS.
 2. Add `lfd_account` (see [flutter/README.md](flutter/README.md)) and implement its `AccountBackend` (four short methods calling your API).
 3. Implement the three backend endpoints above.
-4. Build the settings sheet with the three tabs, wired to `AccountController`.
+4. Build the settings sheet with the three tabs: the app's App tab, `ProfileTab` and `AccountTab`, given the `AccountController`.

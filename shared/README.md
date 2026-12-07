@@ -45,6 +45,7 @@ A module has only the halves it needs. An app takes every package from one learn
 | Module | What | Packages | Apps |
 | --- | --- | --- | --- |
 | [`settings/`](settings/SPEC.md) | The App tab: theme, language; each app adds its own rows | `lfd_settings` | all four |
+| [`ui/`](ui/SPEC.md) | Small widgets: draggable bottom sheet, loading pulse, turnable card | `lfd_ui` | all four |
 | [`feedback/`](feedback/SPEC.md) | "Send feedback" in every app, one endpoint at learnfromdata.ai | `lfd-feedback`, `lfd_feedback` | all four, the website |
 | [`legal/`](legal/SPEC.md) | Privacy, terms, community, account and data deletion; texts in `website/src/legal/<app>/` | `lfd_legal` | all four |
 | [`notifications/`](notifications/SPEC.md) | Push (tokens, sending, taps) and the in-app inbox | `lfd-notifications`, `lfd_notifications` | Talivo, Mesozoica |

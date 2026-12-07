@@ -1,0 +1,30 @@
+# UI widgets
+
+Small widgets more than one app had copied: the Flutter package [`lfd_ui`](flutter/). Each is generic; the app gives its own look through parameters or its theme.
+
+| Widget | What | Apps |
+| --- | --- | --- |
+| `DraggableSheetWrapper` | A bottom sheet's content in a `DraggableScrollableSheet`: drag down from anywhere while the content is at the top, it snaps open or closed and closes the route at `minChildSize`. `snapSizes` for a half-open stop, `expand: true` to fill the modal (height known on the first frame). | Talivo, Mesozoica, Cycle Travels |
+| `PulsePlaceholder` | A full-size pulsing stand-in for content still loading; never a spinner. `.image` and `.map` take their colours from a `PulseTheme` in the app's theme (one for light, one for dark); without one, the colour scheme's surface containers. | Mesozoica, Encyclopia, Cycle Travels |
+| `TurnableCard` | A two-faced card that turns around its vertical axis: tap a half to turn that way, drag to turn with the finger, springs to a face. `decoration` (colour and shadow by angle) and `faceOverlay` (e.g. a moving gloss) give it the app's look; `initialBackFaceVisible`, `interactionEnabled`, `onBackFaceVisibleChanged`, `dismissKeyboardOnInteraction` for exercises. | Talivo, Encyclopia |
+
+## In an app
+
+```yaml
+  # Shared widgets; see learnfromdata/shared/ui/SPEC.md.
+  lfd_ui:
+    git:
+      url: https://github.com/dezwier/learnfromdata.git
+      path: shared/ui/flutter
+```
+
+```dart
+import 'package:lfd_ui/lfd_ui.dart';
+
+ThemeData(extensions: const [PulseTheme(color: ..., highlight: ..., mapColor: ..., mapHighlight: ...)]);
+```
+
+## Not here
+
+- Mesozoica's dino card (`TurnableYAxisCard` in the app) turns the same way but is the game's own card: card aspect ratio, auto-flip, long-press actions, a back face mounted only once needed.
+- Token storage: Talivo and Mesozoica keep the token in shared preferences, Encyclopia in the keychain, under different keys; sharing it would sign users out for little code.

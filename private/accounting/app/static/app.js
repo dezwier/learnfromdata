@@ -580,7 +580,7 @@ $("#upload-form").file.onchange = async (ev) => {
     if (!r.isInvoice) { aiNote("This does not look like an invoice or receipt. Fill in the amount yourself.", true); return; }
     // Only fill fields that are empty or still hold what the AI filled in before.
     if (r.total != null && r.currency === "EUR" && (!form.amount.value || form.amount.value === aiFilled.amount)) {
-      form.amount.value = r.total.toFixed(2);
+      form.amount.value = showAmount(r.total);
       aiFilled.amount = form.amount.value;
     }
     if (r.remarks && (!form.remarks.value || form.remarks.value === aiFilled.remarks)) {
@@ -593,15 +593,28 @@ $("#upload-form").file.onchange = async (ev) => {
     aiNote(`Filled in by AI: ${r.supplier || "unknown supplier"} · ${total}. ${check}`, r.currency !== "EUR" || r.total == null);
   } catch (e) { aiNote(`AI could not read it: ${e.message}`, true); }
 };
+// "12,50", "12.50", "1.234,56" and "1 234,56" all mean the same amount: a comma is the decimal
+// separator here (Belgium), so with one present, dots and spaces only group thousands.
+function parseAmount(text) {
+  let t = String(text).replace(/[\s€]/g, "");
+  if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
+  return /^\d+(\.\d{1,2})?$/.test(t) ? Number(t) : NaN;
+}
+const showAmount = (v) => v.toFixed(2).replace(".", ",");
+
 $("#upload-form").onsubmit = async (ev) => {
   ev.preventDefault();
   const form = ev.target;
+  const amount = parseAmount(form.amount.value);
+  if (!(amount > 0)) { uploadMsg("Enter the amount as a number, like 12,50", "bad"); form.amount.focus(); return; }
+  const body = new FormData(form);
+  body.set("amount", amount.toFixed(2));
   const btn = $("#upload-submit");
   btn.disabled = true;
   btn.textContent = "Uploading…";
   uploadMsg(null);
   try {
-    const res = await api(`/api/${state.admin}/upload`, { method: "POST", body: new FormData(form) });
+    const res = await api(`/api/${state.admin}/upload`, { method: "POST", body });
     uploadMsg(`Uploaded ${res.fileName} to Yuki.`, "ok");
     form.reset();
     aiNote(null);

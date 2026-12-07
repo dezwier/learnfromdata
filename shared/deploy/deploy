@@ -10,13 +10,15 @@
 #                                     ios or android: that store only, tag vX.Y.Z-ios[-beta])
 #   deploy notes <tag-or-ref>         the release notes for that release (store/release_notes.txt)
 #   deploy secrets [--dry-run]        set the app repo's GitHub release secrets from files on this Mac
+#   deploy shared [<commit>|status]   every learnfromdata package at one commit (default: main on GitHub):
+#                                     Python pins and Flutter refs; status lists the commits in use
 #
 # phone, ios and android run from the app's Flutter folder (where pubspec.yaml is) or with APP_DIR set;
 # bump and notes run anywhere in the app repo.
 set -euo pipefail
 
 die() { echo "deploy: $*" >&2; exit 1; }
-usage() { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
 DEFAULT_NOTES="Bug fixes and improvements."
 
@@ -126,12 +128,79 @@ cmd_secrets() {
   [ ${#skipped[@]} -eq 0 ] || echo "deploy: not found here, so not set: ${skipped[*]}"
 }
 
+# Every learnfromdata package the app uses at one commit: the Python pins (.../archive/<sha>.tar.gz)
+# in its tracked requirements and pyproject files, and a `ref:` on each Flutter git dependency, then
+# `flutter pub get`. Nothing is committed: run the tests, then commit. `status` lists the commits in
+# use and fails when there is more than one.
+SHARED_REPO=https://github.com/dezwier/learnfromdata
+cmd_shared() {
+  local root; root="$(git rev-parse --show-toplevel 2>/dev/null)" || die "not inside a git repo"
+  cd "$root"
+  local files=()
+  while IFS= read -r f; do files+=("$f"); done < <(git ls-files -- '*requirements*.txt' '*pyproject.toml' '*pubspec.yaml' \
+    | grep -vE '(^|/)(build|\.dart_tool)/' || true)
+  [ ${#files[@]} -gt 0 ] || die "no requirements, pyproject or pubspec files here"
+  if [ "${1:-}" = status ]; then
+    python3 - "$SHARED_REPO" "${files[@]}" <<'PY'
+import re, sys
+repo, files = sys.argv[1], sys.argv[2:]
+used = {}
+for f in files:
+    t = open(f).read()
+    for sha, pkg in re.findall(re.escape(repo) + r"/archive/([0-9a-f]{7,40})\.tar\.gz#subdirectory=shared/(\w+)/python", t):
+        used.setdefault(sha[:7], []).append("lfd-" + pkg)
+    if f.endswith("pubspec.yaml"):
+        for name, body in re.findall(r"(?m)^  (lfd_\w+):\n((?:    .*\n)+)", t):
+            if "learnfromdata" not in body:
+                continue
+            m = re.search(r"      ref: *(\S+)", body)
+            used.setdefault(m.group(1)[:7] if m else "no ref", []).append(name)
+for sha, pkgs in sorted(used.items()):
+    print(f"{sha}  {' '.join(sorted(set(pkgs)))}")
+if len(used) > 1:
+    sys.exit("deploy: more than one commit; `deploy shared` puts them all on the latest")
+PY
+    return
+  fi
+  local sha="${1:-}"
+  if [ -z "$sha" ]; then
+    sha="$(git ls-remote "$SHARED_REPO.git" refs/heads/main | cut -f1)"
+    [ -n "$sha" ] || die "can't read learnfromdata's main on GitHub"
+  fi
+  [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || die "shared needs a full 40-character commit (pushed to GitHub), got '$sha'"
+  python3 - "$SHARED_REPO" "$sha" "${files[@]}" <<'PY' || exit 1
+import re, sys
+repo, sha, files = sys.argv[1], sys.argv[2], sys.argv[3:]
+for f in files:
+    t = open(f).read()
+    n = re.sub(re.escape(repo) + r"/archive/[0-9a-f]{7,40}\.tar\.gz", f"{repo}/archive/{sha}.tar.gz", t)
+    if f.endswith("pubspec.yaml"):
+        def pin(m):
+            body = re.sub(r"      ref: *\S+\n", "", m.group(2))
+            if "learnfromdata" not in body:
+                return m.group(0)
+            return f"  {m.group(1)}:\n{body}      ref: {sha}\n"
+        n = re.sub(r"(?m)^  (lfd_\w+):\n((?:    .*\n)+)", pin, n)
+    if n != t:
+        open(f, "w").write(n)
+        print(f"deploy: {f}")
+PY
+  local f
+  for f in "${files[@]}"; do
+    case "$f" in
+      *pubspec.yaml) grep -q "ref: $sha" "$f" && { (cd "$(dirname "$f")" && flutter pub get >/dev/null) || die "flutter pub get failed in $(dirname "$f")"; } ;;
+    esac
+  done
+  echo "deploy: learnfromdata ${sha:0:7} for every shared package; run the tests, then commit"
+}
+
 cmd="${1:-}"
 case "$cmd" in
   phone|ios|android) ;;
   bump) shift; cmd_bump "$@"; exit ;;
   notes) shift; cmd_notes "$@"; exit ;;
   secrets) shift; cmd_secrets "$@"; exit ;;
+  shared) shift; cmd_shared "$@"; exit ;;
   *) usage ;;
 esac
 

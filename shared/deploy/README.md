@@ -65,7 +65,7 @@ jobs:
     secrets: inherit
 ```
 
-and in the `Makefile` (with `release patch minor major beta secrets` in `.PHONY`):
+and in the `Makefile` (with `release patch minor major beta secrets shared` in `.PHONY`):
 
 ```make
 DEPLOY ?= ../learnfromdata/shared/deploy/deploy
@@ -82,7 +82,18 @@ patch minor major beta:
 
 secrets:
 	cd app && $(abspath $(DEPLOY)) secrets
+
+# Every learnfromdata package on the latest commit (make shared status: which commits are in use).
+shared:
+	$(abspath $(DEPLOY)) shared $(filter status,$(MAKECMDGOALS))
+
+status:
+	@:
 ```
+
+## Shared packages at one commit
+
+An app takes every learnfromdata package from the same commit: the Python pins (`…/archive/<commit>.tar.gz`) and a `ref:` on each Flutter git dependency. `make shared` (it runs `deploy shared`) moves them all to learnfromdata's `main` on GitHub, so push a change to `shared/` first; `deploy shared <commit>` picks another. It runs `flutter pub get` but commits nothing: run the tests, then commit. `make shared status` lists the commits in use and fails when there is more than one.
 
 ## One-time setup
 

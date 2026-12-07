@@ -1,23 +1,19 @@
 #!/usr/bin/env bash
-# Tests for shared/deploy/deploy: usage, the old release forwarder, bump and notes.
+# Tests for shared/deploy/deploy: usage, bump, notes, secrets and shared.
 # Run: shared/deploy/tests/test_deploy.sh
 set -uo pipefail
 
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 HERE="$(cd "$(dirname "$0")" && pwd)"
 DEPLOY="$HERE/../deploy"
-FORWARDER="$HERE/../../release/release"
 fails=0
 pass() { echo "ok   $1"; }
 fail() { echo "FAIL $1: $2"; fails=$((fails + 1)); }
 
-# ---- usage and forwarder
+# ---- usage
 
 out="$("$DEPLOY" 2>&1)"; code=$?
 [ $code -eq 2 ] && grep -q "deploy bump" <<<"$out" && pass "usage lists bump" || fail "usage lists bump" "code $code: $out"
-
-out="$("$FORWARDER" 2>&1)"; code=$?
-[ $code -eq 2 ] && grep -q "deploy bump" <<<"$out" && pass "release forwards to deploy" || fail "release forwards to deploy" "code $code: $out"
 
 # ---- bump: a scratch app repo with a bare remote
 
@@ -122,6 +118,51 @@ grep -q "secret\|sp$\|kp$" <<<"$out" && fail "secrets prints no values" "$out" |
 pw1="$(grep MATCH_PASSWORD "$keys/match.env")"
 (cd "$r/app" && DEPLOY_KEYS="$keys" DEPLOY_REPO=me/app "$DEPLOY" secrets --dry-run >/dev/null 2>&1)
 [ -n "$pw1" ] && [ "$(grep MATCH_PASSWORD "$keys/match.env")" = "$pw1" ] && pass "secrets keeps the match password" || fail "secrets keeps the match password" "changed"
+
+# ---- shared: every learnfromdata package at one commit
+
+r="$(new_repo "1.0.0+1")"; L=https://github.com/dezwier/learnfromdata
+sha=0123456789abcdef0123456789abcdef01234567
+mkdir -p "$r/app/api" "$r/bin"
+cat > "$r/app/api/requirements.txt" <<EOF
+fastapi
+lfd-api @ $L/archive/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.tar.gz#subdirectory=shared/api/python
+lfd-jobs[sql] @ $L/archive/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.tar.gz#subdirectory=shared/jobs/python
+EOF
+cat > "$r/app/app/pubspec.yaml" <<EOF
+name: x
+version: 1.0.0+1
+dependencies:
+  lfd_api:
+    git:
+      url: $L.git
+      path: shared/api/flutter
+  lfd_account:
+    git:
+      url: $L.git
+      path: shared/account/flutter
+      ref: cccccccccccccccccccccccccccccccccccccccc
+  # someone else's
+  other:
+    git:
+      url: https://github.com/someone/other.git
+      path: pkg
+EOF
+printf '#!/bin/sh\necho "$PWD $*" >> "%s/flutter.log"\n' "$r" > "$r/bin/flutter"; chmod +x "$r/bin/flutter"
+(cd "$r/app" && git add -A && git commit -qm pins)
+out="$(cd "$r/app" && "$DEPLOY" shared status 2>&1)"; code=$?
+[ $code -ne 0 ] && grep -q "aaaaaaa  lfd-api" <<<"$out" && grep -q "no ref  lfd_api" <<<"$out" \
+  && pass "shared status lists the commits and fails on more than one" || fail "shared status lists the commits and fails on more than one" "code $code: $out"
+out="$(cd "$r/app/api" && PATH="$r/bin:$PATH" "$DEPLOY" shared "$sha" 2>&1)"; code=$?
+p="$r/app/app/pubspec.yaml"
+[ $code -eq 0 ] && [ "$(grep -c "archive/$sha.tar.gz" "$r/app/api/requirements.txt")" = 2 ] \
+  && [ "$(grep -c "ref: $sha" "$p")" = 2 ] && ! grep -q cccc "$p" && ! grep -A3 'other:' "$p" | grep -q ref \
+  && grep -q "/app/app pub get" "$r/flutter.log" \
+  && pass "shared pins Python and Flutter, leaves other git deps" || fail "shared pins Python and Flutter, leaves other git deps" "code $code: $out $(cat "$p")"
+out="$(cd "$r/app" && "$DEPLOY" shared status 2>&1)"; code=$?
+[ $code -eq 0 ] && [ "$(wc -l <<<"$out" | tr -d ' ')" = 1 ] && pass "shared status after: one commit" || fail "shared status after: one commit" "code $code: $out"
+out="$(cd "$r/app" && "$DEPLOY" shared abc123 2>&1)"; code=$?
+[ $code -ne 0 ] && grep -q "40-character" <<<"$out" && pass "shared refuses a short commit" || fail "shared refuses a short commit" "code $code: $out"
 
 echo
 [ $fails -eq 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

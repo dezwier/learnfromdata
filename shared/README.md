@@ -9,7 +9,7 @@ shared/<module>/
   flutter/    lfd_<module>  (the phone side: widgets, controllers, the client)
 ```
 
-A module has only the halves it needs. Apps pin a Python package to a commit (`lfd-x @ https://github.com/dezwier/learnfromdata/archive/<commit>.tar.gz#subdirectory=shared/x/python`) and take a Flutter package from git (`path: shared/x/flutter`, locked in `pubspec.lock`). When an app moves onto shared code, delete the app's own version of it.
+A module has only the halves it needs. An app takes every package from one learnfromdata commit: Python as `lfd-x @ https://github.com/dezwier/learnfromdata/archive/<commit>.tar.gz#subdirectory=shared/x/python`, Flutter from git with `path: shared/x/flutter` and `ref: <commit>`. `make shared` in the app moves them all to the latest commit, `make shared status` shows which are in use ([deploy](deploy/README.md#shared-packages-at-one-commit)). When an app moves onto shared code, delete the app's own version of it.
 
 ## Modules
 

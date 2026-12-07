@@ -10,8 +10,10 @@ positive and credit negative, as in a general ledger.
     line          {account, date, description, amount, contact, document, entry}
                                                   one booking line; `entry` groups the lines of
                                                   one booking, `document` links it to an invoice
-    document      {id, kind, date, contact, subject, reference, amount}
-                                                  kind: "sales" | "purchase"
+    document      {id, kind, date, contact, subject, reference, amount, file}
+                                                  kind: "sales" | "purchase"; file: what
+                                                  document_file takes ("" when there is none)
+    document file {name, data}                    the invoice as uploaded (PDF, photo, XML)
     open item     {document, due, open, contact, description, reference}
                                                   what is still to be paid on an invoice
     payment method {id, name}                     only for platforms that take uploads
@@ -42,6 +44,8 @@ class Ledger(Protocol):
     def documents(self, company: str, kind: str, start: date, end: date) -> list[dict]: ...
 
     def open_items(self, company: str, kind: str) -> list[dict]: ...
+
+    def document_file(self, company: str, file: str) -> dict: ...
 
     def payment_methods(self) -> list[dict]: ...
 

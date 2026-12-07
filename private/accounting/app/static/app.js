@@ -370,11 +370,18 @@ function renderInvoices() {
   }
 }
 
+// The invoice's own file (PDF, photo or e-invoice), in a new tab. The path is relative, as in api().
+const docLink = (file) => h("a", {
+  class: "doc-link", target: "_blank", rel: "noopener",
+  href: `api/${encodeURIComponent(state.admin)}/documents/${encodeURIComponent(file)}`,
+  title: "Open the invoice file",
+}, "View");
+
 function invoiceTable(rows, kind) {
   if (!rows.length) return h("div", { class: "empty" }, "Nothing here.");
   const head = h("tr", {},
     ["Date", "Status", kind === "sales" ? "Customer" : "Supplier", "Description", "Reference", "Due"].map((c) => h("th", {}, c)),
-    h("th", { class: "num" }, "Amount"), h("th", { class: "num" }, "Open"));
+    h("th", { class: "num" }, "Amount"), h("th", { class: "num" }, "Open"), h("th", {}, ""));
   const body = h("tbody", {}, rows.map((r) => {
     const [label, cls] = INV_STATUS[r.status];
     return h("tr", {},
@@ -385,7 +392,8 @@ function invoiceTable(rows, kind) {
       h("td", {}, r.reference),
       h("td", {}, fmtDate(r.dueDate)),
       amountCell(r.amount),
-      h("td", { class: "num" }, r.open ? money(r.open) : "–"));
+      h("td", { class: "num" }, r.open ? money(r.open) : "–"),
+      h("td", {}, r.file ? docLink(r.file) : ""));
   }));
   return h("table", {}, h("thead", {}, head), body);
 }

@@ -23,6 +23,7 @@ import httpx
 
 from .ledger import LedgerError, to_float
 
+_GUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 HOSTS = {"be": "https://start.exactonline.be", "nl": "https://start.exactonline.nl"}
 
 
@@ -142,6 +143,24 @@ class ExactClient:
             return d.get("results", []), d.get("__next")
         raise ExactError("the sign-in was refused: disconnect and connect again")
 
+    def download(self, url: str) -> bytes:
+        """A file behind an attachment's Url (only on this Exact site: the token goes with it)."""
+        if not url.startswith(HOSTS[self.region] + "/"):
+            raise ExactError("the attachment is not on Exact Online")
+        with self._lock:
+            for attempt in range(2):
+                headers = {"Authorization": f"Bearer {self._access_token(force=attempt > 0)}"}
+                try:
+                    res = self._http.get(url, headers=headers)
+                except httpx.HTTPError as exc:
+                    raise ExactError(f"could not be reached ({type(exc).__name__})") from exc
+                if res.status_code == 401 and attempt == 0:
+                    continue
+                if res.status_code >= 400:
+                    raise ExactError(f"HTTP {res.status_code} for the attachment")
+                return res.content
+        raise ExactError("the sign-in was refused: disconnect and connect again")
+
 
 class ExactLedger:
     """Exact Online in the neutral shapes. Companies are Exact "divisions"."""
@@ -216,7 +235,7 @@ class ExactLedger:
         else:
             path, select, contact, ref = "purchaseentry/PurchaseEntries", "YourRef,SupplierName", "SupplierName", "YourRef"
         rows = self._api(company, path, {
-            "$select": f"Journal,EntryNumber,EntryDate,AmountDC,Description,{select}",
+            "$select": f"Journal,EntryNumber,EntryDate,AmountDC,Description,Document,{select}",
             "$filter": f"EntryDate ge datetime'{start.isoformat()}' and EntryDate le datetime'{end.isoformat()}'",
         })
         return [
@@ -228,9 +247,20 @@ class ExactLedger:
                 "subject": r.get("Description") or "",
                 "reference": str(r.get(ref) or ""),
                 "amount": to_float(r.get("AmountDC")),
+                "file": str(r.get("Document") or ""),  # the Exact document holding the invoice file
             }
             for r in rows
         ]
+
+    def document_file(self, company: str, file: str) -> dict:
+        if not _GUID.fullmatch(file):
+            raise ExactError("unknown document")
+        found = self._api(company, "documents/DocumentAttachments", {
+            "$select": "FileName,Url", "$filter": f"Document eq guid'{file}'",
+        })
+        if not found or not found[0].get("Url"):
+            raise ExactError("this entry has no attached file")
+        return {"name": found[0].get("FileName") or "", "data": self.client.download(found[0]["Url"])}
 
     def open_items(self, company: str, kind: str) -> list[dict]:
         path = "read/financial/ReceivablesList" if kind == "sales" else "read/financial/PayablesList"

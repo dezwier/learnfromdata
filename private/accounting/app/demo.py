@@ -6,6 +6,7 @@ and check runs on it exactly as on real books. All names and amounts are made up
 
 from __future__ import annotations
 
+import io
 import random
 from collections import defaultdict
 from datetime import date, timedelta
@@ -91,6 +92,7 @@ class _Books:
                 "subject": subject,
                 "reference": f"{prefix}{d.year}-{n:04d}",
                 "amount": round(amount, 2),
+                "file": doc_id,
             })
             return doc_id
 
@@ -218,8 +220,44 @@ class DemoLedger:
         kinds = {d["id"]: d["kind"] for d in self.books.docs}
         return [o for doc_id, o in self.books.open.items() if kinds.get(doc_id) == kind]
 
+    def document_file(self, company: str, file: str) -> dict:
+        doc = next((d for d in self.books.docs if d["id"] == file), None)
+        if doc is None:
+            raise LedgerError("unknown document")
+        return {"name": f"{doc['reference']}.png", "data": _invoice_image(doc)}
+
     def payment_methods(self) -> list[dict]:
         return [{"id": 10, "name": "Privé betaald (onkosten nota)"}, {"id": 4, "name": "Bancontact"}]
 
     def upload(self, *args, **kwargs) -> str:
         raise LedgerError("this is the demo company: connect your own books to upload")
+
+
+def _invoice_image(doc: dict) -> bytes:
+    """A made-up invoice for a demo document, as a PNG."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    sales = doc["kind"] == "sales"
+    seller, buyer = (COMPANY, doc["contact"]) if sales else (doc["contact"], COMPANY)
+    net = round(doc["amount"] / 1.21, 2)
+    img = Image.new("RGB", (1240, 1754), "white")  # A4 at 150 dpi
+    draw = ImageDraw.Draw(img)
+    font = lambda size: ImageFont.load_default(size=size)  # noqa: E731
+    euro = lambda v: f"EUR {v:,.2f}".replace(",", " ")  # noqa: E731
+    draw.text((100, 100), seller, fill="black", font=font(44))
+    draw.text((100, 170), "Demo invoice: not a real document", fill="#a33", font=font(26))
+    draw.text((100, 300), "INVOICE", fill="black", font=font(64))
+    rows = [("Number", doc["reference"]), ("Date", doc["date"]), ("To", buyer)]
+    for i, (k, v) in enumerate(rows):
+        draw.text((100, 420 + i * 50), k, fill="#666", font=font(30))
+        draw.text((330, 420 + i * 50), v, fill="black", font=font(30))
+    y = 680
+    draw.line((100, y, 1140, y), fill="#999", width=2)
+    draw.text((100, y + 30), doc["subject"] or "Services", fill="black", font=font(32))
+    draw.text((900, y + 30), euro(net), fill="black", font=font(32))
+    for i, (k, v) in enumerate([("VAT 21%", round(doc["amount"] - net, 2)), ("Total", doc["amount"])]):
+        draw.text((620, y + 150 + i * 55), k, fill="black", font=font(32))
+        draw.text((900, y + 150 + i * 55), euro(v), fill="black", font=font(32))
+    out = io.BytesIO()
+    img.save(out, "PNG", optimize=True)
+    return out.getvalue()

@@ -110,6 +110,9 @@ class MappedLedger:
     def open_items(self, company: str, kind: str) -> list[dict]:
         return self.inner.open_items(company, kind)
 
+    def document_file(self, company: str, file: str) -> dict:
+        return self.inner.document_file(company, file)
+
     def payment_methods(self) -> list[dict]:
         return self.inner.payment_methods()
 

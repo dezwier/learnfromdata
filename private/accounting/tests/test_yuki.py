@@ -134,3 +134,11 @@ def test_read_only_client_refuses_upload():
     with pytest.raises(YukiError, match="does not allow"):
         yc.upload_document("adm", "bon.pdf", b"%PDF", 88.0, 10)
     assert seen == []
+
+
+def test_document_data_decodes_the_file():
+    seen: list[httpx.Request] = []
+    yc = make_client([ok("Authenticate", "s1"), ok("DocumentBinaryData", "JVBERg==")], seen, can_write=False)
+    assert yc.document_data("doc-1") == b"%PDF"
+    assert str(seen[1].url).endswith("/Archive.asmx")
+    assert b"<documentID>doc-1</documentID>" in seen[1].content

@@ -17,6 +17,7 @@ import hmac
 import io
 import logging
 import os
+import re
 import secrets
 import threading
 import time
@@ -24,10 +25,11 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 from typing import Callable, TypeVar
+from urllib.parse import quote
 
 from dotenv import load_dotenv
 from fastapi import Body, FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from lfd_billing import Billing
 from lfd_billing.router import WEBHOOK_PATH as BILLING_WEBHOOK_PATH
@@ -543,6 +545,47 @@ def invoice_rows(admin_id: str, year: int) -> list[dict]:
     )
     booked = {line["document"] for line in year_lines(admin_id, year) if line.get("document")}
     return reports.invoices(docs, open_items, booked, date.today())
+
+
+DOCUMENT_TYPES = (  # first bytes -> what the browser gets
+    (b"%PDF", "application/pdf", ".pdf"),
+    (b"\x89PNG", "image/png", ".png"),
+    (b"\xff\xd8", "image/jpeg", ".jpg"),
+    (b"GIF8", "image/gif", ".gif"),
+    (b"II*\x00", "image/tiff", ".tif"),
+    (b"MM\x00*", "image/tiff", ".tif"),
+)
+_FILE_ID = re.compile(r"[\w{}-]{1,80}")
+
+
+def document_type(name: str, data: bytes) -> tuple[str, str]:
+    """Content type and file extension, from the file's first bytes (platforms rarely say)."""
+    for magic, mime, ext in DOCUMENT_TYPES:
+        if data.startswith(magic):
+            return mime, ext
+    if data.lstrip(b"\xef\xbb\xbf \r\n\t").startswith(b"<"):
+        return "text/xml; charset=utf-8", ".xml"  # e-invoices (UBL / Peppol)
+    return "application/octet-stream", Path(name).suffix.lower()
+
+
+@app.get("/api/{admin_id}/documents/{file_id}")
+def document_file(admin_id: str, file_id: str) -> Response:
+    """An invoice's file as uploaded (PDF, photo or XML), to open in the browser."""
+    if not _FILE_ID.fullmatch(file_id):
+        raise HTTPException(404, "Unknown document")
+    found = ledger().document_file(admin_id, file_id)  # not cached: files can be large
+    mime, ext = document_type(found["name"], found["data"])
+    name = Path(found["name"]).name or f"invoice{ext}"
+    if ext and not name.lower().endswith(ext):
+        name += ext
+    disposition = "inline" if mime != "application/octet-stream" else "attachment"
+    return Response(found["data"], media_type=mime, headers={
+        "Content-Disposition": f"{disposition}; filename*=UTF-8''{quote(name)}",
+        # The file comes from whoever made the invoice: never let it run scripts on this site.
+        "Content-Security-Policy": "sandbox",
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "private, max-age=300",
+    })
 
 
 @app.get("/api/{admin_id}/checks")

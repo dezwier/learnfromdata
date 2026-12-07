@@ -240,6 +240,15 @@ class YukiClient:
     def payment_methods(self) -> list[dict[str, str]]:
         return rows_from(self.call("Archive", "PaymentMethods"))
 
+    def document_data(self, document_id: str) -> bytes:
+        """The file of an archive document, as it was uploaded."""
+        result = self.call("Archive", "DocumentBinaryData", documentID=document_id)
+        text = (result.text or "").strip() if result is not None else ""
+        try:
+            return base64.b64decode(text, validate=False) if text else b""
+        except ValueError as exc:
+            raise YukiError("the document's file could not be read") from exc
+
     def upload_document(
         self,
         admin_id: str,
@@ -349,6 +358,7 @@ class YukiLedger:
                 "subject": d.get("Subject", ""),
                 "reference": d.get("Reference", ""),
                 "amount": _num(d.get("Amount")),
+                "file": d.get("ID", ""),  # every archive document has its file
             }
             for d in self.client.documents_in_folder(folder, start, end)
         ]
@@ -366,6 +376,12 @@ class YukiLedger:
             }
             for o in rows
         ]
+
+    def document_file(self, company: str, file: str) -> dict:
+        data = self.client.document_data(file)
+        if not data:
+            raise YukiError("this document has no file")
+        return {"name": "", "data": data}
 
     def payment_methods(self) -> list[dict]:
         return [

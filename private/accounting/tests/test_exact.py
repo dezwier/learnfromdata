@@ -98,7 +98,7 @@ def test_maps_exact_to_neutral_shapes():
     ]
     doc = led.documents("123", "purchase", date(2026, 1, 1), date(2026, 12, 31))[0]
     assert doc == {"id": "60-3", "kind": "purchase", "date": "2026-02-20", "contact": "Telenet",
-                   "subject": "Internet", "reference": "TN-1", "amount": 80.0}
+                   "subject": "Internet", "reference": "TN-1", "amount": 80.0, "file": ""}
     item = led.open_items("123", "purchase")[0]
     assert item["document"] == "60-3" and item["open"] == 80.0 and item["due"] == "2026-03-20"
 
@@ -144,3 +144,23 @@ def test_connect_with_exact_signs_in_and_stores_tokens(monkeypatch, tmp_path):
     inv = c.get("/api/123/invoices?year=2026", headers=h).json()
     assert inv["purchase"]["unpaidCount"] == 1, inv
     assert json.loads(c.get("/api/administrations", headers=h).text)[0]["name"] == "Acme BV"
+
+
+def test_document_file_downloads_the_attachment_on_exact_only():
+    guid = "0f8fad5b-d9cb-469f-a165-70867728950e"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/v1/123/documents/DocumentAttachments":
+            assert request.url.params["$filter"] == f"Document eq guid'{guid}'"
+            return httpx.Response(200, json={"d": {"results": [
+                {"FileName": "factuur.pdf", "Url": "https://start.exactonline.be/docs/SysAttachment.aspx?ID=1"}]}})
+        assert request.url.path == "/docs/SysAttachment.aspx"
+        assert request.headers["authorization"] == "Bearer a0"
+        return httpx.Response(200, content=b"%PDF-1.7")
+
+    led, _ = ledger(handler)
+    assert led.document_file("123", guid) == {"name": "factuur.pdf", "data": b"%PDF-1.7"}
+    with pytest.raises(exact.ExactError, match="unknown"):
+        led.document_file("123", "x' or 1 eq 1")
+    with pytest.raises(exact.ExactError, match="not on Exact"):
+        led.client.download("https://evil.example/steal")

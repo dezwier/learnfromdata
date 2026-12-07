@@ -326,6 +326,7 @@ def invoices(
                 "open": open_amount,
                 "dueDate": due,
                 "status": status,
+                "file": doc.get("file") or "",
             }
         )
     out.sort(key=lambda r: r["date"], reverse=True)

@@ -1,8 +1,7 @@
 import pytest
+from lfd_config import Config, ConfigError, Setting, min_app_version
 from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
-
-from lfd_config import Config, ConfigError, Setting, min_app_version
 
 
 class Clock:

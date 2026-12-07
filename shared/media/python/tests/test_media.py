@@ -3,7 +3,6 @@ import io
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-
 from lfd_media import MediaConfig, MediaStore
 from lfd_media.fastapi import media_router
 

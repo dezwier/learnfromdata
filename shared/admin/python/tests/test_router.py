@@ -5,14 +5,13 @@ from typing import Optional
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from lfd_admin import AdminApp, admin_router
 from lfd_jobs import JobDef
 from lfd_jobs.queue import JobQueue
 from lfd_jobs.runlog import SqlRunLog
 from sqlalchemy import Boolean, Date, DateTime, String, Uuid, create_engine, update
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 from sqlalchemy.pool import StaticPool
-
-from lfd_admin import AdminApp, admin_router
 
 KEY = "gateway-secret"
 ADMIN = "boss@example.com"

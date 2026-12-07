@@ -177,8 +177,6 @@ export const adminQueryKeys = {
 
   cronRuns: () => ['admin', 'cron-runs'] as const,
 
-  platformConfig: () => ['admin', 'platform-config'] as const,
-
   ops: () => ['admin', 'ops'] as const,
 
   opsCronHistory: () => ['admin', 'ops', 'cron-history'] as const,

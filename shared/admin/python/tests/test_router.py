@@ -5,13 +5,14 @@ from typing import Optional
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from lfd_admin import AdminApp, admin_router
 from lfd_jobs import JobDef
 from lfd_jobs.queue import JobQueue
 from lfd_jobs.runlog import SqlRunLog
 from sqlalchemy import Boolean, Date, DateTime, String, Uuid, create_engine, update
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 from sqlalchemy.pool import StaticPool
+
+from lfd_admin import AdminApp, admin_router
 
 KEY = "gateway-secret"
 ADMIN = "boss@example.com"
@@ -331,3 +332,25 @@ def test_scheduled_jobs_are_read_only_without_settings():
     client, _ = client_for(scheduled=lambda: [JobDef("a", "* * * * *")])
     assert client.get("/admin/lfd/ops").json()["editable"] is False
     assert client.put("/admin/lfd/ops/scheduled/a", json={"enabled": True, "schedule": "* * * * *"}).status_code == 404
+
+
+def test_config_lists_changes_and_records_who():
+    from lfd_config import Config, Setting, min_app_version
+
+    engine = make_engine()
+    config = Config(engine, [min_app_version(), Setting("limit", "Limit", "int", default=5, min=0)])
+    config.create()
+    client, _ = client_for(engine=engine, config=config)
+    assert [i["key"] for i in client.get("/admin/lfd/config").json()["items"]] == ["min_app_version", "limit"]
+    bad = client.patch("/admin/lfd/config", json={"updates": {"limit": -1}})
+    assert bad.status_code == 422 and "Limit" in bad.json()["detail"]
+    body = client.patch("/admin/lfd/config", json={"updates": {"limit": 8, "min_app_version": "1.2.0"}}).json()
+    limit = next(i for i in body["items"] if i["key"] == "limit")
+    assert limit["value"] == 8 and limit["custom"] and limit["updated_by"] == ADMIN
+    history = client.get("/admin/lfd/config/history", params={"key": "limit"}).json()["items"]
+    assert [(h["value"], h["changed_by"]) for h in history] == [(8, ADMIN)]
+
+
+def test_config_is_a_404_without_settings():
+    client, _ = client_for()
+    assert client.get("/admin/lfd/config").status_code == 404

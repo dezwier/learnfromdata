@@ -1,27 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import type { PlatformConfigItem } from '../lib/contracts/adminPlatformConfigContract'
-import { cefrMilestonesFromItem, xpRewardsFromItem } from './ProgressConfigFields'
+import { cefrMilestonesFrom, xpRewardsFrom } from './progressData'
 
-function item(effective: unknown): PlatformConfigItem {
-  return {
-    key: 'xp_rewards',
-    label: 'XP rewards',
-    description: '',
-    type: 'json',
-    group: 'progress',
-    default: {},
-    effective,
-    source: 'default',
-    min_value: null,
-    max_value: null,
-    updated_at: null,
-    updated_by_username: null,
-  }
-}
-
-describe('ProgressConfigFields parsers', () => {
+describe('ProgressEditors parsers', () => {
   it('fills XP reward defaults when the payload is empty', () => {
-    const draft = xpRewardsFromItem(item({}))
+    const draft = xpRewardsFrom({})
     expect(draft.vocabulary.learn_word_card).toBe(20)
     expect(draft.vocabulary.word_bin_advance).toBe(5)
     expect(draft.vocabulary.graduate_word).toBe(40)
@@ -31,12 +13,12 @@ describe('ProgressConfigFields parsers', () => {
   })
 
   it('keeps stored XP rewards', () => {
-    const draft = xpRewardsFromItem(
-      item({
+    const draft = xpRewardsFrom(
+      {
         vocabulary: { learn_word_card: 5, graduate_word: 99 },
         linguistics: { complete_lesson: 7 },
         talks: { word_sent: 3 },
-      }),
+      },
     )
     expect(draft.vocabulary.learn_word_card).toBe(5)
     expect(draft.vocabulary.graduate_word).toBe(99)
@@ -46,7 +28,7 @@ describe('ProgressConfigFields parsers', () => {
   })
 
   it('fills CEFR milestone defaults for every band', () => {
-    const draft = cefrMilestonesFromItem(item({}))
+    const draft = cefrMilestonesFrom({})
     expect(Object.keys(draft)).toEqual(['A1', 'A2', 'B1', 'B2', 'C1', 'C2'])
     expect(draft.A1).toEqual({
       complete_all_words: true,
@@ -57,14 +39,14 @@ describe('ProgressConfigFields parsers', () => {
   })
 
   it('keeps per-band CEFR overrides', () => {
-    const draft = cefrMilestonesFromItem(
-      item({
+    const draft = cefrMilestonesFrom(
+      {
         A1: {
           complete_all_words: false,
           successful_exercises: 12,
           talks_words: 40,
         },
-      }),
+      },
     )
     expect(draft.A1.complete_all_words).toBe(false)
     expect(draft.A1.complete_all_lessons).toBe(true)

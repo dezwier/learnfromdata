@@ -5,11 +5,11 @@ describe('apps', () => {
   it('knows Talivo, with the shared pages first', () => {
     const talivo = appFor('talivo')
     expect(talivo?.name).toBe('Talivo')
-    expect(pagesFor(talivo!).map((p) => p.id)).toEqual(['users', 'ops', 'cards', 'learn', 'guides', 'report', 'config'])
+    expect(pagesFor(talivo!).map((p) => p.id)).toEqual(['users', 'ops', 'config', 'cards', 'learn', 'guides', 'report'])
   })
-  it('gives every other app the shared Users and Ops pages', () => {
+  it('gives every other app the shared Users, Ops and Config pages', () => {
     for (const slug of ['mesozoica', 'encyclopia', 'cycletravels']) {
-      expect(pagesFor(appFor(slug)!).map((p) => p.id)).toEqual(['users', 'ops'])
+      expect(pagesFor(appFor(slug)!).map((p) => p.id)).toEqual(['users', 'ops', 'config'])
     }
   })
   it('has nothing for an app that is not set up', () => {

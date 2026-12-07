@@ -27,6 +27,7 @@ jobs:
           - shared/admin/python
           - shared/api/python
           - shared/billing/python
+          - shared/config/python
           - shared/errors/python
           - shared/feedback/python
           - shared/images/python

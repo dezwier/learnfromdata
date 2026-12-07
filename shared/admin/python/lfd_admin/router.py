@@ -1,4 +1,4 @@
-"""The shared admin endpoints: Users and Ops (see ../../SPEC.md).
+"""The shared admin endpoints: Users, Ops and Config (see ../../SPEC.md).
 
 Only the admin gateway gets in: nginx on private.learnfromdata.ai adds the gateway key after the
 site's own login. The key is what lets a request in; the API acts as the user named by
@@ -53,6 +53,7 @@ class AdminApp:
     cron_defaults() -> its JobDefs as in crons.yaml (no admin settings) and cron_settings (see
     CronSettings): together they make the scheduled jobs editable in Ops; `scheduled` should
     then load the jobs with `overlay=cron_settings.overlay`.
+    config: its lfd_config.Config, for the Config page.
     """
 
     session: Callable[..., Any]
@@ -71,6 +72,7 @@ class AdminApp:
     admin_field: Optional[str] = "is_admin"
     cron_defaults: Optional[Callable[[], list[Any]]] = None
     cron_settings: Optional[CronSettings] = None
+    config: Any = None
 
 
 class UserItem(BaseModel):
@@ -92,6 +94,10 @@ class UserList(BaseModel):
 
 class AdminUpdate(BaseModel):
     is_admin: bool
+
+
+class ConfigUpdate(BaseModel):
+    updates: dict[str, Any]
 
 
 class CronUpdate(BaseModel):
@@ -313,6 +319,36 @@ def admin_router(app: AdminApp) -> APIRouter:
         figures = list(app.ops_figures()) if app.ops_figures else []
         return {"queue": queue, "failed": failed or [], "scheduled": scheduled, "figures": figures,
                 "editable": editable() and scheduled is not None}
+
+    # ---- config (lfd_config.Config)
+
+    def config() -> Any:
+        if app.config is None:
+            raise HTTPException(status_code=404, detail="This app has no admin settings")
+        return app.config
+
+    @router.get("/config")
+    def list_config(_admin: Any = Depends(acting_admin)) -> dict:
+        return {"items": config().items()}
+
+    @router.patch("/config")
+    def update_config(body: ConfigUpdate, admin: Any = Depends(acting_admin)) -> dict:
+        from lfd_config import ConfigError
+
+        by = getattr(admin, "email", None) or (_value(app.gateway_user_email) or "").strip() or "admin"
+        try:
+            config().update(body.updates, by=by)
+        except ConfigError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return {"items": config().items()}
+
+    @router.get("/config/history")
+    def config_history(
+        key: Optional[str] = None,
+        limit: int = Query(50, ge=1, le=500),
+        _admin: Any = Depends(acting_admin),
+    ) -> dict:
+        return {"items": config().history(key=key, limit=limit)}
 
     # ---- scheduled-job settings (cron_defaults + cron_settings)
 

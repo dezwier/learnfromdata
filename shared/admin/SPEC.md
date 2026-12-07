@@ -2,7 +2,7 @@
 
 One admin for every studio app, at `private.learnfromdata.ai/admin/<app>/`, behind the site's
 Google login, for `PRIVATE_ADMINS` only (`private/README.md`). It is its own app (a card on the
-homepage, shown only to admins), apart from App Monitoring (usage and cost, `/usage/`). Every app gets the same **Users** and **Ops** pages; an app
+homepage, shown only to admins), apart from App Monitoring (usage and cost, `/usage/`). Every app gets the same **Users**, **Ops** and **Config** pages; an app
 can add its own pages next to them. The UI is [`private/admin`](../../private/admin/), the API
 side is [`lfd-admin`](python/) (Python), which each app's API mounts.
 
@@ -27,6 +27,13 @@ side is [`lfd-admin`](python/) (Python), which each app's API mounts.
 
 An app without a queue or scheduled jobs shows that instead of an error.
 
+## Config
+
+The app's settings ([`config/`](../config/SPEC.md)), by group: each with its current value, a
+**Custom** mark when an admin changed it, Reset, and who changed it last; one Save for every
+change on the page; the latest changes underneath. Fields follow the setting's type (number,
+text, on/off, JSON); an app can give a setting its own editor. An app without settings says so.
+
 ## In the app's API
 
 ```python
@@ -49,6 +56,7 @@ api_router.include_router(admin_router(AdminApp(
     cron_defaults=lambda: load_jobs(CRONS_YAML),  # optional, with cron_settings: editable jobs
     cron_settings=SqlCronSettings(engine),   # lfd_jobs.settings, or the app's own overlay/put/delete
     ops_figures=lambda: [{"label": "DB pool", "value": "3/20", "hint": None}],  # optional
+    config=config,                           # optional: its lfd_config.Config, for the Config page
 )), prefix="/admin/lfd")
 ```
 

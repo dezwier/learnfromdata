@@ -38,7 +38,6 @@
     <button data-tab="pnl" class="active">Results</button>
     <button data-tab="bank">Bank</button>
     <button data-tab="invoices">Invoices</button>
-    <button data-tab="vat">VAT</button>
     <button data-tab="checks">Checks <b id="checks-count" class="badge"></b></button>
   </nav>
   <div class="year">
@@ -196,6 +195,12 @@
       <div class="tile"><span>Corporate tax</span><strong id="p-tax">–</strong><small id="p-tax-d"></small></div>
       <div class="tile"><span>Result after tax</span><strong id="p-result">–</strong><small id="p-result-d"></small></div>
     </div>
+    <!-- VAT per quarter: a tax like the corporate tax above, but not part of the result.
+         What needs action (not paid, not filed, refund late) is also under Checks. -->
+    <div class="card" id="v-card" hidden>
+      <h2>VAT per quarter <span class="muted">from what is booked; your accountant files the return</span></h2>
+      <div class="vat-grid" id="v-quarters"></div>
+    </div>
     <div class="card">
       <h2>Year by year</h2>
       <div class="table" id="p-table"></div>
@@ -259,12 +264,6 @@
       <h2>Purchases <span class="muted" id="i-purchase-n"></span></h2>
       <div class="table" id="i-table-purchase"></div>
     </div>
-  </section>
-
-  <!-- VAT per quarter -->
-  <section id="vat" class="tab" hidden>
-    <p class="muted intro" id="v-intro">VAT per quarter, from what is booked so far. Your accountant files the return; the running quarter is an estimate until then.</p>
-    <div class="tiles" id="v-quarters"></div>
   </section>
 
   <!-- 4. Checks -->

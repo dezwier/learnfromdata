@@ -396,7 +396,76 @@ def balance_checks(balances: list[dict], on: date | None = None) -> list[dict]:
 
 
 # -- all --------------------------------------------------------------------
-def run_all(bank_rows: list[dict], invoice_rows: list[dict], balances: list[dict], today: date, on: date | None = None) -> list[dict]:
+# A refund usually arrives within three months of the return's due date.
+REFUND_AFTER_DAYS = 90
+
+
+def vat_checks(quarters: list[dict], today: date) -> list[dict]:
+    """From app/vat.py's quarters: VAT not paid by its due date, returns not filed in time,
+    refunds that are late, and receipts not booked yet that would lower a quarter's VAT."""
+    t = today.isoformat()
+    out = []
+    unpaid = [q for q in quarters if q["amount"] <= -0.01 and not q["settled"] and q["due"] < t]
+    if unpaid:
+        total = sum(-q["amount"] for q in unpaid)
+        out.append(_check(
+            "vat-unpaid",
+            "action",
+            f"VAT not paid: {', '.join(q['label'] for q in unpaid)}",
+            "No payment of this VAT shows up in the bank after its due date. Pay it, or if it is paid "
+            "already, ask your accountant to link the payment.",
+            total,
+            [_item(q["due"], f"VAT {q['label']} · due {day(q['due'])}", -q["amount"]) for q in unpaid],
+            _mail("VAT I cannot find a payment for, could you check:",
+                  [(f"VAT {q['label']}, due {day(q['due'])}", -q["amount"]) for q in unpaid]),
+        ))
+    unfiled = [q for q in quarters if q["status"] == "to file" and q["due"] < t]
+    if unfiled:
+        out.append(_check(
+            "vat-unfiled",
+            "action",
+            f"VAT return not booked: {', '.join(q['label'] for q in unfiled)}",
+            "The due date has passed, but the books hold no VAT return for this quarter yet. "
+            "The figure is an estimate from the bookings.",
+            None,
+            [_item(q["due"], f"VAT {q['label']} · due {day(q['due'])}", abs(q["amount"])) for q in unfiled],
+            _mail("Could you confirm these VAT returns are filed, and book them:",
+                  [(f"VAT {q['label']}, due {day(q['due'])}", abs(q["amount"])) for q in unfiled]),
+        ))
+    late = (today - timedelta(days=REFUND_AFTER_DAYS)).isoformat()
+    refunds = [q for q in quarters if q["amount"] >= 0.01 and not q["settled"] and q["status"] == "filed" and q["due"] < late]
+    if refunds:
+        out.append(_check(
+            "vat-refund",
+            "info",
+            f"VAT refund not received: {', '.join(q['label'] for q in refunds)}",
+            f"More than {REFUND_AFTER_DAYS} days after the due date, no refund shows up in the bank.",
+            sum(q["amount"] for q in refunds),
+            [_item(q["due"], f"VAT {q['label']} · comes back to you", q["amount"]) for q in refunds],
+        ))
+    lower = [q for q in quarters if q["status"] != "filed" and q["unbooked"]["count"]]
+    if lower:
+        n = sum(q["unbooked"]["count"] for q in lower)
+        out.append(_check(
+            "vat-unbooked",
+            "info",
+            f"{n} receipt{'s' * (n > 1)} not booked yet would lower your VAT",
+            "Their VAT is not in the quarter's figure yet. Book them before the return is filed.",
+            sum(q["unbooked"]["vat"] for q in lower),
+            [_item(q["end"], f"VAT {q['label']} · {q['unbooked']['count']} receipt{'s' * (q['unbooked']['count'] > 1)} "
+                   f"({eur(q['unbooked']['total'])})", q["unbooked"]["vat"]) for q in lower],
+        ))
+    return out
+
+
+def run_all(
+    bank_rows: list[dict],
+    invoice_rows: list[dict],
+    balances: list[dict],
+    today: date,
+    on: date | None = None,
+    vat_quarters: list[dict] = (),
+) -> list[dict]:
     unmatched = unmatched_bank_lines(bank_rows, invoice_rows)
     balances_found = balance_checks(balances, on)
     if unmatched:
@@ -413,5 +482,6 @@ def run_all(bank_rows: list[dict], invoice_rows: list[dict], balances: list[dict
         + balances_found
         + open_credit_notes(invoice_rows)
         + pending_documents(invoice_rows, today)
+        + vat_checks(list(vat_quarters), today)
     )
     return sorted(found, key=lambda c: c["level"] != "action")

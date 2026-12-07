@@ -125,3 +125,39 @@ def test_mail_shows_a_few_and_sums_the_rest():
     mail = checks.old_unpaid_invoices(rows, date(2026, 12, 5))[0]["mail"]
     assert len(mail["items"]) == 4 and mail["items"][0].startswith("Shop 5 r (5/1/26, € 60,00)")
     assert mail["items"][-1] == "and 3 more (€ 60,00)"
+
+
+def _q(q, amount, *, status="filed", due="2026-04-20", settled=None, unbooked=(0, 0.0, 0.0)):
+    n, total, vat = unbooked
+    return {"quarter": q, "label": f"Q{q} 2026", "end": f"2026-0{3 * q}-30" if q < 4 else "2026-12-31",
+            "amount": amount, "status": status, "due": due, "settled": settled, "fromReturn": status == "filed",
+            "unbooked": {"count": n, "total": total, "vat": vat}}
+
+
+def test_vat_checks_unpaid_unfiled_refund_and_unbooked():
+    today = date(2026, 12, 7)
+    quarters = [
+        _q(4, -50.0, status="running", due="2027-01-20", unbooked=(2, 121.0, 21.0)),
+        _q(3, -1240.0, status="to file", due="2026-10-20"),
+        _q(2, 310.0, due="2026-07-20"),
+        _q(1, -800.0, due="2026-04-20", settled={"date": "2026-04-18", "amount": -800.0}),
+    ]
+    found = {c["id"]: c for c in checks.vat_checks(quarters, today)}
+    assert set(found) == {"vat-unpaid", "vat-unfiled", "vat-refund", "vat-unbooked"}
+    assert found["vat-unpaid"]["level"] == "action"
+    assert found["vat-unpaid"]["amount"] == 1240.0
+    assert "Q3 2026" in found["vat-unpaid"]["title"]
+    assert found["vat-unfiled"]["level"] == "action"
+    assert found["vat-refund"]["amount"] == 310.0
+    assert found["vat-unbooked"]["amount"] == 21.0
+    assert found["vat-unpaid"]["mail"]["items"]
+
+
+def test_vat_checks_quiet_when_all_settled_or_not_due():
+    today = date(2026, 12, 7)
+    quarters = [
+        _q(4, -50.0, status="running", due="2027-01-20"),
+        _q(3, -1240.0, due="2026-10-20", settled={"date": "2026-10-19", "amount": -1240.0}),
+        _q(2, 310.0, due="2026-10-20"),  # refund: not late yet
+    ]
+    assert checks.vat_checks(quarters, today) == []

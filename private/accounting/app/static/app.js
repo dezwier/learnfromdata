@@ -7,7 +7,9 @@ function storeSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
 const state = {
   admin: storeGet("admin"),
   tab: location.hash === "#rc" ? "bank"
-    : ["pnl", "bank", "invoices", "vat", "checks"].includes(location.hash.slice(1)) ? location.hash.slice(1) : storeGet("tab") || "pnl",
+    : ["pnl", "bank", "invoices", "checks"].includes(location.hash.slice(1)) ? location.hash.slice(1)
+    : location.hash === "#vat" ? "pnl"  // VAT used to be its own tab; it is on Results now
+    : ["pnl", "bank", "invoices", "checks"].includes(storeGet("tab")) ? storeGet("tab") : "pnl",
   year: new Date().getFullYear(),
   years: [],
   pnl: null, bank: null, invoices: null, vat: null, rc: null, checks: null, rcOpen: false,
@@ -161,6 +163,12 @@ async function loadPnl() {
     state.pnl = await api(`/api/${state.admin}/income-expenses`);
   }
   renderPnl();
+  // VAT is extra on Results: if it cannot be read, the card stays away and the rest shows.
+  try {
+    await loadVat();
+  } catch {
+    $("#v-card").hidden = true;
+  }
 }
 
 function delta(cur, prev) {
@@ -525,35 +533,31 @@ $("#i-search").oninput = renderInvoices;
 const VAT_STATUS = { filed: ["Return filed", "good"], draft: ["Return in progress", "warn"], "to file": ["To file", "warn"], running: ["Running", ""] };
 async function loadVat() {
   if (!state.vat || state.vat.year !== state.year) {
-    loading("#v-quarters");
     state.vat = { year: state.year, ...(await api(`/api/${state.admin}/vat?year=${state.year}`)) };
   }
   renderVat();
 }
 function renderVat() {
   const v = state.vat;
-  if (!v.found) {
-    $("#v-quarters").replaceChildren(h("div", { class: "empty" }, "No VAT bookings found in this year."));
-    return;
-  }
+  $("#v-card").hidden = !v.found;
+  if (!v.found) return;
   const today = new Date().toISOString().slice(0, 10);
-  $("#v-quarters").replaceChildren(...v.quarters.map((q) => {
+  // Oldest first, so a year reads left to right; newest first in the data.
+  $("#v-quarters").replaceChildren(...[...v.quarters].reverse().map((q) => {
     const [label, cls] = VAT_STATUS[q.status] || VAT_STATUS.running;
-    const back = q.amount > 0;
-    const what = Math.abs(q.amount) < 0.01 ? "Nothing to pay" : back ? "Comes back to you" : "To pay";
+    const back = q.amount >= 0.01, none = Math.abs(q.amount) < 0.01;
+    const late = !q.settled && !back && !none && q.due < today;
     let when;
-    if (q.settled) when = `${back ? "Received" : "Paid"} on ${fmtDate(q.settled.date)}`;
-    else if (back) when = "Refund not received yet";
-    else if (Math.abs(q.amount) >= 0.01) when = `${q.due < today ? "Was due" : "Due"} ${fmtDate(q.due)}`;
-    const u = q.unbooked;
-    return h("div", { class: `tile vat-q ${q.settled ? "settled" : ""}` },
-      h("span", { class: "vat-head" }, h("b", {}, q.label), h("span", { class: `pill ${cls}` }, label)),
-      h("small", { class: "muted" }, what),
-      h("strong", {}, money(Math.abs(q.amount))),
-      when ? h("small", { class: !q.settled && !back && q.due < today ? "bad-text" : "" }, when) : null,
-      q.fromReturn || q.status === "running" ? null : h("small", { class: "muted" }, "Estimate from the bookings"),
-      u.count ? h("small", { class: "muted" },
-        `${u.count} receipt${u.count > 1 ? "s" : ""} not booked yet (${money(u.total)}): could lower this by about ${money(u.vat)}`) : null);
+    if (none) when = "Nothing to pay";
+    else if (q.settled) when = `${back ? "Received" : "Paid"} ${fmtDate(q.settled.date)}`;
+    else if (back) when = "Comes back · not received yet";
+    else when = `To pay · ${late ? "was due" : "due"} ${fmtDate(q.due)}`;
+    const estimate = !q.fromReturn && q.status !== "running";
+    return h("div", { class: `vat-q${q.settled ? " settled" : ""}${late ? " late" : ""}` },
+      h("span", { class: "vat-head" }, h("b", {}, `Q${q.quarter}`), h("span", { class: `pill ${cls}` }, label)),
+      h("strong", { class: back ? "pos-text" : "" }, `${back ? "+" : ""}${money0(Math.abs(q.amount))}`),
+      h("small", { class: late ? "bad-text" : "" }, when),
+      estimate ? h("small", { class: "muted" }, "estimate from the bookings") : null);
   }));
 }
 
@@ -676,7 +680,7 @@ $("#mail-open").onclick = (ev) => {
   (window.top || window).location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent($("#mail-text").value)}`;
 };
 
-const loaders = { pnl: loadPnl, bank: loadBank, invoices: loadInvoices, vat: loadVat, checks: loadChecks };
+const loaders = { pnl: loadPnl, bank: loadBank, invoices: loadInvoices, checks: loadChecks };
 
 // ---- upload (Yuki only; the only write the app does) ----------------------
 const PRIVATE_PAYMENT = 10; // "Privé betaald (onkosten nota)"

@@ -40,6 +40,23 @@ def too_many_requests(detail: str, retry_after: int, *, code: str = "rate_limite
     )
 
 
+def bearer_user(decode: Callable[[str], object]) -> Callable[[Request], str | None]:
+    """A `key` for RateLimit: the user in the request's bearer token. `decode(token)` is the
+    app's own JWT check, returning the payload (its `sub` is used), the user id, or None, or
+    raising when the token is not valid. Only the signature is checked, no database."""
+
+    def key(request: Request) -> str | None:
+        auth = request.headers.get("authorization", "")
+        if auth[:7].lower() != "bearer ":
+            return None
+        found = decode(auth[7:].strip())
+        if isinstance(found, dict):
+            found = found.get("sub")
+        return None if found is None else str(found)
+
+    return key
+
+
 def client_ip(request: Request) -> str:
     """The caller's IP: Railway's edge sets X-Real-IP; else the last X-Forwarded-For hop; else the socket."""
     real = request.headers.get("x-real-ip", "").strip()

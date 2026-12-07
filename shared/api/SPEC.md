@@ -25,7 +25,7 @@ signed-in user when the app can say who it is cheaply, else the caller's IP (Rai
 Health, readiness, the docs and CORS preflights are never counted.
 
 ```python
-from lfd_api import RateLimit, Rule
+from lfd_api import RateLimit, Rule, bearer_user
 
 app.add_middleware(
     RateLimit,
@@ -35,7 +35,7 @@ app.add_middleware(
         Rule("/api/v1/lemma/audio/generate", 30),
         Rule("/api/v1/config", None),             # not limited
     ],
-    key=lambda request: user_id_from_token(request),  # optional; None: by IP
+    key=bearer_user(verify_token),                # optional: the user in the app's own JWT; else by IP
     exempt=lambda request: request.query_params.get("cached") == "true",  # optional
 )
 ```

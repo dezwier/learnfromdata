@@ -93,3 +93,21 @@ def test_reset_all_forgets_counts():
     assert client.get("/a").status_code == 429
     RateLimit.reset_all()
     assert client.get("/a").status_code == 200
+
+
+def test_bearer_user_reads_the_apps_own_token():
+    from lfd_api import bearer_user
+
+    tokens = {"good": {"sub": 7}, "uuid": "a-b"}
+
+    def decode(token):
+        if token not in tokens:
+            raise ValueError("invalid")
+        return tokens[token]
+
+    client = make(Clock(), default=Rule("", 1), key=bearer_user(decode))
+    assert client.get("/a", headers={"Authorization": "Bearer good"}).status_code == 200
+    assert client.get("/a", headers={"Authorization": "Bearer good"}).status_code == 429
+    assert client.get("/a", headers={"Authorization": "Bearer uuid"}).status_code == 200
+    assert client.get("/a", headers={"Authorization": "Bearer forged"}).status_code == 200  # by IP
+    assert client.get("/a").status_code == 429  # the same IP

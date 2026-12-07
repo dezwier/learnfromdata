@@ -565,6 +565,29 @@ $("#upload-cancel").onclick = () => dlg.close();
 
 const aiNote = (text, bad) => { const n = $("#upload-ai"); n.hidden = !text; n.textContent = text || ""; n.classList.toggle("bad", !!bad); };
 let aiFilled = { amount: "", remarks: "" };
+// The drop area shows what was chosen: name, size and, for a photo, a thumbnail.
+const DROP_ICON = $("#upload-drop .drop-thumb").innerHTML;
+let dropUrl = null;
+function showChosen() {
+  const file = $("#upload-form").file.files[0];
+  if (dropUrl) { URL.revokeObjectURL(dropUrl); dropUrl = null; }
+  $("#upload-drop").classList.toggle("chosen", !!file);
+  $("#upload-drop-name").textContent = file ? file.name : "Choose a photo or PDF";
+  $("#upload-drop-hint").textContent = file
+    ? `${file.size < 1e6 ? `${Math.max(1, Math.round(file.size / 1e3))} KB` : `${(file.size / 1e6).toFixed(1)} MB`} · tap to choose another`
+    : "Tap to take a photo or pick a file";
+  const thumb = $("#upload-drop .drop-thumb");
+  if (file && /^image\/(jpeg|png|gif|webp)$/.test(file.type)) {
+    dropUrl = URL.createObjectURL(file);
+    thumb.replaceChildren(h("img", { src: dropUrl, alt: "" }));
+  } else thumb.innerHTML = DROP_ICON;
+}
+$("#upload-form").file.addEventListener("change", showChosen);
+$("#upload-form").addEventListener("reset", () => setTimeout(showChosen));
+for (const [ev, on] of [["dragenter", true], ["dragover", true], ["dragleave", false], ["drop", false]]) {
+  $("#upload-drop").addEventListener(ev, () => $("#upload-drop").classList.toggle("over", on));
+}
+
 $("#upload-form").file.onchange = async (ev) => {
   const file = ev.target.files[0];
   if (!me.ai) return; // the offer to turn it on stays

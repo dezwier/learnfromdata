@@ -63,6 +63,14 @@ export const artifacts: Artifact[] = [
       "Forty weeks on one scroll: watch the baby grow from a single cell to a newborn, with what changes in your body, the scans and tests, what to eat and avoid, and when to call.",
     thumb: { light: "/work/artifacts/pregnancy-light.jpg", dark: "/work/artifacts/pregnancy-dark.jpg" },
   },
+  {
+    slug: "architecture",
+    topic: "Software",
+    title: "Anatomy of an App",
+    blurb:
+      "Every building block behind a modern app, from sign-in and the database to AI models, push and the app stores. What each does, who offers it, and how one tap travels through them.",
+    thumb: { light: "/work/artifacts/architecture-light.jpg", dark: "/work/artifacts/architecture-dark.jpg" },
+  },
 ];
 
 // Pages of the site shown among the web apps, after the artifacts.

@@ -68,7 +68,7 @@ export function useGuidesAnalytics(chartForegroundColor: string) {
     queryFn: async () => getGrammarLemmaDimensions(),
   });
 
-  const overviewRows = overviewQuery.data?.rows ?? [];
+  const overviewRows = useMemo(() => overviewQuery.data?.rows ?? [], [overviewQuery.data]);
   const resolvedRow = useMemo(() => {
     if (overviewQuery.isPending || !overviewQuery.isSuccess) {
       return null;
@@ -94,7 +94,10 @@ export function useGuidesAnalytics(chartForegroundColor: string) {
   const resolvedCefr = resolvedRow?.cefr ?? "";
   const selectedPair = resolvedRow;
 
-  const chartCefr = selectedCefr.length ? selectedCefr : resolvedCefr ? [resolvedCefr] : undefined;
+  const chartCefr = useMemo(
+    () => (selectedCefr.length ? selectedCefr : resolvedCefr ? [resolvedCefr] : undefined),
+    [selectedCefr, resolvedCefr],
+  );
   const chartCefrKey = useMemo(
     () => [...(chartCefr ?? [])].sort().join(","),
     [chartCefr],

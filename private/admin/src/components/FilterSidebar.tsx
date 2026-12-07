@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode, type SyntheticEvent } from 'react'
+import { useState, type ReactNode, type SyntheticEvent } from 'react'
 import { useMediaQuery } from '../lib/useMediaQuery'
 
 type Props = {
@@ -9,10 +9,12 @@ type Props = {
 export function FilterSidebar({ children, summary = 'Filters' }: Props) {
   const isMobile = useMediaQuery('(max-width: 800px)')
   const [mobileOpen, setMobileOpen] = useState(false)
-
-  useEffect(() => {
+  // Collapse when the screen turns narrow (reset during render, not in an effect).
+  const [wasMobile, setWasMobile] = useState(isMobile)
+  if (wasMobile !== isMobile) {
+    setWasMobile(isMobile)
     setMobileOpen(!isMobile)
-  }, [isMobile])
+  }
 
   const open = isMobile ? mobileOpen : true
 

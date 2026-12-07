@@ -212,6 +212,7 @@ def dead_python(texts: dict[str, str]) -> list[dict]:
         return []
     out = []
     with tempfile.TemporaryDirectory() as tmp:
+        tmp = os.path.realpath(tmp)  # macOS: /var is a link to /private/var, which vulture reports
         for p, t in prod.items():
             f = Path(tmp, p)
             f.parent.mkdir(parents=True, exist_ok=True)

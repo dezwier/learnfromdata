@@ -74,13 +74,15 @@ class ApiClient {
   // JSON ------------------------------------------------------------------------------------
 
   /// GET [path] (relative to [baseUrl], or a full URL); the decoded body, null when empty.
+  /// [retry] false: one try (a check that must not hold up start-up).
   Future<Object?> get(
     String path, {
     Map<String, String>? query,
     Map<String, String>? headers,
     bool skipAuth = false,
+    bool retry = true,
   }) async =>
-      _decode(await _ok(send('GET', path, query: query, headers: headers, skipAuth: skipAuth)));
+      _decode(await _ok(send('GET', path, query: query, headers: headers, skipAuth: skipAuth, retry: retry)));
 
   Future<Object?> post(
     String path, {
@@ -128,8 +130,8 @@ class ApiClient {
 
   /// Sends one request and returns its response, whatever the status.
   ///
-  /// [body] is sent as JSON unless it is a String or bytes. Throws [ApiException.network]
-  /// when there is no answer.
+  /// [body] is sent as JSON unless it is a String or bytes. A GET is retried unless [retry] is
+  /// false; nothing else is. Throws [ApiException.network] when there is no answer.
   Future<http.Response> send(
     String method,
     String path, {
@@ -140,10 +142,11 @@ class ApiClient {
     bool skipAuth = false,
     Duration? timeout,
     http.Client? client,
+    bool retry = true,
   }) {
     final uri = this.uri(path, query);
     final encoded = body == null || body is String || body is List<int> ? body : jsonEncode(body);
-    final retries = method == 'GET' ? getAttempts : 1;
+    final retries = method == 'GET' && retry ? getAttempts : 1;
     return _withAuth(skipAuth, (auth) async {
       final request = http.Request(method, uri)
         ..headers.addAll(_headers(auth, headers, json: body != null && body is! List<int>));

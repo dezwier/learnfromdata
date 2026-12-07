@@ -107,6 +107,10 @@ void main() {
       );
       expect(await api.get('/list'), [1, 2]);
       expect(calls, 3);
+
+      calls = 1;
+      await expectLater(api.get('/list', retry: false), throwsA(isA<ApiException>()));
+      expect(calls, 2);
     });
 
     test('a POST is not; no answer is a network ApiException', () async {

@@ -367,6 +367,15 @@ const ghLink = (app, path, line) => {
   a.rel = "noopener";
   return a;
 };
+// A file path on one line, cut at the start so the file name stays in view; hold to see it whole.
+const pathCell = (app, path, line) => {
+  const td = el("td", "path");
+  const a = ghLink(app, path, line);
+  a.title = a.textContent;
+  td.append(a);
+  holdToExpand(td, a);
+  return td;
+};
 const appCell = (app) => {
   const td = el("td");
   const dot = el("span", "dot");
@@ -455,8 +464,7 @@ function renderHealth() {
   const dead = ready.flatMap((a) => a.health.dead.items.map((i) => ({ ...i, app: a })))
     .sort((x, y) => (x.where === y.where ? y.lines - x.lines : x.where === "nowhere" ? -1 : 1)).slice(0, 100);
   fillTable($("#health-dead"), [...appHead, "Where", "What", "Lines", "Used by"], dead.map((i) => {
-    const where = el("td", "path");
-    where.append(ghLink(i.app, i.path, i.line));
+    const where = pathCell(i.app, i.path, i.line);
     const tag = el("td");
     tag.append(el("span", "tag", i.where));
     return withApp([where, el("td", "", `${i.name} (${i.kind})`), el("td", "num", i.lines.toLocaleString()), tag], i.app);
@@ -465,16 +473,13 @@ function renderHealth() {
   const dups = ready.flatMap((a) => a.health.duplication.blocks.map((b) => ({ ...b, app: a })))
     .sort((x, y) => y.significant - x.significant).slice(0, 100);
   fillTable($("#health-dup"), [...appHead, "Block", "Also at", "Lines"], dups.map((b) => {
-    const a = el("td", "path");
-    a.append(ghLink(b.app, b.a.path, b.a.line));
-    const c = el("td", "path");
-    c.append(ghLink(b.app, b.b.path, b.b.line));
+    const a = pathCell(b.app, b.a.path, b.a.line);
+    const c = pathCell(b.app, b.b.path, b.b.line);
     return withApp([a, c, el("td", "num", b.lines.toLocaleString())], b.app);
   }), "No duplicated blocks");
 
   fillTable($("#health-long"), [...appHead, "File", "Part", "Feature", "Lines"], longest.slice(0, 100).map((f) => {
-    const p = el("td", "path");
-    p.append(ghLink(f.app, f.path, 1));
+    const p = pathCell(f.app, f.path, 1);
     const n = el("td", `num ${f.lines > 800 ? "delta-down" : ""}`, f.lines.toLocaleString());
     return withApp([p, el("td", "muted", f.part), el("td", "muted", f.feature), n], f.app);
   }), "No files");

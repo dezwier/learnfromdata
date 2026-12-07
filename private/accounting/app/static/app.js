@@ -31,6 +31,8 @@ function h(tag, props = {}, ...children) {
   for (const c of children.flat(Infinity)) if (c !== null && c !== undefined) e.append(c instanceof Node ? c : String(c));
   return e;
 }
+// A cell cut off with "…" when too long; hover (desktop) or tap (phone) shows all of it.
+const clipCell = (text, cls) => h("td", { class: `clip ${cls}`, "data-tip": text || null }, text || "");
 const amountCell = (v, extra = "") => h("td", { class: `num ${v < 0 ? "neg" : ""} ${extra}` }, money(v));
 
 // ---- api -----------------------------------------------------------------
@@ -59,14 +61,30 @@ async function guarded(fn) {
 
 // ---- tooltip -------------------------------------------------------------
 const tip = $("#tip");
-document.addEventListener("mousemove", (ev) => {
-  const t = ev.target.closest("[data-tip]");
-  if (!t) { tip.hidden = true; return; }
+// A .clip cell only has something to show when its text is cut off.
+const tipFor = (target) => {
+  const t = target.closest("[data-tip]");
+  return t && !(t.classList.contains("clip") && t.scrollWidth <= t.clientWidth) ? t : null;
+};
+function showTip(t, x, y) {
   tip.textContent = t.dataset.tip;
   tip.hidden = false;
-  tip.style.left = `${Math.min(ev.clientX + 12, innerWidth - tip.offsetWidth - 8)}px`;
-  tip.style.top = `${ev.clientY + 14}px`;
+  tip.style.left = `${Math.max(8, Math.min(x + 12, innerWidth - tip.offsetWidth - 8))}px`;
+  tip.style.top = `${Math.min(y + 14, innerHeight - tip.offsetHeight - 8)}px`;
+}
+document.addEventListener("mousemove", (ev) => {
+  if (ev.sourceCapabilities?.firesTouchEvents) return; // the mouse event a tap makes
+  const t = tipFor(ev.target);
+  if (t) showTip(t, ev.clientX, ev.clientY); else tip.hidden = true;
 });
+// Phones have no hover: a tap on a cut-off value shows it whole, the next tap anywhere hides it.
+document.addEventListener("touchstart", (ev) => {
+  const t = tipFor(ev.target);
+  if (!t) { tip.hidden = true; return; }
+  const r = t.getBoundingClientRect();
+  showTip(t, r.left, r.bottom - 10);
+}, { passive: true });
+addEventListener("scroll", () => (tip.hidden = true), { passive: true, capture: true });
 
 // ---- navigation ----------------------------------------------------------
 function showTab(tab) {
@@ -387,15 +405,15 @@ function invoiceTable(rows, kind) {
     return h("tr", {},
       h("td", {}, fmtDate(r.date)),
       h("td", {}, h("span", { class: `pill ${cls}` }, label)),
-      h("td", {}, r.contact || h("span", { class: "muted" }, "unknown")),
-      h("td", { class: "desc", "data-tip": r.description }, r.description),
-      h("td", {}, r.reference),
+      r.contact ? clipCell(r.contact, "contact") : h("td", {}, h("span", { class: "muted" }, "unknown")),
+      clipCell(r.description, "desc"),
+      clipCell(r.reference, "ref"),
       h("td", {}, fmtDate(r.dueDate)),
       amountCell(r.amount),
       h("td", { class: "num" }, r.open ? money(r.open) : "–"),
       h("td", {}, r.file ? docLink(r.file) : ""));
   }));
-  return h("table", {}, h("thead", {}, head), body);
+  return h("table", { class: "fit" }, h("thead", {}, head), body);
 }
 chipGroup("#i-status", "invStatus", renderInvoices);
 $("#i-search").oninput = renderInvoices;

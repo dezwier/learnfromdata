@@ -255,3 +255,12 @@ a.doc-link:hover { text-decoration: underline; }
 .drop-text small { color: var(--muted); font-size: 13px; }
 .drop.chosen { border-style: solid; }
 dialog .label-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px; }
+
+/* Tables that fit their width: long text is cut off with "…" (hover or tap shows it), the
+   description takes the room that is left, so the last columns (View) stay in sight. */
+td.clip { overflow: hidden; text-overflow: ellipsis; }
+table.fit td.contact { max-width: 200px; }
+table.fit td.ref { max-width: 140px; }
+table.fit td.desc { max-width: 0; width: 100%; min-width: 120px; }
+.tip { max-width: min(420px, calc(100vw - 16px)); white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 600px) { table.fit td.contact { max-width: 140px; } table.fit td.ref { max-width: 100px; } }

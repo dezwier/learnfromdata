@@ -288,3 +288,15 @@ dialog.drawer::backdrop { background: rgb(0 0 0 / .45); }
 }
 @media (prefers-reduced-motion: reduce) { dialog.drawer { animation: none; } }
 .drawer-title:focus { outline: none; }
+
+/* Ask: a floating button, bottom right (above the phone's home bar) */
+.fab { position: fixed; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); z-index: 5;
+  display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px 11px 14px; border: 0; border-radius: 999px;
+  background: var(--accent); color: var(--card); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
+  box-shadow: 0 6px 20px rgb(0 0 0 / .22), 0 1px 3px rgb(0 0 0 / .18); transition: transform .15s, box-shadow .15s; }
+.fab:hover { transform: translateY(-2px); box-shadow: 0 10px 26px rgb(0 0 0 / .26), 0 2px 4px rgb(0 0 0 / .18); }
+.fab:active { transform: translateY(0); }
+.fab:focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; }
+.fab[hidden] { display: none; }
+body:has(.fab:not([hidden])) main { padding-bottom: 96px; }  /* the last rows stay reachable */
+@media (prefers-reduced-motion: reduce) { .fab { transition: none; } .fab:hover { transform: none; } }

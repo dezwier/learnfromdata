@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lfd-app-check"
+version = "0.1.0"
+description = "Firebase App Check on a Learn from Data API: count, then enforce, that requests come from the genuine app (see ../SPEC.md)"
+requires-python = ">=3.10"
+dependencies = ["firebase-admin>=6.2", "starlette>=0.27"]
+
+[project.optional-dependencies]
+dev = ["fastapi>=0.100", "httpx", "pytest"]
+
+[tool.setuptools]
+packages = ["lfd_app_check"]

@@ -1,0 +1,19 @@
+name: lfd_app_check
+description: Firebase App Check for the Learn from Data apps, and the header that carries its token to the API. See ../SPEC.md.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Both lines in use: firebase_core 3 (app_check 0.3) and firebase_core 4 (app_check 0.4).
+  firebase_app_check: ">=0.3.2 <0.5.0"
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0

@@ -20,6 +20,7 @@ A module has only the halves it needs. An app takes every package from one learn
 | [`api/`](api/SPEC.md) | How phone and API talk: one error shape, request limits per user or IP (429 with `retry_after`), and the client (token, one shared refresh on a 401, retried reads, typed errors) | `lfd-api`, `lfd_api` | all four |
 | [`account/`](account/SPEC.md) | Sign-in (Firebase: email, Google, Apple), the app's own JWT, account management and deletion | `lfd-account`, `lfd_account` | all four |
 | [`errors/`](errors/SPEC.md) | Crash reporting (Sentry, errors only, free plan) | `lfd-errors`, `lfd_errors` | all four |
+| [`app_check/`](app_check/SPEC.md) | Only the genuine app may call the API: Firebase App Check token on every request, counted first, then required on the expensive paths (`APP_CHECK_ENFORCE=1`) | `lfd-app-check`, `lfd_app_check` | all four |
 | [`ci/`](ci/SPEC.md) | Lint baseline, reusable workflows: tests on Postgres, Flutter analyze and tests | workflows | all four |
 | [`deploy/`](deploy/README.md) | `make phone\|ios\|android\|release [ios\|android] [beta]`: builds and store releases through CI | script, fastlane | all four |
 

@@ -1,0 +1,106 @@
+import logging
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from lfd_app_check import AppCheck
+
+
+def verify(token: str) -> dict:
+    if token != "good":
+        raise ValueError("bad token")
+    return {"exp": 10**12}
+
+
+def make(enforce_now: bool, clock=None, **kw):
+    app = FastAPI()
+
+    @app.get("/api/ai/generate")
+    def generate():
+        return {"ok": True}
+
+    @app.get("/api/feed")
+    def feed():
+        return {"ok": True}
+
+    @app.post("/webhooks/store")
+    def hook():
+        return {"ok": True}
+
+    @app.get("/health")
+    def health():
+        return {"ok": True}
+
+    extra = {"clock": clock} if clock else {}
+    app.add_middleware(AppCheck, enforce=["/api/ai"], exempt=["/webhooks"], enforce_now=enforce_now,
+                       verify=verify, **extra, **kw)
+    client = TestClient(app)
+    client.get("/health")  # builds the middleware stack
+    middleware = app.middleware_stack
+    while not isinstance(middleware, AppCheck):
+        middleware = middleware.app
+    return client, middleware
+
+
+def test_report_mode_lets_everything_through_and_counts():
+    client, mw = make(False)
+    assert client.get("/api/ai/generate").status_code == 200
+    assert client.get("/api/ai/generate", headers={"X-Firebase-AppCheck": "forged"}).status_code == 200
+    assert client.get("/api/feed", headers={"X-Firebase-AppCheck": "good"}).status_code == 200
+    assert (mw.stats.missing, mw.stats.invalid, mw.stats.valid, mw.stats.rejected) == (1, 1, 1, 0)
+
+
+def test_enforce_rejects_only_enforced_paths():
+    client, mw = make(True)
+    r = client.get("/api/ai/generate")
+    assert r.status_code == 403 and r.json()["code"] == "app_check_failed"
+    assert client.get("/api/ai/generate", headers={"X-Firebase-AppCheck": "forged"}).status_code == 403
+    assert client.get("/api/ai/generate", headers={"X-Firebase-AppCheck": "good"}).status_code == 200
+    assert client.get("/api/feed").status_code == 200
+    assert mw.stats.rejected == 2
+
+
+def test_exempt_and_health_are_not_counted():
+    client, mw = make(True)
+    assert client.post("/webhooks/store").status_code == 200
+    assert client.get("/health").status_code == 200
+    assert mw.stats.total == 0
+
+
+def test_a_valid_token_is_verified_once():
+    calls = []
+
+    def counting(token):
+        calls.append(token)
+        return verify(token)
+
+    app = FastAPI()
+
+    @app.get("/api/ai/x")
+    def x():
+        return {}
+
+    app.add_middleware(AppCheck, enforce=["/api/ai"], enforce_now=True, verify=counting)
+    client = TestClient(app)
+    for _ in range(3):
+        assert client.get("/api/ai/x", headers={"X-Firebase-AppCheck": "good"}).status_code == 200
+    assert calls == ["good"]
+
+
+def test_hourly_summary(caplog):
+    now = [1000.0]
+    client, mw = make(False, clock=lambda: now[0])
+    client.get("/api/feed", headers={"X-Firebase-AppCheck": "good"})
+    now[0] += 3601
+    with caplog.at_level(logging.INFO, logger="lfd_app_check"):
+        client.get("/api/feed")
+    assert "1 valid, 1 missing, 0 invalid (50% valid)" in caplog.text
+    assert mw.stats.total == 0
+
+
+def test_env_switch(monkeypatch):
+    monkeypatch.setenv("APP_CHECK_ENFORCE", "1")
+    client, _ = make(None)
+    assert client.get("/api/ai/generate").status_code == 403
+    monkeypatch.setenv("APP_CHECK_ENFORCE", "")
+    client, _ = make(None)
+    assert client.get("/api/ai/generate").status_code == 200

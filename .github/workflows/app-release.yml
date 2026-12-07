@@ -168,7 +168,7 @@ jobs:
     name: App Store upload
     needs: check
     if: needs.check.outputs.ios == 'true'
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 60
     env:
       APP_DIR: ${{ github.workspace }}/${{ github.event.repository.name }}/${{ inputs.directory }}

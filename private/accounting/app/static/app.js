@@ -392,13 +392,13 @@ function renderInvoices() {
 // "View" opens the invoice in a drawer (a ctrl/cmd-click still opens the file in a new tab).
 const docUrl = (file) => `api/${encodeURIComponent(state.admin)}/documents/${encodeURIComponent(file)}`;
 const docLink = (r) => h("a", {
-  class: "doc-link", href: docUrl(r.file), target: "_blank", rel: "noopener", title: "Show the invoice",
+  class: "doc-link", href: docUrl(r.file), target: "_blank", rel: "noopener", title: "Show the invoice", "aria-label": "View the invoice",
   onclick: (ev) => {
     if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button) return;
     ev.preventDefault();
     openDoc(r);
   },
-}, docIcon(), "View");
+}, docIcon(), h("span", {}, "View"));
 
 // A small page icon for the View button.
 function docIcon() {

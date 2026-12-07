@@ -208,7 +208,7 @@ function renderCode() {
   ct.append(el("thead"));
   ct.tHead.append(ch);
   const cb = el("tbody");
-  const big = apps.flatMap((a) => a.biggest.map((c) => ({ ...c, app: a }))).sort((x, y) => Math.abs(y.added - y.removed) - Math.abs(x.added - x.removed)).slice(0, 12);
+  const big = apps.flatMap((a) => a.biggest.map((c) => ({ ...c, app: a }))).sort((x, y) => Math.abs(y.added - y.removed) - Math.abs(x.added - x.removed)).slice(0, 50);
   if (!big.length) {
     const td = el("td", "muted", "No commits in this range");
     td.colSpan = 6;
@@ -238,6 +238,7 @@ function renderCode() {
     cb.append(tr);
   }
   ct.append(cb);
+  paginate(ct);
   drawCodeCharts(cats, apps);
 }
 
@@ -347,6 +348,36 @@ const appCell = (app) => {
   td.append(dot, el("span", "", app.name));
   return td;
 };
+// Long tables show 10 rows, then "Show more" adds 10 at a time; "Show less" folds back.
+const PAGE = 10;
+function paginate(table) {
+  const wrap = table.closest(".table-wrap");
+  wrap.nextElementSibling?.classList.contains("more-row") && wrap.nextElementSibling.remove();
+  const rows = [...table.tBodies[0].rows].filter((r) => !r.classList.contains("total"));
+  if (rows.length <= PAGE) return;
+  let shown = PAGE;
+  const bar = el("div", "more-row");
+  const more = el("button", "ghost more-btn");
+  const less = el("button", "ghost more-btn");
+  less.textContent = "Show less";
+  bar.append(more, less);
+  wrap.after(bar);
+  const apply = () => {
+    rows.forEach((r, i) => (r.hidden = i >= shown));
+    const left = rows.length - shown;
+    more.hidden = left <= 0;
+    more.textContent = `Show ${Math.min(PAGE, left)} more · ${rows.length} in all`;
+    less.hidden = shown <= PAGE;
+  };
+  more.onclick = () => { shown += PAGE; apply(); };
+  less.onclick = () => {
+    shown = PAGE;
+    apply();
+    table.closest(".panel").scrollIntoView({ block: "nearest" });
+  };
+  apply();
+}
+
 function fillTable(table, heads, rows, empty) {
   table.replaceChildren();
   const tr = el("tr");
@@ -367,6 +398,7 @@ function fillTable(table, heads, rows, empty) {
     body.append(r);
   }
   table.append(body);
+  paginate(table);
 }
 
 function renderHealth() {
@@ -395,7 +427,7 @@ function renderHealth() {
   const appHead = one ? [] : [noun() === "repo" ? "Repo" : "App"];
 
   const dead = ready.flatMap((a) => a.health.dead.items.map((i) => ({ ...i, app: a })))
-    .sort((x, y) => (x.where === y.where ? y.lines - x.lines : x.where === "nowhere" ? -1 : 1)).slice(0, 30);
+    .sort((x, y) => (x.where === y.where ? y.lines - x.lines : x.where === "nowhere" ? -1 : 1)).slice(0, 100);
   fillTable($("#health-dead"), [...appHead, "Where", "What", "Lines", "Used by"], dead.map((i) => {
     const where = el("td", "path");
     where.append(ghLink(i.app, i.path, i.line));
@@ -405,7 +437,7 @@ function renderHealth() {
   }), "No dead code found");
 
   const dups = ready.flatMap((a) => a.health.duplication.blocks.map((b) => ({ ...b, app: a })))
-    .sort((x, y) => y.significant - x.significant).slice(0, 15);
+    .sort((x, y) => y.significant - x.significant).slice(0, 100);
   fillTable($("#health-dup"), [...appHead, "Block", "Also at", "Lines"], dups.map((b) => {
     const a = el("td", "path");
     a.append(ghLink(b.app, b.a.path, b.a.line));
@@ -414,7 +446,7 @@ function renderHealth() {
     return withApp([a, c, el("td", "num", b.lines.toLocaleString())], b.app);
   }), "No duplicated blocks");
 
-  fillTable($("#health-long"), [...appHead, "File", "Part", "Feature", "Lines"], longest.slice(0, 15).map((f) => {
+  fillTable($("#health-long"), [...appHead, "File", "Part", "Feature", "Lines"], longest.slice(0, 100).map((f) => {
     const p = el("td", "path");
     p.append(ghLink(f.app, f.path, 1));
     const n = el("td", `num ${f.lines > 800 ? "delta-down" : ""}`, f.lines.toLocaleString());

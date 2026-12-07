@@ -391,7 +391,7 @@ def summarize(store: CodeStore, range_: str, now: datetime | None = None) -> dic
             for cat, vals in series[s].items():
                 if len(vals) < len(points):
                     series[s][cat] = [0] * (len(points) - len(vals)) + vals
-        biggest = sorted(in_range, key=lambda c: abs(c.added - c.removed), reverse=True)[:12]
+        biggest = sorted(in_range, key=lambda c: abs(c.added - c.removed), reverse=True)[:50]
         out.append({
             "slug": repo.slug,
             "name": repo.name,

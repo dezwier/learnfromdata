@@ -50,6 +50,10 @@ button { font: inherit; color: var(--fg); cursor: pointer; }
 .cost-proj { opacity: 0.3; }
 .cost-val { color: var(--muted); font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
 .table-wrap { overflow-x: auto; }
+/* "Show more" under a long table (app.js paginate). */
+.more-row { display: flex; justify-content: center; gap: 8px; margin-top: 10px; }
+.more-btn { font-size: 13px; color: var(--muted); cursor: pointer; }
+.more-btn:hover { color: var(--fg); }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12px; padding: 6px 10px; border-bottom: 1px solid var(--line); }
 td { padding: 7px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }

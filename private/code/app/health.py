@@ -67,7 +67,7 @@ def line_count(text: str) -> int:
 
 # ---------------------------------------------------------------- longest files
 
-def longest_files(texts: dict[str, str], cats: dict[str, dict], top: int = 15) -> dict:
+def longest_files(texts: dict[str, str], cats: dict[str, dict], top: int = 50) -> dict:
     files = [(line_count(t), p) for p, t in texts.items() if not p.endswith(".md")]
     files.sort(reverse=True)
     return {
@@ -109,7 +109,7 @@ def _significant(path: str, text: str) -> list[tuple[int, str]]:
     return out
 
 
-def duplication(texts: dict[str, str], cats: dict[str, dict], top: int = 10) -> dict:
+def duplication(texts: dict[str, str], cats: dict[str, dict], top: int = 50) -> dict:
     by_lang: dict[str, list[str]] = defaultdict(list)
     for p in texts:
         if cats[p]["part"] in ("Docs", "Tests", "Migrations"):
@@ -254,7 +254,7 @@ def dead_code(texts: dict[str, str]) -> dict:
         "lines": sum(i["lines"] for i in items if i["where"] == "nowhere"),
         "testsOnlyLines": sum(i["lines"] for i in items if i["where"] == "tests only"),
         "count": sum(1 for i in items if i["where"] == "nowhere"),
-        "items": items[:40],
+        "items": items[:100],
     }
 
 

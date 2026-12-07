@@ -1,7 +1,7 @@
 """App Monitoring (service `private-platform`): what every app uses on Railway (CPU, memory, volumes, network) and what it costs.
 
 Runs as the private service `private-platform`: no public domain; the website's nginx shows it
-at private.learnfromdata.ai/admin/usage/app/ after the Google login, with X-Private-Gate.
+at private.learnfromdata.ai/monitoring/app/ after the Google login, with X-Private-Gate.
 Reads Railway's public API with RAILWAY_API_TOKEN (queries only), cached for a few minutes.
 
 Also OpenAI usage and cost per app (/api/llm), read from each app (app/llm.py); public too,

@@ -1,0 +1,56 @@
+---
+// Admin: the studio apps' admin, only at private.learnfromdata.ai/admin/<slug>/ (behind the login,
+// PRIVATE_ADMINS only). A strip over the apps that have one (adminApps), and that app's admin UI
+// (private/admin, the shared Users and Ops pages, then the app's own) in an iframe, served by nginx
+// at /admin/<slug>/app/. What the apps use and cost is App Monitoring, a separate app
+// (src/components/MonitoringView.astro).
+import AppStrip from "./AppStrip.astro";
+import { adminApps, type StudioApp } from "../lib/private";
+
+interface Props {
+  app: StudioApp;
+}
+
+const { app } = Astro.props;
+---
+
+<AppStrip apps={adminApps} base="/admin" current={app.slug}>
+  <p class="admin-what">{app.admin}</p>
+</AppStrip>
+
+<iframe class="artifact-app" data-frame data-src={`/admin/${app.slug}/app/?embed=1`} title={`${app.name} admin`}></iframe>
+
+<script>
+  import { fillUnderHeader, followTheme, loadFrame } from "../lib/frames";
+
+  // Links from when usage lived here (#hosting, #ai, #railway, #google, #openai) go to App Monitoring.
+  const usage = ["hosting", "ai", "railway", "google", "openai"];
+  const hash = location.hash.slice(1);
+  if (usage.includes(hash)) {
+    location.replace(`${location.pathname.replace(/^\/admin\//, "/monitoring/")}#${hash}`);
+  } else {
+    fillUnderHeader();
+    const frame = document.querySelector<HTMLIFrameElement>("iframe[data-frame]");
+    if (frame) {
+      followTheme([frame]);
+      loadFrame(frame);
+    }
+  }
+</script>
+
+<style>
+  .admin-what {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.85rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+  @media (max-width: 720px) {
+    .admin-what {
+      display: none;
+    }
+  }
+</style>

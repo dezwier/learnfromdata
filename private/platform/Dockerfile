@@ -1,5 +1,5 @@
 # Private Railway service: no public domain. The website's nginx reaches it over Railway
-# private networking at private.learnfromdata.ai/admin/usage/app/, after the Google login.
+# private networking at private.learnfromdata.ai/monitoring/app/, after the Google login.
 FROM python:3.12-slim
 
 WORKDIR /srv

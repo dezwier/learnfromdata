@@ -1,7 +1,8 @@
 # Admin spec
 
 One admin for every studio app, at `private.learnfromdata.ai/admin/<app>/`, behind the site's
-Google login (`private/README.md`). Every app gets the same **Users** and **Ops** pages; an app
+Google login, for `PRIVATE_ADMINS` only (`private/README.md`). It is its own app (a card on the
+homepage, shown only to admins), apart from App Monitoring (usage and cost, `/usage/`). Every app gets the same **Users** and **Ops** pages; an app
 can add its own pages next to them. The UI is [`private/admin`](../../private/admin/), the API
 side is [`lfd-admin`](python/) (Python), which each app's API mounts.
 

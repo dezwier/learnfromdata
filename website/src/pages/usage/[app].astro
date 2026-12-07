@@ -1,19 +1,20 @@
 ---
-// Public: App Monitoring, hosting and AI model usage and cost of the studio's apps, at learnfromdata.ai/usage/<slug>/ (and
-// /usage/all/). Admins also get a link to the private admin. See src/components/AppsSwitcher.astro.
-import AppsSwitcher from "../../components/AppsSwitcher.astro";
+// App Monitoring, public: what the studio's apps use on their hosting and AI models and what it
+// costs, at learnfromdata.ai/usage/<slug>/ (and /usage/all/). Admins also get a link to the full
+// view on the private origin. See src/components/MonitoringView.astro.
 import BaseLayout from "../../layouts/BaseLayout.astro";
-import { adminApps, type AdminApp } from "../../lib/private";
+import MonitoringView from "../../components/MonitoringView.astro";
+import { studioApps, type StudioApp } from "../../lib/private";
 
 export function getStaticPaths() {
   return [
     { params: { app: "all" }, props: { app: null } },
-    ...adminApps.map((app) => ({ params: { app: app.slug }, props: { app } })),
+    ...studioApps.map((app) => ({ params: { app: app.slug }, props: { app } })),
   ];
 }
 
 interface Props {
-  app: AdminApp | null;
+  app: StudioApp | null;
 }
 
 const { app } = Astro.props;
@@ -26,5 +27,5 @@ const title = app ? `${app.name} · App Monitoring` : "App Monitoring";
   description="What the studio's apps use on their hosting (Railway, Google Cloud) and AI models (OpenAI, Gemini), and what that costs in euros."
   title={`${title} · Learn from Data`}
 >
-  <AppsSwitcher app={app} mode="public" />
+  <MonitoringView app={app} mode="public" />
 </BaseLayout>

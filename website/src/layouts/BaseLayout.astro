@@ -83,7 +83,7 @@ const ogImageUrl = new URL(og.path, site).href;
         }
       })();
     </script>
-    <script is:inline define:vars={{ privateOrigin: PRIVATE_ORIGIN, leaveOnLogout: Boolean(privatePath?.startsWith("/admin/")), siteHome: `${site.origin}/` }}>
+    <script is:inline define:vars={{ privateOrigin: PRIVATE_ORIGIN, leaveOnLogout: /^\/(admin|monitoring)\//.test(privatePath ?? ""), siteHome: `${site.origin}/` }}>
       // Signed in (Google)? Asked early, from the private origin (the session cookie lives only
       // there); the top bar then offers "Log out", and pages can read the private apps from
       // window.lfdSession (the homepage adds them to the web apps; only PRIVATE_ADMINS get any).

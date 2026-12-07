@@ -15,7 +15,7 @@ its nginx serves it, after the site's login (`PRIVATE_ADMINS` only):
 
 - `/admin/_app/…`: the built files (Vite `base`).
 - `/admin/<app>/app/<page>`: the page, shown in the iframe of the site's admin page (top bar,
-  app switcher). The app comes from the address.
+  strip of the apps with an admin, `website/src/components/AdminView.astro`). The app comes from the address.
 - `/admin/<app>/api/…` and `/admin/<app>/assets/…`: forwarded to that app's API, with its client
   key and admin gateway key added by nginx. The browser never holds a key or token.
 

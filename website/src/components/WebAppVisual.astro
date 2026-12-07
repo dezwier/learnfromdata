@@ -272,8 +272,8 @@ const books = [0.62, 0.55, 0.42, 0.44, 0.33, 0.31, 0.36, 0.6, 0.71, 0.5, 0.52, 0
   {slug === "usage" && (
     <g>
       {[
-        { x: 40, label: "So far", v: "$51" },
-        { x: 182, label: "Projected", v: "$50" },
+        { x: 40, label: "So far", v: "€47" },
+        { x: 182, label: "Projected", v: "€46" },
         { x: 324, label: "Services", v: "23" },
       ].map((c) => (
         <g>
@@ -310,6 +310,31 @@ const books = [0.62, 0.55, 0.42, 0.44, 0.33, 0.31, 0.36, 0.6, 0.71, 0.5, 0.52, 0
       <rect x="440" y="40" width="150" height="72" rx="14" class="chip"></rect>
       <text x="456" y="66" class="small">Lines</text>
       <text x="456" y="98" class="big">−14k</text>
+    </g>
+  )}
+
+  {slug === "admin" && (
+    <g>
+      <rect x="36" y="36" width="258" height="300" rx="16" class="chip"></rect>
+      {[0, 1, 2, 3, 4].map((i) => (
+        <g>
+          <circle cx="70" cy={84 + i * 54} r="15" class={`avatar avatar-${i % 3}`}></circle>
+          <rect x="98" y={76 + i * 54} width={[96, 120, 80, 108, 90][i]} height="8" rx="4" class="ink-line strong"></rect>
+          <rect x="98" y={91 + i * 54} width={[64, 52, 70, 46, 58][i]} height="6" rx="3" class="ink-line"></rect>
+          {i === 1 && <rect x="234" y={78 + i * 54} width="42" height="16" rx="8" class="admin-badge"></rect>}
+        </g>
+      ))}
+      <rect x="318" y="36" width="286" height="300" rx="16" class="chip"></rect>
+      {[true, true, false, true].map((on, i) => (
+        <g>
+          <rect x="338" y={64 + i * 66} width="40" height="22" rx="11" class={on ? "switch-on" : "switch-off"}></rect>
+          <circle cx={on ? 367 : 349} cy={75 + i * 66} r="8" class="knob"></circle>
+          <rect x="392" y={66 + i * 66} width={[84, 100, 70, 92][i]} height="8" rx="4" class="ink-line strong"></rect>
+          {Array.from({ length: 12 }, (_, k) => (
+            <rect x={392 + k * 15} y={82 + i * 66} width="10" height="10" rx="2.5" class={!on ? "run-none" : i === 3 && k === 9 ? "run-bad" : "run-ok"}></rect>
+          ))}
+        </g>
+      ))}
     </g>
   )}
 
@@ -384,6 +409,7 @@ const books = [0.62, 0.55, 0.42, 0.44, 0.33, 0.31, 0.36, 0.6, 0.71, 0.5, 0.52, 0
   .viz-usage { --accent: var(--a5); }
   .viz-accounting { --accent: var(--a3); }
   .viz-code { --accent: var(--a2); }
+  .viz-admin { --accent: var(--a6); }
 
   .big { font-size: 40px; fill: var(--ink); }
   .small { font-family: Outfit, system-ui, sans-serif; font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; fill: var(--muted); }
@@ -466,6 +492,18 @@ const books = [0.62, 0.55, 0.42, 0.44, 0.33, 0.31, 0.36, 0.6, 0.71, 0.5, 0.52, 0
   .code-3 { fill: var(--a3); }
   .code-trend { stroke: var(--a2); }
   .code-dot { fill: var(--a2); stroke: var(--surface-raised); stroke-width: 3; }
+
+  /* admin */
+  .avatar-0 { fill: var(--a6); }
+  .avatar-1 { fill: color-mix(in srgb, var(--a6) 45%, var(--surface-raised)); }
+  .avatar-2 { fill: var(--a4); }
+  .admin-badge { fill: color-mix(in srgb, var(--a6) 30%, var(--surface-raised)); }
+  .switch-on { fill: var(--a6); }
+  .switch-off { fill: var(--soft); }
+  .knob { fill: var(--surface-raised); }
+  .run-ok { fill: color-mix(in srgb, var(--a6) 70%, var(--surface-raised)); }
+  .run-bad { fill: var(--a1); }
+  .run-none { fill: var(--softer); }
 
   /* accounting */
   .inc { fill: var(--a3); }

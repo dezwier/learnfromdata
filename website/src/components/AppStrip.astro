@@ -1,0 +1,132 @@
+---
+// The bar under the top bar of App Monitoring and Admin: the studio's apps as a strip (a
+// swipeable row on a phone), and on the right whatever the page puts in the slot (view tabs,
+// links). The current app is highlighted; links get the page's hash from the page's own script.
+import type { StudioApp } from "../lib/private";
+
+interface Props {
+  apps: StudioApp[];
+  /** The current app's slug, or "all". */
+  current: string;
+  /** Where an app's page is: `${base}/${slug}/`. */
+  base: string;
+  /** Start with "All apps" (`${base}/all/`). */
+  all?: boolean;
+}
+
+const { apps, current, base, all = false } = Astro.props;
+---
+
+<nav aria-label="Apps" class="app-strip">
+  <div class="app-strip-inner">
+    <div class="app-strip-apps">
+      {all && (
+        <a aria-current={current === "all" ? "page" : undefined} class="app-strip-app" data-app-link href={`${base}/all/`}>
+          <span aria-hidden="true" class="app-strip-all">▦</span>
+          <span>All apps</span>
+        </a>
+      )}
+      {apps.map((a) => (
+        <a aria-current={a.slug === current ? "page" : undefined} class="app-strip-app" data-app-link href={`${base}/${a.slug}/`}>
+          <img alt="" src={a.logo} />
+          <span>{a.name}</span>
+        </a>
+      ))}
+    </div>
+    <slot />
+  </div>
+</nav>
+
+<script>
+  // On a phone the apps scroll sideways: bring the current one into view.
+  const current = document.querySelector<HTMLElement>(".app-strip-app[aria-current='page']");
+  const strip = current?.parentElement;
+  if (current && strip && strip.scrollWidth > strip.clientWidth) {
+    const gap = current.getBoundingClientRect().left - strip.getBoundingClientRect().left;
+    strip.scrollLeft += gap - (strip.clientWidth - current.offsetWidth) / 2;
+  }
+</script>
+
+<style>
+  .app-strip {
+    width: 100%;
+    min-width: 0;
+    border-bottom: 1px solid var(--line);
+    background: var(--bg);
+  }
+  .app-strip-inner {
+    max-width: 80rem;
+    margin: 0 auto;
+    padding: 0.6rem 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  .app-strip-apps {
+    display: flex;
+    gap: 0.25rem;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .app-strip-apps::-webkit-scrollbar {
+    display: none;
+  }
+  .app-strip-app {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.35rem 0.75rem;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    color: var(--muted);
+    font-size: 0.9rem;
+    white-space: nowrap;
+    text-decoration: none;
+    flex-shrink: 0; /* in the scrolling strip, keep each badge as wide as its name */
+  }
+  .app-strip-app:hover {
+    color: var(--ink);
+  }
+  .app-strip-app[aria-current="page"] {
+    color: var(--ink);
+    border-color: var(--gold);
+    background: var(--gold-dim);
+  }
+  .app-strip-app img {
+    width: 1.15rem;
+    height: 1.15rem;
+    border-radius: 0.3rem;
+  }
+  .app-strip-all {
+    font-size: 1rem;
+    line-height: 1;
+  }
+  /* Phones: the slot on its own full-width row, the apps as a swipeable strip. */
+  @media (max-width: 720px) {
+    .app-strip-inner {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.55rem;
+      padding: 0.6rem 0;
+    }
+    .app-strip-apps {
+      padding: 0 1rem;
+      scroll-padding: 0 1rem;
+      scroll-snap-type: x proximity;
+      mask-image: linear-gradient(to right, transparent 0, #000 1rem, #000 calc(100% - 1.5rem), transparent 100%);
+    }
+    .app-strip-app {
+      scroll-snap-align: start;
+      padding: 0.4rem 0.8rem;
+      border-color: var(--line);
+    }
+    .app-strip-app[aria-current="page"] {
+      border-color: var(--gold);
+    }
+    .app-strip-inner > :global(:not(.app-strip-apps)) {
+      margin: 0 1rem;
+    }
+  }
+</style>

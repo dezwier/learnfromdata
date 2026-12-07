@@ -2,6 +2,7 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 import AppCard from "../components/AppCard.astro";
 import ArtifactCard from "../components/ArtifactCard.astro";
+import WebAppVisual from "../components/WebAppVisual.astro";
 import { apps } from "../lib/apps";
 import { artifacts, sitePages } from "../lib/artifacts";
 ---
@@ -38,6 +39,9 @@ import { artifacts, sitePages } from "../lib/artifacts";
       </div>
     </div>
   </section>
+
+  <!-- Card drawings of the private apps, used only when the login service lists them (admins). -->
+  <template id="visual-admin"><WebAppVisual slug="admin" /></template>
 
   <script is:inline>
     // Private apps (signed in only) join the web apps, before the "More on the way" card.

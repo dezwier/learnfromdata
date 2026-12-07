@@ -12,64 +12,47 @@ export const privateApps = [
   { slug: "code", title: "Code Analysis" },
 ];
 
-// ---- Admin: one private app with a switcher over the studio's apps, at PRIVATE_ORIGIN/admin/<slug>/,
-// after an "All apps" overview at /admin/all/. Every app page has two views: its own Admin, and
-// Usage (Railway CPU, memory, volumes, egress and cost, from private/platform at /admin/usage/app/).
-// One admin UI serves every app (private/admin, built into this image); nginx shows it at
-// /admin/<slug>/app/ and forwards its API calls (/admin/<slug>/api/...) to the app's API with a
-// gateway key, after the same Google login as everything here. An app not in the admin yet gets a
-// placeholder page listing what is planned. To add one: "Adding an app" in shared/admin/SPEC.md,
-// then set `live: true` here.
-export interface AdminApp {
+// ---- The studio's apps, for two separate apps that both switch between them:
+// - App Monitoring (Hosting and AI Models, private/platform): public at learnfromdata.ai/usage/<slug>/
+//   (and /usage/all/), the full view with Railway's bill at PRIVATE_ORIGIN/monitoring/<slug>/.
+// - Admin (Users, Ops and the app's own pages, private/admin): only at PRIVATE_ORIGIN/admin/<slug>/,
+//   for the apps with `admin`. nginx shows its UI at /admin/<slug>/app/ and forwards its API calls
+//   (/admin/<slug>/api/...) to the app's API with a gateway key. To add an app: "Adding an app"
+//   in shared/admin/SPEC.md, then give it `admin` here.
+export interface StudioApp {
   slug: string;
   name: string;
   logo: string;
-  /** Its admin UI is deployed behind the gateway. */
-  live: boolean;
-  /** No admin of its own, only the usage view (learnfromdata.ai itself). */
-  usageOnly?: boolean;
-  /** One line on what the admin covers (or will). */
-  summary: string;
-  /** Placeholder only: what exists to build on, and what is planned. */
-  exists?: string[];
-  planned?: string[];
+  /** Has an admin: one line on what it covers. */
+  admin?: string;
 }
 
-export const adminApps: AdminApp[] = [
-  {
-    slug: "learnfromdata",
-    name: "learnfromdata.ai",
-    logo: `/work/logos/lfd-mark.png?v=${BUILD}`,
-    live: false,
-    usageOnly: true,
-    summary: "The website and the private apps.",
-  },
+export const studioApps: StudioApp[] = [
+  { slug: "learnfromdata", name: "learnfromdata.ai", logo: `/work/logos/lfd-mark.png?v=${BUILD}` },
   {
     slug: "talivo",
     name: "Talivo",
     logo: `/work/logos/talivo-mark.png?v=${BUILD}`,
-    live: true,
-    summary: "Cards, learning, guides, users, reports, config and ops.",
+    admin: "Cards, learning, guides, users, reports, config and ops.",
   },
   {
     slug: "mesozoica",
     name: "Mesozoica",
     logo: `/work/logos/mesozoica-mark.png?v=${BUILD}`,
-    live: true,
-    summary: "Users and ops (job queue, scheduled jobs).",
+    admin: "Users and ops (job queue, scheduled jobs).",
   },
   {
     slug: "encyclopia",
     name: "Encyclopia",
     logo: `/work/logos/encyclopia-mark.png?v=${BUILD}`,
-    live: true,
-    summary: "Users and ops (job queue, scheduled jobs).",
+    admin: "Users and ops (job queue, scheduled jobs).",
   },
   {
     slug: "cycletravels",
     name: "Cycle Travels",
     logo: `/work/logos/cycletravels-mark.png?v=${BUILD}`,
-    live: true,
-    summary: "Users and ops (job queue).",
+    admin: "Users and ops (job queue).",
   },
 ];
+
+export const adminApps = studioApps.filter((a) => a.admin);

@@ -1,7 +1,8 @@
 # App Monitoring (platform): hosting and AI model usage and cost
 
-What every app uses and what it costs, shown in the Admin at `private.learnfromdata.ai/admin/all/`
-(all apps) and per app, as two views by kind of cost, named generically, not by brand:
+What every app uses and what it costs, shown in the **App Monitoring** app: public at
+`learnfromdata.ai/usage/<app>/` (and `/usage/all/`), the full view at
+`private.learnfromdata.ai/monitoring/<app>/` (page `website/src/components/MonitoringView.astro`), as two views by kind of cost, named generically, not by brand:
 **Hosting** (`?view=hosting`, the default: Railway, and Google Cloud's non-AI services) and
 **AI Models** (`?view=ai`: OpenAI, and Google's AI services: Gemini, Vertex AI, speech, vision,
 translation; see `AI_SERVICE` in `app/gcp.py`). Each view lists only the providers the app uses.
@@ -11,7 +12,7 @@ translation; see `AI_SERVICE` in `app/gcp.py`). Each view lists only the provide
   API response carries it as `fx`; the page converts. Google's billing account is in euros already.
 
 - Railway service `private-platform` (root `/private/platform`), no public domain. The website's
-  nginx proxies `/admin/usage/app/` to it after the Google login, with `X-Private-Gate`.
+  nginx proxies `/monitoring/app/` to it after the Google login, with `X-Private-Gate`.
 - Also public at `learnfromdata.ai/usage/` (nginx `/usage/app/`, public server). Only the private
   server's proxy sends `X-Usage-Scope: admin`; every other request gets `public_view()` in
   `app/data.py`: no bill, workspace or plan, no service ids, the private services of

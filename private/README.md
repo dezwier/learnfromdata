@@ -10,29 +10,36 @@ a login check. Old `learnfromdata.ai/private/...` links redirect there.
 | --- | --- | --- |
 | `auth/` | `private-auth` | `private.learnfromdata.ai/login`, `/logout`, `/session`, `/denied` |
 | `accounting/` | `private-accounting` | `private.learnfromdata.ai/accounting/`: open to everyone (demo company for visitors, own Yuki once signed in), see `accounting/README.md` |
-| `admin/` | none: built into the website image (`learnfromdata-web`) | `private.learnfromdata.ai/admin/<app>/`: one admin for every app, see `shared/admin/SPEC.md` |
-| `platform/` | `private-platform` | `private.learnfromdata.ai/admin/all/` and each app's Usage; public view at `learnfromdata.ai/usage/` |
+| `admin/` | none: built into the website image (`learnfromdata-web`) | `private.learnfromdata.ai/admin/<app>/`: Admin, one for every app, see `shared/admin/SPEC.md` |
+| `platform/` | `private-platform` | App Monitoring: public at `learnfromdata.ai/usage/<app>/`, full view at `private.learnfromdata.ai/monitoring/<app>/` |
 | `code/` | `private-code` | public only: `learnfromdata.ai/code/` (Code Analysis, lines of code over time), see `code/README.md` |
 
-## Admin: one switcher over every app
+## App Monitoring and Admin: two apps
 
-First entry **All apps**: App Monitoring, usage and cost of every app together, from `platform/`.
-Then learnfromdata.ai itself and each app. For whichever is picked, two views by kind of cost, each
-listing only the providers that app uses: **Hosting** (the default, `#hosting`: Railway, and Google
-Cloud's non-AI services) and **AI Models** (`#ai`: OpenAI, and Google's AI services such as
-Gemini and Vertex AI); and, for an app with an admin of its own, **Admin** (`#admin`). Every amount
-is in euros. Old links (`#railway`, `#google`, `#openai`) land on the tab that holds them now.
+Both switch between the studio's apps with the same strip (`website/src/components/AppStrip.astro`,
+list `studioApps` in `website/src/lib/private.ts`), but they are separate apps, each with its own
+card on the homepage.
 
-**Usage is public** at `learnfromdata.ai/usage/<app>/` (and `/usage/all/`): the same switcher, Usage
-only, from the platform's public view (no Railway bill, workspace or plan, no service ids, the
-private services as one "Private apps" row, no Refresh). Signed in as an admin, it also shows the
-Usage / Admin toggle, whose Admin goes to the private page below. Railway's bill and every app's
-own admin stay behind the login.
+**App Monitoring** (`website/src/components/MonitoringView.astro`): what each app uses and costs,
+from `platform/`. First **All apps**, then learnfromdata.ai itself and each app; two views by kind
+of cost, each listing only the providers that app uses: **Hosting** (the default, `#hosting`:
+Railway, and Google Cloud's non-AI services) and **AI Models** (`#ai`: OpenAI, and Google's AI
+services such as Gemini and Vertex AI). Every amount is in euros. Old links (`#railway`,
+`#google`, `#openai`) land on the tab that holds them now.
 
-`private.learnfromdata.ai/admin/<app>/` (page `website/src/pages/private/admin/[app].astro`, list
-`adminApps` in `website/src/lib/private.ts`, both pages from `website/src/components/AppsSwitcher.astro`) shows the site's top bar, a switcher over the studio's
-apps, and that app's admin UI in an iframe, or a placeholder (what exists, what is planned) while
-it has none. One admin UI serves every app ([`admin/`](admin/)): the shared Users and Ops pages,
+- Public at `learnfromdata.ai/usage/<app>/` (and `/usage/all/`): the platform's public view (no
+  Railway bill, workspace or plan, no service ids, the private services as one "Private apps"
+  row, no Refresh). Signed in as an admin, it also shows **Full view**, a link to the next one.
+- Full view at `private.learnfromdata.ai/monitoring/<app>/`, behind the login: the same, with
+  Railway's bill, every service by name and Refresh.
+
+**Admin** (`website/src/components/AdminView.astro`, page `website/src/pages/private/admin/[app].astro`):
+only at `private.learnfromdata.ai/admin/<app>/`, behind the login, for `PRIVATE_ADMINS` only. Its
+card on the homepage comes from `private-auth`'s `/session`, so nobody else ever sees it. A strip
+over the apps that have an admin (`adminApps`: those with `admin` in `studioApps`), and that
+app's admin UI in an iframe. `/admin/` opens Talivo's; old `/admin/all/` and
+`/admin/learnfromdata/` links go to App Monitoring, as do old `#hosting` and `#ai` hashes.
+One admin UI serves every app ([`admin/`](admin/)): the shared Users and Ops pages,
 then the app's own pages.
 
 - No login screen, no token or API key in the bundle, API calls to the same origin, site theme.
@@ -43,7 +50,7 @@ then the app's own pages.
   `ADMIN_GATEWAY_USER_EMAIL` on `FastAPI backend`, see `api/app/core/security.py`).
   `learnfromdata-web` references them as `TALIVO_ADMIN_GATEWAY_KEY` / `TALIVO_API_CLIENT_KEY`.
 
-To bring the next app in (Mesozoica, Encyclopia, Cycle Travels), follow "Adding an app" in
+To bring a new app in, follow "Adding an app" in
 `shared/admin/SPEC.md`.
 
 ## Who gets in

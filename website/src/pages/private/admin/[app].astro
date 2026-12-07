@@ -1,26 +1,21 @@
 ---
-// Admin at private.learnfromdata.ai/admin/<slug>/ (nginx serves it behind the login): the switcher
-// over the studio's apps with each app's Usage and Admin. See src/components/AppsSwitcher.astro.
-import AppsSwitcher from "../../../components/AppsSwitcher.astro";
+// Admin at private.learnfromdata.ai/admin/<slug>/ (nginx serves it behind the login, PRIVATE_ADMINS
+// only): one page per app with an admin. See src/components/AdminView.astro.
+import AdminView from "../../../components/AdminView.astro";
 import BaseLayout from "../../../layouts/BaseLayout.astro";
-import { adminApps, type AdminApp } from "../../../lib/private";
+import { adminApps, type StudioApp } from "../../../lib/private";
 
 export function getStaticPaths() {
-  return [
-    { params: { app: "all" }, props: { app: null } },
-    ...adminApps.map((app) => ({ params: { app: app.slug }, props: { app } })),
-  ];
+  return adminApps.map((app) => ({ params: { app: app.slug }, props: { app } }));
 }
 
 interface Props {
-  app: AdminApp | null;
+  app: StudioApp;
 }
 
 const { app } = Astro.props;
-const slug = app?.slug ?? "all";
-const title = app ? `${app.name} admin` : "All apps";
 ---
 
-<BaseLayout fill noindex privatePath={`/admin/${slug}/`} title={`${title} · Learn from Data`}>
-  <AppsSwitcher app={app} mode="private" />
+<BaseLayout fill noindex privatePath={`/admin/${app.slug}/`} title={`${app.name} · Admin · Learn from Data`}>
+  <AdminView app={app} />
 </BaseLayout>

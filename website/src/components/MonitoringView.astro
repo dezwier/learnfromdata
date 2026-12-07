@@ -1,0 +1,163 @@
+---
+// App Monitoring: what the studio's apps use and cost, for "All apps" or one app, in two views by
+// kind of cost, each listing only the providers that app uses: Hosting (default, #hosting:
+// Railway, Google Cloud's non-AI services) and AI Models (#ai: OpenAI, Google's AI services).
+// Each view is private/platform with ?view=, in its own frame (loaded when first shown). Used twice:
+// - public (learnfromdata.ai/usage/<slug>/, src/pages/usage/[app].astro): the platform's public
+//   view (no bill, no ids, private services as one row), proxied at /usage/app/. Admins also get
+//   a link to the full view.
+// - private (private.learnfromdata.ai/monitoring/<slug>/, src/pages/private/monitoring/[app].astro,
+//   behind the login): the full view with Railway's bill, proxied at /monitoring/app/.
+// The apps' admin is a separate app (src/components/AdminView.astro).
+import AppStrip from "./AppStrip.astro";
+import { PRIVATE_ORIGIN, studioApps, type StudioApp } from "../lib/private";
+
+interface Props {
+  app: StudioApp | null;
+  mode: "public" | "private";
+}
+
+const { app, mode } = Astro.props;
+const isPublic = mode === "public";
+const slug = app?.slug ?? "all";
+const title = app ? app.name : "All apps";
+const frameSrc = `${isPublic ? "/usage/app/" : "/monitoring/app/"}?embed=1${app ? `&app=${app.slug}` : ""}`;
+// Generic line icons, drawn in the text colour.
+const views = [
+  { view: "hosting", label: "Hosting", icon: "M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01" },
+  { view: "ai", label: "AI Models", icon: "M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" },
+];
+---
+
+<AppStrip all apps={studioApps} base={isPublic ? "/usage" : "/monitoring"} current={slug}>
+  <div class="mon-side">
+    <div aria-label="View" class="mon-views" role="tablist">
+      {views.map((v) => (
+        <a class="mon-view" data-view={v.view} href={`#${v.view}`} role="tab">
+          <svg aria-hidden="true" class="mon-view-icon" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24"><path d={v.icon} /></svg>
+          <span>{v.label}</span>
+        </a>
+      ))}
+    </div>
+    {isPublic && (
+      // Admins only (asked from the private origin's /session): the full view, with the bill.
+      <a class="mon-full" data-admin-only data-keep-hash hidden href={`${PRIVATE_ORIGIN}/monitoring/${slug}/`} title="Railway's bill, every service by name, Refresh">
+        <svg aria-hidden="true" fill="none" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2.2" stroke="currentColor" stroke-width="1.8" /><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" /></svg>
+        <span>Full view</span>
+      </a>
+    )}
+  </div>
+</AppStrip>
+
+<div class="mon-body">
+  {views.map((v) => (
+    <div class="mon-pane" data-pane={v.view} hidden>
+      <iframe class="artifact-app" data-frame data-src={`${frameSrc}&view=${v.view}`} title={`${title}: ${v.label}`}></iframe>
+    </div>
+  ))}
+</div>
+
+<script>
+  import { fillUnderHeader, followTheme, loadFrame } from "../lib/frames";
+
+  fillUnderHeader();
+  followTheme([...document.querySelectorAll<HTMLIFrameElement>("iframe[data-frame]")]);
+
+  const adminOnly = document.querySelector<HTMLElement>("[data-admin-only]");
+  if (adminOnly) {
+    const session = (window as unknown as { lfdSession?: Promise<{ admin?: boolean }> }).lfdSession;
+    session?.then((s) => {
+      if (s.admin) adminOnly.hidden = false;
+    });
+  }
+
+  const panes = [...document.querySelectorAll<HTMLElement>(".mon-pane")];
+  const tabs = [...document.querySelectorAll<HTMLAnchorElement>(".mon-view")];
+  // Old links: #railway, #google, #openai land on the tab that holds them now.
+  const old: Record<string, string> = { railway: "hosting", google: "hosting", openai: "ai" };
+  const show = () => {
+    const asked = old[location.hash.slice(1)] ?? location.hash.slice(1);
+    const pane = panes.find((p) => p.dataset.pane === asked) ?? panes[0];
+    const view = pane.dataset.pane;
+    for (const p of panes) p.hidden = p !== pane;
+    for (const t of tabs) t.setAttribute("aria-selected", String(t.dataset.view === view));
+    // Switching app (or to the full view) keeps the view; Hosting, the default, needs no hash.
+    for (const a of document.querySelectorAll<HTMLAnchorElement>("[data-app-link], [data-keep-hash]")) {
+      a.hash = view === "hosting" ? "" : view ?? "";
+    }
+    loadFrame(pane.querySelector<HTMLIFrameElement>("iframe[data-frame]"));
+  };
+  window.addEventListener("hashchange", show);
+  show();
+</script>
+
+<style>
+  .mon-side {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-shrink: 0;
+  }
+  .mon-views {
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 10px;
+    background: var(--surface-mid);
+  }
+  .mon-view,
+  .mon-full {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    padding: 0.3rem 0.8rem;
+    border-radius: 8px;
+    color: var(--muted);
+    font-size: 0.88rem;
+    white-space: nowrap;
+    text-decoration: none;
+  }
+  .mon-view-icon,
+  .mon-full svg {
+    width: 0.95rem;
+    height: 0.95rem;
+    flex-shrink: 0;
+  }
+  .mon-view[aria-selected="true"] {
+    background: var(--surface-raised);
+    color: var(--ink);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+  }
+  .mon-full[hidden] {
+    display: none;
+  }
+  .mon-full {
+    border: 1px solid var(--line);
+    padding: 0.33rem 0.75rem;
+  }
+  .mon-full:hover {
+    color: var(--ink);
+    border-color: var(--gold);
+  }
+  @media (max-width: 720px) {
+    .mon-views {
+      flex: 1;
+    }
+    .mon-view {
+      flex: 1;
+      min-width: 0;
+      padding: 0.4rem 0.5rem;
+    }
+  }
+  .mon-body,
+  .mon-pane {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .mon-pane[hidden] {
+    display: none;
+  }
+</style>

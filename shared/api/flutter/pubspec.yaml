@@ -1,0 +1,19 @@
+name: lfd_api
+description: The HTTP client of the Learn from Data apps (token, refresh on 401, retries, typed errors and rate limits). See ../SPEC.md.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ">=1.2.0 <2.0.0"
+  http_parser: ">=4.0.0 <5.0.0"
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0

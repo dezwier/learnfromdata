@@ -15,7 +15,7 @@ and `retry_after` (seconds), and a `Retry-After` header:
 | 429 | `rate_limited` | too many requests, this minute (below) | shows "try again in a moment"; never retries by itself |
 | 429 | `ai_user_limit` | this user's AI allowance for today is used up ([`llm/`](../llm/SPEC.md)) | says so; until tomorrow |
 | 429 | `ai_spend_limit` | the app's AI budget for today is used up | says so; until tomorrow |
-| 5xx, no answer | | the server is restarting or the network dropped | retries reads (GET) twice, with a short backoff; never writes |
+| 502, 503, 504, no answer | | the server is restarting or the network dropped | retries reads (GET) twice, with a short backoff; never writes |
 
 ## Request limits (server)
 
@@ -45,8 +45,56 @@ allowance, exports a week) is counted in the database, by [`llm/`](../llm/SPEC.m
 
 `too_many_requests(detail, retry_after, code=…)` gives the same 429 for an app's own limits.
 
+## In the app (Flutter)
+
+One `ApiClient` per app, made at start-up; every request goes through it.
+
+```dart
+import 'package:lfd_api/lfd_api.dart';
+
+final api = ApiClient(
+  baseUrl: '${AppConfig.baseUrl}/api/v1',
+  token: TokenStorage.read,                       // the app's own JWT, null when signed out
+  refresh: auth.exchangeFirebaseToken,            // optional: a new JWT; true when it worked
+  onUnauthorized: (_) => auth.signOut(),          // optional: a 401 the refresh did not fix
+  headers: () => {'X-Client-Key': clientKey},     // optional: on every request
+);
+
+final me = await api.get('/me') as Map<String, dynamic>;
+await api.post('/feedback', body: {'text': text}, idempotencyKey: id);
+await api.multipart('/me/photo', method: 'PUT', files: [ApiFile('file', bytes, filename: 'me.jpg', contentType: 'image/jpeg')]);
+
+try {
+  await api.post('/assistant/ask', body: {'question': q});
+} on ApiException catch (e) {
+  if (e.isAiLimit) showLimit(e.retryAfter);       // this user's allowance, or the app's, for today
+  else if (e.isRateLimited) showTryAgain();
+  else if (e.isNetwork) showOffline();
+}
+```
+
+| | |
+| --- | --- |
+| `get`, `post`, `put`, `patch`, `delete` | the decoded JSON (null when empty); `ApiException` for anything else than 2xx |
+| `getBytes`, `multipart` | bytes (an image); an upload, its JSON reply |
+| `send`, `sendMultipart` | the `http.Response` whatever its status, for an app that maps errors itself (Talivo); token, refresh, retries and timeouts still apply |
+| `ApiException` | `status` (0: no answer), `code`, `message`, `retryAfter`, `body`; `isNetwork`, `isUnauthorized`, `isNotFound`, `isValidation`, `isServer`, `isRateLimited`, `isAiLimit` |
+
+Both error shapes are read: `{detail, code, retry_after}` and Encyclopia's
+`{code, message, details: {retry_after}}`. A refresh is shared by every request that waits on it,
+and a request that went out with an old token simply goes again with the new one. Timeouts: 30 s,
+2 min for uploads. The shared packages that call the API (moderation, social, notifications)
+take functions, which fit the client's methods: `get: (path, query) => api.get(path, query: query)`.
+
 ## Install
 
 ```
 lfd-api @ https://github.com/dezwier/learnfromdata/archive/<commit>.tar.gz#subdirectory=shared/api/python
+```
+
+```yaml
+lfd_api:
+  git:
+    url: https://github.com/dezwier/learnfromdata.git
+    path: shared/api/flutter
 ```

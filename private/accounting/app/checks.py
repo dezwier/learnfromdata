@@ -80,12 +80,15 @@ def _month(d: str) -> int:
     return int(d[5:7])
 
 
-def _item(d: str, text: str, amount: float | None, docs: list[dict] = ()) -> dict:
+def _item(d: str, text: str, amount: float | None, docs: list[dict] = (), *, copies: bool = False) -> dict:
     item = {"date": d, "text": text, "amount": None if amount is None else round(amount, 2)}
-    # The invoices behind the item, to show in the page's drawer (several: side by side).
+    # The invoices behind the item, to show in the page's drawer: copies of one invoice (a duplicate)
+    # side by side to compare, different invoices one after another.
     shown = [{k: r.get(k) for k in ("file", "kind", "contact", "reference", "date", "amount")} for r in docs if r.get("file")]
     if shown:
         item["docs"] = shown
+        if copies and len(shown) > 1:
+            item["compare"] = True
     return item
 
 
@@ -243,7 +246,7 @@ def duplicate_invoices(invoice_rows: list[dict]) -> list[dict]:
         ]
         ref_text = " / ".join(r.get("reference") or "no reference" for r in rows)
         items.append(_item(rows[0]["date"], f"{rows[0]['contact']} · {len(rows)}× · {', '.join(notes)} · {ref_text}",
-                           rows[0]["amount"], rows))
+                           rows[0]["amount"], rows, copies=True))
     if booked:
         n = len(booked)
         title = f"{n} purchase invoice{'s' * (n > 1)} booked twice"

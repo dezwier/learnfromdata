@@ -426,17 +426,18 @@ function renderInvoices() {
 // "View" opens the invoice in a drawer (a ctrl/cmd-click still opens the file in a new tab).
 // With several (`all`), the drawer shows them side by side, e.g. the copies of a duplicate.
 const docUrl = (file) => `api/${encodeURIComponent(state.admin)}/documents/${encodeURIComponent(file)}`;
-const docLink = (r, all = [r], label = "View") => h("a", {
+const docLink = (r, all = [r], compare = false) => h("a", {
   class: "doc-link", href: docUrl(r.file), target: "_blank", rel: "noopener",
-  title: all.length > 1 ? "Show them side by side" : "Show the invoice", "aria-label": all.length > 1 ? "Compare the invoices" : "View the invoice",
+  title: compare ? "Show them side by side" : all.length > 1 ? "Show the invoices" : "Show the invoice",
+  "aria-label": compare ? "Compare the invoices" : all.length > 1 ? "View the invoices" : "View the invoice",
   onclick: (ev) => {
     if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button) return;
     ev.preventDefault();
-    openDocs(all);
+    openDocs(all, compare);
   },
-}, docIcon(), h("span", {}, label));
-const docCell = (docs) => h("td", { class: "doc-cell" },
-  docs && docs.length ? docLink(docs[0], docs, docs.length > 1 ? "Compare" : "View") : "");
+}, docIcon(), h("span", {}, compare ? "Compare" : "View"));
+const docCell = (docs, compare = false) => h("td", { class: "doc-cell" },
+  docs && docs.length ? docLink(docs[0], docs, compare) : "");
 const openDoc = (r) => openDocs([r]);
 
 // A small page icon for the View button.
@@ -464,15 +465,18 @@ function docPages(p) {
   if (p.text) return [h("pre", { class: "doc-text" }, p.text)];
   return [h("p", { class: "empty" }, "This file can't be shown here: open it to see it.")];
 }
-async function openDocs(docs) {
+// compare: the invoices are copies of one (a duplicate), shown side by side; otherwise one after another.
+async function openDocs(docs, compare = false) {
   const key = docs.map((d) => d.file).join(",");
   docShown = key;
   const one = docs.length === 1, r = docs[0];
-  docDlg.classList.toggle("wide", !one);
+  const sameContact = docs.every((d) => d.contact === r.contact);
+  docDlg.classList.toggle("wide", compare && !one);
   $("#doc-title").textContent = one
     ? [r.contact, r.reference].filter(Boolean).join(" · ") || "Invoice"
-    : `${r.contact || "Invoices"} · ${docs.length} copies`;
-  $("#doc-sub").textContent = one ? `${fmtDate(r.date)} · ${money(r.amount)}` : "Side by side";
+    : `${(sameContact && r.contact) || "Invoices"} · ${docs.length} ${compare ? "copies" : "invoices"}`;
+  $("#doc-sub").textContent = one ? `${fmtDate(r.date)} · ${money(r.amount)}`
+    : compare ? "Side by side" : `${money(docs.reduce((t, d) => t + (d.amount || 0), 0))} in all`;
   $("#doc-open").hidden = !one;
   $("#doc-open").href = docUrl(r.file);
   const body = $("#doc-body");
@@ -483,9 +487,9 @@ async function openDocs(docs) {
   if (docShown !== key) return;
   const show = (res) => res.status === "fulfilled" ? docPages(res.value) : [h("p", { class: "empty bad" }, res.reason.message)];
   if (one) { body.replaceChildren(...show(results[0])); return; }
-  body.replaceChildren(h("div", { class: "doc-cols" }, docs.map((d, i) => h("div", { class: "doc-col" },
+  body.replaceChildren(h("div", { class: compare ? "doc-cols" : "doc-list" }, docs.map((d, i) => h("div", { class: "doc-col" },
     h("div", { class: "doc-col-head" },
-      h("span", {}, h("b", {}, d.reference || `Copy ${i + 1}`), h("small", {}, `${fmtDate(d.date)} · ${money(d.amount)}`)),
+      h("span", {}, h("b", {}, d.reference || `${compare ? "Copy" : "Invoice"} ${i + 1}`), h("small", {}, `${fmtDate(d.date)} · ${money(d.amount)}`)),
       h("a", { class: "ghost", href: docUrl(d.file), target: "_blank", rel: "noopener" }, "Open file")),
     show(results[i])))));
 }
@@ -594,7 +598,7 @@ function renderChecks() {
         h("td", {}, fmtDate(it.date)),
         h("td", { class: "desc", "data-tip": it.text }, it.text),
         it.amount == null ? h("td") : amountCell(it.amount),
-        docCell(it.docs))));
+        docCell(it.docs, it.compare))));
     fill(false);
     const more = c.items.length > SHOW_ITEMS
       ? h("button", { class: "ghost more", onclick: (ev) => { fill(true); ev.target.remove(); } }, `Show all ${c.items.length}`)
@@ -824,7 +828,7 @@ async function checkDuplicate(row) {
     && ((supplier && firstWord(d.contact) === supplier) || (day ? days(d.date, day) <= 7 : days(d.date, new Date()) <= 60)));
   rowNote(row, "dup", match ? [
     `Possibly already in your books: ${match.contact || match.reference || "a receipt"}, ${fmtDate(match.date)} (${money(match.amount)}). `,
-    docLink(match, [match], "View"),
+    docLink(match),
   ] : null, "warn");
 }
 

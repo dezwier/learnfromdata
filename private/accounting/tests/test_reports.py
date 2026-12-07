@@ -168,5 +168,7 @@ def test_check_items_carry_their_invoices():
     ]
     dup = checks.duplicate_invoices(rows)[0]
     assert [d["file"] for d in dup["items"][0]["docs"]] == ["f1", "f2"]
+    assert dup["items"][0]["compare"] is True  # copies of one invoice: side by side
     pending = checks.pending_documents(rows, date(2026, 12, 7))[0]
     assert pending["items"][0]["docs"][0]["file"] == "f2"
+    assert "compare" not in pending["items"][0]

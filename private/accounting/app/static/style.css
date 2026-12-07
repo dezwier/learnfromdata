@@ -325,6 +325,7 @@ dialog form.drawer-foot { flex-direction: row; align-items: center; gap: 8px; pa
 /* Several invoices side by side (duplicates) */
 dialog.drawer.wide { width: min(1240px, 96vw); }
 .doc-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; align-items: start; }
+.doc-list { display: flex; flex-direction: column; gap: 28px; }
 .doc-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .doc-col-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .doc-col-head span { display: flex; flex-direction: column; gap: 1px; min-width: 0; }

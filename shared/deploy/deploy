@@ -8,13 +8,14 @@
 #                                     raise the version, commit, tag and push: CI then releases it
 #                                     (vX.Y.Z goes to everyone, vX.Y.Z-beta to testers only)
 #   deploy notes <tag-or-ref>         the release notes for that release (store/release_notes.txt)
+#   deploy secrets [--dry-run]        set the app repo's GitHub release secrets from files on this Mac
 #
 # phone, ios and android run from the app's Flutter folder (where pubspec.yaml is) or with APP_DIR set;
 # bump and notes run anywhere in the app repo.
 set -euo pipefail
 
 die() { echo "deploy: $*" >&2; exit 1; }
-usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
 DEFAULT_NOTES="Bug fixes and improvements."
 
@@ -72,11 +73,58 @@ cmd_bump() {
   echo "deploy: $tag pushed ($next). GitHub Actions now builds and releases it."
 }
 
+# GitHub release secrets of the app repo we're in, from files on this Mac; none of them is printed.
+# Shared by every app, in $DEPLOY_KEYS (~/.config/learnfromdata/deploy): asc.env (ASC_KEY_ID,
+# ASC_ISSUER_ID), AuthKey_*.p8, play.json, match.env (MATCH_GIT_TOKEN; MATCH_PASSWORD is made here
+# on first use). Per app: android/key.properties with its keystore, and .dart_defines.json.
+# What's missing is skipped, so a platform can be set up first and the other later.
+cmd_secrets() {
+  local dry="" keys="${DEPLOY_KEYS:-$HOME/.config/learnfromdata/deploy}" dir repo
+  [ "${1:-}" = --dry-run ] && dry=1
+  dir="$(flutter_dir)"
+  repo="${DEPLOY_REPO:-}"
+  [ -n "$repo" ] || repo="$(cd "$dir" && gh repo view --json nameWithOwner -q .nameWithOwner)" || die "gh can't see this repo (gh auth login?)"
+  mkdir -p "$keys" && chmod 700 "$keys"
+  if [ ! -f "$keys/match.env" ] || ! grep -q '^MATCH_PASSWORD=' "$keys/match.env"; then
+    (umask 077; echo "MATCH_PASSWORD=$(openssl rand -hex 24)" >> "$keys/match.env")
+    echo "deploy: made MATCH_PASSWORD in $keys/match.env (it encrypts the iOS certificates; keep that file)"
+  fi
+  local set=() skipped=()
+  put() { # name, value
+    if [ -z "$2" ]; then skipped+=("$1"); return; fi
+    set+=("$1")
+    [ -n "$dry" ] || printf '%s' "$2" | gh secret set "$1" -R "$repo" >/dev/null || die "could not set $1 on $repo"
+  }
+  envval() { [ -f "$1" ] && sed -n "s/^$2=//p" "$1" | tail -1 | tr -d '\r' || true; }
+  prop() { envval "$dir/android/key.properties" "$1"; }
+
+  put ASC_KEY_ID "$(envval "$keys/asc.env" ASC_KEY_ID)"
+  put ASC_ISSUER_ID "$(envval "$keys/asc.env" ASC_ISSUER_ID)"
+  local p8; p8="$(ls "$keys"/AuthKey_*.p8 2>/dev/null | head -1 || true)"
+  put ASC_KEY_P8 "$([ -n "$p8" ] && cat "$p8" || true)"
+  put MATCH_PASSWORD "$(envval "$keys/match.env" MATCH_PASSWORD)"
+  put MATCH_GIT_TOKEN "$(envval "$keys/match.env" MATCH_GIT_TOKEN)"
+  put PLAY_SERVICE_ACCOUNT_JSON "$([ -f "$keys/play.json" ] && cat "$keys/play.json" || true)"
+  local store; store="$(prop storeFile)"
+  # Gradle reads storeFile relative to android/app.
+  [ -z "$store" ] || [[ "$store" = /* ]] || store="$dir/android/app/$store"
+  put ANDROID_KEYSTORE_BASE64 "$([ -n "$store" ] && [ -f "$store" ] && base64 < "$store" | tr -d '\n' || true)"
+  put ANDROID_KEY_ALIAS "$(prop keyAlias)"
+  put ANDROID_KEY_PASSWORD "$(prop keyPassword)"
+  put ANDROID_STORE_PASSWORD "$(prop storePassword)"
+  put DART_DEFINES "$([ -f "$dir/.dart_defines.json" ] && cat "$dir/.dart_defines.json" || true)"
+
+  local verb=set; [ -z "$dry" ] || verb="would set"
+  echo "deploy: $verb on $repo: ${set[*]:-nothing}"
+  [ ${#skipped[@]} -eq 0 ] || echo "deploy: not found here, so not set: ${skipped[*]}"
+}
+
 cmd="${1:-}"
 case "$cmd" in
   phone|ios|android) ;;
   bump) shift; cmd_bump "$@"; exit ;;
   notes) shift; cmd_notes "$@"; exit ;;
+  secrets) shift; cmd_secrets "$@"; exit ;;
   *) usage ;;
 esac
 

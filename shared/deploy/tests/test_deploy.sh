@@ -94,5 +94,22 @@ notes_case "notes unchanged since previous tag" "mkdir store && echo old > store
 notes_case "notes first tried in a beta still count" "mkdir store && echo old > store/release_notes.txt && git add -A && git commit -qm a && git tag v1.4.1 && echo 'Faster sync.' > store/release_notes.txt && git commit -qam b && git tag v1.4.2-beta && echo z > z && git add z && git commit -qm c" "Faster sync."
 notes_case "notes from an empty file" "mkdir store && : > store/release_notes.txt && git add -A && git commit -qm e" "$DEFAULT"
 
+# ---- secrets (dry run: lists what it would set, never prints a value)
+
+r="$(new_repo "1.4.1+45")"; keys="$r/keys"; mkdir -p "$keys" "$r/app/app/android/app"
+printf 'ASC_KEY_ID=K1\nASC_ISSUER_ID=I1\n' > "$keys/asc.env"
+echo p8secret > "$keys/AuthKey_K1.p8"
+printf 'storeFile=../upload.jks\nstorePassword=sp\nkeyAlias=upload\nkeyPassword=kp\n' > "$r/app/app/android/key.properties"
+echo jks > "$r/app/app/android/upload.jks"
+echo '{"K":"definesecret"}' > "$r/app/app/.dart_defines.json"
+out="$(cd "$r/app" && DEPLOY_KEYS="$keys" DEPLOY_REPO=me/app "$DEPLOY" secrets --dry-run 2>&1)"; code=$?
+want="would set on me/app: ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 MATCH_PASSWORD ANDROID_KEYSTORE_BASE64 ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD ANDROID_STORE_PASSWORD DART_DEFINES"
+[ $code -eq 0 ] && grep -qF "$want" <<<"$out" && grep -qF "not set: MATCH_GIT_TOKEN PLAY_SERVICE_ACCOUNT_JSON" <<<"$out" \
+  && pass "secrets lists what it sets and skips" || fail "secrets lists what it sets and skips" "code $code: $out"
+grep -q "secret\|sp$\|kp$" <<<"$out" && fail "secrets prints no values" "$out" || pass "secrets prints no values"
+pw1="$(grep MATCH_PASSWORD "$keys/match.env")"
+(cd "$r/app" && DEPLOY_KEYS="$keys" DEPLOY_REPO=me/app "$DEPLOY" secrets --dry-run >/dev/null 2>&1)
+[ -n "$pw1" ] && [ "$(grep MATCH_PASSWORD "$keys/match.env")" = "$pw1" ] && pass "secrets keeps the match password" || fail "secrets keeps the match password" "changed"
+
 echo
 [ $fails -eq 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

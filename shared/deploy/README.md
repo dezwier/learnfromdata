@@ -64,7 +64,7 @@ jobs:
     secrets: inherit
 ```
 
-and in the `Makefile` (with `release patch minor major beta` in `.PHONY`):
+and in the `Makefile` (with `release patch minor major beta secrets` in `.PHONY`):
 
 ```make
 DEPLOY ?= ../learnfromdata/shared/deploy/deploy
@@ -77,30 +77,27 @@ release:
 
 patch minor major beta:
 	@:
+
+secrets:
+	cd app && $(abspath $(DEPLOY)) secrets
 ```
 
-## One-time setup per app
+## One-time setup
 
-The app must already exist in both stores, and its first Android upload must have been done by hand in Play Console. Then add these as **repository secrets** in the app repo: Settings > Secrets and variables > Actions (`https://github.com/dezwier/<app>/settings/secrets/actions`).
+The app must already exist in both stores, and its first Android upload must have been done by hand in Play Console. The release secrets then come from files on your Mac: `make secrets` in the app repo (it runs `deploy secrets`) sets them as repository secrets on GitHub and prints only their names. What it can't find it skips, so Android can go first and iOS later. Run it again whenever a file changes.
 
-**Apple** (the same values for every app):
+Files shared by every app go in `~/.config/learnfromdata/deploy/` (never in a repo):
 
-1. [App Store Connect > Users and Access > Integrations](https://appstoreconnect.apple.com/access/integrations/api): Team Keys, generate a key with **Admin** access (match needs it to create certificates). Download the `.p8` (only possible once).
-   - `ASC_KEY_ID`: the key ID. `ASC_ISSUER_ID`: the issuer ID above the list. `ASC_KEY_P8`: the whole `.p8` file, including the BEGIN/END lines.
-2. [Create a private, empty repo](https://github.com/new) named `ios-certificates` (once for all apps). Then a [fine-grained token](https://github.com/settings/personal-access-tokens/new) with access to only that repo, Contents: read and write.
-   - `MATCH_GIT_TOKEN`: the token. `MATCH_PASSWORD`: a long password you make up; it encrypts the certificates. Keep it in your password manager.
+| File | What | Where from |
+| --- | --- | --- |
+| `asc.env` | `ASC_KEY_ID=…` and `ASC_ISSUER_ID=…` | [App Store Connect > Integrations](https://appstoreconnect.apple.com/access/integrations/api): Team Keys, a key with **Admin** access (match needs it to create certificates). The issuer ID is above the list. |
+| `AuthKey_<id>.p8` | that key's private key | the Download button next to it (possible only once) |
+| `match.env` | `MATCH_GIT_TOKEN=…`; `MATCH_PASSWORD` is added on first run | a [fine-grained token](https://github.com/settings/personal-access-tokens/new) for only the private repo `dezwier/ios-certificates`, Contents: read and write. The password encrypts the certificates: keep the file. |
+| `play.json` | the Google service account's JSON key | [Enable the Play Android Developer API](https://console.cloud.google.com/apis/library/androidpublisher.googleapis.com), [create a service account](https://console.cloud.google.com/iam-admin/serviceaccounts) with a JSON key, then in [Play Console > Users and permissions](https://play.google.com/console/users-and-permissions) invite its email with "Release to production…" and "Release apps to testing tracks" for each app. |
+
+Per app, in its Flutter folder (gitignored): `android/key.properties` with the upload keystore it names, and `.dart_defines.json`.
 
 The first iOS release creates an Apple Distribution certificate. Apple allows only a few per team; if it says the limit is reached, revoke an unused one in [Certificates](https://developer.apple.com/account/resources/certificates/list).
-
-**Google Play** (one service account can serve every app):
-
-1. In Google Cloud, [enable the Google Play Android Developer API](https://console.cloud.google.com/apis/library/androidpublisher.googleapis.com), then [create a service account](https://console.cloud.google.com/iam-admin/serviceaccounts) and add a JSON key to it.
-2. [Play Console > Users and permissions](https://play.google.com/console/users-and-permissions): invite the service account's email, give it the app, with "Release to production…" and "Release apps to testing tracks".
-   - `PLAY_SERVICE_ACCOUNT_JSON`: the whole JSON key file.
-3. The upload key, from the app's `android/key.properties` on your Mac:
-   - `ANDROID_KEYSTORE_BASE64`: `base64 -i <storeFile> | pbcopy`. `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, `ANDROID_STORE_PASSWORD`: from `key.properties`.
-
-**The app's keys:** `DART_DEFINES`: the contents of the Flutter folder's `.dart_defines.json`.
 
 ## Cost
 

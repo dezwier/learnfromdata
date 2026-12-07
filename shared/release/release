@@ -1,3 +1,0 @@
-#!/usr/bin/env bash
-# Moved to shared/deploy/deploy; kept so app Makefiles that still call release/release keep working.
-exec "$(dirname "$0")/../deploy/deploy" "$@"

@@ -11,7 +11,7 @@ Every app can stop old versions from running, so a backend can retire endpoints 
 ```
 
 - `min_app_version`: the oldest version that may run, `x.y.z`. Empty or `0.0.0` blocks nothing.
-- Where the value lives is up to the app: an admin setting (Talivo) or the `MIN_APP_VERSION` env var (Mesozoica, Cycle Travels, Encyclopia). Default: block nothing.
+- It is an admin setting in every app: `min_app_version()` from [`config/`](../config/SPEC.md), on the admin's Config page. Its default is the `MIN_APP_VERSION` env var (Talivo: `1.3.0` in code); unset blocks nothing.
 - Raise it only once the new version is live in both stores; a store review can take days.
 
 ## App
@@ -24,4 +24,4 @@ The Flutter package [`lfd_app_update`](flutter/) does the rest:
 - It fails open: no network, a server error or a missing endpoint blocks nothing. Only a successful answer can block.
 - Web builds are never blocked; they are always current.
 
-To force an update: ship version x.y.z to both stores, wait until both have it live, then set `min_app_version` to x.y.z.
+To force an update: ship version x.y.z to both stores, wait until both have it live, then set **Minimum app version** to x.y.z on the app's Config page (`private.learnfromdata.ai/admin/<app>/`). Every API process serves it within a minute.

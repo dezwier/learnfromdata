@@ -78,6 +78,9 @@ With editable jobs, the scheduler loads them the same way, so a change applies a
 | `GET ops` | `{queue, failed, scheduled, figures, editable}`; `queue` and `scheduled` are null when the app has none; each scheduled job has `params`, `default` (as in `crons.yaml`) and `custom` |
 | `PUT ops/scheduled/{id}` `{enabled, schedule, params}` | saves the job's settings (the defaults again: removes them); 422 for a schedule that is not five valid cron fields |
 | `DELETE ops/scheduled/{id}` | 204, back to `crons.yaml` |
+| `GET config` | `{items: [{key, label, type, group, description, value, default, custom, updated_at, updated_by, min, max}]}`; 404 when the app has no `config` |
+| `PATCH config` `{updates: {key: value \| null}}` | the items again; `null` resets one; 422 names a refused value, and nothing is saved |
+| `GET config/history?key&limit` | `{items: [{key, label, value, changed_at, changed_by}]}`, newest first |
 
 ## Adding an app
 
@@ -86,11 +89,11 @@ With editable jobs, the scheduler loads them the same way, so a change applies a
 2. `website/nginx.conf` and `website/start.sh`: its `/admin/<app>/api/` route with its API's
    upstream and gateway key (`<APP>_ADMIN_UPSTREAM`, `<APP>_ADMIN_GATEWAY_KEY` on
    `learnfromdata-web`), plus a client key if its API wants one (Talivo).
-3. `private/admin/src/apps.ts`: its API prefix and any pages of its own; `live: true` in
+3. `private/admin/src/apps.tsx`: its API prefix, any pages of its own and its own setting editors (`configEditors`); `live: true` in
    `website/src/lib/private.ts`.
 
 | App | Status |
 | --- | --- |
-| Talivo | Users, Ops (jobs editable, kept in its platform config `cron_jobs`), and its own Cards, Learn, Guides, Report, Config |
-| Mesozoica, Encyclopia | Users, Ops (jobs editable, `lfd_cron_settings`) |
-| Cycle Travels | Users (UUID ids, joined from `joined_since`, no admin flag), Ops (job queue; no scheduled jobs) |
+| Talivo | Users, Ops (jobs editable, kept in its setting `cron_jobs`), Config (quotas, Leitner bins, languages, exercise flows, XP and milestones, with their own editors), and its own Cards, Learn, Guides, Report |
+| Mesozoica, Encyclopia | Users, Ops (jobs editable, `lfd_cron_settings`), Config (minimum app version, AI allowance per user) |
+| Cycle Travels | Users (UUID ids, joined from `joined_since`, no admin flag), Ops (job queue; no scheduled jobs), Config (minimum app version) |

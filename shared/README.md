@@ -1,29 +1,76 @@
 # Shared across apps
 
-Features the apps (Talivo, Mesozoica, Encyclopia, Cycle Travels) have in common, and whether they are shared yet. When an app moves onto shared code, delete the app's own version of it.
+The studio's library: what every app (Talivo, Mesozoica, Encyclopia, Cycle Travels, and the next one) has in common, as modules. Each module is a folder with the same shape:
 
-| # | Feature | Apps that have it | Shared as | Status |
-| --- | --- | --- | --- | --- |
-| 1 | Sign-in, account management, deletion | all | [`account/`](account/): spec, `lfd_account` (Flutter), `lfd-account` (Python, with the `POST /auth/firebase` router) | Done in all four apps |
-| 2 | LLM usage: provider calls, retries, tokens and cost per user, limits | Talivo, Mesozoica, Encyclopia | [`llm/`](llm/): spec and `lfd-llm` (Python), charts in `private/platform` | Done: all three on `lfd-llm` (OpenAI only, one key); usage per call in each app's database, charted in the Admin next to Railway |
-| 3 | App settings: theme, language (the App tab) | all | [`settings/`](settings/): spec and `lfd_settings` (Flutter) | Done in all four apps; each keeps its own extra rows |
-| 4 | Force update (`min_app_version`) | all | [`app_update/`](app_update/): spec and `lfd_app_update` (Flutter) | Done in all four apps |
-| 5 | Notifications: push (device tokens, sending, taps) and the in-app inbox (bell, unread badge, mark read) | Talivo, Mesozoica | [`notifications/`](notifications/): spec, `lfd_notifications` (Flutter), `lfd-notifications` (Python) | Done in both apps; each keeps its messages, item layout and preferences |
-| 6 | User content moderation: reports on content and users, admin review queue | Talivo | [`moderation/`](moderation/): spec, `lfd_moderation` (Flutter report sheet), `lfd-moderation` (Python) | Done in Talivo; a new app gets reporting from here |
-| 7 | Crash reporting (Sentry) | all | [`errors/`](errors/): spec, `lfd_errors` (Flutter), `lfd-errors` (Python); free plan, errors only | Done in all four apps (an `-api` and a `-flutter` Sentry project each) |
-| 8 | Admin behind the learnfromdata.ai login | Talivo, Mesozoica | — | Write down as a pattern |
-| 9 | Media storage (R2) | Talivo, Mesozoica, Cycle Travels, Encyclopia | [`media/`](media/): spec and `lfd-media` (Python); one R2 bucket per app | Done in all four apps (old volumes and the Railway bucket kept until confirmed; public domains wait on the learnfromdata.ai zone) |
-| 10 | Release: phone builds, and `make release` to the App Store and Google Play through CI | all | [`deploy/`](deploy/): one script, `make phone\|ios\|android\|release` in every repo | Builds done in all four apps; CI release in Talivo |
-| 11 | Premium: store subscriptions, who has premium | Talivo | [`premium/`](premium/): spec, `lfd_premium` (Flutter), `lfd-premium` (Python) | Done in Talivo; a new app gets premium from here |
-| 12 | Background jobs: scheduled jobs, job queue in Postgres (no Redis), worker loop, Railway worker and cron services | all | [`jobs/`](jobs/): spec and `lfd-jobs` (Python) | Scheduled jobs in Talivo, Mesozoica and Encyclopia; worker loop in Mesozoica, Encyclopia and Cycle Travels. Shared queue (`lfd_jobs`, 0.3.1) in all four: Talivo (off ARQ/Redis), Encyclopia (generation jobs), Cycle Travels (syncs, uploads, webhooks), Mesozoica (field ensure and survey); no app keeps job state in its own tables |
-| 13 | Friends and social: friend requests, friends, blocking | Talivo, Mesozoica | [`social/`](social/): spec, `lfd_social` (Flutter), `lfd-social` (Python) | Done |
-| 14 | AI image generation on top of `lfd-llm` and `lfd-media` | Mesozoica, Encyclopia | [`images/`](images/): spec and `lfd-images` (Python): generate with retries, shape to the app's sizes | Done in both apps; prompts stay in each app |
-| 15 | Admin-edited config with versions | Mesozoica (game config), Talivo (platform config) | — | To do |
-| 16 | Feedback: the contact forms and "Send feedback" in every app, one endpoint at learnfromdata.ai | all, and the website | [`feedback/`](feedback/): spec, `lfd_feedback` (Flutter sheet), `lfd-feedback` (Python, served by `private-platform`) | Done |
-| 17 | Legal pages: privacy, terms, community, account and data deletion | all | [`legal/`](legal/): spec, `lfd_legal` (Flutter); texts in `website/src/legal/<app>/` | Done in all four apps |
-| 18 | CI: lint, tests on Postgres, Flutter analyze and tests on every push | all | [`ci/`](ci/): spec, lint baseline, reusable workflows `app-backend.yml` and `app-flutter.yml` | Done in all four apps |
-| 19 | Billing for the web apps: Stripe Checkout, Customer Portal, webhook, who has paid | Accounting, Code Analysis | [`billing/`](billing/): spec and `lfd-billing` (Python) | Built in both, switched off (everything free) |
+```
+shared/<module>/
+  SPEC.md     what it does, how an app wires it in, and which apps use it
+  python/     lfd-<module>  (the API side: FastAPI routers, SQL tables, helpers)
+  flutter/    lfd_<module>  (the phone side: widgets, controllers, the client)
+```
 
-Not shared until a second app needs it: analytics.
+A module has only the halves it needs. Apps pin a Python package to a commit (`lfd-x @ https://github.com/dezwier/learnfromdata/archive/<commit>.tar.gz#subdirectory=shared/x/python`) and take a Flutter package from git (`path: shared/x/flutter`, locked in `pubspec.lock`). When an app moves onto shared code, delete the app's own version of it.
 
-Suggested order: 8, then 15.
+## Modules
+
+### Foundation: every app starts with these
+
+| Module | What | Packages | Apps |
+| --- | --- | --- | --- |
+| [`api/`](api/SPEC.md) | How phone and API talk: one error shape, request limits per user or IP (429 with `retry_after`), and the client (token, one shared refresh on a 401, retried reads, typed errors) | `lfd-api`, `lfd_api` | all four |
+| [`account/`](account/SPEC.md) | Sign-in (Firebase: email, Google, Apple), the app's own JWT, account management and deletion | `lfd-account`, `lfd_account` | all four |
+| [`errors/`](errors/SPEC.md) | Crash reporting (Sentry, errors only, free plan) | `lfd-errors`, `lfd_errors` | all four |
+| [`ci/`](ci/SPEC.md) | Lint baseline, reusable workflows: tests on Postgres, Flutter analyze and tests | workflows | all four |
+| [`deploy/`](deploy/README.md) | `make phone\|ios\|android\|release [ios\|android] [beta]`: builds and store releases through CI | script, fastlane | all four |
+
+### Running the app: settings, jobs, the admin
+
+| Module | What | Packages | Apps |
+| --- | --- | --- | --- |
+| [`config/`](config/SPEC.md) | Settings an admin changes without a deploy (limits, minimum app version, AI allowance), with defaults in code and env, and their history | `lfd-config` | all four |
+| [`admin/`](admin/SPEC.md) | One admin at `private.learnfromdata.ai/admin/<app>/`: Users, Ops (jobs), Config, plus the app's own pages | `lfd-admin`, [`private/admin`](../private/admin/) | all four |
+| [`jobs/`](jobs/SPEC.md) | Job queue in Postgres (no Redis), worker loop, scheduled jobs (`crons.yaml`, editable in the admin) | `lfd-jobs` | all four |
+| [`app_update/`](app_update/SPEC.md) | Force update: `GET /config/app-version` and the blocking screen | `lfd_app_update` | all four |
+
+### AI and media
+
+| Module | What | Packages | Apps |
+| --- | --- | --- | --- |
+| [`llm/`](llm/SPEC.md) | OpenAI calls with retries, usage and cost per call and per user, a daily cap for the app and an allowance per user (429 `ai_user_limit` / `ai_spend_limit`) | `lfd-llm` | Talivo, Mesozoica, Encyclopia |
+| [`images/`](images/SPEC.md) | AI images on top of `llm/` and `media/`: generate, retry, shape to the app's sizes | `lfd-images` | Mesozoica, Encyclopia |
+| [`media/`](media/SPEC.md) | Files in R2 (one bucket per app), served with a cache policy (`Cache.PERMANENT`, `DAY`, `PRIVATE`) | `lfd-media` | all four |
+
+### Product features
+
+| Module | What | Packages | Apps |
+| --- | --- | --- | --- |
+| [`settings/`](settings/SPEC.md) | The App tab: theme, language; each app adds its own rows | `lfd_settings` | all four |
+| [`feedback/`](feedback/SPEC.md) | "Send feedback" in every app, one endpoint at learnfromdata.ai | `lfd-feedback`, `lfd_feedback` | all four, the website |
+| [`legal/`](legal/SPEC.md) | Privacy, terms, community, account and data deletion; texts in `website/src/legal/<app>/` | `lfd_legal` | all four |
+| [`notifications/`](notifications/SPEC.md) | Push (tokens, sending, taps) and the in-app inbox | `lfd-notifications`, `lfd_notifications` | Talivo, Mesozoica |
+| [`social/`](social/SPEC.md) | Friend requests, friends, blocking | `lfd-social`, `lfd_social` | Talivo, Mesozoica |
+| [`moderation/`](moderation/SPEC.md) | Reports on content and users, the review queue | `lfd-moderation`, `lfd_moderation` | Talivo |
+| [`premium/`](premium/SPEC.md) | Store subscriptions, who has premium | `lfd-premium`, `lfd_premium` | Talivo |
+| [`billing/`](billing/SPEC.md) | Stripe for the web apps: Checkout, Portal, webhook | `lfd-billing` | Accounting, Code Analysis (switched off) |
+
+## Starting a new app
+
+The order that gives a working, shippable app with the least code of its own:
+
+1. **API** (FastAPI, SQLModel, Alembic, Postgres on Railway): `lfd-errors` first, then `lfd-account` (its `/auth/firebase` router), and `RateLimit` from `lfd-api` with the app's JWT as key (`bearer_user`).
+2. **Jobs and settings**: `lfd-jobs` (queue table, worker service, `crons.yaml`) and `lfd-config` with `min_app_version()` and the app's own limits; migrations create `lfd_jobs`, `lfd_cron_settings`, `lfd_config`, `lfd_config_history`.
+3. **Admin**: `lfd-admin` mounted at `/admin/lfd` with `config=`, `jobs=`, `scheduled=`; the nginx route and `apps.tsx` entry ([admin SPEC](admin/SPEC.md#adding-an-app)).
+4. **AI and files**, when needed: `lfd-llm` (from env, with `LLM_DAILY_LIMIT_USD` and `LLM_USER_DAILY_LIMIT_USD`, `add_limit_handler(app)`), `lfd-media` (R2 bucket), `lfd-images`.
+5. **Phone** (Flutter): one `ApiClient` from `lfd_api`, then `lfd_account`, `lfd_errors`, `lfd_app_update`, `lfd_settings`, `lfd_feedback`, `lfd_legal`.
+6. **Ship**: CI from `ci/` (`app-backend.yml`, `app-flutter.yml`), releases from `deploy/` (`make release`); legal texts on the website.
+
+## Not shared
+
+- Analytics: until a second app needs it.
+- Mesozoica's game config: a large document with its own release flow, not admin settings.
+- Prompts, content and each app's own admin pages: they are the app.
+
+## Next
+
+1. The shared Flutter packages that call the API (moderation, social, notifications) take functions today; they could take an `lfd_api` client instead.
+2. Cycle Travels' uploads (four multipart requests) still go out on their own, outside `lfd_api`.

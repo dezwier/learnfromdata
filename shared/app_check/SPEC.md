@@ -34,7 +34,7 @@ final api = ApiClient(
 - **Android**: Play Integrity.
 - **Debug builds, simulators and emulators**: the debug provider. The first run prints a debug token in the log; add it in the Firebase console (App Check, Apps, the app's menu, Manage debug tokens) for the API to accept it. Against a local API nothing is enforced anyway.
 - **Web**: not activated (it would need reCAPTCHA Enterprise). Web requests carry no token, so an app with a web version can't enforce the paths its web version calls.
-- **Package versions**: works with `firebase_core` 3 (`firebase_app_check` 0.3) and 4 (0.4).
+- **Package versions**: `firebase_core` 4, `firebase_app_check` 0.4, like every app.
 
 ## API
 
@@ -65,9 +65,11 @@ Until this is done, tokens are missing or invalid; in report mode that only show
 
 ## Apps
 
-| App | Enforced paths (once switched on) |
-| --- | --- |
-| Talivo | see the app's `main.py` |
-| Mesozoica | see the app's `main.py` |
-| Encyclopia | see the app's `main.py` |
-| Cycle Travels | see the app's `main.py` |
+| App | Enforced once switched on | Where |
+| --- | --- | --- |
+| Talivo | AI generation (lemmas, audio, images, grammar, conversations), PDF export, profile photo | `api/app/core/app_check.py` |
+| Mesozoica | the assistant, profile photo, site generation (`/sites/field/ensure`, also playable signed out: check the valid share first) | `backend/app/core/app_factory.py` |
+| Encyclopia | nothing: its web version calls the same paths without a token. Candidates in a comment, for when web goes or gets reCAPTCHA | `backend/app/main.py` |
+| Cycle Travels | photo and GPX uploads, route preview (GraphHopper) | `backend/app/main.py` |
+
+Exempt everywhere: the web admin, internal endpoints with their own key, and media loaded by URL (players and image widgets can't send headers).

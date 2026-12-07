@@ -36,17 +36,13 @@ class LfdAppCheck {
   static Future<void> activate({bool debug = kDebugMode, bool appAttest = false}) async {
     if (kIsWeb) return;
     try {
-      // The enum arguments: firebase_app_check 0.3 (firebase_core 3) has only these, and 0.4
-      // still honours them.
       await FirebaseAppCheck.instance.activate(
-        // ignore: deprecated_member_use
-        appleProvider: debug
-            ? AppleProvider.debug
+        providerApple: debug
+            ? const AppleDebugProvider()
             : appAttest
-                ? AppleProvider.appAttestWithDeviceCheckFallback
-                : AppleProvider.deviceCheck,
-        // ignore: deprecated_member_use
-        androidProvider: debug ? AndroidProvider.debug : AndroidProvider.playIntegrity,
+                ? const AppleAppAttestWithDeviceCheckFallbackProvider()
+                : const AppleDeviceCheckProvider(),
+        providerAndroid: debug ? const AndroidDebugProvider() : const AndroidPlayIntegrityProvider(),
       );
       await FirebaseAppCheck.instance.setTokenAutoRefreshEnabled(true);
       _changes ??= FirebaseAppCheck.instance.onTokenChange.listen((token) => _token = token);

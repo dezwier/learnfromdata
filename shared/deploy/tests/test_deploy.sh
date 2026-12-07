@@ -37,14 +37,14 @@ new_repo() { # $1 = pubspec version line value; prints the repo path
 version_of() { sed -n 's/^version: *//p' "$1/app/app/pubspec.yaml"; }
 remote_tags() { git --git-dir="$1/remote.git" tag | tr '\n' ' '; }
 
-check_bump() { # name, start version, bump args, want version, want tag
-  local name="$1" start="$2" args="$3" want="$4" tag="$5" r
+check_bump() { # name, start version, bump args, want version, want tag[, want commit subject]
+  local name="$1" start="$2" args="$3" want="$4" tag="$5" subject="${6:-Release ${4%%+*}}" r
   r="$(new_repo "$start")"
   out="$(cd "$r/app" && "$DEPLOY" bump $args 2>&1)"; code=$?
   local got; got="$(version_of "$r")"
   local msg; msg="$(git -C "$r/app" log -1 --format=%s)"
   if [ $code -eq 0 ] && [ "$got" = "$want" ] && [[ " $(remote_tags "$r")" == *" $tag "* ]] \
-     && [ "$msg" = "Release ${want%%+*}" ] && [ "$(git -C "$r/app" rev-parse HEAD)" = "$(git --git-dir="$r/remote.git" rev-parse main)" ]; then
+     && [ "$msg" = "$subject" ] && [ "$(git -C "$r/app" rev-parse HEAD)" = "$(git --git-dir="$r/remote.git" rev-parse main)" ]; then
     pass "$name"
   else
     fail "$name" "code $code, version $got, tags '$(remote_tags "$r")', commit '$msg': $out"
@@ -57,6 +57,9 @@ check_bump "bump major" "1.4.1+45" "major" "2.0.0+46" "v2.0.0"
 check_bump "bump beta tags -beta" "1.4.1+45" "beta" "1.4.2+46" "v1.4.2-beta"
 check_bump "bump minor beta" "1.4.1+45" "minor beta" "1.5.0+46" "v1.5.0-beta"
 check_bump "version without build number" "1.0.0" "" "1.0.1+1" "v1.0.1"
+check_bump "bump ios only" "1.4.1+45" "ios" "1.4.2+46" "v1.4.2-ios" "Release 1.4.2 (ios only)"
+check_bump "bump android only" "1.4.1+45" "android" "1.4.2+46" "v1.4.2-android" "Release 1.4.2 (android only)"
+check_bump "bump ios beta, any order" "1.4.1+45" "beta ios minor" "1.5.0+46" "v1.5.0-ios-beta" "Release 1.5.0 (ios only)"
 
 refuses() { # name, setup command run in the app repo
   local name="$1" setup="$2" r
@@ -70,6 +73,13 @@ refuses() { # name, setup command run in the app repo
     fail "$name" "code $code, version $(version_of "$r"): $out"
   fi
 }
+
+refuses_args() { # name, bump args
+  local r; r="$(new_repo "1.4.1+45")"
+  out="$(cd "$r/app" && "$DEPLOY" bump $2 2>&1)"; code=$?
+  [ $code -ne 0 ] && [ "$(version_of "$r")" = "1.4.1+45" ] && pass "$1" || fail "$1" "code $code: $out"
+}
+refuses_args "refuses ios and android together" "ios android"
 
 refuses "refuses a dirty tree" "echo x > stray.txt && git add stray.txt"
 refuses "refuses off main" "git checkout -q -b feature"
@@ -92,6 +102,8 @@ notes_case "notes from a file, first release" "mkdir store && echo 'New quiz mod
 notes_case "notes changed since previous tag" "mkdir store && echo old > store/release_notes.txt && git add -A && git commit -qm a && git tag v1.4.1 && echo 'Faster sync.' > store/release_notes.txt && git commit -qam b" "Faster sync."
 notes_case "notes unchanged since previous tag" "mkdir store && echo old > store/release_notes.txt && git add -A && git commit -qm a && git tag v1.4.1 && echo z > z && git add z && git commit -qm c" "$DEFAULT"
 notes_case "notes first tried in a beta still count" "mkdir store && echo old > store/release_notes.txt && git add -A && git commit -qm a && git tag v1.4.1 && echo 'Faster sync.' > store/release_notes.txt && git commit -qam b && git tag v1.4.2-beta && echo z > z && git add z && git commit -qm c" "Faster sync."
+notes_case "notes: a one-store release counts as public" "mkdir store && echo old > store/release_notes.txt && git add -A && git commit -qm a && git tag v1.4.1-ios && echo z > z && git add z && git commit -qm c" "$DEFAULT"
+notes_case "notes: a one-store beta doesn't" "mkdir store && echo old > store/release_notes.txt && git add -A && git commit -qm a && git tag v1.4.1 && echo 'Faster sync.' > store/release_notes.txt && git commit -qam b && git tag v1.4.2-ios-beta && echo z > z && git add z && git commit -qm c" "Faster sync."
 notes_case "notes from an empty file" "mkdir store && : > store/release_notes.txt && git add -A && git commit -qm e" "$DEFAULT"
 
 # ---- secrets (dry run: lists what it would set, never prints a value)

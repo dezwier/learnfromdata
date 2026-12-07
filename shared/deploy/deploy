@@ -4,9 +4,10 @@
 #   deploy phone [device-id]          release build, installed and started on the connected phone
 #   deploy ios [flutter args]         IPA for the App Store            -> build/ios/ipa/
 #   deploy android [flutter args]     App Bundle for Google Play       -> build/app/outputs/bundle/release/
-#   deploy bump [patch|minor|major] [beta]
+#   deploy bump [patch|minor|major] [ios|android] [beta]
 #                                     raise the version, commit, tag and push: CI then releases it
-#                                     (vX.Y.Z goes to everyone, vX.Y.Z-beta to testers only)
+#                                     (vX.Y.Z goes to everyone, vX.Y.Z-beta to testers only;
+#                                     ios or android: that store only, tag vX.Y.Z-ios[-beta])
 #   deploy notes <tag-or-ref>         the release notes for that release (store/release_notes.txt)
 #   deploy secrets [--dry-run]        set the app repo's GitHub release secrets from files on this Mac
 #
@@ -15,7 +16,7 @@
 set -euo pipefail
 
 die() { echo "deploy: $*" >&2; exit 1; }
-usage() { sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
 DEFAULT_NOTES="Bug fixes and improvements."
 
@@ -43,9 +44,14 @@ cmd_notes() {
 }
 
 cmd_bump() {
-  local part=patch beta=""
+  local part=patch beta="" store=""
   for a in "$@"; do
-    case "$a" in patch|minor|major) part="$a" ;; beta) beta=-beta ;; *) die "bump: unknown '$a' (patch, minor, major, beta)" ;; esac
+    case "$a" in
+      patch|minor|major) part="$a" ;;
+      beta) beta=-beta ;;
+      ios|android) [ -z "$store" ] || [ "$store" = "$a" ] || die "bump: pick ios or android, not both (neither releases both)"; store="$a" ;;
+      *) die "bump: unknown '$a' (patch, minor, major, ios, android, beta)" ;;
+    esac
   done
   local dir pubspec current version build major minor patch next tag
   dir="$(flutter_dir)"; pubspec="$dir/pubspec.yaml"
@@ -63,12 +69,13 @@ cmd_bump() {
     minor) minor=$((minor + 1)); patch=0 ;;
     patch) patch=$((patch + 1)) ;;
   esac
-  version="$major.$minor.$patch"; next="$version+$((build + 1))"; tag="v$version$beta"
+  version="$major.$minor.$patch"; next="$version+$((build + 1))"; tag="v$version${store:+-$store}$beta"
   git rev-parse -q --verify "refs/tags/$tag" >/dev/null && die "tag $tag already exists"
 
   sed -i.bak "s/^version: *.*/version: $next/" "$pubspec" && rm -f "$pubspec.bak"
-  git commit -q -m "Release $version" -- "$pubspec"
-  git tag -a "$tag" -m "Release $version${beta:+ (testers)}"
+  local what="Release $version${store:+ ($store only)}"
+  git commit -q -m "$what" -- "$pubspec"
+  git tag -a "$tag" -m "$what${beta:+, testers}"
   git push -q --atomic origin main "$tag"
   echo "deploy: $tag pushed ($next). GitHub Actions now builds and releases it."
 }

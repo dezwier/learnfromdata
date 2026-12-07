@@ -6,6 +6,7 @@ One script builds and releases every studio Flutter app the same way: [`deploy`]
 make release            # 1.4.1 -> 1.4.2: to everyone (Android at once, iOS once Apple approves)
 make release beta       # 1.4.1 -> 1.4.2: TestFlight and Play internal testing only
 make release minor      # 1.4.1 -> 1.5.0   (also: major; combine with beta)
+make release ios        # App Store only   (or android: Google Play only; combine with beta)
 
 make phone              # release build, installed and started on the connected phone
 make ios                # IPA for the App Store            -> build/ios/ipa/
@@ -30,7 +31,7 @@ A release build runs without a cable or a debugger and stays on the phone. Free-
 
 ## Release
 
-`make release` runs `deploy bump`: on a clean `main` that is in sync with GitHub, it raises `version:` in `pubspec.yaml` (and its `+build` number by one), commits `Release 1.4.2`, tags `v1.4.2` (`v1.4.2-beta` for a beta) and pushes both. Ordinary pushes to `main` never release anything; only the tag does.
+`make release` runs `deploy bump`: on a clean `main` that is in sync with GitHub, it raises `version:` in `pubspec.yaml` (and its `+build` number by one), commits `Release 1.4.2`, tags `v1.4.2` (`v1.4.2-beta` for a beta) and pushes both. With `ios` or `android` the tag gets that store in it (`v1.4.2-ios`, `v1.4.2-android-beta`) and CI releases to that store only; the version still goes up for the app as a whole, so the other store simply skips that number. Ordinary pushes to `main` never release anything; only the tag does.
 
 The tag starts the app's `release.yml`, which runs the shared workflow:
 
@@ -69,11 +70,12 @@ and in the `Makefile` (with `release patch minor major beta secrets` in `.PHONY`
 ```make
 DEPLOY ?= ../learnfromdata/shared/deploy/deploy
 
+# In `make release ios|android` those words pick the store; they don't build.
 phone ios android:
-	cd app && $(abspath $(DEPLOY)) $@
+	$(if $(filter release,$(MAKECMDGOALS)),@:,cd app && $(abspath $(DEPLOY)) $@)
 
 release:
-	cd app && $(abspath $(DEPLOY)) bump $(filter patch minor major beta,$(MAKECMDGOALS))
+	cd app && $(abspath $(DEPLOY)) bump $(filter patch minor major ios android beta,$(MAKECMDGOALS))
 
 patch minor major beta:
 	@:

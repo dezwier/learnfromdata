@@ -1,6 +1,7 @@
 # Release a studio Flutter app to Google Play and the App Store when a version tag is pushed.
 # Each app calls it from .github/workflows/release.yml; `make release` creates the tag
-# (shared/deploy/README.md). vX.Y.Z goes to everyone, vX.Y.Z-beta to testers only.
+# (shared/deploy/README.md). vX.Y.Z goes to everyone, vX.Y.Z-beta to testers only;
+# vX.Y.Z-ios / -android (also with -beta) to that store only.
 name: App release
 
 on:
@@ -78,13 +79,15 @@ jobs:
           HAS_APPLE: ${{ secrets.ASC_KEY_P8 != '' && secrets.MATCH_PASSWORD != '' && secrets.MATCH_GIT_TOKEN != '' }}
         run: |
           tag="$GITHUB_REF_NAME"
-          [[ "$tag" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-beta)?$ ]] || { echo "::error::$tag is not vX.Y.Z or vX.Y.Z-beta"; exit 1; }
-          want="${BASH_REMATCH[1]}"; track=production; [ -n "${BASH_REMATCH[2]}" ] && track=beta
+          # vX.Y.Z[-ios|-android][-beta]: a store suffix releases to that store only.
+          [[ "$tag" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-(ios|android))?(-beta)?$ ]] \
+            || { echo "::error::$tag is not vX.Y.Z[-ios|-android][-beta]"; exit 1; }
+          want="${BASH_REMATCH[1]}"; only="${BASH_REMATCH[3]}"; track=production; [ -n "${BASH_REMATCH[4]}" ] && track=beta
           pubspec="$(sed -n 's/^version: *//p' "$DIRECTORY/pubspec.yaml" | tr -d ' ')"
           [ "${pubspec%%+*}" = "$want" ] || { echo "::error::$tag doesn't match pubspec.yaml version $pubspec"; exit 1; }
           build="${pubspec#*+}"; [ "$build" != "$pubspec" ] || { echo "::error::pubspec.yaml version $pubspec has no +build number"; exit 1; }
-          android=false; [ -n "$PACKAGE_NAME" ] && [ "$HAS_PLAY" = true ] && android=true
-          ios=false; [ -n "$BUNDLE_ID" ] && [ "$HAS_APPLE" = true ] && ios=true
+          android=false; [ -n "$PACKAGE_NAME" ] && [ "$HAS_PLAY" = true ] && [ "$only" != ios ] && android=true
+          ios=false; [ -n "$BUNDLE_ID" ] && [ "$HAS_APPLE" = true ] && [ "$only" != android ] && ios=true
           [ "$android$ios" != falsefalse ] || { echo "::error::no store set up: see learnfromdata shared/deploy/README.md for the secrets"; exit 1; }
           notes="$(../learnfromdata/shared/deploy/deploy notes "$tag")"
           {

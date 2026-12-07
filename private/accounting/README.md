@@ -30,7 +30,7 @@ Four views, each for a selectable year:
 
 1. **Results**: income, expenses and result; expenses grouped into categories (director pay, company car, taxes, …); a year-by-year table where each category expands into its accounts. Classes 69/79 (dividends, carried-over profit) are left out.
 2. **Bank**: bank balance, rekening courant, and every bank line labelled *matched to invoice*, *booked directly* or *unmatched* (parked on 499900 Rekening onbekend / 499700 Vraagposten).
-3. **Invoices**: sales and purchase invoices with status *paid*, *unpaid*, *partly paid*, *overdue* or *not booked yet*; **View** opens the invoice's own file (PDF, photo or e-invoice XML) in a new tab: from Yuki's archive, or the document attached to the entry in Exact Online (the demo company shows a made-up one).
+3. **Invoices**: sales and purchase invoices with status *paid*, *unpaid*, *partly paid*, *overdue* or *not booked yet*; **View** shows the invoice's own file in a drawer (from the right; from the bottom on a phone), every page rendered as an image by `app/preview.py` so phones show all pages too, with **Open file** for the original (PDF, photo or e-invoice XML): from Yuki's archive, or the document attached to the entry in Exact Online (the demo company shows a made-up one).
 4. **Checks**: things that look wrong or need action, and **Mail to accountant** to send them on. It flags monthly standing orders with missing months (e.g. rent), unlinked bank lines, duplicate purchase invoices, supplier invoices still open after 60 days, credit notes not offset, documents not booked yet, and unusual balances (suppliers in your favour, unpaid net salary, withholding tax, dividend still to pay).
 
 ### AI help (opt-in)

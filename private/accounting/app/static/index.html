@@ -49,6 +49,15 @@
   </div>
 </header>
 
+<dialog id="doc" class="drawer" aria-labelledby="doc-title">
+  <div class="drawer-head">
+    <div class="drawer-title" tabindex="-1" autofocus><b id="doc-title"></b><small id="doc-sub"></small></div>
+    <a class="ghost" id="doc-open" target="_blank" rel="noopener">Open file</a>
+    <button type="button" class="ghost" id="doc-close" aria-label="Close">✕</button>
+  </div>
+  <div class="drawer-body" id="doc-body"></div>
+</dialog>
+
 <dialog id="upload">
   <form id="upload-form" method="dialog">
     <h2 tabindex="-1" autofocus>Upload a receipt to Yuki</h2>

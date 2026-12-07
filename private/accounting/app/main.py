@@ -35,7 +35,7 @@ from lfd_billing import Billing
 from lfd_billing.router import WEBHOOK_PATH as BILLING_WEBHOOK_PATH
 from lfd_llm.router import usage_router
 
-from . import ai, chartmap, checks, connections, exact, reports
+from . import ai, chartmap, checks, connections, exact, preview, reports
 from .demo import DemoLedger
 from .ledger import PLATFORM_NAMES, Ledger, LedgerError
 from .yuki import PRIVATE_PAYMENT, YukiClient, YukiError, YukiLedger
@@ -579,13 +579,26 @@ def document_file(admin_id: str, file_id: str) -> Response:
     if ext and not name.lower().endswith(ext):
         name += ext
     disposition = "inline" if mime != "application/octet-stream" else "attachment"
-    return Response(found["data"], media_type=mime, headers={
+    headers = {
         "Content-Disposition": f"{disposition}; filename*=UTF-8''{quote(name)}",
-        # The file comes from whoever made the invoice: never let it run scripts on this site.
-        "Content-Security-Policy": "sandbox",
         "X-Content-Type-Options": "nosniff",
         "Cache-Control": "private, max-age=300",
-    })
+    }
+    # The file comes from whoever made the invoice: an XML file could carry scripts, so it may
+    # never run them on this site. PDFs and images can't (and Chrome won't show a PDF in a sandbox).
+    if not (mime == "application/pdf" or mime.startswith("image/")):
+        headers["Content-Security-Policy"] = "sandbox"
+    return Response(found["data"], media_type=mime, headers=headers)
+
+
+@app.get("/api/{admin_id}/documents/{file_id}/preview")
+def document_preview(admin_id: str, file_id: str) -> dict:
+    """The invoice for the drawer: its pages as images, or an XML e-invoice's text."""
+    if not _FILE_ID.fullmatch(file_id):
+        raise HTTPException(404, "Unknown document")
+    found = ledger().document_file(admin_id, file_id)
+    mime, _ = document_type(found["name"], found["data"])
+    return preview.preview(mime, found["data"])
 
 
 @app.get("/api/{admin_id}/checks")

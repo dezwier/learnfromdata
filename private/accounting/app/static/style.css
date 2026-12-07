@@ -264,3 +264,26 @@ table.fit td.ref { max-width: 140px; }
 table.fit td.desc { max-width: 0; width: 100%; min-width: 120px; }
 .tip { max-width: min(420px, calc(100vw - 16px)); white-space: normal; overflow-wrap: anywhere; }
 @media (max-width: 600px) { table.fit td.contact { max-width: 140px; } table.fit td.ref { max-width: 100px; } }
+
+/* The invoice drawer: from the right on a large screen, from the bottom on a phone. */
+dialog.drawer { margin: 0 0 0 auto; width: min(760px, 92vw); max-width: none; height: 100dvh; max-height: 100dvh; border-radius: 14px 0 0 14px; border-width: 0 0 0 1px; animation: drawer-in-right .22s ease-out; }
+dialog.drawer[open] { display: flex; flex-direction: column; }
+dialog.drawer::backdrop { background: rgb(0 0 0 / .45); }
+.drawer-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px 14px 20px; border-bottom: 1px solid var(--line); }
+.drawer-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.drawer-title b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drawer-title small { color: var(--muted); font-size: 13px; }
+.drawer-head a.ghost { color: var(--fg); text-decoration: none; font-size: 14px; white-space: nowrap; }
+#doc-close { width: 34px; height: 34px; padding: 0; font-size: 15px; line-height: 1; }
+.drawer-body { flex: 1; min-height: 0; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; background: var(--soft); overscroll-behavior: contain; }
+.doc-page { display: block; width: 100%; height: auto; border-radius: 6px; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .15); }
+.doc-text { margin: 0; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.drawer-body .bad { color: var(--neg); }
+@keyframes drawer-in-right { from { transform: translateX(100%); } }
+@keyframes drawer-in-up { from { transform: translateY(100%); } }
+@media (max-width: 600px) {
+  dialog.drawer { margin: auto 0 0; width: 100vw; height: 92dvh; max-height: 92dvh; border-radius: 16px 16px 0 0; border-width: 1px 0 0; animation-name: drawer-in-up; }
+  .drawer-body { padding: 10px; }
+}
+@media (prefers-reduced-motion: reduce) { dialog.drawer { animation: none; } }
+.drawer-title:focus { outline: none; }

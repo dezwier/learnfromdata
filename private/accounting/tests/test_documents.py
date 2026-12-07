@@ -21,13 +21,18 @@ def client_for(monkeypatch, led):
     return TestClient(main.app)
 
 
-def test_pdf_opens_inline_and_sandboxed(monkeypatch):
+def test_pdf_opens_inline(monkeypatch):
     res = client_for(monkeypatch, FileLedger(b"%PDF-1.4 ...")).get("/api/adm/documents/doc-1")
     assert res.status_code == 200
     assert res.headers["content-type"] == "application/pdf"
     assert res.headers["content-disposition"] == "inline; filename*=UTF-8''invoice.pdf"
-    assert res.headers["content-security-policy"] == "sandbox"
+    assert "content-security-policy" not in res.headers  # Chrome shows no PDF in a sandbox
     assert res.headers["x-content-type-options"] == "nosniff"
+
+
+def test_xml_never_runs_scripts_on_the_site(monkeypatch):
+    res = client_for(monkeypatch, FileLedger(b"<?xml version='1.0'?><Invoice/>")).get("/api/adm/documents/doc-1")
+    assert res.headers["content-security-policy"] == "sandbox"
 
 
 def test_types_come_from_the_bytes():
@@ -55,3 +60,37 @@ def test_demo_invoices_have_a_file(monkeypatch):
     res = c.get(f"/api/adm/documents/{rows[0]['file']}")
     assert res.status_code == 200 and res.headers["content-type"] == "image/png"
     assert res.content.startswith(b"\x89PNG")
+
+
+def test_preview_renders_pages(monkeypatch):
+    import io
+
+    from PIL import Image
+
+    buf = io.BytesIO()
+    Image.new("RGB", (3000, 1000), "white").save(buf, "PNG")
+    res = client_for(monkeypatch, FileLedger(buf.getvalue())).get("/api/adm/documents/doc-1/preview")
+    body = res.json()
+    assert res.status_code == 200 and len(body["pages"]) == 1 and body["more"] == 0
+    assert body["pages"][0].startswith("data:image/jpeg;base64,")
+    page = Image.open(io.BytesIO(__import__("base64").b64decode(body["pages"][0].split(",", 1)[1])))
+    assert page.size == (1400, 467)
+
+
+def test_preview_of_xml_is_text_and_unknown_is_empty(monkeypatch):
+    xml = client_for(monkeypatch, FileLedger(b"<?xml version='1.0'?><Invoice/>")).get("/api/adm/documents/d/preview").json()
+    assert xml == {"pages": [], "more": 0, "text": "<?xml version='1.0'?><Invoice/>"}
+    heic = client_for(monkeypatch, FileLedger(b"\x00\x00ftypheic", "a.heic")).get("/api/adm/documents/d/preview").json()
+    assert heic == {"pages": [], "more": 0, "text": ""}
+
+
+def test_preview_renders_every_pdf_page(monkeypatch):
+    import io
+
+    from PIL import Image
+
+    buf = io.BytesIO()
+    pages = [Image.new("RGB", (600, 800), c) for c in ("white", "gray")]
+    pages[0].save(buf, "PDF", save_all=True, append_images=pages[1:])
+    body = client_for(monkeypatch, FileLedger(buf.getvalue())).get("/api/adm/documents/d/preview").json()
+    assert len(body["pages"]) == 2 and body["text"] == ""

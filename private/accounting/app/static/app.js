@@ -389,11 +389,48 @@ function renderInvoices() {
 }
 
 // The invoice's own file (PDF, photo or e-invoice), in a new tab. The path is relative, as in api().
-const docLink = (file) => h("a", {
-  class: "doc-link", target: "_blank", rel: "noopener",
-  href: `api/${encodeURIComponent(state.admin)}/documents/${encodeURIComponent(file)}`,
-  title: "Open the invoice file",
+// "View" opens the invoice in a drawer (a ctrl/cmd-click still opens the file in a new tab).
+const docUrl = (file) => `api/${encodeURIComponent(state.admin)}/documents/${encodeURIComponent(file)}`;
+const docLink = (r) => h("a", {
+  class: "doc-link", href: docUrl(r.file), target: "_blank", rel: "noopener", title: "Show the invoice",
+  onclick: (ev) => {
+    if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button) return;
+    ev.preventDefault();
+    openDoc(r);
+  },
 }, "View");
+
+const docDlg = $("#doc");
+let docShown = null; // the invoice in the drawer: a late answer for an earlier one is dropped
+async function openDoc(r) {
+  docShown = r.file;
+  $("#doc-title").textContent = [r.contact, r.reference].filter(Boolean).join(" · ") || "Invoice";
+  $("#doc-sub").textContent = `${fmtDate(r.date)} · ${money(r.amount)}`;
+  $("#doc-open").href = docUrl(r.file);
+  const body = $("#doc-body");
+  body.replaceChildren(h("div", { class: "empty" }, "Loading the invoice…"));
+  body.scrollTop = 0;
+  if (!docDlg.open) docDlg.showModal();
+  try {
+    const p = await api(`${docUrl(r.file)}/preview`);
+    if (docShown !== r.file) return;
+    if (p.pages.length) {
+      const pages = p.pages.map((src, i) => h("img", { src, alt: `Page ${i + 1}`, class: "doc-page" }));
+      if (p.more) pages.push(h("p", { class: "empty" }, `${p.more} more pages: open the file to see them.`));
+      body.replaceChildren(...pages);
+    } else if (p.text) {
+      body.replaceChildren(h("pre", { class: "doc-text" }, p.text));
+    } else {
+      body.replaceChildren(h("p", { class: "empty" }, "This file can't be shown here: open it to see it."));
+    }
+  } catch (e) {
+    if (docShown === r.file) body.replaceChildren(h("p", { class: "empty bad" }, e.message));
+  }
+}
+$("#doc-close").onclick = () => docDlg.close();
+// A click on the backdrop (outside the drawer) closes it.
+docDlg.addEventListener("click", (ev) => { if (ev.target === docDlg) docDlg.close(); });
+docDlg.addEventListener("close", () => { docShown = null; $("#doc-body").replaceChildren(); });
 
 function invoiceTable(rows, kind) {
   if (!rows.length) return h("div", { class: "empty" }, "Nothing here.");
@@ -411,7 +448,7 @@ function invoiceTable(rows, kind) {
       h("td", {}, fmtDate(r.dueDate)),
       amountCell(r.amount),
       h("td", { class: "num" }, r.open ? money(r.open) : "–"),
-      h("td", {}, r.file ? docLink(r.file) : ""));
+      h("td", {}, r.file ? docLink(r) : ""));
   }));
   return h("table", { class: "fit" }, h("thead", {}, head), body);
 }

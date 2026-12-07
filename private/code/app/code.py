@@ -412,6 +412,9 @@ def summarize(store: CodeStore, range_: str, now: datetime | None = None) -> dic
             "series": {s: {k: v for k, v in series[s].items() if any(v)} for s in SPLITS},
             "churn": churn,
             "biggest": [{"sha": c.sha, "ts": c.ts, "subject": c.subject, "added": c.added, "removed": c.removed} for c in biggest],
+            # The newest commits whatever the range: what happened lately.
+            "latest": [{"sha": c.sha, "ts": c.ts, "subject": c.subject, "added": c.added, "removed": c.removed}
+                       for c in reversed(commits[-50:])],
         })
     return {
         "range": range_,

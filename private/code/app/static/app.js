@@ -200,30 +200,31 @@ function renderCode() {
   body.append(total);
   table.append(body);
 
-  // Biggest commits
-  const ct = $("#code-commits");
-  ct.replaceChildren();
-  const ch = el("tr");
-  for (const h of [...(app ? [] : [noun() === "repo" ? "Repo" : "App"]), "Commit", "When", "Added", "Removed", "Net"]) ch.append(el("th", "", h));
-  ct.append(el("thead"));
-  ct.tHead.append(ch);
-  const cb = el("tbody");
+  // Latest commits (whatever the range) and the biggest ones in the range
+  const latest = apps.flatMap((a) => (a.latest || []).map((c) => ({ ...c, app: a }))).sort((x, y) => y.ts - x.ts).slice(0, 50);
+  commitTable($("#code-latest"), latest, app, true, "No commits yet");
   const big = apps.flatMap((a) => a.biggest.map((c) => ({ ...c, app: a }))).sort((x, y) => Math.abs(y.added - y.removed) - Math.abs(x.added - x.removed)).slice(0, 50);
-  if (!big.length) {
-    const td = el("td", "muted", "No commits in this range");
-    td.colSpan = 6;
-    const tr = el("tr");
-    tr.append(td);
-    cb.append(tr);
-  }
-  for (const c of big) {
-    const tr = el("tr");
+  commitTable($("#code-commits"), big, app, false, "No commits in this range");
+  drawCodeCharts(cats, apps);
+}
+
+// A table of commits: repo (when showing all), subject linking to GitHub, when, lines added, removed, net.
+// `exact` shows the date and time (latest commits), else the day.
+function commitTable(table, list, app, exact, empty) {
+  const when = (ts) => {
+    const d = new Date(ts * 1000);
+    return exact
+      ? d.toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
+      : d.toLocaleDateString([], { day: "numeric", month: "short" });
+  };
+  const rows = list.map((c) => {
+    const cells = [];
     if (!app) {
       const td = el("td");
       const dot = el("span", "dot");
       dot.style.background = c.app.color;
       td.append(dot, el("span", "", c.app.name));
-      tr.append(td);
+      cells.push(td);
     }
     const sub = el("td", "subject");
     const a = el("a", "", c.subject);
@@ -232,14 +233,13 @@ function renderCode() {
     a.rel = "noopener";
     sub.append(a);
     const d = c.added - c.removed;
-    tr.append(sub, el("td", "muted", new Date(c.ts * 1000).toLocaleDateString([], { day: "numeric", month: "short" })),
-      el("td", "num", `+${c.added.toLocaleString()}`), el("td", "num", `−${c.removed.toLocaleString()}`),
+    const t = el("td", "muted", when(c.ts));
+    t.title = ago(c.ts);
+    cells.push(sub, t, el("td", "num", `+${c.added.toLocaleString()}`), el("td", "num", `−${c.removed.toLocaleString()}`),
       el("td", `num ${d < 0 ? "delta-up" : d > 0 ? "delta-down" : ""}`, signed(d)));
-    cb.append(tr);
-  }
-  ct.append(cb);
-  paginate(ct);
-  drawCodeCharts(cats, apps);
+    return cells;
+  });
+  fillTable(table, [...(app ? [] : [noun() === "repo" ? "Repo" : "App"]), "Commit", "When", "Added", "Removed", "Net"], rows, empty);
 }
 
 function drawCodeCharts(cats, apps) {

@@ -77,6 +77,9 @@ def test_sync_and_summarize(tmp_path, monkeypatch):
     assert app["series"]["part"]["Backend"][-1] == 2
     assert len(app["series"]["part"]["Backend"]) == len(d["points"])
     assert [c["subject"] for c in app["biggest"]] == ["Push in the app", "Push on the shared package"]
+    # Latest commits: newest first, whatever the range (the first commit is before this one).
+    assert [c["subject"] for c in app["latest"]][:2] == ["Push on the shared package", "Push in the app"]
+    assert len(app["latest"]) == 3
 
     # A new commit is read incrementally.
     (src / "api" / "push.py").write_text("")

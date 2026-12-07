@@ -26,7 +26,7 @@ class ApiFile {
 ///   request waiting on it) and sends the request again; if that fails too, calls
 ///   [onUnauthorized] (sign out, "Session expired").
 /// - Retries a GET after a network error or a 502/503/504, with backoff.
-/// - Times out after [timeout] ([uploadTimeout] for multipart).
+/// - Times out after [timeout] ([uploadTimeout] for multipart), unless they are null.
 /// - JSON methods ([get], [post], ...) decode the body and throw [ApiException] for anything
 ///   else than 2xx, with the API's code, message and `retryAfter`. The raw methods ([send],
 ///   [sendMultipart]) return the response as it is, for an app that maps errors itself.
@@ -60,8 +60,10 @@ class ApiClient {
   final Map<String, String> Function()? headers;
 
   final http.Client? _client;
-  final Duration timeout;
-  final Duration uploadTimeout;
+
+  /// How long a request may take; null: no limit (a request can also pass its own).
+  final Duration? timeout;
+  final Duration? uploadTimeout;
 
   /// Tries of a GET, the first one included.
   final int getAttempts;
@@ -232,13 +234,15 @@ class ApiClient {
     }
   }
 
-  Future<http.Response> _send(http.BaseRequest request, http.Client? client, Duration timeout) async {
+  Future<http.Response> _send(http.BaseRequest request, http.Client? client, Duration? timeout) async {
     // A request can go out once: a retry sends a copy.
     final copy = _copy(request);
     try {
       final via = client ?? _client;
-      final streamed = await (via == null ? copy.send() : via.send(copy)).timeout(timeout);
-      return await http.Response.fromStream(streamed).timeout(timeout);
+      final sent = via == null ? copy.send() : via.send(copy);
+      final streamed = await (timeout == null ? sent : sent.timeout(timeout));
+      final read = http.Response.fromStream(streamed);
+      return await (timeout == null ? read : read.timeout(timeout));
     } on ApiException {
       rethrow;
     } catch (error) {

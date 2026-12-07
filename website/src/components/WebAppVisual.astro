@@ -173,6 +173,20 @@ const codeLine = (() => {
   return { d: `M${pts.join(" L")}`, end: pts[pts.length - 1].split(" ") };
 })();
 
+// ---------------------------------------------------------------- pregnancy
+// The baby's size from 8 to 40 weeks as discs growing side by side, coloured by trimester.
+const preg = (() => {
+  const weeks = [8, 12, 16, 20, 24, 28, 32, 36, 40];
+  const grams = [1, 14, 100, 300, 600, 1005, 1702, 2622, 3462];
+  let x = 52;
+  return weeks.map((w, i) => {
+    const r = 3 + Math.cbrt(grams[i]) * 2.6;
+    const cx = x + r;
+    x = cx + r + 10;
+    return { w, r, cx, t: w < 14 ? 1 : w < 28 ? 2 : 3 };
+  });
+})();
+
 // ---------------------------------------------------------------- accounting
 const books = [0.62, 0.55, 0.42, 0.44, 0.33, 0.31, 0.36, 0.6, 0.71, 0.5, 0.52, 0.47].map((inc, i) => ({
   x: 48 + i * 31,
@@ -266,6 +280,21 @@ const books = [0.62, 0.55, 0.42, 0.44, 0.33, 0.31, 0.36, 0.6, 0.71, 0.5, 0.52, 0
       {tree.paths.map((p) => <path d={p.d} fill="none" class={`fam fam-${p.c}`} stroke-width="1.3" stroke-linecap="round" opacity="0.85"></path>)}
       {tree.tips.map((t) => <circle cx={f(t.x)} cy={f(t.y)} r="2.6" class={`tip tip-${t.c}`}></circle>)}
       <circle cx="320" cy="362" r="34" class="core" fill="none" stroke-dasharray="3 5" stroke-width="1.4"></circle>
+    </g>
+  )}
+
+  {slug === "pregnancy" && (
+    <g>
+      <text x="40" y="92" class="big">40 weeks</text>
+      <text x="40" y="122" class="small">from one cell to 3.5 kg</text>
+      <circle cx="44" cy="257" r="2.2" class="preg-1"></circle>
+      {preg.map((d) => (
+        <g>
+          <circle cx={f(d.cx)} cy={f(260 - d.r)} r={f(d.r)} class={`preg-${d.t}`}></circle>
+          <text x={f(d.cx)} y="292" class="tick" text-anchor="middle">{d.w}</text>
+        </g>
+      ))}
+      <line x1="36" y1="262" x2="600" y2="262" class="axis" stroke-width="2"></line>
     </g>
   )}
 
@@ -406,6 +435,7 @@ const books = [0.62, 0.55, 0.42, 0.44, 0.33, 0.31, 0.36, 0.6, 0.71, 0.5, 0.52, 0
   .viz-llm { --accent: var(--a2); }
   .viz-israel-palestine { --accent: var(--a3); }
   .viz-dino-tree { --accent: var(--a4); }
+  .viz-pregnancy { --accent: var(--a1); }
   .viz-usage { --accent: var(--a5); }
   .viz-accounting { --accent: var(--a3); }
   .viz-code { --accent: var(--a2); }
@@ -504,6 +534,11 @@ const books = [0.62, 0.55, 0.42, 0.44, 0.33, 0.31, 0.36, 0.6, 0.71, 0.5, 0.52, 0
   .run-ok { fill: color-mix(in srgb, var(--a6) 70%, var(--surface-raised)); }
   .run-bad { fill: var(--a1); }
   .run-none { fill: var(--softer); }
+
+  /* pregnancy */
+  .preg-1 { fill: color-mix(in srgb, var(--a1) 55%, var(--surface-raised)); }
+  .preg-2 { fill: color-mix(in srgb, var(--a1) 80%, var(--a5)); }
+  .preg-3 { fill: var(--a1); }
 
   /* accounting */
   .inc { fill: var(--a3); }

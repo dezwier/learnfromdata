@@ -1,0 +1,1371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>From Conception to Birth</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE a calm, warm guide for expecting parents: plain words, real numbers, no alarm and no sugar
+   IDEA forty weeks on one scroll: the baby grows from one cell to a newborn as you read, with what happens to you, what to do, eat and know
+   PICTURE a living illustration pinned beside the weeks, redrawn on every scroll frame; size, weight, heartbeat and the womb's height move with it
+   COLOUR cream or night-plum ground; rose for the baby, plum for you, teal for things to do, gold for good to know, red only for warning signs
+   TYPE Fraunces 500 for headings and big figures, Inter for text and every number
+   LAYOUT laptop: illustration pinned left, weeks scrolling right; 900px and below: a slim pinned strip above the weeks */
+:root{color-scheme:light dark;
+--bg:light-dark(#fffaf6,#120e13);--ink:light-dark(#2a1d23,#f4ecef);--mut:light-dark(#6f5f67,#ab9ba4);--rule:light-dark(#efe2dc,#2c2329);--soft:light-dark(#fbefe9,#1d171d);--card:light-dark(#fff,#18131a);
+--rose:light-dark(#c9466a,#ff8fa8);--plum:light-dark(#7444a0,#c9a3f5);--teal:light-dark(#11806f,#55d4c0);--gold:light-dark(#a2700a,#f0c56c);--red:light-dark(#c0262d,#ff7b72);
+--t1:light-dark(#f8dbe2,#3b1d29);--t2:light-dark(#f9e7c8,#3a2d17);--t3:light-dark(#d2ece6,#14332e);
+--fluidA:light-dark(#fdeee9,#2a1b26);--fluidB:light-dark(#f6d4d3,#3d2030);--wall:light-dark(#e9a6ac,#7d3a4d);--plac:light-dark(#b8405a,#c45470);--cord:light-dark(#dcd3ea,#a99cc4)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,60px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,.big,.ff{font-family:Fraunces,Georgia,serif;font-weight:500;letter-spacing:-.015em;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(38px,5.6vw,68px)}
+h2{font-size:clamp(28px,3.2vw,40px);margin-bottom:12px}
+h3{font:600 17px/1.3 Inter,sans-serif;margin:0 0 6px}
+h4{font:600 12px/1.2 Inter,sans-serif;letter-spacing:.09em;text-transform:uppercase;margin:0 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+a{color:var(--rose)}
+.kick{font-size:13px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--rose);margin:0 0 10px}
+.lede{color:var(--mut);font-size:clamp(17px,1.6vw,19px);margin-top:16px;max-width:62ch}
+.cap{font-size:13px;color:var(--mut)}
+.rule{border-top:1px solid var(--rule)}
+button,input,select{font:inherit;color:var(--ink)}
+button{cursor:pointer;background:var(--card);border:1px solid var(--rule);border-radius:999px;min-height:40px;padding:0 16px;font-size:14px}
+button:hover{background:var(--soft)}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
+input[type=date]{min-height:42px;border:1px solid var(--rule);border-radius:10px;padding:0 12px;background:var(--card);font-size:16px}
+
+/* nav */
+.nav{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--rule)}
+.nav .wrap{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding-block:8px;align-items:center}
+.nav .wrap::-webkit-scrollbar{display:none}
+.nav a{flex:none;text-decoration:none;font-size:14px;color:var(--mut);padding:7px 12px;border-radius:999px;min-height:34px;display:flex;align-items:center}
+.nav a:hover{color:var(--ink);background:var(--soft)}
+.nav a.on{color:var(--bg);background:var(--ink)}
+.nav .me{margin-left:auto;color:var(--rose);font-weight:600}
+.nav .me[hidden]{display:none}
+
+/* hero */
+.hero{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:48px;align-items:center}
+.hero-fig{margin:0;justify-self:center;width:100%;max-width:460px;text-align:center}
+.hero-art{aspect-ratio:1;width:100%;display:block}
+.hero-fig figcaption{font:500 18px/1.2 Fraunces,Georgia,serif;color:var(--mut);font-variant-numeric:tabular-nums;margin-top:4px}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:2px solid var(--ink);margin-top:28px}
+.facts div{padding:12px 12px 12px 0;border-bottom:1px solid var(--rule)}
+.facts .big{font-size:clamp(26px,2.8vw,36px);font-variant-numeric:tabular-nums}
+.facts span{display:block;font-size:13px;color:var(--mut);margin-top:4px;line-height:1.35}
+.dd{margin-top:26px;padding:18px 20px;border-radius:16px;background:var(--soft)}
+.dd h3{margin-bottom:10px}
+.dd .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.dd .seg{display:inline-flex;border:1px solid var(--rule);border-radius:999px;padding:3px;background:var(--card)}
+.dd .seg button{border:0;min-height:34px;padding:0 12px;background:transparent}
+.dd .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.dd-out{margin-top:12px;font-size:15px}
+.dd-out b{font-family:Fraunces,Georgia,serif;font-weight:500;font-size:24px}
+.dd-out .sub{color:var(--mut);font-size:14px}
+
+/* ribbon */
+.ribbon{overflow-x:auto;margin-top:10px;scrollbar-width:thin}
+.ribbon svg{display:block;width:100%;min-width:760px;height:auto;cursor:pointer}
+.ribbon text{font:12px Inter,sans-serif;fill:var(--mut)}
+.ribbon .ml{fill:var(--ink);font-weight:500}
+.ribbon .tri{font-weight:600;fill:var(--ink);font-size:12.5px}
+.rb-wt{fill:color-mix(in srgb,var(--rose) 22%,transparent);stroke:var(--rose);stroke-width:2}
+.rb-hov{stroke:var(--ink);stroke-width:1;stroke-dasharray:3 3}
+
+/* journey */
+.journey{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:clamp(28px,4vw,64px);align-items:start}
+.stage{position:sticky;top:calc(var(--navh,52px) + 12px);height:calc(100vh - var(--navh,52px) - 24px);min-height:560px;max-height:900px;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:10px;padding:18px 20px;border-radius:22px;background:var(--soft)}
+.st-top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.st-wk{display:flex;align-items:baseline;gap:8px}
+.st-wk .big{font-size:clamp(52px,5.4vw,76px);font-variant-numeric:tabular-nums;line-height:.9}
+.st-wk small{color:var(--mut);font-size:14px;line-height:1.3}
+.st-wk small b{display:block;color:var(--ink);font-size:16px;font-weight:600}
+.st-tri{font-size:13px;font-weight:600;padding:5px 11px;border-radius:999px;background:var(--t1);white-space:nowrap}
+.st-art{position:relative;min-height:0;display:grid;place-items:center}
+.st-art svg{width:100%;height:100%;max-height:100%;display:block}
+.st-capt{position:absolute;left:0;right:0;bottom:2px;text-align:center;font-size:13px;color:var(--mut)}
+.st-beat{position:absolute;top:6px;right:4px;font-size:13px;color:var(--mut);display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
+.st-beat[hidden]{display:none}
+.st-beat i{width:12px;height:12px;display:inline-block;background:var(--rose);clip-path:path("M6 11.2 1.2 6.4A2.9 2.9 0 0 1 6 2.4a2.9 2.9 0 0 1 4.8 4z");animation:beat var(--beat,.45s) ease-in-out infinite}
+@keyframes beat{0%,100%{transform:scale(.8)}15%{transform:scale(1.15)}30%{transform:scale(.9)}45%{transform:scale(1.05)}}
+.st-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-top:1px solid var(--rule)}
+.st-stats>div{padding:10px 8px 0 0}
+.st-stats span{display:block;font-size:12px;color:var(--mut);line-height:1.3}
+.st-stats b{font:500 22px/1.2 Fraunces,Georgia,serif;font-variant-numeric:tabular-nums}
+.st-size{display:flex;align-items:center;gap:10px;grid-column:1/-1;padding-top:10px!important}
+.st-size .emo{font-size:30px;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;background:var(--card);flex:none}
+.st-size .dot{border-radius:50%;background:var(--rose)}
+.st-size b{font:500 19px/1.2 Fraunces,Georgia,serif}
+.st-extra{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;border-top:1px solid var(--rule);padding-top:10px}
+.st-extra svg{display:block;width:100%;height:auto}
+.st-extra text{font:11px Inter,sans-serif;fill:var(--mut)}
+.st-extra .lbl{fill:var(--ink);font-weight:500}
+.mini h4{color:var(--mut);margin-bottom:4px;font-size:11px}
+.mini p{font-size:13px;color:var(--mut);margin:4px 0 0;line-height:1.4}
+.mini p b{color:var(--ink);font-weight:600}
+.wk-list{display:grid;gap:18px}
+.chap{padding:30px 0 6px}
+.chap .kick{margin-bottom:6px}
+.chap p{color:var(--mut)}
+.chap .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chap .chips span{font-size:13px;padding:4px 10px;border-radius:999px;background:var(--soft)}
+.wk{position:relative;padding:20px 22px 16px;border:1px solid var(--rule);border-radius:18px;background:var(--card);scroll-margin-top:calc(var(--navh,52px) + 16px);transition:border-color .3s,box-shadow .3s}
+.wk.cur{border-color:color-mix(in srgb,var(--rose) 45%,var(--rule));box-shadow:0 8px 30px -18px color-mix(in srgb,var(--rose) 60%,transparent)}
+.wk.me::before{content:"You are here";position:absolute;top:-11px;right:18px;font-size:12px;font-weight:600;background:var(--rose);color:#fff;padding:3px 10px;border-radius:999px}
+.wk-h{display:flex;align-items:center;gap:16px;margin-bottom:12px}
+.wk-n{display:grid;place-items:center;width:62px;height:62px;border-radius:50%;flex:none;background:var(--t1);line-height:1}
+.wk-n span{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.wk-n b{font:500 26px/1 Fraunces,Georgia,serif}
+.wk[data-t="2"] .wk-n{background:var(--t2)}.wk[data-t="3"] .wk-n{background:var(--t3)}
+.wk-sz b{display:block;font:500 20px/1.2 Fraunces,Georgia,serif}
+.wk-sz span{font-size:14px;color:var(--mut)}
+.wk-sz .e{font-style:normal;margin-right:6px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 12px}
+.tag{font-size:12.5px;font-weight:500;padding:3px 10px;border-radius:999px;display:inline-flex;gap:6px;align-items:center}
+.tag::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.tag.milestone{background:color-mix(in srgb,var(--rose) 12%,transparent);color:var(--rose)}
+.tag.scan{background:color-mix(in srgb,var(--plum) 12%,transparent);color:var(--plum)}
+.tag.test{background:color-mix(in srgb,var(--teal) 12%,transparent);color:var(--teal)}
+.tag.vaccine{background:color-mix(in srgb,var(--gold) 14%,transparent);color:var(--gold)}
+.wk-b{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 22px}
+.wk-b section p{font-size:15px;margin-bottom:10px}
+.wk-b .baby h4{color:var(--rose)}.wk-b .you h4{color:var(--plum)}.wk-b .todo h4{color:var(--teal)}
+.todo{grid-column:1/-1}
+.todo ul{margin:0 0 8px;padding:0;list-style:none;display:grid;gap:5px}
+.todo li{font-size:15px;padding-left:24px;position:relative}
+.todo li::before{content:"";position:absolute;left:2px;top:.42em;width:12px;height:12px;border:2px solid var(--teal);border-radius:4px}
+.know{grid-column:1/-1;background:color-mix(in srgb,var(--gold) 9%,transparent);border-radius:12px;padding:10px 14px;margin-top:4px}
+.know h4{color:var(--gold);margin-bottom:3px}
+.know p{font-size:14.5px;margin:0}
+
+/* sections below */
+.sec-h{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;align-items:end;margin-bottom:24px}
+.sec-h p{color:var(--mut);margin:0}
+.cols3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.col{border-radius:18px;padding:18px 20px;background:var(--soft)}
+.col>h3{display:flex;align-items:center;gap:10px;font:500 24px/1.1 Fraunces,Georgia,serif;margin-bottom:12px}
+.col>h3 i{width:12px;height:12px;border-radius:50%;flex:none}
+.col.eat>h3 i{background:var(--teal)}.col.lim>h3 i{background:var(--gold)}.col.avoid>h3 i{background:var(--red)}
+.items{display:grid;gap:12px}
+.items div b{display:block;font-weight:600;font-size:15px}
+.items div span{font-size:14px;color:var(--mut);line-height:1.45;display:block}
+.supp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border-top:2px solid var(--ink);margin-top:28px}
+.supp div{padding:12px 14px 12px 0;border-bottom:1px solid var(--rule)}
+.supp .big{font-size:28px}
+.supp b{display:block;font-size:15px;margin-top:4px}
+.supp span{font-size:13.5px;color:var(--mut);line-height:1.4;display:block}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;align-items:start;margin-top:36px}
+.caff{display:grid;gap:6px}
+.cf{display:grid;grid-template-columns:minmax(0,10.5em) minmax(0,1fr) 4em auto;align-items:center;gap:10px;font-size:14px}
+.cf .t{height:12px;border-radius:6px;background:var(--rule);position:relative}
+.cf .t i{position:absolute;inset:0 auto 0 0;border-radius:6px;background:var(--gold)}
+.cf .n{font-variant-numeric:tabular-nums;color:var(--mut);min-width:3.5em;text-align:right}
+.step{display:inline-flex;align-items:center;gap:2px}
+.step button{min-height:30px;min-width:30px;padding:0;font-size:16px;line-height:1}
+.step output{min-width:1.6em;text-align:center;font-variant-numeric:tabular-nums;font-weight:600}
+.cf-sum{margin-top:14px;padding:14px 16px;border-radius:14px;background:var(--soft)}
+.cf-sum .meter{height:14px;border-radius:7px;background:var(--rule);position:relative;overflow:hidden;margin:8px 0 6px}
+.cf-sum .meter i{position:absolute;inset:0 auto 0 0;background:var(--teal);border-radius:7px;transition:width .25s,background .25s}
+.cf-sum .meter i.over{background:var(--red)}
+.cf-sum b{font:500 26px/1 Fraunces,Georgia,serif;font-variant-numeric:tabular-nums}
+.hyg{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.hyg li{padding-left:28px;position:relative;font-size:15px}
+.hyg li::before{content:"✓";position:absolute;left:0;top:0;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:12px;background:color-mix(in srgb,var(--teal) 16%,transparent);color:var(--teal);font-weight:700}
+
+/* body */
+.stack{display:flex;height:54px;border-radius:12px;overflow:hidden;margin:14px 0 10px}
+.stack div{display:grid;place-items:center;font-size:12px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;min-width:0}
+.legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 20px;font-size:14px}
+.legend div{display:flex;gap:8px;align-items:center}
+.legend i{width:11px;height:11px;border-radius:3px;flex:none}
+.legend span{margin-left:auto;color:var(--mut);font-variant-numeric:tabular-nums}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px 9px 0;border-bottom:1px solid var(--rule)}
+th{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}
+td.n{font-variant-numeric:tabular-nums;font-weight:600}
+.bstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:2px solid var(--ink);margin-top:34px}
+.bstats div{padding:12px 12px 12px 0;border-bottom:1px solid var(--rule)}
+.bstats .big{font-size:clamp(26px,2.8vw,36px)}
+.bstats span{display:block;font-size:13.5px;color:var(--mut);margin-top:4px;line-height:1.4}
+.myths{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:36px}
+.myth{padding:16px 18px;border:1px solid var(--rule);border-radius:16px;background:var(--card)}
+.myth s{color:var(--mut);font-size:14px;text-decoration-color:var(--red);text-decoration-thickness:2px}
+.myth p{font-size:14.5px;margin:6px 0 0}
+
+/* checklist */
+.checks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.cl{border-radius:18px;padding:16px 18px;background:var(--soft)}
+.cl-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.cl-h h3{font:500 21px/1.15 Fraunces,Georgia,serif}
+.cl-h span{font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cl .pbar{height:5px;border-radius:3px;background:var(--rule);margin:8px 0 10px;overflow:hidden}
+.cl .pbar i{display:block;height:100%;background:var(--teal);transition:width .3s}
+.cl label{display:flex;gap:10px;align-items:flex-start;padding:6px 0;font-size:14.5px;line-height:1.4;cursor:pointer;border-top:1px solid var(--rule)}
+.cl label:first-of-type{border-top:0}
+.cl input{appearance:none;-webkit-appearance:none;width:20px;height:20px;border:2px solid var(--teal);border-radius:6px;margin:0;flex:none;display:grid;place-items:center;cursor:pointer;background:var(--card)}
+.cl input:checked{background:var(--teal)}
+.cl input:checked::after{content:"";width:5px;height:10px;border:solid var(--bg);border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+.cl input:checked+span{color:var(--mut);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--mut) 60%,transparent)}
+.cl label small{display:block;color:var(--mut);font-size:12.5px}
+
+/* warnings */
+.warn{border-radius:22px;padding:clamp(20px,3vw,34px);background:color-mix(in srgb,var(--red) 8%,var(--bg));border:1px solid color-mix(in srgb,var(--red) 30%,transparent)}
+.warn .kick{color:var(--red)}
+.wgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 36px;margin-top:16px}
+.wgrid div{padding:10px 0;border-top:1px solid color-mix(in srgb,var(--red) 18%,transparent)}
+.wgrid b{display:block;font-size:15.5px}
+.wgrid span{font-size:14px;color:var(--mut);line-height:1.45;display:block}
+.emerg{margin-top:18px;padding:14px 18px;border-radius:14px;background:var(--red);color:light-dark(#fff,#1d0b0b);font-size:15px}
+.emerg b{font-size:17px}
+
+/* birth */
+.stages{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:8px}
+.stg{position:relative;padding:16px 18px;border-radius:18px;background:var(--soft)}
+.stg svg{display:block;width:100%;height:86px;margin-bottom:10px}
+.stg .num{font:500 13px/1 Inter;color:var(--rose);letter-spacing:.08em;text-transform:uppercase}
+.stg h3{font:500 22px/1.15 Fraunces,Georgia,serif;margin:6px 0 6px}
+.stg p{font-size:14.5px;margin:0 0 8px}
+.stg .dur{font-size:13px;color:var(--mut);border-top:1px solid var(--rule);padding-top:8px}
+.stg .dur b{color:var(--ink)}
+.go{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:28px;margin-top:28px;align-items:start}
+.go-box{padding:18px 20px;border-radius:18px;border:2px solid var(--ink)}
+.go-box .big{font-size:42px}
+.relief{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.relief div{padding:12px 14px;border-radius:14px;background:var(--soft)}
+.relief b{display:block;font-size:15px}
+.relief span{font-size:13.5px;color:var(--mut);line-height:1.4;display:block}
+.relief .lvl{display:flex;gap:3px;margin-top:8px}
+.relief .lvl i{width:16px;height:5px;border-radius:3px;background:var(--rule)}
+.relief .lvl i.on{background:var(--rose)}
+
+/* after */
+.after{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:8px;position:relative}
+.after>div{padding:22px 18px 0 0;border-top:3px solid var(--plum);position:relative}
+.after>div::before{content:"";position:absolute;top:-9px;left:0;width:15px;height:15px;border-radius:50%;background:var(--plum);border:3px solid var(--bg)}
+.after h3{font:500 22px/1.15 Fraunces,Georgia,serif;margin-bottom:8px}
+.after ul{margin:0;padding-left:18px;display:grid;gap:6px;font-size:14.5px}
+.src{font-size:13px;color:var(--mut)}
+.src ul{padding-left:18px;margin:8px 0 0;columns:2;column-gap:36px}
+.src li{margin-bottom:4px;break-inside:avoid}
+.disc{padding:16px 18px;border-radius:14px;background:var(--soft);font-size:14px;color:var(--mut);margin-bottom:20px}
+
+/* fetus svg classes */
+.sk{fill:var(--sk);stroke:var(--skd);stroke-width:1.2;stroke-linejoin:round}
+.skf{fill:var(--skd);opacity:.55}
+.lim{fill:none;stroke:var(--sk);stroke-linecap:round;stroke-linejoin:round}
+.limf{fill:none;stroke:var(--skd);stroke-linecap:round;stroke-linejoin:round;opacity:.7}
+.lim-o{fill:none;stroke:var(--skd);stroke-linecap:round;stroke-linejoin:round}
+.eye{fill:#3a2530}
+.lid{fill:none;stroke:#7a4250;stroke-linecap:round}
+.vein{fill:none;stroke:#c2405a;stroke-width:.9;stroke-linecap:round}
+.hair{fill:none;stroke:#6b4a3a;stroke-width:1.4;stroke-linecap:round}
+.heart{fill:#d03050;transform-box:fill-box;transform-origin:center;animation:beat var(--beat,.45s) ease-in-out infinite}
+.fl{fill:url(#gFluid)}
+.wall{fill:none;stroke:var(--wall);stroke-width:12}
+.pl{fill:none;stroke:var(--plac);stroke-linecap:round}
+.plv{fill:none;stroke:color-mix(in srgb,var(--plac) 60%,#000);stroke-width:1.2;stroke-linecap:round;opacity:.5}
+.cord{fill:none;stroke:var(--cord);stroke-linecap:round}
+.cordl{fill:none;stroke:#b0435c;stroke-width:1;opacity:.55}
+.yolk{fill:#f3d27a;stroke:#d3a740;stroke-width:1.2}
+.egg{fill:#fbe7d6;stroke:#e3b79c;stroke-width:1.5}
+.zona{fill:none;stroke:#f1cdb7;stroke-width:9;opacity:.85}
+.cor{fill:#f6d8c4;stroke:#e6bba2;stroke-width:1}
+.nuc{fill:#e9b9a6}
+.foll{fill:#f9ddd5;opacity:.75}
+.sperm{fill:none;stroke:var(--mut);stroke-width:1.4;stroke-linecap:round}
+.sph{fill:var(--ink);opacity:.75}
+.cell{fill:#fbe3d3;stroke:#e1ac93;stroke-width:1.3}
+.icm{fill:#f2bfa9;stroke:#d99a82;stroke-width:1.2}
+.lining{fill:#eeb3b6;opacity:.9}
+.lining2{fill:#f6cfcf}
+.wig{animation:wig .5s ease-in-out infinite alternate;transform-box:fill-box;transform-origin:0 50%}
+@keyframes wig{from{transform:skewY(-6deg)}to{transform:skewY(6deg)}}
+@media (prefers-reduced-motion:reduce){.wig,.heart,.st-beat i{animation:none}}
+
+@media (max-width:1100px){.cols3,.checks,.myths{grid-template-columns:repeat(2,minmax(0,1fr))}.stages,.after{grid-template-columns:repeat(2,minmax(0,1fr))}.after{gap:26px 0}.relief{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:900px){
+ .hero{grid-template-columns:1fr;gap:16px}.hero-fig{max-width:280px;order:-1}
+ .journey{grid-template-columns:1fr;gap:0}
+ .stage{top:var(--navh,52px);height:auto;min-height:0;max-height:none;grid-template-columns:110px minmax(0,1fr);grid-template-rows:auto;gap:4px 14px;padding:8px 10px;border-radius:0 0 16px 16px;z-index:20;margin:0 calc(-1 * max(5vw,16px));box-shadow:0 6px 16px -12px rgba(0,0,0,.35)}
+ .st-art{grid-row:1/3;grid-column:1;height:110px}
+ .st-capt,.st-extra{display:none}
+ .st-top{grid-column:2}.st-wk .big{font-size:40px}.st-tri{font-size:12px;padding:3px 9px}
+ .st-beat{top:0;right:auto;left:0;font-size:11px}
+ .st-stats{grid-column:2;border-top:0;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .st-stats>div{padding:2px 6px 0 0}.st-stats b{font-size:16px}.st-stats span{font-size:11px}
+ .st-size{padding-top:2px!important}.st-size .emo{width:30px;height:30px;font-size:20px}.st-size b{font-size:15px}
+ .st-stats .hm{display:none}
+ .sec-h,.two,.go{grid-template-columns:1fr;gap:14px}
+ .wgrid{grid-template-columns:1fr}
+ .src ul{columns:1}
+}
+@media (max-width:640px){
+ .facts,.supp,.bstats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .cols3,.checks,.myths,.stages,.after,.relief{grid-template-columns:1fr}
+ .wk{padding:16px 16px 12px}.wk-b{grid-template-columns:1fr}.wk-n{width:52px;height:52px}.wk-n b{font-size:22px}
+ .legend{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<nav class="nav" id="nav"><div class="wrap">
+  <a href="#journey">Week by week</a><a href="#food">Eating well</a><a href="#body">Your body</a><a href="#checklist">Checklist</a><a href="#warning">Warning signs</a><a href="#birth">Birth</a><a href="#after">After birth</a>
+  <a class="me" id="navme" href="#" hidden></a>
+</div></nav>
+
+<header class="band" id="top"><div class="wrap">
+  <div class="hero">
+    <div>
+      <p class="kick">Pregnancy, week by week</p>
+      <h1>From one cell to a newborn in forty weeks</h1>
+      <p class="lede">Scroll through a whole pregnancy and watch the baby grow as you go: from a single fertilised egg to about three and a half kilos. For every week, what is forming, what changes in your body, the scans and tests, and what to do, eat and know.</p>
+      <div class="facts">
+        <div><b class="big">280</b><span>days, or 40 weeks, counted from the first day of the last period</span></div>
+        <div><b class="big">×3,000</b><span>weight gained by the baby between 8 weeks and birth</span></div>
+        <div><b class="big">+45%</b><span>more blood in your body by the third trimester</span></div>
+        <div><b class="big">1 in 25</b><span>babies born on their due date; most come within two weeks of it</span></div>
+      </div>
+      <div class="dd" id="dd">
+        <h3>Where are you now?</h3>
+        <div class="row">
+          <span class="seg" role="group" aria-label="Date type"><button type="button" data-k="lmp" aria-pressed="true">First day of last period</button><button type="button" data-k="due" aria-pressed="false">Due date</button></span>
+          <input type="date" id="ddate" aria-label="Date">
+          <button type="button" id="dclear" hidden>Clear</button>
+        </div>
+        <div class="dd-out" id="dout"><span class="sub">Enter a date to see your week, your due date, and a marker on the timeline. It stays in this browser only.</span></div>
+      </div>
+    </div>
+    <figure class="hero-fig"><svg class="hero-art" id="heroart" viewBox="0 0 400 400" aria-hidden="true"></svg><figcaption id="herocap">Week 1</figcaption></figure>
+  </div>
+</div></header>
+
+<section class="band rule" style="padding-top:28px;padding-bottom:20px"><div class="wrap">
+  <div class="sec-h" style="margin-bottom:6px"><div><p class="kick">The forty weeks at a glance</p><h2 style="margin:0">Most of the weight comes at the end</h2></div><p>The shaded curve is the baby's weight. It stays under 100 grams until week 16 and gains most of its three and a half kilos in the last three months. Click anywhere to jump to that week.</p></div>
+  <div class="ribbon"><svg id="ribbon" viewBox="0 0 1000 200" role="img" aria-label="Timeline of the forty weeks with the baby's weight and key milestones"></svg></div>
+</div></section>
+
+<section class="band" id="journey" style="padding-top:20px"><div class="wrap journey">
+  <aside class="stage" id="stage" aria-live="off">
+    <div class="st-top">
+      <div class="st-wk"><b class="big" id="sWk">1</b><small><b>week</b><span id="sDay">day 1 of 7</span></small></div>
+      <span class="st-tri" id="sTri">First trimester</span>
+    </div>
+    <div class="st-art">
+      <svg id="art" viewBox="0 0 400 400" role="img" aria-label="Illustration of the baby at this week"></svg>
+      <div class="st-beat" id="sBeat" hidden><i></i><span id="sBpm"></span></div>
+      <div class="st-capt" id="sCapt"></div>
+    </div>
+    <div>
+      <div class="st-stats">
+        <div class="st-size"><span class="emo" id="sEmo"></span><div><span id="sLike">The size of</span><b id="sFruit"></b></div></div>
+        <div><span id="sLenL">Length</span><b id="sLen">–</b></div>
+        <div><span>Weight</span><b id="sWt">–</b></div>
+        <div class="hm"><span>Due in</span><b id="sLeft">–</b></div>
+      </div>
+      <div class="st-extra">
+        <div class="mini"><h4>Baby's weight</h4><svg id="growth" viewBox="0 0 220 110"></svg></div>
+        <div class="mini"><h4>Your womb</h4><svg id="womb" viewBox="0 0 180 110"></svg><p id="bodyTxt"></p></div>
+      </div>
+    </div>
+  </aside>
+  <div class="wk-list" id="weeks"></div>
+</div></section>
+
+<section class="band rule" id="food"><div class="wrap">
+  <div class="sec-h"><div><p class="kick">Eating well</p><h2 style="margin:0">Eat for one, but eat well</h2></div><p>You don't need extra calories in the first trimester, and only a little later: about 200 to 450 a day, depending on the guideline. A sandwich and a glass of milk, not a second dinner. What matters more is what's on the plate, and keeping a few foods off it.</p></div>
+  <div class="cols3" id="foodcols"></div>
+  <div class="supp">
+    <div><b class="big ff">400 µg</b><b>Folic acid</b><span>Every day from before conception until 12 weeks. 5 mg if you're at higher risk (diabetes, BMI over 30, epilepsy medicine, earlier neural tube defect).</span></div>
+    <div><b class="big ff">10–20 µg</b><b>Vitamin D</b><span>Every day throughout pregnancy and while breastfeeding, for your baby's bones and teeth. The dose differs by country.</span></div>
+    <div><b class="big ff">150 µg</b><b>Iodine</b><span>Advised in Belgium and several other countries: the baby's brain and thyroid need it. Often in pregnancy multivitamins.</span></div>
+    <div><b class="big ff">Iron</b><b>Only if prescribed</b><span>Your blood is checked at the first visit and around 28 weeks. Avoid vitamin A (retinol) and fish liver oil supplements.</span></div>
+  </div>
+  <div class="two">
+    <div>
+      <h3>Caffeine: stay under 200 mg a day</h3>
+      <p class="cap">Too much caffeine is linked to low birth weight and miscarriage. Add what you have in a day to see where you are.</p>
+      <div class="caff" id="caff"></div>
+      <div class="cf-sum"><div style="display:flex;justify-content:space-between;align-items:baseline"><span><b id="cfTot">0</b> mg today</span><span class="cap" id="cfMsg">Limit 200 mg</span></div><div class="meter"><i id="cfBar" style="width:0"></i></div><span class="cap">Amounts from the NHS; espresso is an estimate. Decaf has almost none.</span></div>
+    </div>
+    <div>
+      <h3>Food safety in the kitchen</h3>
+      <p class="cap">Listeria, salmonella and toxoplasmosis are rare, but more harmful in pregnancy. A few habits keep them away.</p>
+      <ul class="hyg">
+        <li>Wash fruit, vegetables and salad well, especially if soil could cling to them.</li>
+        <li>Cook meat, poultry and sausages until steaming hot with no pink left; cook eggs until the white and yolk are solid.</li>
+        <li>Use a separate board and knife for raw meat, and wash your hands after touching it.</li>
+        <li>Keep the fridge at 4 °C or colder. Eat leftovers within two days and reheat them until steaming hot.</li>
+        <li>Wear gloves for gardening and for the cat's litter tray, or let someone else do it.</li>
+        <li>Avoid close contact with sheep and goats during lambing.</li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<section class="band rule" id="body"><div class="wrap">
+  <div class="sec-h"><div><p class="kick">Your body</p><h2 style="margin:0">Where twelve and a half kilos go</h2></div><p>Most people gain between 11 and 16 kilos if they start at a healthy weight. Barely a quarter of it is the baby. The rest is the support system: placenta, fluid, a much bigger womb, extra blood, and stores for breastfeeding.</p></div>
+  <div class="two" style="margin-top:0">
+    <div>
+      <h3>A typical gain of 12.5 kg</h3>
+      <div class="stack" id="stack"></div>
+      <div class="legend" id="legend"></div>
+      <p class="cap" style="margin-top:10px">After Hytten, the classic breakdown at 40 weeks. Your own numbers will differ.</p>
+    </div>
+    <div>
+      <h3>How much to gain</h3>
+      <table><thead><tr><th>Before pregnancy</th><th>BMI</th><th>Total gain</th></tr></thead><tbody>
+        <tr><td>Underweight</td><td>under 18.5</td><td class="n">12.5–18 kg</td></tr>
+        <tr><td>Healthy weight</td><td>18.5–24.9</td><td class="n">11.5–16 kg</td></tr>
+        <tr><td>Overweight</td><td>25–29.9</td><td class="n">7–11.5 kg</td></tr>
+        <tr><td>Obesity</td><td>30 or more</td><td class="n">5–9 kg</td></tr>
+      </tbody></table>
+      <p class="cap" style="margin-top:10px">US Institute of Medicine guidelines (2009), for one baby. Most of the gain comes after week 13, at about 0.4 kg a week.</p>
+    </div>
+  </div>
+  <div class="bstats">
+    <div><b class="big">×15</b><span>The womb's weight: from about 70 grams to over a kilo, and from the size of a pear to a watermelon</span></div>
+    <div><b class="big">+45%</b><span>Blood volume by 32 to 34 weeks, so the heart pumps 30 to 50% more each minute</span></div>
+    <div><b class="big">+10–20</b><span>Extra heartbeats a minute at rest, by the third trimester</span></div>
+    <div><b class="big">~800 ml</b><span>Amniotic fluid at its peak, around 34 weeks, renewed every few hours</span></div>
+  </div>
+  <div class="myths" id="myths"></div>
+</div></section>
+
+<section class="band rule" id="checklist"><div class="wrap">
+  <div class="sec-h"><div><p class="kick">Checklist</p><h2 style="margin:0">Things to do, trimester by trimester</h2></div><p>Tick things off as you go. Your ticks are saved in this browser only. Schedules differ between countries: your midwife or doctor will tell you what is offered where you live.</p></div>
+  <div class="checks" id="checks"></div>
+</div></section>
+
+<section class="band" id="warning"><div class="wrap">
+  <div class="warn">
+    <p class="kick">Warning signs</p>
+    <h2 style="margin:0">Call your midwife, doctor or maternity unit straight away</h2>
+    <p class="lede" style="margin-top:10px">Day or night: don't wait for your next appointment, and don't worry about bothering anyone. They would much rather see you for nothing.</p>
+    <div class="wgrid" id="wgrid"></div>
+    <div class="emerg"><b>Call 112 (or your local emergency number)</b> for heavy bleeding, chest pain, sudden severe breathlessness, a fit, or if someone collapses.</div>
+  </div>
+</div></section>
+
+<section class="band rule" id="birth"><div class="wrap">
+  <div class="sec-h"><div><p class="kick">Labour and birth</p><h2 style="margin:0">Four stages, from the first contraction to the placenta</h2></div><p>Labour usually starts on its own between 37 and 42 weeks. The cervix, closed and firm all pregnancy, softens, thins and opens to about 10 centimetres, the width of a newborn's head.</p></div>
+  <div class="stages" id="stages"></div>
+  <div class="go">
+    <div class="go-box">
+      <p class="kick" style="color:var(--ink)">When to call or go in</p>
+      <b class="big ff">5 · 1 · 1</b>
+      <p style="margin-top:6px">A common rule for a first baby: contractions <b>5 minutes</b> apart, lasting <b>1 minute</b>, for <b>1 hour</b>. Your maternity unit may give you its own rule; follow theirs.</p>
+      <p style="margin:0">Call anyway if your waters break, you bleed, the baby moves less, the pain is constant, or you're simply worried.</p>
+    </div>
+    <div>
+      <h3>Pain relief, from light to strong</h3>
+      <p class="cap">You can change your mind during labour. Not every option is offered everywhere.</p>
+      <div class="relief" id="relief"></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="band rule" id="after"><div class="wrap">
+  <div class="sec-h"><div><p class="kick">After birth</p><h2 style="margin:0">The fourth trimester</h2></div><p>The first weeks are a recovery for you and a huge adjustment for the baby, who has gone from warm water, constant food and muffled sound to air, hunger and light.</p></div>
+  <div class="after" id="afterlist"></div>
+</div></section>
+
+<footer class="band rule"><div class="wrap">
+  <div class="disc"><b style="color:var(--ink)">General information, not medical advice.</b> Every pregnancy is different, sizes are averages with a wide normal range, and schedules for scans, tests and vaccines differ between countries. Follow the advice of your own midwife or doctor.</div>
+  <div class="src"><b style="color:var(--ink)">Sources</b>
+    <ul>
+      <li>NHS: Your pregnancy and baby guide; Foods to avoid in pregnancy</li>
+      <li>NICE guideline NG201 (antenatal care) and NG235 (intrapartum care)</li>
+      <li>WHO recommendations on antenatal care for a positive pregnancy experience (2016) and intrapartum care (2018)</li>
+      <li>American College of Obstetricians and Gynecologists (ACOG) patient guides</li>
+      <li>Kind en Gezin and ONE (Belgium); Belgian Superior Health Council on vaccines in pregnancy</li>
+      <li>Institute of Medicine (2009), Weight Gain During Pregnancy</li>
+      <li>Hytten &amp; Chamberlain, Clinical Physiology in Obstetrics (weight breakdown)</li>
+      <li>Fetal length and weight: commonly used averages after Hadlock and others; crown to rump until 19 weeks, crown to heel from 20</li>
+      <li>Moore, Persaud &amp; Torchia, The Developing Human (embryology)</li>
+    </ul>
+  </div>
+</div></footer>
+
+<script>
+(() => {
+// ------------------------------------------------------------------ data
+// Weeks count from the first day of the last period (gestational age). l: length in cm (crown-rump to 19, crown-heel from 20), g: grams.
+const W = [null,
+ {fr:"", e:"", l:null, g:null,
+  b:"There is no baby yet. Pregnancy is dated from the first day of your last period, so week 1 is your period, about two weeks before conception.",
+  y:"Your body sheds the old womb lining and starts again. Hormones from the brain wake up a batch of follicles in the ovaries, each holding an immature egg.",
+  d:["Take 400 µg of folic acid every day, ideally from three months before trying","Stop smoking and drinking; ask your doctor about any medicines you take","Check you're immune to rubella and chickenpox"],
+  k:"The due date is 40 weeks (280 days) after the first day of the last period. Only about 1 in 25 babies arrives on that very day.", m:[]},
+ {fr:"a grain of sand", dot:1.2, l:0.01, g:null,
+  b:"One follicle outgrows the others and swells to about 2 cm. Around day 14 of a 28-day cycle it bursts and releases its egg, 0.1 mm across: ovulation.",
+  y:"Oestrogen rises and the mucus at the cervix turns clear and stretchy, like raw egg white, to help sperm through. Some feel a twinge on one side at ovulation.",
+  d:["Have sex every 2 to 3 days, or every day in the fertile window","Ovulation tests detect the LH surge a day or so before the egg is released"],
+  k:"The fertile window is about six days: the five days before ovulation and the day itself. Sperm can live up to five days; the egg only 12 to 24 hours.", m:[]},
+ {fr:"a pinhead", dot:1.6, l:0.015, g:null,
+  b:"Conception. One sperm among millions gets into the egg in the fallopian tube, and its 23 chromosomes join the egg's 23. Sex is already set, by an X or a Y from the sperm. The cell divides as it travels: 2 cells, 4, 8, a ball of cells, and by day 5 a hollow blastocyst of about 100 cells.",
+  y:"Nothing to feel yet. Six to ten days after ovulation the blastocyst burrows into the womb lining; some notice a little spotting.",
+  d:["Keep taking folic acid","Carry on as if pregnant: no alcohol, no smoking"],
+  k:"A healthy couple in their twenties or thirties has about a 1 in 4 chance of conceiving in a given cycle, and about 85% conceive within a year.", m:[["milestone","Conception"]]},
+ {fr:"a poppy seed", dot:2.5, l:0.1, g:0,
+  b:"The blastocyst is implanted. Its outer cells will become the placenta; the inner ones form a flat disc of three layers, the start of every organ: skin and nerves; muscle, bone and blood; gut and lungs. A yolk sac feeds it for now.",
+  y:"Your period is due and doesn't come. The embryo makes hCG, the hormone a pregnancy test detects, doubling every two to three days. Sore breasts, tiredness and needing to pee are common first signs.",
+  d:["Take a pregnancy test: most work from the day your period is due","Contact a midwife, GP or gynaecologist","Start vitamin D if you don't take it already"],
+  k:"Bleeding in early pregnancy is common and often harmless, but always tell your doctor or midwife, especially if there is pain.", m:[["milestone","Missed period, positive test"]]},
+ {fr:"a sesame seed", dot:3.5, l:0.2, g:0,
+  b:"The embryo is a tiny curled tube. The neural tube, which becomes the brain and spinal cord, is closing, and a simple heart tube starts to beat around day 22 after conception. The first blood vessels form.",
+  y:"Nausea often starts now. It affects about 7 in 10 pregnant women and can come at any time of day. Smells may turn your stomach, and you may be very tired.",
+  d:["Book your first appointment, usually between 8 and 12 weeks","If you feel sick, eat little and often: dry crackers, cold foods, ginger"],
+  k:"Folic acid matters most now: the neural tube closes by the end of week 6, and folic acid lowers the risk of spina bifida by up to 70%.", m:[["milestone","Heart starts beating"]]},
+ {fr:"a lentil", dot:5, l:0.5, g:0,
+  b:"Arm and leg buds appear as small paddles. The eyes start as two dark spots. Folds at the neck will become the jaw, ears and throat. The heart beats about 110 times a minute.",
+  y:"Morning sickness, sore and swollen breasts, darker nipples and a sharp sense of smell. Hormones can make you emotional. Your womb is the size of a plum, so you won't show.",
+  d:["Tell your doctor about any regular medicines","If you can't keep food or drink down for 24 hours, call your doctor: it could be hyperemesis gravidarum"],
+  k:"An early ultrasound, through the vagina, can see the heartbeat flicker from about 6 weeks.", m:[["scan","Heartbeat visible on ultrasound"]]},
+ {fr:"a blueberry", e:"🫐", l:1.0, g:0,
+  b:"The brain grows so fast the head is now about as big as the rest of the body. The hands are flat plates. The kidneys, liver and lungs are forming, and the little tail is shrinking.",
+  y:"You may need to pee more often as the womb presses on the bladder. Bloating, constipation and extra saliva are common.",
+  d:["Start a pregnancy folder: appointments, results and questions"],
+  k:"Moderate exercise is safe and good for you: aim for 150 minutes a week of brisk walking, swimming or cycling. If you can still talk while you move, you're doing fine.", m:[]},
+ {fr:"a kidney bean", e:"🫘", l:1.6, g:1,
+  b:"Fingers and toes are forming, still webbed. The embryo starts to move: little jerks you can't feel yet. Nerve cells branch out and connect. The upper lip and the nose take shape.",
+  y:"Nausea and tiredness are often at their worst between 8 and 10 weeks. Your blood volume has started its rise of almost half. Mood swings are normal.",
+  d:["First appointment: blood pressure, urine, weight, and blood tests for blood group and rhesus, anaemia, hepatitis B, HIV, syphilis and rubella (and toxoplasmosis in Belgium and France)","Ask about screening tests for Down syndrome and other conditions"],
+  k:"About 1 in 7 known pregnancies ends in miscarriage, most before 12 weeks, nearly always because of a chromosome problem no one could have prevented.", m:[["test","First appointment and blood tests"]]},
+ {fr:"a grape", e:"🍇", l:2.3, g:2,
+  b:"Every essential organ has started to form. Eyelids now cover the eyes. The heart has four chambers and races at about 170 beats a minute, the fastest it will ever go.",
+  y:"Your waist may start to thicken. The heart works harder, so you may feel lightheaded if you stand up quickly.",
+  d:["Drink 8 to 10 glasses of water a day","Get up slowly, and eat regularly to avoid dizziness"],
+  k:"Caffeine: stay under 200 mg a day, about one mug of filter coffee or two of instant. There's a counter under Eating well.", m:[]},
+ {fr:"a strawberry", e:"🍓", l:3.1, g:4,
+  b:"From the end of this week the embryo is called a fetus. All the vital organs are in place and starting to work. Fingers and toes have separated, tooth buds are forming under the gums, and bones begin to harden.",
+  y:"Your womb has grown to the size of an orange. Veins may show more on your breasts and belly as blood flow increases.",
+  d:["NIPT, a blood test that screens the baby's DNA in your blood for Down syndrome and some other conditions, is possible from 10 weeks (reimbursed in Belgium)"],
+  k:"From here on the baby mostly grows and matures: the hard work of building organs is done.", m:[["milestone","Embryo becomes a fetus"],["test","NIPT possible"]]},
+ {fr:"a chestnut", e:"🌰", l:4.1, g:7,
+  b:"The fetus hiccups and stretches, and opens and closes its hands. The head is still half its length. The genitals are starting to develop. Hair follicles and nail beds form.",
+  y:"Nausea often begins to ease. Your hair may look thicker, because fewer hairs fall out during pregnancy.",
+  d:["Book the first-trimester scan (11 to 14 weeks)","See a dentist: gums bleed more easily in pregnancy"],
+  k:"", m:[]},
+ {fr:"a kiwi", e:"🥝", l:5.4, g:14,
+  b:"Reflexes: touch the palm and the fingers curl. The kidneys make urine. The intestines, which grew partly inside the umbilical cord, move into the belly.",
+  y:"Your womb rises above the pubic bone, so it can now be felt from outside. The placenta takes over making hormones, which often brings relief from nausea.",
+  d:["First-trimester scan: checks the due date, the number of babies, and the fluid at the back of the neck (nuchal translucency) for the combined screening test","Many people share their news around now"],
+  k:"The dating scan gives the most accurate due date, and may move it a few days from the one based on your last period.", m:[["scan","First-trimester scan"]]},
+ {fr:"a peach", e:"🍑", l:7.4, g:23,
+  b:"Fingerprints are forming. The vocal cords develop. The body is now growing faster than the head, which shrinks to about a third of the total length.",
+  y:"The end of the first trimester. Energy often returns, and the risk of miscarriage is now much lower.",
+  d:["Plan when to tell your employer: protection at work, a risk assessment and leave depend on your country","Look at childcare: in many cities the waiting lists are long"],
+  k:"", m:[["milestone","End of the first trimester"]]},
+ {fr:"a lemon", e:"🍋", l:8.7, g:43,
+  b:"The fetus can squint, frown and grimace. A fine downy hair, lanugo, starts to cover the body. The liver makes bile and the spleen helps make red blood cells.",
+  y:"Welcome to the second trimester, often the easiest. Your appetite returns. A sharp pull low on the sides of the belly when you move is round ligament pain: common and harmless.",
+  d:["Do pelvic floor exercises every day: squeeze and lift, ten times, a few times a day","Keep up your exercise"],
+  k:"", m:[["milestone","Second trimester"]]},
+ {fr:"an apple", e:"🍎", l:10.1, g:70,
+  b:"Light can be sensed through the closed eyelids. The skeleton is hardening, and the legs are now longer than the arms. Taste buds are forming.",
+  y:"A blocked nose and nosebleeds are common, as more blood flows to the mucous membranes. Gums bleed more easily too.",
+  d:["Wear sun cream: hormones can cause dark patches on the face (melasma)"],
+  k:"Your blood volume grows by almost half to supply the placenta, so iron matters. Eat red meat (cooked through), pulses and green vegetables, with some vitamin C to help absorb it.", m:[]},
+ {fr:"an avocado", e:"🥑", l:11.6, g:100,
+  b:"The eyes make small movements from side to side. The heart pumps about 25 litres of blood a day. The face can make expressions, and the nervous system now controls the muscles.",
+  y:"You may start to show. If this isn't your first baby, you might already feel the first movements, like bubbles or a fluttering.",
+  d:["Routine appointment: blood pressure, urine, and the results of the screening tests"],
+  k:"", m:[["test","Screening results"]]},
+ {fr:"a pear", e:"🍐", l:13, g:140,
+  b:"Fat starts to be laid down under the skin. The umbilical cord grows thicker and stronger. Sweat glands develop, and soft cartilage keeps turning into bone.",
+  y:"Your centre of gravity moves forward; back pain may start. Flat shoes help.",
+  d:["Avoid lying flat on your back for long: the womb can press on a large vein and make you dizzy"],
+  k:"", m:[]},
+ {fr:"a bell pepper", e:"🫑", l:14.2, g:190,
+  b:"The ears are in their final place and the inner ear works: the fetus may hear muffled sounds, like your heartbeat and digestion. Nerves get a coat of myelin, which speeds up signals.",
+  y:"Your appetite grows. Heartburn may start: eat smaller meals, and don't lie down right after eating.",
+  d:["Book the anomaly scan (18 to 22 weeks)","Look at antenatal classes: popular ones fill up early"],
+  k:"", m:[["scan","Anomaly scan window opens"]]},
+ {fr:"a mango", e:"🥭", l:15.3, g:240,
+  b:"A creamy white coating, vernix, covers the skin to protect it from the fluid. In a girl, the ovaries already hold about six million eggs, the most she will ever have.",
+  y:"Most first-time mothers feel the first movements (quickening) between 18 and 22 weeks.",
+  d:["Note when you first feel the baby move"],
+  k:"", m:[["milestone","First movements (18–22 weeks)"]]},
+ {fr:"a banana", e:"🍌", l:25.6, g:300,
+  b:"Halfway. From now the baby is measured from head to heel rather than head to bottom, which is why the length jumps. It swallows amniotic fluid, practising for digestion, and makes meconium, the dark sticky first poo.",
+  y:"The top of your womb has reached your navel. Your belly button may pop out, and a dark line may run down your belly (linea nigra); it fades after birth.",
+  d:["Anomaly scan: a detailed check of the heart, brain, spine, kidneys, limbs and face, and where the placenta lies. You can usually learn the sex if you want to"],
+  k:"", m:[["scan","Anomaly scan"],["milestone","Halfway"]]},
+ {fr:"a carrot", e:"🥕", l:26.7, g:360,
+  b:"Movements become stronger and better coordinated: the baby rolls and somersaults. It tastes the amniotic fluid, which carries flavours from what you eat.",
+  y:"Leg cramps at night are common, as are swollen feet. Stretch marks may appear on the belly, breasts and thighs.",
+  d:["Stretch your calves before bed, and put your feet up when you can"],
+  k:"Babies who met a flavour like carrot or garlic in the womb tend to accept it more readily later on.", m:[]},
+ {fr:"a sweet potato", e:"🍠", l:27.8, g:430,
+  b:"Eyebrows and lips are distinct. The eyes are formed, but the irises have no colour yet. The baby feels touch and grips the cord.",
+  y:"Braxton Hicks contractions may begin: the belly tightens for a moment, irregularly and without real pain. It's the womb practising.",
+  d:["Start thinking about where you want to give birth, and who will be with you"],
+  k:"Babies born at 22 weeks can sometimes survive with intensive care, but the chances are low. Every extra week in the womb makes a big difference.", m:[]},
+ {fr:"a cucumber", e:"🥒", l:28.9, g:501,
+  b:"Blood vessels grow in the lungs to prepare for breathing. The baby can hear your voice, and loud noises may make it jump. Fast weight gain begins: it will be about seven times heavier at birth.",
+  y:"Swollen ankles and feet are common, especially in the evening. Sudden swelling of the face or hands is not: call your midwife.",
+  d:["Talk and sing to your baby: it's learning your voice"],
+  k:"", m:[]},
+ {fr:"an ear of corn", e:"🌽", l:30, g:600,
+  b:"The lungs start to make surfactant, which lets the air sacs open after birth. The baby has regular times of sleep and waking. The skin is thin, wrinkled and reddish.",
+  y:"Your womb is about the size of a football. The skin on your belly may itch as it stretches.",
+  d:["Glucose test for gestational diabetes (24 to 28 weeks), if offered","Whooping cough vaccine: between 24 and 32 weeks in Belgium (from 16 weeks in the UK). Your antibodies protect the baby in its first months"],
+  k:"A baby born now has a fair chance of survival with neonatal intensive care, and the odds rise every week.", m:[["milestone","Viability with intensive care"],["test","Glucose test (24–28 weeks)"],["vaccine","Whooping cough vaccine"]]},
+ {fr:"a head of broccoli", e:"🥦", l:34.6, g:660,
+  b:"Hair grows, with its own colour and texture. The baby moves in response to sounds. The nostrils open, and the hands explore the face and the cord.",
+  y:"Heartburn, constipation and piles are common now, and sleep can get restless.",
+  d:["Fibre, water and moving every day help against constipation"],
+  k:"", m:[]},
+ {fr:"a head of lettuce", e:"🥬", l:35.6, g:760,
+  b:"The eyes open for the first time, between 26 and 28 weeks. The baby practises breathing, moving amniotic fluid in and out of its lungs.",
+  y:"Backache, pelvic pain and trouble sleeping are common. Rib pain may start as the womb grows upward.",
+  d:["Plan your leave and talk to your employer about dates"],
+  k:"", m:[]},
+ {fr:"an aubergine", e:"🍆", l:36.6, g:875,
+  b:"The brain is very active. The baby gets hiccups, which you may feel as regular little taps, and may suck its thumb.",
+  y:"Breathlessness as the womb pushes up on the diaphragm. Restless legs and cramps.",
+  d:["Ask about the RSV vaccine: offered in many countries in the third trimester (from 28 weeks in the UK, 32 to 36 in the US). It protects the newborn from bronchiolitis","In flu season, the flu vaccine is advised at any stage of pregnancy"],
+  k:"", m:[["vaccine","RSV and flu vaccines"]]},
+ {fr:"a coconut", e:"🥥", l:37.6, g:1005,
+  b:"The eyes blink. The baby has REM sleep, the phase of dreaming, and may turn toward a bright light outside. Fat builds up and smooths out the wrinkles.",
+  y:"Welcome to the third trimester. Get to know your baby's pattern of movements. A little colostrum, the first milk, may leak from your breasts.",
+  d:["If you are rhesus negative: an anti-D injection around 28 weeks","Blood test for anaemia","Sleep on your side from now on: it lowers the risk of stillbirth"],
+  k:"Go by your baby's own pattern, not a number of kicks. If movements slow down, stop or change, call your maternity unit straight away, day or night. Don't wait until tomorrow.", m:[["milestone","Third trimester"],["test","Anti-D if rhesus negative"]]},
+ {fr:"a pineapple", e:"🍍", l:38.6, g:1153,
+  b:"Muscles and lungs keep maturing, and the head grows to make room for the brain. Kicks and jabs are strong: you may see a foot or an elbow slide across your belly.",
+  y:"Constipation, heartburn and varicose veins may bother you. The baby needs calcium for its bones: dairy, tofu, leafy greens.",
+  d:["Start antenatal or birth preparation classes"],
+  k:"", m:[]},
+ {fr:"a cabbage", e:"🥬", l:39.9, g:1319,
+  b:"The fine downy hair begins to disappear. Bone marrow now makes all the red blood cells. The baby can tell light from dark.",
+  y:"Tiredness often comes back. Mood swings and worries about the birth are normal; talk about them.",
+  d:["Third-trimester growth scan around 30 to 32 weeks (routine in Belgium; elsewhere when needed): size, position, placenta and fluid","Write a birth plan: pain relief, positions, who's with you"],
+  k:"", m:[["scan","Growth scan"]]},
+ {fr:"a cantaloupe", e:"🍈", l:41.1, g:1502,
+  b:"All five senses work. The baby turns its head from side to side, and gains about 200 grams a week, mostly fat.",
+  y:"Braxton Hicks may become more frequent. You may need to pee all the time again.",
+  d:["Buy or borrow a car seat: you need one to bring the baby home by car","Plan to have your hospital bag packed by 35 weeks"],
+  k:"", m:[]},
+ {fr:"a squash", e:"🎃", l:42.4, g:1702,
+  b:"Toenails have grown. The baby practises breathing and sucking. Most babies turn head down by now or in the next few weeks.",
+  y:"The top of your womb is up under your ribs. You may be short of breath and want to sit up straight.",
+  d:["Prepare where the baby will sleep: a cot with a firm, flat mattress, no pillows, duvets or bumpers"],
+  k:"A baby born at 32 weeks has a very good chance of survival, though it may need help with breathing and feeding for a while.", m:[["milestone","Usually head down by 32–36 weeks"]]},
+ {fr:"a large pineapple", e:"🍍", l:43.7, g:1918,
+  b:"The skull bones are not yet joined, so the head can mould to pass through the birth canal. Your antibodies cross the placenta to protect the baby in its first months.",
+  y:"Sleep gets harder. A pillow under your bump and another between your knees help.",
+  d:["Wash the baby's clothes and sheets","Learn the signs of labour"],
+  k:"", m:[]},
+ {fr:"a honeydew melon", e:"🍈", l:45, g:2146,
+  b:"The nervous system and lungs are maturing. The fingernails reach the fingertips. Babies born from now on, without other problems, usually do well.",
+  y:"Blurry vision can come and go. But a severe headache, flashing lights or sudden swelling can be pre-eclampsia: call straight away.",
+  d:["Think about feeding: breast, bottle or both. A class can help"],
+  k:"", m:[]},
+ {fr:"a small watermelon", e:"🍉", l:46.2, g:2383,
+  b:"The kidneys are fully developed and the liver can process some waste. Most growth from now on is weight: fat that will keep the baby warm.",
+  y:"You may feel pressure low in the pelvis and need the toilet constantly. Pelvic girdle pain can make walking hard.",
+  d:["Swab for group B strep (35 to 37 weeks) where routine, as in Belgium and the US: if positive, you'll get antibiotics during labour","Hospital bag packed"],
+  k:"", m:[["test","Group B strep swab"]]},
+ {fr:"a head of romaine", e:"🥬", l:47.4, g:2622,
+  b:"The baby may drop lower into the pelvis (engagement), especially in a first pregnancy. The cheeks fill out, and the sucking muscles are ready for feeding.",
+  y:"Breathing gets easier when the baby drops, but you'll pee even more. The urge to clean and get everything ready, nesting, is real.",
+  d:["Position check: if the baby is bottom first (breech), you may be offered a turn from outside (ECV) around 36 to 37 weeks","Fit the car seat"],
+  k:"", m:[["test","Position check"]]},
+ {fr:"a bunch of chard", e:"🥬", l:48.6, g:2859,
+  b:"Early term. The lungs are nearly mature; the baby practises breathing, sucking, grasping and blinking.",
+  y:"You might lose the mucus plug (a show): sticky jelly, sometimes with a little blood. Labour may be close, or still days away.",
+  d:["Keep your pregnancy notes with you","Know the route and phone number of the maternity unit"],
+  k:"", m:[["milestone","Early term"]]},
+ {fr:"a leek", e:"🧅", l:49.8, g:3083,
+  b:"The grasp is firm. Most of the downy hair is gone. The intestines hold meconium, which will be the first poo.",
+  y:"Waiting can feel long. Irregular tightenings, tiredness and restlessness are common.",
+  d:["Rest, eat and walk. Cook some meals to freeze for after the birth"],
+  k:"", m:[]},
+ {fr:"a watermelon", e:"🍉", l:50.7, g:3288,
+  b:"Full term. The brain is still growing fast, and a layer of fat will keep the baby warm. A newborn has around 300 bones; many fuse as it grows.",
+  y:"Signs of labour: regular contractions that get longer, stronger and closer together; the waters breaking; a show.",
+  d:["If your waters break, note the time and the colour, and call your maternity unit"],
+  k:"", m:[["milestone","Full term"]]},
+ {fr:"a pumpkin", e:"🎃", l:51.2, g:3462,
+  b:"The due date. The average newborn is about 50 cm long and weighs about 3.4 kg, but anything from 2.5 to 4.5 kg is normal. Only about 4% of babies are born on their due date.",
+  y:"If labour hasn't started, you'll have check-ups to keep an eye on the baby. A membrane sweep may be offered to help labour start.",
+  d:["Between 41 and 42 weeks you'll be offered an induction: the placenta works less well after 42 weeks"],
+  k:"", m:[["milestone","Due date"]]},
+];
+
+const CHAPTERS = {
+ 1:{k:"First trimester · weeks 1 to 13", h:"From a cycle to a fetus", p:"The first trimester builds everything. By week 10 every organ has started, from a heart that beats in week 5 to fingers in week 8. It's also when you may feel worst: tired and sick, with nothing to show for it yet.", c:["Folic acid","First appointment","First-trimester scan","Morning sickness"]},
+ 14:{k:"Second trimester · weeks 14 to 27", h:"Growing, and starting to move", p:"Often the easiest stretch. Energy returns, the bump appears and you feel the first movements. The baby learns to hear, swallow, kick and sleep, and reaches viability at around 24 weeks.", c:["Anomaly scan","First kicks","Glucose test","Whooping cough vaccine"]},
+ 28:{k:"Third trimester · weeks 28 to 40", h:"Putting on weight, getting ready", p:"The baby triples in weight, mostly fat, and turns head down. The lungs mature for the first breath. For you: heavier, more breathless, shorter nights, and a lot to prepare.", c:["Movements","Anti-D","Hospital bag","Head down"]},
+};
+
+const FOOD = {
+ eat:[["Folate","Leafy greens, pulses, oranges, wholegrains, on top of the folic acid tablet."],
+      ["Iron","Red meat cooked through, lentils, beans, tofu, fortified cereals. Vitamin C helps absorb it; tea with meals blocks it."],
+      ["Calcium","Milk, yoghurt, hard cheese, tofu, fortified plant drinks: about three portions a day."],
+      ["Protein","Lean meat, fish, eggs cooked solid, pulses, nuts. A little at every meal."],
+      ["Oily fish, 1 to 2 portions a week","Salmon, mackerel, sardines, trout: omega-3 for the baby's brain and eyes. No more than two portions."],
+      ["Fibre and water","Fruit, vegetables, wholegrains and 1.5 to 2 litres of water a day, against constipation and piles."]],
+ lim:[["Caffeine","Under 200 mg a day: coffee, tea, cola, energy drinks and chocolate all count."],
+      ["Tuna","No more than two tuna steaks or four medium cans a week, because of mercury."],
+      ["Extra calories","None in the first trimester; about 200 to 450 a day later on."],
+      ["Sugar and ultra-processed food","They raise the risk of too much weight gain and gestational diabetes."],
+      ["Herbal teas","A few cups a day of common ones is fine; ask before taking herbal remedies."]],
+ avoid:[["Alcohol","No known safe amount at any stage. It reaches the baby through the placenta."],
+      ["Raw or undercooked meat, cured meats","Salami, chorizo, Parma ham and filet américain carry toxoplasmosis unless cooked."],
+      ["Liver and all pâté","Too much vitamin A in liver; listeria in pâté, even vegetable pâté."],
+      ["Unpasteurised milk, soft and blue cheeses","Brie, camembert, soft goat's cheese, gorgonzola: only when cooked until steaming hot. Hard cheeses are fine."],
+      ["Raw or runny eggs","Home-made mayonnaise, tiramisu, mousse, unless made with pasteurised egg."],
+      ["Cold-smoked fish and raw shellfish","Smoked salmon, gravlax, oysters: listeria and food poisoning. Fine once cooked."],
+      ["Shark, swordfish, marlin","Too much mercury for the baby's nervous system."]],
+};
+
+const CAFF = [["Filter coffee, mug",140],["Instant coffee, mug",100],["Espresso, single",75],["Tea, mug",75],["Energy drink, 250 ml",80],["Cola, can",40],["Dark chocolate, 50 g",25],["Milk chocolate, 50 g",10]];
+
+const GAIN = [["Baby",3.4,"var(--rose)"],["Fat stores",3.35,"#d9a35b"],["Body fluid",1.68,"#5aa9c9"],["Extra blood",1.25,"#c0392b"],["Womb",0.97,"#b35c7a"],["Amniotic fluid",0.8,"#7fb6e0"],["Placenta",0.65,"#8e3f5b"],["Breasts",0.41,"#e7a1b0"]];
+
+const MYTHS = [
+ ["You're eating for two","No extra energy is needed in the first trimester, and only about 200 to 450 calories a day later. Quality matters more than quantity."],
+ ["Exercise is risky","Regular moderate exercise is safe in a normal pregnancy and lowers the risk of gestational diabetes, high blood pressure and back pain. Avoid contact sports, falls and diving."],
+ ["Sex can hurt the baby","The baby is protected by fluid, the womb and a sealed cervix. Ask first if you've had bleeding, a low placenta or your waters have broken."],
+ ["The bump's shape tells the sex","It depends on your muscles, build and the baby's position. Only a scan or a test can tell."],
+ ["You must give away the cat","Keep the cat. Let someone else empty the litter tray, or use gloves and wash your hands, to avoid toxoplasmosis."],
+ ["You can't fly","Flying is generally fine. Many airlines ask for a letter after 28 weeks and stop around 36 (32 for twins). Walk around and drink water against clots."],
+];
+
+const CHECKS = [
+ ["Before trying",[["Take folic acid, 400 µg a day","ideally three months before"],["Check rubella and chickenpox immunity"],["Review medicines with your doctor"],["Stop smoking and alcohol"],["Dental check-up"]]],
+ ["First trimester",[["Take a pregnancy test"],["Book the first appointment","weeks 8 to 12"],["First blood tests"],["Decide about screening","NIPT from 10 weeks or the combined test"],["First-trimester scan","11 to 14 weeks"],["Start vitamin D and iodine"],["Read up on foods to avoid"]]],
+ ["Second trimester",[["Anomaly scan","18 to 22 weeks"],["Glucose test","24 to 28 weeks"],["Whooping cough vaccine","24 to 32 weeks in Belgium"],["Tell your employer, plan leave"],["Book antenatal classes"],["Look into childcare"],["Flu vaccine in flu season"]]],
+ ["Third trimester",[["Anti-D if rhesus negative","around 28 weeks"],["Learn the baby's movement pattern"],["RSV vaccine where offered"],["Growth scan","30 to 32 weeks"],["Write a birth plan"],["Car seat bought and fitted"],["Prepare a safe cot"],["Group B strep swab where routine","35 to 37 weeks"],["Find out how to register the birth"]]],
+ ["Hospital bag",[["Pregnancy notes, ID, insurance card"],["Loose clothes and front-opening tops"],["Maternity pads and big pants"],["Nursing bra and breast pads"],["Toiletries, lip balm, hair ties"],["Long phone charger"],["Snacks and drinks for labour"],["Baby: bodysuits, sleepsuits, hat, socks"],["Newborn nappies and a blanket"],["Car seat to go home"]]],
+ ["After the birth",[["Skin to skin in the first hour"],["Vitamin K for the baby"],["Heel prick test","days 3 to 5"],["Register the birth"],["Postnatal check","around 6 weeks"],["Talk about contraception"]]],
+];
+
+const WARN = [
+ ["Bleeding from the vagina","At any stage. In early pregnancy with one-sided pain or pain at the tip of the shoulder, it can be an ectopic pregnancy."],
+ ["The baby moves less, differently, or not at all","From about 24 weeks. Call the same day; don't wait until tomorrow."],
+ ["Severe headache, blurred vision or flashing lights","Or sudden swelling of the face, hands or feet: signs of pre-eclampsia, from 20 weeks."],
+ ["Waters breaking before 37 weeks","Or fluid that's green, brown or smells bad at any time."],
+ ["Severe or constant pain in the belly","Including regular tightenings or period-like pains before 37 weeks."],
+ ["A temperature over 38 °C","Or feeling hot, shivery and very unwell."],
+ ["Intense itching, especially of hands and feet","Worse at night, with no rash: it can be cholestasis of pregnancy."],
+ ["Vomiting so much you can't keep fluids down","For 24 hours or more."],
+ ["Pain or burning when you pee","Or blood in the urine: a urine infection needs treating quickly."],
+ ["Pain, swelling or redness in one calf","It can be a blood clot. With chest pain or breathlessness, call 112."],
+ ["Feeling very low, anxious or hopeless","Or having thoughts of harming yourself. It's common and treatable: tell someone."],
+];
+
+const STAGES = [
+ {n:"Stage 1a", h:"Early labour", cm:[0,4], p:"The cervix softens, thins and opens to about 4 cm. Contractions are irregular and get stronger. Stay home, rest, eat, take a warm bath, keep moving.", d:"<b>Hours to days</b>, often longest in a first labour"},
+ {n:"Stage 1b", h:"Active labour", cm:[4,10], p:"From about 4 to 6 cm up to 10 cm. Strong, regular contractions every 2 to 3 minutes, each about a minute long.", d:"First labour <b>about 8 hours</b> (rarely over 18); later ones <b>about 5</b>"},
+ {n:"Stage 2", h:"Pushing and birth", cm:[10,10], p:"With the cervix fully open, you feel an urge to push. The baby's head turns and moves down, then is born, followed by the body with the next contraction.", d:"<b>Up to 3 hours</b> for a first baby, 2 for later ones"},
+ {n:"Stage 3", h:"The placenta", cm:[10,0], p:"After the birth the womb contracts again and the placenta comes away. An injection can speed this up and reduce bleeding.", d:"<b>About 30 minutes</b> with the injection, up to an hour without"},
+];
+
+const RELIEF = [["Breathing, moving, massage","Upright positions, a birth ball, touch and a calm room help labour along.",1],["Water","A warm bath or birth pool relaxes and eases pain.",2],["TENS","Mild electric pulses on the back; best in early labour.",2],["Gas and air","Nitrous oxide you breathe through a mouthpiece; takes the edge off. Not offered everywhere.",3],["Opioid injection","Pethidine, morphine or remifentanil: relaxes you; can make the baby drowsy.",4],["Epidural","A local anaesthetic in the lower back numbs from the waist down. The most effective.",5]];
+
+const AFTER = [
+ ["First hour",["Skin to skin on your chest: it calms, warms and helps the first feed","Cord clamped after at least a minute","Apgar score at 1 and 5 minutes","The placenta is delivered and checked","Vitamin K, to prevent rare bleeding"]],
+ ["First days",["Colostrum first; milk comes in on days 2 to 5","Babies lose up to 10% of their weight and regain it by about 2 weeks","Heel prick test, days 3 to 5","Mild jaundice is common around day 3","Baby blues, days 3 to 10: up to 8 in 10 mothers"]],
+ ["First weeks",["Feeds 8 to 12 times in 24 hours","Bleeding (lochia) for up to six weeks","Safe sleep: on the back, in a cot in your room, smoke-free","Register the birth within your country's deadline","Accept every offer of help"]],
+ ["Six weeks",["Postnatal check for you and the baby","First social smiles","Gentle exercise and pelvic floor training","Postnatal depression affects about 1 in 10: talk to your doctor if low mood lasts beyond two weeks"]],
+];
+
+// ------------------------------------------------------------------ helpers
+const $ = (s, el = document) => el.querySelector(s);
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const f = (n) => (Math.round(n * 10) / 10).toString();
+const P = (p) => f(p[0]) + " " + f(p[1]);
+const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k];
+const norm = (v) => { const l = Math.hypot(v[0], v[1]) || 1; return [v[0] / l, v[1] / l]; };
+const mix = (a, b, ka, kb) => norm([a[0] * ka + b[0] * kb, a[1] * ka + b[1] * kb]);
+const rot = (v, deg) => { const r = deg * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); return [v[0] * c - v[1] * s, v[0] * s + v[1] * c]; };
+const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+// Piecewise linear keyframes: [[week, value], ...]
+const K = (tab, w) => {
+  if (w <= tab[0][0]) return tab[0][1];
+  for (let i = 1; i < tab.length; i++) if (w <= tab[i][0]) {
+    const [w0, v0] = tab[i - 1], [w1, v1] = tab[i];
+    return lerp(v0, v1, (w - w0) / (w1 - w0));
+  }
+  return tab[tab.length - 1][1];
+};
+// Smooth closed or open curve through points (Catmull-Rom as cubic Béziers).
+function curve(pts, closed) {
+  const n = pts.length;
+  let d = "M" + P(pts[0]);
+  const at = (i) => closed ? pts[(i + n) % n] : pts[clamp(i, 0, n - 1)];
+  for (let i = 0; i < (closed ? n : n - 1); i++) {
+    const p0 = at(i - 1), p1 = at(i), p2 = at(i + 1), p3 = at(i + 2);
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += "C" + P(c1) + " " + P(c2) + " " + P(p2);
+  }
+  return d + (closed ? "Z" : "");
+}
+// A tapered body along a centreline: widths per point, rounded ends.
+function tube(pts, ws) {
+  const n = pts.length, L = [], R = [];
+  for (let i = 0; i < n; i++) {
+    const a = pts[Math.max(i - 1, 0)], b = pts[Math.min(i + 1, n - 1)];
+    const t = norm([b[0] - a[0], b[1] - a[1]]), nn = [-t[1], t[0]];
+    L.push(add(pts[i], nn, ws[i] / 2)); R.push(add(pts[i], nn, -ws[i] / 2));
+  }
+  const t0 = norm([pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]]);
+  const t1 = norm([pts[n - 1][0] - pts[n - 2][0], pts[n - 1][1] - pts[n - 2][1]]);
+  const ring = [add(pts[0], t0, -ws[0] * .45), ...L, add(pts[n - 1], t1, ws[n - 1] * .45), ...R.reverse()];
+  return curve(ring, true);
+}
+const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const hmix = (a, b, t) => "#" + hex(a).map((v, i) => Math.round(lerp(v, hex(b)[i], t)).toString(16).padStart(2, "0")).join("");
+const skinAt = (w) => { const s = [[5, "#f29b9b"], [12, "#f0a29a"], [24, "#ec9f90"], [32, "#f3b59e"], [40, "#f5c1a6"]]; for (let i = 1; i < s.length; i++) if (w <= s[i][0]) return hmix(s[i - 1][1], s[i][1], clamp((w - s[i - 1][0]) / (s[i][0] - s[i - 1][0]), 0, 1)); return s[s.length - 1][1]; };
+
+// Interpolated numbers for a fractional week.
+function sizeAt(w) {
+  const i = clamp(Math.floor(w), 1, 40), j = Math.min(i + 1, 40), t = clamp(w - i, 0, 1);
+  const a = W[i], b = W[j];
+  const g = a.g == null ? null : (b.g == null ? a.g : lerp(a.g, b.g, t));
+  return { l: a.l, g, wk: a };
+}
+const bpmAt = (w) => w < 5.1 ? 0 : K([[5.1, 85], [6, 110], [7, 140], [9, 170], [14, 152], [20, 145], [40, 140]], w);
+const fmtLen = (cm) => cm == null ? "–" : cm < 0.1 ? f(cm * 10) + " mm" : cm < 1 ? f(cm * 10) + " mm" : f(cm) + " cm";
+const fmtWt = (g) => g == null ? "–" : g < 1 ? "< 1 g" : g < 1000 ? Math.round(g) + " g" : (g / 1000).toFixed(2).replace(/0$/, "") + " kg";
+const triOf = (w) => w < 14 ? 1 : w < 28 ? 2 : 3;
+
+// ------------------------------------------------------------------ the illustration
+const SAC = { x: 200, y: 200, r: 168 };
+
+function defs() {
+  return `<defs>
+  <radialGradient id="gFluid" cx="42%" cy="38%" r="70%"><stop offset="0" style="stop-color:var(--fluidA)"/><stop offset="1" style="stop-color:var(--fluidB)"/></radialGradient>
+  <radialGradient id="gSkin" cx="38%" cy="32%" r="80%"><stop offset="0" style="stop-color:var(--skl)"/><stop offset=".75" style="stop-color:var(--sk)"/><stop offset="1" style="stop-color:var(--skd)"/></radialGradient>
+  <radialGradient id="gEgg" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#fff5ec"/><stop offset="1" stop-color="#f6d9c4"/></radialGradient>
+  </defs>`;
+}
+
+// The embryo / fetus, built along a curled spine. Returns svg in local coordinates plus key points.
+function fetus(w) {
+  const theta = K([[4.6, 268], [5, 262], [6, 250], [7, 238], [8, 222], [10, 205], [12, 192], [16, 182], [24, 176], [32, 180], [40, 186]], w) * Math.PI / 180;
+  const R = K([[4.6, 30], [5, 34], [6, 38], [7, 42], [8, 46], [10, 52], [12, 56], [16, 62], [20, 66], [28, 70], [40, 74]], w);
+  const H = K([[4.6, 14], [5, 18], [6, 24], [7, 30], [8, 35], [10, 39], [12, 40], [16, 41], [24, 42], [32, 45], [40, 48]], w);
+  const fat = K([[24, 0], [28, .15], [32, .4], [36, .65], [40, .85]], w);
+  const bw = R * K([[4.6, .42], [5, .45], [6, .5], [7, .58], [8, .66], [10, .8], [12, .9], [16, .98], [24, 1.0], [28, 1.02], [32, 1.06], [36, 1.09], [40, 1.1]], w);
+  const tail = K([[4.6, 60], [5, 55], [6, 45], [7, 32], [8, 14], [9, 0]], w) * Math.PI / 180;
+  const arm = K([[5.2, 0], [6, 9], [7, 18], [8, 30], [10, 48], [12, 58], [16, 68], [20, 74], [28, 80], [40, 86]], w);
+  const leg = K([[5.5, 0], [6.3, 7], [7, 14], [8, 27], [10, 48], [12, 62], [16, 76], [20, 86], [28, 94], [40, 100]], w);
+  const bend = K([[6.5, 0], [7.5, .3], [8.5, .7], [10, 1]], w);
+  const hand = K([[7, 0], [9, .7], [12, 1]], w);
+  const heart = K([[4.8, 0], [5.2, 1], [8, .7], [9.5, 0]], w);
+  const hair = K([[24, 0], [30, .6], [38, 1]], w);
+  const yolk = K([[4.6, 1], [9, .9], [11, .4], [12, 0]], w);
+  const a0 = -theta / 2, a1 = theta / 2;
+  const sp = (a) => [R * Math.cos(a), R * Math.sin(a)];
+  const inw = (a) => [-Math.cos(a), -Math.sin(a)];            // toward the belly side
+  const tan = (a) => [-Math.sin(a), Math.cos(a)];             // along the spine, toward the rump
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1]];
+  const wAt = (s) => bw * (0.56 + 0.44 * Math.pow(Math.sin(Math.PI * clamp(s * 0.95 + 0.04, 0, 1)), 0.6)) * (1 + fat * .12);
+  const N = 16, pts = [], ws = [];
+  for (let i = 0; i <= N; i++) { const s = i / N; pts.push(sp(lerp(a0, a1, s))); ws.push(wAt(s)); }
+  if (tail > 0.01) {
+    const M = 6;
+    for (let i = 1; i <= M; i++) { const a = a1 + tail * i / M, rr = R * (1 - 0.18 * i / M); pts.push([rr * Math.cos(a), rr * Math.sin(a)]); ws.push(wAt(1) * (1 - i / (M + 0.6))); }
+  }
+  // head: past the top of the spine, tucked toward the chest
+  const ta = tan(a0), na = inw(a0);
+  const C = add(add(sp(a0), ta, -H * 0.62), na, H * 0.3);
+  const face = mix(na, ta, 0.75, -0.65);
+  const chin = rot(face, -90), brow = rot(face, 90);
+  const at = (s, off) => { const a = lerp(a0, a1, s); return add(sp(a), inw(a), off); };
+  // limbs aim at points on the body, so the pose holds for every curl
+  const sh = at(0.22, wAt(0.22) * 0.3);
+  const up = norm(sub(at(0.55, wAt(0.55) * 0.55), sh));
+  const elb = add(sh, up, arm * 0.5);
+  const fore = mix(up, norm(sub(add(C, face, H * 0.6), elb)), 1 - bend, bend);
+  const hd = add(elb, fore, arm * 0.5);
+  const ha = lerp(a0, a1, 0.86), hip = at(0.86, wAt(0.86) * 0.28);
+  const th = norm(sub(at(0.38, wAt(0.38) * 0.6), hip));
+  const knee = add(hip, th, leg * 0.52);
+  const r1 = rot(th, 150), r2 = rot(th, -150);
+  const shin = mix(th, r1[0] < r2[0] ? r1 : r2, 1 - bend, bend);
+  const ank = add(knee, shin, leg * 0.48);
+  const aw = Math.max(3, bw * 0.3 * (1 + fat * .35)), lw = Math.max(3.5, bw * 0.4 * (1 + fat * .4));
+  const far = mix(na, ta, -0.3, 0.6);
+  let s = "";
+  // yolk sac (early)
+  let yolkPt = null;
+  if (yolk > 0.02) {
+    const yp = add(at(0.5, 0), inw(lerp(a0, a1, .5)), R * 0.95 + 10);
+    yolkPt = yp;
+    s += `<g opacity="${f(yolk)}"><path class="cord" stroke-width="${f(3)}" d="M${P(at(0.55, wAt(.55) / 2))}L${P(yp)}"/><circle class="yolk" cx="${f(yp[0])}" cy="${f(yp[1])}" r="${f(clamp(R * .34, 8, 16))}"/></g>`;
+  }
+  // far limbs
+  if (arm > 1) s += `<path class="limf" stroke-width="${f(aw * .92)}" d="M${P(add(sh, far, 5))}L${P(add(elb, far, 5))}L${P(add(hd, far, 6))}"/>`;
+  if (leg > 1) s += `<path class="limf" stroke-width="${f(lw * .92)}" d="M${P(add(hip, far, 6))}L${P(add(knee, far, 7))}L${P(add(ank, far, 8))}"/>`;
+  // torso
+  s += `<path class="sk" d="${tube(pts, ws)}"/>`;
+  { const hl = []; for (let i = 2; i <= 14; i++) hl.push(at(i / N, -wAt(i / N) * 0.22)); s += `<path d="${curve(hl)}" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="${f(bw * .16)}" stroke-linecap="round"/>`; }
+  // heart bulge (embryo)
+  if (heart > 0.02) { const hp = at(0.3, wAt(0.3) * 0.45); s += `<circle class="heart" cx="${f(hp[0])}" cy="${f(hp[1])}" r="${f(bw * .38 * heart)}" opacity="${f(clamp(heart, 0, 1))}"/>`; }
+  // head
+  s += `<circle class="sk" cx="${f(C[0])}" cy="${f(C[1])}" r="${f(H)}"/>`;
+  // pharyngeal arches (weeks 5 to 7)
+  const arches = K([[5, 1], [6.5, .8], [7.5, 0]], w);
+  if (arches > 0.02) { for (let i = 0; i < 3; i++) { const p0 = at(0.02 + i * .05, wAt(.05) * .1); s += `<path class="lid" stroke-width="1.2" opacity="${f(arches * .7)}" d="M${P(add(p0, na, -2))}q${f(na[0] * 7)} ${f(na[1] * 7)} ${f(na[0] * 10 + ta[0] * 3)} ${f(na[1] * 10 + ta[1] * 3)}"/>`; } }
+  // near limbs
+  if (arm > 1) {
+    s += `<path class="lim-o" stroke-width="${f(aw + 2.2)}" d="M${P(sh)}L${P(elb)}L${P(hd)}"/><path class="lim" stroke-width="${f(aw)}" d="M${P(sh)}L${P(elb)}L${P(hd)}"/>`;
+    if (hand > 0.02) s += `<circle class="sk" cx="${f(hd[0])}" cy="${f(hd[1])}" r="${f(aw * .62 * (0.6 + hand * .5))}"/>`;
+  }
+  if (leg > 1) {
+    s += `<path class="lim-o" stroke-width="${f(lw + 2.2)}" d="M${P(hip)}L${P(knee)}L${P(ank)}"/><path class="lim" stroke-width="${f(lw)}" d="M${P(hip)}L${P(knee)}L${P(ank)}"/>`;
+    if (hand > 0.02) { const fd = mix(shin, inw(ha), 0.3, 1); const ft = add(ank, fd, lw * .55 * hand); s += `<path class="lim-o" stroke-width="${f(lw * .72 + 2)}" d="M${P(ank)}L${P(ft)}"/><path class="lim" stroke-width="${f(lw * .72)}" d="M${P(ank)}L${P(ft)}"/>`; }
+  }
+  // face
+  const eyeP = add(add(C, face, H * 0.5), brow, H * 0.08), er = H * 0.11;
+  if (w >= 5.6) {
+    if (w < 9.4) s += `<circle class="eye" cx="${f(eyeP[0])}" cy="${f(eyeP[1])}" r="${f(er * K([[5.6, .4], [7, 1]], w))}" opacity="${f(K([[5.6, .35], [7, .9]], w))}"/>`;
+    else if (w < 26) { const e1 = add(eyeP, rot(face, 90), er), e2 = add(eyeP, rot(face, -90), er * .6); s += `<path class="lid" stroke-width="${f(Math.max(1.4, H * .045))}" d="M${P(e1)}Q${P(add(eyeP, chin, er * .9))} ${P(e2)}"/>`; }
+    else { s += `<ellipse class="eye" cx="${f(eyeP[0])}" cy="${f(eyeP[1])}" rx="${f(er * .95)}" ry="${f(er * .8)}"/><circle cx="${f(eyeP[0] - er * .3)}" cy="${f(eyeP[1] - er * .3)}" r="${f(er * .28)}" fill="#fff" opacity=".85"/>`; }
+  }
+  if (w >= 9) {
+    const np = add(add(C, face, H * 0.94), chin, H * 0.12);
+    s += `<circle class="sk" cx="${f(np[0])}" cy="${f(np[1])}" r="${f(H * .13)}"/>`;
+    const m0 = add(add(C, face, H * 0.8), chin, H * 0.42), m1 = add(m0, rot(face, 180 + 25), H * 0.16);
+    s += `<path class="lid" stroke-width="${f(Math.max(1.2, H * .04))}" d="M${P(m0)}L${P(m1)}"/>`;
+    const ec = add(add(C, face, -H * 0.18), chin, H * 0.14);
+    s += `<path class="lid" stroke-width="${f(Math.max(1.3, H * .05))}" opacity=".75" d="M${P(add(ec, brow, H * .13))}A${f(H * .14)} ${f(H * .14)} 0 1 1 ${P(add(ec, chin, H * .12))}"/>`;
+  }
+  if (hair > 0.02) {
+    let hs = "";
+    for (let i = 0; i < 9; i++) { const d = rot(brow, -20 - i * 15), p0 = add(C, d, H * .93), p1 = add(C, rot(d, -12), H * 1.04); hs += `M${P(p0)}Q${P(add(p0, d, H * .1))} ${P(p1)}`; }
+    s += `<path class="hair" opacity="${f(hair)}" d="${hs}"/>`;
+  }
+  // points used for fitting and the cord
+  const belly = at(0.6, wAt(0.6) * 0.5);
+  const ext = [...pts.map((p, i) => { const l = Math.hypot(p[0], p[1]) || 1; return add(p, [p[0] / l, p[1] / l], ws[i] / 2); }), add(C, [1, 0], H), add(C, [-1, 0], H), add(C, [0, 1], H), add(C, [0, -1], H), hd, ank, knee, elb];
+  if (yolkPt) ext.push(yolkPt);
+  return { svg: s, belly, ext };
+}
+
+function sacScene(w, opacity) {
+  const fe = fetus(w);
+  // fit: bounding circle around the figure's centre
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (const p of fe.ext) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  let rad = 0; for (const p of fe.ext) rad = Math.max(rad, Math.hypot(p[0] - cx, p[1] - cy));
+  const fill = K([[4.6, .2], [6, .3], [8, .44], [12, .58], [20, .7], [28, .78], [36, .84], [40, .86]], w);
+  const sc = SAC.r * fill / rad;
+  const spin = K([[28, 0], [31, 70], [34, 180], [40, 180]], w) + K([[4.6, 10], [12, 0]], w);
+  const ox = SAC.x - 6, oy = SAC.y + 6;
+  const toW = (p) => { const r = rot([p[0] - cx, p[1] - cy], spin); return [ox + r[0] * sc, oy + r[1] * sc]; };
+  // placenta and cord
+  const plT = K([[4.6, 3], [8, 7], [14, 14], [24, 20], [40, 26]], w);
+  const pa0 = -78, pa1 = -12, prr = SAC.r - 6 - plT / 2;
+  const arcPt = (deg, rr) => [SAC.x + rr * Math.cos(deg * Math.PI / 180), SAC.y + rr * Math.sin(deg * Math.PI / 180)];
+  const plA = arcPt(pa0, prr), plB = arcPt(pa1, prr);
+  let lobes = "";
+  for (let a = pa0 + 8; a < pa1 - 4; a += 11) { const p0 = arcPt(a, prr - plT * .4), p1 = arcPt(a, prr + plT * .4); lobes += `M${P(p0)}L${P(p1)}`; }
+  const b = toW(fe.belly), pc = arcPt(-44, prr - plT / 2);
+  const dist = Math.hypot(pc[0] - b[0], pc[1] - b[1]), dir = norm([pc[0] - b[0], pc[1] - b[1]]), nrm = [-dir[1], dir[0]];
+  const cw = K([[4.6, 3], [8, 5], [16, 9], [40, 12]], w), waves = Math.max(2, Math.round(dist / 18));
+  const cp = []; const bow = K([[4.6, 10], [20, 34], [40, 40]], w);
+  for (let i = 0; i <= waves * 4; i++) { const t = i / (waves * 4); const bend = Math.sin(t * Math.PI) * bow; const wig = Math.sin(t * waves * 2 * Math.PI) * cw * .6; cp.push(add(add(b, dir, dist * t), nrm, bend + wig)); }
+  const cd = curve(cp);
+  const g = `<g transform="translate(${f(ox)} ${f(oy)}) rotate(${f(spin)}) scale(${sc.toFixed(4)}) translate(${f(-cx)} ${f(-cy)})">${fe.svg}</g>`;
+  return `<g opacity="${f(opacity)}">
+    <circle class="fl" cx="${SAC.x}" cy="${SAC.y}" r="${SAC.r - 6}"/>
+    <circle class="wall" cx="${SAC.x}" cy="${SAC.y}" r="${SAC.r}" opacity="${f(K([[4.6, .5], [8, 1]], w))}"/>
+    <path class="pl" stroke-width="${f(plT)}" d="M${P(plA)}A${f(prr)} ${f(prr)} 0 0 1 ${P(plB)}"/>
+    <path class="plv" d="${lobes}"/>
+    <path class="cord" stroke-width="${f(cw)}" d="${cd}"/>
+    <path class="cordl" d="${cd}" stroke-dasharray="2 5"/>
+    ${g}
+  </g>`;
+}
+
+function eggScene(w, op) {
+  // weeks 1 to 3: a follicle ripens, the egg is released, sperm arrive
+  const fol = K([[1, .55], [1.95, 1], [2.05, 0]], w);
+  const er = 78;
+  let s = `<g opacity="${f(op)}">`;
+  if (fol > 0.01) s += `<circle class="foll" cx="200" cy="200" r="${f(110 + 60 * fol)}" opacity="${f(clamp(fol, 0, 1) * .8)}"/>`;
+  // corona cells
+  const corN = 34, corR = er + 24;
+  for (let i = 0; i < corN; i++) { const a = i / corN * Math.PI * 2 + (i % 2) * .1, rr = corR + (i % 3) * 7; s += `<circle class="cor" cx="${f(200 + rr * Math.cos(a))}" cy="${f(200 + rr * Math.sin(a))}" r="${f(11 + (i % 4))}"/>`; }
+  s += `<circle class="zona" cx="200" cy="200" r="${er + 6}"/><circle cx="200" cy="200" r="${er}" fill="url(#gEgg)" stroke="#e3b79c" stroke-width="1.5"/>`;
+  s += `<circle class="nuc" cx="188" cy="190" r="19" opacity=".8"/>`;
+  // sperm
+  const sp = K([[2.1, 0], [2.4, 1]], w);
+  if (sp > 0.01) {
+    const n = 12;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + 0.3, close = K([[2.1, 1], [2.95, 0]], w);
+      const rr = er + 30 + close * (90 + (i % 3) * 20) + (i === 0 ? 0 : 0);
+      const rr2 = i === 0 ? Math.max(er + 4, rr - K([[2.6, 0], [2.95, 40]], w)) : rr;
+      const hx = 200 + rr2 * Math.cos(a), hy = 200 + rr2 * Math.sin(a);
+      const deg = a * 180 / Math.PI;
+      s += `<g transform="translate(${f(hx)} ${f(hy)}) rotate(${f(deg)})" opacity="${f(sp)}"><ellipse class="sph" cx="0" cy="0" rx="5.5" ry="3.6"/><path class="sperm wig" d="M5 0q8 -5 16 0t16 0t14 0"/></g>`;
+    }
+  }
+  return s + "</g>";
+}
+
+function cellScene(w, op) {
+  // week 3 to 4.6: cleavage, morula, blastocyst, implantation
+  let s = `<g opacity="${f(op)}">`;
+  const imp = K([[3.75, 0], [4.3, 1]], w);
+  const by = 200 + imp * 40;
+  if (imp > 0.01) {
+    const ly = 400 - imp * 150;
+    s += `<path class="lining" d="M0 ${f(ly + 10)} ${Array.from({ length: 9 }, (_, i) => `Q${i * 50 + 25} ${f(ly - 14)} ${i * 50 + 50} ${f(ly + (i % 2 ? 10 : 4))}`).join(" ")} L400 400 L0 400Z" opacity="${f(imp)}"/>`;
+    s += `<path class="lining2" d="M0 ${f(ly + 40)} ${Array.from({ length: 9 }, (_, i) => `Q${i * 50 + 25} ${f(ly + 24)} ${i * 50 + 50} ${f(ly + 38)}`).join(" ")} L400 400 L0 400Z" opacity="${f(imp * .9)}"/>`;
+  }
+  const blast = K([[3.5, 0], [3.7, 1]], w);
+  const R = 78 + blast * 16;
+  s += `<circle class="zona" cx="200" cy="${f(by)}" r="${f(R + 6)}" opacity="${f(1 - blast)}"/>`;
+  if (blast < 1) {
+    const k = clamp(Math.floor((w - 3) / 0.1), 0, 5), n = [1, 2, 4, 8, 16, 32][k];
+    s += `<g opacity="${f(1 - blast)}">`;
+    if (n === 1) s += `<circle class="cell" cx="200" cy="${f(by)}" r="${R - 4}"/><circle class="nuc" cx="200" cy="${f(by)}" r="12"/>`;
+    else if (n === 2) s += `<circle class="cell" cx="${200 - R * .48}" cy="${f(by)}" r="${f(R * .5)}"/><circle class="cell" cx="${200 + R * .48}" cy="${f(by)}" r="${f(R * .5)}"/>`;
+    else {
+      const cr = R * Math.sqrt(0.78 / n) * 1.12;
+      for (let i = 0; i < n; i++) { const rr = (R - cr) * Math.sqrt((i + .5) / n), a = i * 2.39996; s += `<circle class="cell" cx="${f(200 + rr * Math.cos(a))}" cy="${f(by + rr * Math.sin(a))}" r="${f(cr)}"/>`; }
+    }
+    s += "</g>";
+  }
+  if (blast > 0) {
+    s += `<g opacity="${f(blast)}"><circle cx="200" cy="${f(by)}" r="${f(R)}" fill="var(--fluidA)" stroke="#e1ac93" stroke-width="1"/>`;
+    const n = 26;
+    for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; s += `<ellipse class="cell" cx="${f(200 + (R - 6) * Math.cos(a))}" cy="${f(by + (R - 6) * Math.sin(a))}" rx="10" ry="6.5" transform="rotate(${f(a * 180 / Math.PI + 90)} ${f(200 + (R - 6) * Math.cos(a))} ${f(by + (R - 6) * Math.sin(a))})"/>`; }
+    // inner cell mass, facing the lining
+    for (let i = 0; i < 9; i++) { const a = Math.PI / 2 + (i - 4) * .2, rr = R - 22 - (i % 2) * 11; s += `<circle class="icm" cx="${f(200 + rr * Math.cos(a))}" cy="${f(by + rr * Math.sin(a))}" r="10"/>`; }
+    s += "</g>";
+  }
+  return s + "</g>";
+}
+
+function caption(w) {
+  if (w < 1.9) return "An egg ripening inside its follicle";
+  if (w < 2.15) return "Ovulation: the egg is released";
+  if (w < 2.95) return "Sperm reach the egg in the fallopian tube";
+  if (w < 3.5) { const n = [1, 2, 4, 8, 16, 32][clamp(Math.floor((w - 3) / 0.1), 0, 5)]; return n === 1 ? "Fertilised egg: one cell, 46 chromosomes" : n >= 16 ? "Morula: a ball of " + n + " cells" : "Dividing: " + n + " cells"; }
+  if (w < 3.8) return "Blastocyst: about 100 cells, hollow inside";
+  if (w < 4.6) return "Implanting in the womb lining";
+  if (w < 10) return "Embryo in its amniotic sac, with the yolk sac";
+  if (w < 31) return "Fetus, joined to the placenta by the cord";
+  if (w < 34) return "Turning head down";
+  return "Head down, ready for birth";
+}
+
+function draw(svg, w) {
+  const e = K([[1, 1], [2.9, 1], [3.02, 0]], w);
+  const c = w < 2.9 ? 0 : K([[2.9, 0], [3.02, 1], [4.4, 1], [4.75, 0]], w);
+  const s = w < 4.4 ? 0 : K([[4.4, 0], [4.75, 1]], w);
+  const sk = skinAt(w);
+  svg.style.setProperty("--sk", sk);
+  svg.style.setProperty("--skl", hmix(sk, "#ffffff", .35));
+  svg.style.setProperty("--skd", hmix(sk, "#8a3a4a", .2));
+  svg.innerHTML = defs() + (e > 0.01 ? eggScene(w, e) : "") + (c > 0.01 ? cellScene(Math.max(w, 3), c) : "") + (s > 0.01 ? sacScene(Math.max(w, 4.6), s) : "");
+}
+
+// ------------------------------------------------------------------ week cards
+const weeksEl = $("#weeks");
+let html = "";
+for (let i = 1; i <= 40; i++) {
+  const c = CHAPTERS[i], wk = W[i];
+  if (c) html += `<div class="chap" id="tri${triOf(i)}"><p class="kick">${c.k}</p><h2>${c.h}</h2><p>${c.p}</p><div class="chips">${c.c.map((x) => `<span>${x}</span>`).join("")}</div></div>`;
+  const sz = wk.l == null ? "Not pregnant yet: the countdown starts here" : `${fmtLen(wk.l)}${i >= 20 ? " head to heel" : i >= 6 ? " head to bottom" : ""}${wk.g ? " · " + fmtWt(wk.g) : ""}`;
+  html += `<article class="wk" id="w${i}" data-w="${i}" data-t="${triOf(i)}">
+    <div class="wk-h"><div class="wk-n"><span>Week</span><b>${i}</b></div><div class="wk-sz"><b>${wk.fr ? (wk.e ? `<i class="e">${wk.e}</i>` : "") + "The size of " + wk.fr : "Your cycle begins"}</b><span>${sz}</span></div></div>
+    ${wk.m.length ? `<div class="tags">${wk.m.map(([t, l]) => `<span class="tag ${t}">${l}</span>`).join("")}</div>` : ""}
+    <div class="wk-b">
+      <section class="baby"><h4>${i < 3 ? "The egg" : i < 11 ? "The embryo" : "The baby"}</h4><p>${wk.b}</p></section>
+      <section class="you"><h4>You</h4><p>${wk.y}</p></section>
+      ${wk.d.length ? `<section class="todo"><h4>To do</h4><ul>${wk.d.map((x) => `<li>${x}</li>`).join("")}</ul></section>` : ""}
+      ${wk.k ? `<aside class="know"><h4>Good to know</h4><p>${wk.k}</p></aside>` : ""}
+    </div></article>`;
+}
+weeksEl.innerHTML = html;
+const cards = [...weeksEl.querySelectorAll(".wk")];
+
+// ------------------------------------------------------------------ stage: live as you scroll
+const art = $("#art"), nav = $("#nav");
+const sWk = $("#sWk"), sDay = $("#sDay"), sTri = $("#sTri"), sEmo = $("#sEmo"), sFruit = $("#sFruit"), sLen = $("#sLen"), sLenL = $("#sLenL"), sWt = $("#sWt"), sLeft = $("#sLeft"), sCapt = $("#sCapt"), sBeat = $("#sBeat"), sBpm = $("#sBpm"), sLike = $("#sLike");
+const TRI = ["", "First trimester", "Second trimester", "Third trimester"], TRIBG = ["", "var(--t1)", "var(--t2)", "var(--t3)"];
+
+// growth mini chart
+const growth = $("#growth");
+const gx = (w) => 26 + (w - 8) / 32 * 186, gy = (g) => 92 - g / 3500 * 80;
+(() => {
+  let d = "", a = "";
+  for (let i = 8; i <= 40; i++) { d += (i === 8 ? "M" : "L") + f(gx(i)) + " " + f(gy(W[i].g)); }
+  a = d + `L${f(gx(40))} 92L${f(gx(8))} 92Z`;
+  growth.innerHTML = `<path d="${a}" fill="color-mix(in srgb,var(--rose) 16%,transparent)"/><path d="${d}" fill="none" stroke="var(--rose)" stroke-width="2"/>
+  <line x1="26" x2="212" y1="92" y2="92" stroke="var(--rule)"/>${[1, 2, 3].map((k) => `<text x="22" y="${f(gy(k * 1000) + 4)}" text-anchor="end">${k} kg</text><line x1="26" x2="212" y1="${f(gy(k * 1000))}" y2="${f(gy(k * 1000))}" stroke="var(--rule)" stroke-dasharray="2 3"/>`).join("")}
+  ${[8, 16, 24, 32, 40].map((k) => `<text x="${f(gx(k))}" y="106" text-anchor="middle">${k}</text>`).join("")}
+  <g id="gmark"><line id="gml" y1="12" y2="92" stroke="var(--ink)" stroke-width="1" stroke-dasharray="2 2"/><circle id="gmc" r="4.5" fill="var(--rose)" stroke="var(--bg)" stroke-width="2"/></g>`;
+})();
+const gml = $("#gml"), gmc = $("#gmc");
+
+// body mini diagram: where the top of the womb is
+const bodyEl = $("#womb"), bodyTxt = $("#bodyTxt");
+function fundus(w) { // y of the top of the womb in the diagram: pubic bone 92, navel 58, ribs 20
+  return K([[1, 100], [12, 92], [16, 76], [20, 58], [36, 20], [38, 23], [40, 26]], w);
+}
+function fundusTxt(w) {
+  if (w < 12) return "Still hidden behind the pubic bone";
+  if (w < 15) return "Just above the pubic bone";
+  if (w < 19) return "Halfway to the navel";
+  if (w < 22) return "At the navel";
+  if (w < 35) return `About ${Math.round(w)} cm above the pubic bone`;
+  if (w < 37) return "Up under the ribs";
+  return "Dropping as the baby engages";
+}
+function drawBody(w) {
+  const top = fundus(w), wd = K([[1, 10], [12, 16], [20, 26], [30, 34], [40, 40]], w), bump = K([[12, 0], [20, 6], [30, 14], [40, 20]], w);
+  const cx = 64;
+  bodyEl.innerHTML = `<path d="M${cx - 36} 4 C${cx - 40} 30 ${cx - 30} 46 ${cx - 34 - bump * .25} 62 C${cx - 40 - bump * .35} 80 ${cx - 40} 96 ${cx - 36} 108 M${cx + 36} 4 C${cx + 40} 30 ${cx + 30} 46 ${cx + 34 + bump * .25} 62 C${cx + 40 + bump * .35} 80 ${cx + 40} 96 ${cx + 36} 108" fill="none" stroke="var(--mut)" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M${cx - 22} 18 Q${cx} 30 ${cx + 22} 18" fill="none" stroke="var(--rule)" stroke-width="2"/>
+  <path d="M${cx - 18} 95 Q${cx} 88 ${cx + 18} 95" fill="none" stroke="var(--rule)" stroke-width="3"/>
+  <ellipse cx="${cx}" cy="${f((top + 100) / 2)}" rx="${f(wd / 2)}" ry="${f((100 - top) / 2)}" fill="color-mix(in srgb,var(--rose) 30%,transparent)" stroke="var(--rose)" stroke-width="1.5"/>
+  <circle cx="${cx}" cy="58" r="2" fill="var(--ink)"/>
+  <line x1="${cx + 26}" x2="${cx + 54}" y1="${f(top)}" y2="${f(top)}" stroke="var(--ink)" stroke-dasharray="2 2"/>
+  <text x="${cx + 58}" y="22">ribs</text><text x="${cx + 58}" y="61">navel</text><text x="${cx + 58}" y="96">pubic bone</text>`;
+  const kg = w <= 13 ? [0.5 * w / 13, 2 * w / 13] : [0.5 + 0.35 * (w - 13), 2 + 0.5 * (w - 13)];
+  bodyTxt.innerHTML = `<b>${fundusTxt(w)}.</b> Typical gain so far: ${w < 4 ? "none" : kg[0].toFixed(1) + "–" + kg[1].toFixed(1) + " kg"}.`;
+}
+
+let shownWeek = -1, curCard = null;
+function update(w) {
+  w = clamp(w, 1, 40.99);
+  draw(art, w);
+  const wi = Math.floor(w), day = Math.min(6, Math.floor((w - wi) * 7));
+  if (wi !== shownWeek) {
+    shownWeek = wi;
+    const wk = W[wi];
+    sWk.textContent = wi;
+    const t = triOf(wi);
+    sTri.textContent = TRI[t]; sTri.style.background = TRIBG[t];
+    if (wk.e) { sEmo.textContent = wk.e; } else if (wk.dot) { sEmo.innerHTML = `<i class="dot" style="width:${wk.dot * 2}px;height:${wk.dot * 2}px"></i>`; } else sEmo.textContent = "";
+    sEmo.style.visibility = wk.e || wk.dot ? "visible" : "hidden";
+    sLike.textContent = wk.fr ? "The size of" : "Week 1";
+    sFruit.textContent = wk.fr || "Your period";
+    sLen.textContent = fmtLen(wk.l);
+    sLenL.textContent = wi >= 20 ? "Head to heel" : wi >= 6 ? "Head to bottom" : "Length";
+    if (curCard) curCard.classList.remove("cur");
+    curCard = cards[wi - 1]; curCard.classList.add("cur");
+  }
+  sDay.textContent = `day ${day + 1} of 7`;
+  const z = sizeAt(w);
+  sWt.textContent = fmtWt(z.g);
+  const left = Math.max(0, 280 - Math.round((w - 1) * 7));
+  sLeft.textContent = left >= 14 ? Math.round(left / 7) + " weeks" : left + " days";
+  sCapt.textContent = caption(w);
+  const bpm = bpmAt(w);
+  sBeat.hidden = !bpm;
+  if (bpm) { sBpm.textContent = Math.round(bpm) + " bpm"; art.style.setProperty("--beat", (60 / bpm).toFixed(3) + "s"); sBeat.style.setProperty("--beat", (60 / bpm).toFixed(3) + "s"); }
+  // growth marker
+  const gw = clamp(w, 8, 40), gg = z.g == null ? 0 : z.g;
+  gml.setAttribute("x1", f(gx(gw))); gml.setAttribute("x2", f(gx(gw)));
+  gmc.setAttribute("cx", f(gx(gw))); gmc.setAttribute("cy", f(gy(w < 8 ? 0 : gg)));
+  drawBody(w);
+}
+
+function weekFromScroll() {
+  const anchor = innerHeight * 0.42;
+  let w = 1;
+  for (const c of cards) {
+    const r = c.getBoundingClientRect();
+    if (r.top <= anchor) { w = +c.dataset.w + clamp((anchor - r.top) / Math.max(r.height, 1), 0, 0.999); }
+    else break;
+  }
+  return w;
+}
+let ticking = false, lastW = -1;
+function onScroll() {
+  if (ticking) return; ticking = true;
+  requestAnimationFrame(() => {
+    ticking = false;
+    const w = weekFromScroll();
+    if (Math.abs(w - lastW) > 0.002) { lastW = w; update(w); }
+    navSpy();
+  });
+}
+addEventListener("scroll", onScroll, { passive: true });
+addEventListener("resize", () => { setNavH(); lastW = -1; onScroll(); });
+function setNavH() { document.documentElement.style.setProperty("--navh", nav.offsetHeight + "px"); }
+setNavH();
+
+// nav highlight
+const navLinks = [...nav.querySelectorAll("a[href^='#']:not(.me)")];
+function navSpy() {
+  let on = null;
+  for (const a of navLinks) { const t = document.getElementById(a.getAttribute("href").slice(1)); if (t && t.getBoundingClientRect().top < innerHeight * .35) on = a; }
+  navLinks.forEach((a) => a.classList.toggle("on", a === on));
+}
+
+// hero illustration: slowly cycles through the stages
+const heroArt = $("#heroart");
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const heroCap = $("#herocap");
+if (reduce) { draw(heroArt, 24); heroCap.textContent = "Week 24"; }
+else {
+  const t0 = performance.now();
+  const loop = (t) => {
+    const r = heroArt.getBoundingClientRect();
+    if (r.bottom > 0 && r.top < innerHeight) { const p = ((t - t0) / 26000) % 1, hw = 1 + 39.9 * (p < .9 ? p / .9 : 1); draw(heroArt, hw); const lbl = "Week " + Math.floor(hw); if (heroCap.textContent !== lbl) heroCap.textContent = lbl; }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+
+// ------------------------------------------------------------------ ribbon
+const rib = $("#ribbon");
+const rx = (w) => 30 + w / 40 * 940;
+(() => {
+  const ry = (g) => 150 - g / 3500 * 96;
+  let d = `M${f(rx(0))} 150`;
+  for (let i = 1; i <= 40; i++) d += `L${f(rx(i))} ${f(ry(W[i].g || 0))}`;
+  d += `L${f(rx(40))} 150Z`;
+  const ms = [[3, "Conception"], [5, "Heartbeat"], [10, "Fetus"], [12, "First scan"], [19, "First kicks"], [20, "Anomaly scan"], [24, "Viability"], [26, "Glucose test"], [28, "Third trimester"], [34, "Head down"], [37, "Full term"], [40, "Due date"]];
+  const rows = [22, 40, 58];
+  let s = `<rect x="${rx(0)}" y="156" width="${f(rx(13.86) - rx(0))}" height="26" rx="6" fill="var(--t1)"/><rect x="${f(rx(13.86) + 2)}" y="156" width="${f(rx(27.86) - rx(13.86) - 2)}" height="26" rx="6" fill="var(--t2)"/><rect x="${f(rx(27.86) + 2)}" y="156" width="${f(rx(40) - rx(27.86) - 2)}" height="26" rx="6" fill="var(--t3)"/>`;
+  s += `<text class="tri" x="${f(rx(1) - 10)}" y="173">First trimester</text><text class="tri" x="${f(rx(14.2))}" y="173">Second trimester</text><text class="tri" x="${f(rx(28.2))}" y="173">Third trimester</text>`;
+  s += `<path class="rb-wt" d="${d}"/>`;
+  for (let i = 0; i <= 40; i += 4) s += `<text x="${f(rx(i))}" y="196" text-anchor="middle">${i}</text>`;
+  s += `<text x="${f(rx(39.6))}" y="${f(ry(3462) + 26)}" text-anchor="end" class="ml">3.5 kg</text>`;
+  ms.forEach(([w, l], i) => {
+    const y = rows[i % 3];
+    s += `<line x1="${f(rx(w))}" x2="${f(rx(w))}" y1="${y + 4}" y2="156" stroke="var(--rule)" stroke-width="1"/><circle cx="${f(rx(w))}" cy="${y + 4}" r="3.5" fill="var(--rose)"/><text class="ml" x="${f(rx(w) + 6)}" y="${y + 8}">${l}</text>`;
+  });
+  s += `<g id="rbme" style="display:none"><line id="rbml" y1="6" y2="182" stroke="var(--ink)" stroke-width="2"/><text id="rbmt" y="12" class="ml" text-anchor="middle">You</text></g>`;
+  s += `<line class="rb-hov" id="rbhov" y1="0" y2="182" style="display:none"/>`;
+  rib.innerHTML = s;
+  const toW = (ev) => { const pt = rib.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY; const p = pt.matrixTransform(rib.getScreenCTM().inverse()); return clamp(Math.round((p.x - 30) / 940 * 40), 1, 40); };
+  const hov = $("#rbhov");
+  rib.addEventListener("mousemove", (ev) => { const w = toW(ev); hov.style.display = ""; hov.setAttribute("x1", f(rx(w))); hov.setAttribute("x2", f(rx(w))); });
+  rib.addEventListener("mouseleave", () => hov.style.display = "none");
+  rib.addEventListener("click", (ev) => goWeek(toW(ev)));
+})();
+function goWeek(w) { const el = document.getElementById("w" + w); if (el) el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" }); }
+
+// ------------------------------------------------------------------ due date
+const dd = $("#dd"), ddate = $("#ddate"), dout = $("#dout"), dclear = $("#dclear"), navme = $("#navme");
+let kind = "lmp";
+const DAY = 864e5;
+function today() { const t = new Date(); return Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()); }
+function parse(v) { const [y, m, d] = v.split("-").map(Number); return Date.UTC(y, m - 1, d); }
+const fmtD = (ms) => new Date(ms).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+function showDue() {
+  const v = ddate.value;
+  cards.forEach((c) => c.classList.remove("me"));
+  $("#rbme").style.display = "none";
+  if (!v) { dout.innerHTML = `<span class="sub">Enter a date to see your week, your due date, and a marker on the timeline. It stays in this browser only.</span>`; dclear.hidden = true; navme.hidden = true; return; }
+  dclear.hidden = false;
+  const lmp = kind === "lmp" ? parse(v) : parse(v) - 280 * DAY;
+  const due = lmp + 280 * DAY, days = Math.round((today() - lmp) / DAY);
+  const wk = Math.floor(days / 7) + 1, d = days % 7;
+  const conc = lmp + 14 * DAY;
+  if (days < 0) { dout.innerHTML = `<span class="sub">That date is in the future.</span>`; navme.hidden = true; return; }
+  if (days > 300) { dout.innerHTML = `<b>Due ${fmtD(due)}</b><div class="sub">More than two weeks past the due date. Congratulations, if the baby has arrived!</div>`; navme.hidden = true; return; }
+  const gw = Math.floor(days / 7), left = Math.round((due - today()) / DAY);
+  dout.innerHTML = `<b>${gw} weeks${d ? " + " + d + " day" + (d > 1 ? "s" : "") : ""}</b> <span class="sub">· in week ${Math.min(wk, 42)} · ${TRI[triOf(Math.min(wk, 40))].toLowerCase()}</span>
+    <div class="sub">Due ${fmtD(due)} · ${left > 0 ? left + " days to go" : left === 0 ? "today!" : -left + " days past the due date"} · conception around ${fmtD(conc).replace(/^\w+, /, "")}</div>
+    <div style="margin-top:10px"><button class="pri" type="button" id="dgo">Go to week ${Math.min(wk, 40)}</button></div>`;
+  $("#dgo").onclick = () => goWeek(Math.min(wk, 40));
+  const cw = clamp(wk, 1, 40);
+  cards[cw - 1].classList.add("me");
+  const m = $("#rbme"); m.style.display = ""; $("#rbml").setAttribute("x1", f(rx(days / 7))); $("#rbml").setAttribute("x2", f(rx(days / 7))); $("#rbmt").setAttribute("x", f(rx(days / 7)));
+  navme.hidden = false; navme.textContent = `You: week ${cw}`; navme.href = "#w" + cw;
+}
+dd.querySelectorAll(".seg button").forEach((b) => b.onclick = () => {
+  kind = b.dataset.k;
+  dd.querySelectorAll(".seg button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+  save(); showDue();
+});
+ddate.addEventListener("change", () => { save(); showDue(); });
+dclear.onclick = () => { ddate.value = ""; save(); showDue(); };
+function save() { try { localStorage.setItem("lfd-pregnancy-date", JSON.stringify({ kind, v: ddate.value })); } catch (e) {} }
+try { const s = JSON.parse(localStorage.getItem("lfd-pregnancy-date") || "null"); if (s) { kind = s.kind; ddate.value = s.v || ""; dd.querySelectorAll(".seg button").forEach((x) => x.setAttribute("aria-pressed", x.dataset.k === kind)); } } catch (e) {}
+showDue();
+
+// ------------------------------------------------------------------ food, caffeine
+$("#foodcols").innerHTML = [["eat", "Eat well", FOOD.eat], ["lim", "Limit", FOOD.lim], ["avoid", "Avoid", FOOD.avoid]].map(([c, h, list]) =>
+  `<div class="col ${c}"><h3><i></i>${h}</h3><div class="items">${list.map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join("")}</div></div>`).join("");
+const caffEl = $("#caff"), cfCount = CAFF.map(() => 0);
+caffEl.innerHTML = CAFF.map(([n, mg], i) => `<div class="cf"><span>${n}</span><span class="t"><i style="width:${mg / 200 * 100}%"></i></span><span class="n">${mg} mg</span><span class="step"><button type="button" aria-label="One less ${n}" data-i="${i}" data-d="-1">−</button><output id="cf${i}">0</output><button type="button" aria-label="One more ${n}" data-i="${i}" data-d="1">+</button></span></div>`).join("");
+caffEl.addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  const i = +b.dataset.i; cfCount[i] = clamp(cfCount[i] + +b.dataset.d, 0, 9);
+  $("#cf" + i).textContent = cfCount[i];
+  const tot = cfCount.reduce((s, c, k) => s + c * CAFF[k][1], 0);
+  $("#cfTot").textContent = tot;
+  const bar = $("#cfBar"); bar.style.width = Math.min(100, tot / 200 * 100) + "%"; bar.classList.toggle("over", tot > 200);
+  $("#cfMsg").textContent = tot > 200 ? `${tot - 200} mg over the limit` : tot === 200 ? "Right at the limit" : `${200 - tot} mg left`;
+});
+
+// ------------------------------------------------------------------ body
+const tot = GAIN.reduce((s, g) => s + g[1], 0);
+$("#stack").innerHTML = GAIN.map(([n, kg, c]) => `<div style="width:${kg / tot * 100}%;background:${c}" title="${n}: ${kg} kg">${kg >= 1.2 ? n : ""}</div>`).join("");
+$("#legend").innerHTML = GAIN.map(([n, kg, c]) => `<div><i style="background:${c}"></i>${n}<span>${kg.toFixed(1)} kg</span></div>`).join("");
+$("#myths").innerHTML = MYTHS.map(([m, t]) => `<div class="myth"><s>${m}</s><p>${t}</p></div>`).join("");
+
+// ------------------------------------------------------------------ checklist
+let ticks = {};
+try { ticks = JSON.parse(localStorage.getItem("lfd-pregnancy-checks") || "{}"); } catch (e) {}
+const checksEl = $("#checks");
+checksEl.innerHTML = CHECKS.map(([h, items], gi) => `<div class="cl" data-g="${gi}"><div class="cl-h"><h3>${h}</h3><span></span></div><div class="pbar"><i></i></div>${items.map(([t, s], ii) => { const id = gi + "-" + ii; return `<label><input type="checkbox" data-id="${id}" ${ticks[id] ? "checked" : ""}><span>${t}${s ? `<small>${s}</small>` : ""}</span></label>`; }).join("")}</div>`).join("");
+function progress() {
+  checksEl.querySelectorAll(".cl").forEach((cl) => {
+    const all = cl.querySelectorAll("input"), on = cl.querySelectorAll("input:checked").length;
+    cl.querySelector(".cl-h span").textContent = `${on} of ${all.length}`;
+    cl.querySelector(".pbar i").style.width = (on / all.length * 100) + "%";
+  });
+}
+checksEl.addEventListener("change", (e) => {
+  const id = e.target.dataset.id; if (!id) return;
+  if (e.target.checked) ticks[id] = 1; else delete ticks[id];
+  try { localStorage.setItem("lfd-pregnancy-checks", JSON.stringify(ticks)); } catch (err) {}
+  progress();
+});
+progress();
+
+// ------------------------------------------------------------------ warnings, birth, after
+$("#wgrid").innerHTML = WARN.map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join("");
+const dil = (cm, tone) => { const r = 6 + cm * 3.4; return `<circle cx="0" cy="0" r="${f(r)}" fill="${tone}" stroke="var(--rose)" stroke-width="1.5"/>`; };
+$("#stages").innerHTML = STAGES.map((s, i) => {
+  let g;
+  if (i < 2) { const [a, b] = s.cm; g = `<g transform="translate(40 43)">${dil(a, "color-mix(in srgb,var(--rose) 14%,transparent)")}</g><path d="M86 43h30" stroke="var(--mut)" stroke-width="1.5" marker-end="url(#ar${i})"/><defs><marker id="ar${i}" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="var(--mut)"/></marker></defs><g transform="translate(${b === 10 ? 170 : 160} 43)">${dil(b, "color-mix(in srgb,var(--rose) 22%,transparent)")}</g><text x="40" y="${a ? 47 : 26}" text-anchor="middle" font-size="12" fill="var(--ink)" font-weight="600">${a} cm</text><text x="${b === 10 ? 170 : 160}" y="47" text-anchor="middle" font-size="12" fill="var(--ink)" font-weight="600">${b} cm</text>`; }
+  else if (i === 2) g = `<g transform="translate(60 43)">${dil(10, "color-mix(in srgb,var(--rose) 22%,transparent)")}<circle r="28" fill="${skinAt(38)}" stroke="#c58472"/><path d="M-18 -16q18 -12 36 0" stroke="#6b4a3a" stroke-width="2" fill="none"/></g><text x="160" y="40" font-size="12" fill="var(--mut)">fully open:</text><text x="160" y="56" font-size="12" fill="var(--ink)" font-weight="600">10 cm</text>`;
+  else g = `<g transform="translate(60 43)"><circle r="34" fill="var(--plac)" opacity=".9"/><path d="M-20 -12l40 24M-24 8l46 -14M-6 -30l10 60" stroke="color-mix(in srgb,var(--plac) 55%,#000)" stroke-width="1.5" opacity=".5"/><path d="M0 0c20 10 40 -10 70 4s30 14 50 6" fill="none" stroke="var(--cord)" stroke-width="6" stroke-linecap="round"/></g><text x="236" y="80" font-size="12" fill="var(--mut)" text-anchor="end">about 600 g</text>`;
+  return `<div class="stg"><svg viewBox="0 0 240 86" aria-hidden="true">${g}</svg><span class="num">${s.n}</span><h3>${s.h}</h3><p>${s.p}</p><div class="dur">${s.d}</div></div>`;
+}).join("");
+$("#relief").innerHTML = RELIEF.map(([b, s, l]) => `<div><b>${b}</b><span>${s}</span><div class="lvl" aria-label="Strength ${l} of 5">${[1, 2, 3, 4, 5].map((k) => `<i class="${k <= l ? "on" : ""}"></i>`).join("")}</div></div>`).join("");
+$("#afterlist").innerHTML = AFTER.map(([h, items]) => `<div><h3>${h}</h3><ul>${items.map((x) => `<li>${x}</li>`).join("")}</ul></div>`).join("");
+
+// start
+update(1);
+onScroll();
+// a link to a week (#w24) lands on it once fonts and layout have settled
+if (/^#w\d+$/.test(location.hash)) {
+  const jump = () => { const el = document.getElementById(location.hash.slice(1)); if (el) el.scrollIntoView({ block: "start" }); };
+  if (document.readyState === "complete") jump(); else addEventListener("load", jump);
+}
+})();
+</script>
+</body>
+</html>

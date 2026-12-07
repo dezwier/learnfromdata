@@ -55,6 +55,14 @@ export const artifacts: Artifact[] = [
       "Every dinosaur genus in Mesozoica's catalogue on one family tree, set against 170 million years. Open a family, meet who lived side by side, and watch them rise and fall.",
     thumb: { light: "/work/artifacts/dino-tree-light.jpg", dark: "/work/artifacts/dino-tree-dark.jpg" },
   },
+  {
+    slug: "pregnancy",
+    topic: "Health",
+    title: "From Conception to Birth",
+    blurb:
+      "Forty weeks on one scroll: watch the baby grow from a single cell to a newborn, with what changes in your body, the scans and tests, what to eat and avoid, and when to call.",
+    thumb: { light: "/work/artifacts/pregnancy-light.jpg", dark: "/work/artifacts/pregnancy-dark.jpg" },
+  },
 ];
 
 // Pages of the site shown among the web apps, after the artifacts.

@@ -343,7 +343,19 @@ dialog.drawer.wide { width: min(1240px, 96vw); }
 .doc-col-head a.ghost { color: var(--fg); text-decoration: none; font-size: 13px; white-space: nowrap; }
 td.doc-cell { width: 1%; text-align: right; }
 
-/* VAT per quarter (a card on Results): Q1 to Q4 in a row, two by two on a phone */
+/* VAT per quarter (a card on Results): one line when closed, Q1 to Q4 in a row when open
+   (two by two on a phone) */
+.vat-card { padding-top: 0; padding-bottom: 0; }
+.vat-card[open] { padding-bottom: 20px; }
+.vat-card summary { display: flex; align-items: center; gap: 12px; padding: 16px 0; cursor: pointer; list-style: none; }
+.vat-card summary::-webkit-details-marker { display: none; }
+.vat-card summary h2 { margin: 0; white-space: nowrap; }
+.vat-now { flex: 1; min-width: 0; color: var(--muted); font-size: 14px; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vat-now .bad-text { color: var(--neg); }
+.vat-chevron { width: 8px; height: 8px; flex: none; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg) translateY(-2px); transition: transform .2s ease; }
+.vat-card[open] .vat-chevron { transform: rotate(-135deg) translate(-2px, 0); }
+.vat-card summary:hover .vat-chevron { border-color: var(--fg); }
+.vat-note { margin: -4px 0 12px; font-size: 13px; }
 .vat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .vat-q { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .vat-q.late { border-color: color-mix(in srgb, var(--neg) 45%, var(--line)); }
@@ -360,7 +372,9 @@ td.doc-cell { width: 1%; text-align: right; }
   .vat-q { padding: 10px 12px; }
   .vat-q strong { font-size: 19px; }
   .vat-q small { font-size: 12px; }
-  #v-card h2 .muted { display: block; margin-top: 2px; }
+  :root .vat-card { padding-top: 0; padding-bottom: 0; }
+  :root .vat-card[open] { padding-bottom: 14px; }
+  .vat-card summary { padding: 14px 0; }
 }
 .neg-text { color: var(--neg); }
 .bad-text { color: var(--neg); font-weight: 500; }

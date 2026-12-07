@@ -542,6 +542,13 @@ function renderVat() {
   $("#v-card").hidden = !v.found;
   if (!v.found) return;
   const today = new Date().toISOString().slice(0, 10);
+  // Closed, the card's one line says what matters now: VAT past its due date, else the newest quarter.
+  const lateQ = v.quarters.filter((q) => q.amount <= -0.01 && !q.settled && q.due < today);
+  const now = v.quarters[0];
+  $("#v-now").replaceChildren(lateQ.length
+    ? h("span", { class: "bad-text" }, `${lateQ.map((q) => `Q${q.quarter}`).join(", ")}: ${money0(-lateQ.reduce((s, q) => s + q.amount, 0))} was due`)
+    : now ? `Q${now.quarter}: ${Math.abs(now.amount) < 0.01 ? "nothing to pay"
+      : now.amount > 0 ? `${money0(now.amount)} comes back` : `${money0(-now.amount)} to pay${now.settled ? ", paid" : ` by ${fmtDate(now.due)}`}`}` : "");
   // Oldest first, so a year reads left to right; newest first in the data.
   $("#v-quarters").replaceChildren(...[...v.quarters].reverse().map((q) => {
     const [label, cls] = VAT_STATUS[q.status] || VAT_STATUS.running;
@@ -679,6 +686,10 @@ $("#mail-open").onclick = (ev) => {
   const subject = `Questions about the books${company ? ` of ${company}` : ""}`;
   (window.top || window).location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent($("#mail-text").value)}`;
 };
+
+// The VAT card opens and closes; it remembers which (closed at first).
+$("#v-card").open = storeGet("vatOpen") === "1";
+$("#v-card").addEventListener("toggle", () => storeSet("vatOpen", $("#v-card").open ? "1" : "0"));
 
 const loaders = { pnl: loadPnl, bank: loadBank, invoices: loadInvoices, checks: loadChecks };
 

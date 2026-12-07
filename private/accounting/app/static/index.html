@@ -197,10 +197,15 @@
     </div>
     <!-- VAT per quarter: a tax like the corporate tax above, but not part of the result.
          What needs action (not paid, not filed, refund late) is also under Checks. -->
-    <div class="card" id="v-card" hidden>
-      <h2>VAT per quarter <span class="muted">from what is booked; your accountant files the return</span></h2>
+    <details class="card vat-card" id="v-card" hidden>
+      <summary>
+        <h2>VAT per quarter</h2>
+        <span class="vat-now" id="v-now"></span>
+        <span class="vat-chevron" aria-hidden="true"></span>
+      </summary>
+      <p class="muted vat-note">From what is booked; your accountant files the return.</p>
       <div class="vat-grid" id="v-quarters"></div>
-    </div>
+    </details>
     <div class="card">
       <h2>Year by year</h2>
       <div class="table" id="p-table"></div>

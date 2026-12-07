@@ -208,6 +208,30 @@ function renderCode() {
   drawCodeCharts(cats, apps);
 }
 
+// Commit messages show on one line, cut with an ellipsis; holding one (touch or mouse) shows it
+// in full, and holding again cuts it again. A short tap still opens the commit on GitHub.
+function holdToExpand(cell, link) {
+  let timer = null;
+  let held = false;
+  const cancel = () => clearTimeout(timer);
+  cell.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    held = false;
+    timer = setTimeout(() => {
+      held = true;
+      cell.classList.toggle("full");
+    }, 450);
+  });
+  for (const ev of ["pointerup", "pointerleave", "pointercancel"]) cell.addEventListener(ev, cancel);
+  link.addEventListener("click", (e) => {
+    if (held) {
+      e.preventDefault();
+      held = false;
+    }
+  });
+  cell.addEventListener("contextmenu", (e) => held && e.preventDefault());
+}
+
 // A table of commits: repo (when showing all), subject linking to GitHub, when, lines added, removed, net.
 // `exact` shows the date and time (latest commits), else the day.
 function commitTable(table, list, app, exact, empty) {
@@ -231,7 +255,9 @@ function commitTable(table, list, app, exact, empty) {
     a.href = `https://github.com/${c.app.github}/commit/${c.sha}`;
     a.target = "_blank";
     a.rel = "noopener";
+    a.title = c.subject;
     sub.append(a);
+    holdToExpand(sub, a);
     const d = c.added - c.removed;
     const t = el("td", "muted", when(c.ts));
     t.title = ago(c.ts);

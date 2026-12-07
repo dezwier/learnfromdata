@@ -69,7 +69,9 @@ td.num, th:nth-child(n+3) { text-align: right; font-variant-numeric: tabular-num
 .delta-down { color: #c0453a; }
 :root[data-theme="dark"] .delta-up { color: #6fcf8a; }
 :root[data-theme="dark"] .delta-down { color: #f28b82; }
-td.subject { white-space: normal; min-width: 240px; }
+td.subject { width: 100%; max-width: 0; min-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+td.subject.full { white-space: normal; overflow: visible; }
 td a { color: inherit; }
 .kpi-sub.clip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 900px) {

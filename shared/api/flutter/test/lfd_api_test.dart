@@ -158,7 +158,11 @@ void main() {
             ? json({'ok': true}, 200)
             : http.Response('', 401)),
       );
-      final results = await Future.wait([api.get('/a'), api.get('/b'), api.post('/c')]);
+      final results = await Future.wait([
+        api.get('/a'),
+        api.get('/b', headers: {'Authorization': 'Bearer old'}),
+        api.post('/c'),
+      ]);
       expect(results, everyElement({'ok': true}));
       expect(refreshes, 1);
     });

@@ -256,11 +256,13 @@ class ApiClient {
     return request; // multipart: never retried, each try builds its own
   }
 
+  /// The client's token wins over an `Authorization` in [extra] (so a request sent again after a
+  /// refresh carries the new one); with skipAuth, the caller's own header goes as it is.
   Map<String, String> _headers(String? auth, Map<String, String>? extra, {required bool json}) => {
         if (json) 'Content-Type': 'application/json',
         ...?headers?.call(),
-        if (auth != null && auth.isNotEmpty) 'Authorization': 'Bearer $auth',
         ...?extra,
+        if (auth != null && auth.isNotEmpty) 'Authorization': 'Bearer $auth',
       };
 
   Future<http.Response> _ok(Future<http.Response> pending) async {

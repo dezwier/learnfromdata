@@ -241,8 +241,9 @@ dialog#chart { width: min(760px, calc(100vw - 24px)); }
 #chart-msg.bad { background: var(--neg-soft); color: var(--neg); }
 button.link { padding: 0; border: none; background: none; color: var(--accent); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
 
-a.doc-link { color: var(--accent); font-weight: 600; text-decoration: none; }
-a.doc-link:hover { text-decoration: underline; }
+a.doc-link { display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px 2px 8px; line-height: 20px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--fg); font-size: 13px; font-weight: 500; text-decoration: none; transition: border-color .15s, color .15s, background .15s; }
+a.doc-link svg { color: var(--accent); }
+a.doc-link:hover, a.doc-link:focus-visible { border-color: var(--accent); background: var(--accent-soft); outline: none; }
 
 /* Upload: a large tap and drop area instead of the small native file button */
 .drop { position: relative; display: flex; align-items: center; gap: 14px; min-height: 88px; padding: 14px 16px; border: 2px dashed var(--line); border-radius: 12px; cursor: pointer; font-weight: 400; transition: border-color .15s, background .15s; }

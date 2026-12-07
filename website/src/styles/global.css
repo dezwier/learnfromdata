@@ -1401,17 +1401,126 @@ a {
   }
 }
 
-@media (max-width: 540px) {
+/* Phones: two compact cards per row (desktop keeps the auto-fill grid above). */
+@media (max-width: 639px) {
+  .card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  .app-card,
+  .artifact-card,
+  .ghost-card {
+    border-radius: 1rem;
+  }
+
   .app-stage,
   .artifact-thumb {
-    height: 12rem;
+    height: 8.5rem;
   }
 
   .app-phone {
-    bottom: -6.5rem;
+    bottom: -4.6rem;
+    width: 5.1rem;
+    padding: 0.2rem;
+    border-radius: 0.95rem;
   }
 
-  .app-phone {
-    width: 7.6rem;
+  .app-phone img {
+    border-radius: 0.78rem;
+  }
+
+  .app-phone-back {
+    left: calc(50% - 0.4rem);
+  }
+
+  .app-phone-front {
+    right: calc(50% - 0.4rem);
+  }
+
+  .app-browser {
+    top: 1.4rem;
+  }
+
+  .app-card-status {
+    top: 0.5rem;
+    right: 0.5rem;
+    padding: 0.15rem 0.45rem;
+    font-size: 0.64rem;
+  }
+
+  .app-body,
+  .artifact-card-body {
+    gap: 0.35rem;
+    padding: 0.7rem 0.8rem 0.8rem;
+  }
+
+  .app-title-row {
+    gap: 0.45rem;
+  }
+
+  .app-logo {
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 0.4rem;
+  }
+
+  .app-name,
+  .artifact-name {
+    font-size: 1.2rem;
+    line-height: 1.1;
+  }
+
+  .artifact-topic {
+    font-size: 0.6rem;
+    letter-spacing: 0.12em;
+  }
+
+  /* Three lines of the description; the whole card is the link, so no "Open"/"Details" row. */
+  .app-tagline,
+  .artifact-blurb {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+    font-size: 0.8rem;
+    line-height: 1.4;
+  }
+
+  .card-foot {
+    display: none;
+  }
+
+  .private-mark {
+    width: 3rem;
+    height: 3rem;
+    border-radius: 0.8rem;
+  }
+
+  .private-mark svg {
+    width: 1.4rem;
+    height: 1.4rem;
+  }
+
+  .private-thumb-name {
+    font-size: 1.15rem;
+  }
+
+  .ghost-card {
+    min-height: 0;
+    padding: 0.8rem;
+  }
+
+  .ghost-mark {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  .ghost-title {
+    font-size: 1.15rem;
+  }
+
+  .ghost-body {
+    font-size: 0.8rem;
   }
 }

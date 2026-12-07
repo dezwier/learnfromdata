@@ -102,7 +102,11 @@ platform :ios do
       </dict>
       </plist>
     PLIST
-    Dir.chdir(app_dir) { sh(deploy_script, "ios", "--export-options-plist=#{export_options}") }
+    # Outside Bundler's environment: the runner's CocoaPods belongs to another Ruby and reports itself
+    # broken under ours, and Flutter then skips pod install.
+    Bundler.with_unbundled_env do
+      Dir.chdir(app_dir) { sh(deploy_script, "ios", "--export-options-plist=#{export_options}") }
+    end
   end
 
   desc "Upload the IPA to App Store Connect (TestFlight) without waiting for processing"

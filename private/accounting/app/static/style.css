@@ -254,3 +254,4 @@ a.doc-link:hover { text-decoration: underline; }
 .drop-text b { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .drop-text small { color: var(--muted); font-size: 13px; }
 .drop.chosen { border-style: solid; }
+dialog .label-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 4px; }

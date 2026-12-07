@@ -137,6 +137,31 @@ void main() {
     expect(messages, ['true Niet gelijk.']);
   });
 
+  testWidgets('typed fields survive switching tabs', (tester) async {
+    linkedTo([SignInMethod.password]);
+    await pump(
+      tester,
+      DefaultTabController(
+        length: 2,
+        child: Column(children: [
+          const TabBar(tabs: [Tab(text: 'Account'), Tab(text: 'Other')]),
+          Expanded(
+            child: TabBarView(children: [
+              AccountTab(account: account, deleteDataBody: ''),
+              const Text('other'),
+            ]),
+          ),
+        ]),
+      ),
+    );
+    await tester.enterText(find.widgetWithText(TextField, 'New password'), 'typed123');
+    await tester.tap(find.text('Other'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    expect(find.text('typed123'), findsOneWidget);
+  });
+
   testWidgets('ProfileTab: avatar, username, name, extra fields', (tester) async {
     await pump(
       tester,

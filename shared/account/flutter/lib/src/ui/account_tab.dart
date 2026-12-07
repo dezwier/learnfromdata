@@ -66,7 +66,7 @@ class AccountTab extends StatefulWidget {
   State<AccountTab> createState() => _AccountTabState();
 }
 
-class _AccountTabState extends State<AccountTab> {
+class _AccountTabState extends State<AccountTab> with AutomaticKeepAliveClientMixin {
   final _email = TextEditingController();
   final _emailPassword = TextEditingController();
   final _currentPassword = TextEditingController();
@@ -250,8 +250,13 @@ class _AccountTabState extends State<AccountTab> {
     }
   }
 
+  /// Typed fields survive switching to another tab of the sheet and back.
+  @override
+  bool get wantKeepAlive => true;
+
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     return ListenableBuilder(listenable: _account, builder: (context, _) => _build(context));
   }
 

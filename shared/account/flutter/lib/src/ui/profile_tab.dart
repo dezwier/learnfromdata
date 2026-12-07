@@ -16,6 +16,7 @@ class ProfileTab extends StatelessWidget {
     this.usernameSuffix,
     this.onUsernameChanged,
     this.extraFields = const [],
+    this.fullNameMaxLength = 100,
     this.strings = const AccountStrings(),
     this.scrollController,
     this.padding = const EdgeInsets.fromLTRB(16, 20, 16, 24),
@@ -35,6 +36,9 @@ class ProfileTab extends StatelessWidget {
 
   /// Under the name (e.g. location, bio).
   final List<Widget> extraFields;
+
+  /// The API's limit on the full name.
+  final int fullNameMaxLength;
   final AccountStrings strings;
   final ScrollController? scrollController;
   final EdgeInsets padding;
@@ -62,8 +66,14 @@ class ProfileTab extends StatelessWidget {
         const SizedBox(height: 14),
         TextField(
           controller: fullNameController,
+          textCapitalization: TextCapitalization.words,
+          maxLength: fullNameMaxLength,
           textInputAction: extraFields.isEmpty ? TextInputAction.done : TextInputAction.next,
-          decoration: SettingsFormStyles.fieldDecoration(context, labelText: strings.fullName),
+          decoration: SettingsFormStyles.fieldDecoration(
+            context,
+            labelText: strings.fullName,
+            counterText: '',
+          ),
         ),
         for (final field in extraFields) ...[const SizedBox(height: 14), field],
       ],

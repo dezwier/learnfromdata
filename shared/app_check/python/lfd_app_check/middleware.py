@@ -68,6 +68,18 @@ def _firebase_verify(token: str) -> dict:
     return app_check.verify_token(token)
 
 
+def _rule(entry: str) -> tuple[frozenset[str] | None, str]:
+    """"/prefix" (any method) or "POST,PUT /prefix" -> (methods or None, prefix)."""
+    methods, _, prefix = entry.strip().rpartition(" ")
+    names = frozenset(m.strip().upper() for m in methods.split(",") if m.strip())
+    return (names or None, prefix)
+
+
+def _matches(rules: list[tuple[frozenset[str] | None, str]], method: str, path: str) -> bool:
+    return any((methods is None or method.upper() in methods) and path.startswith(prefix)
+               for methods, prefix in rules)
+
+
 class AppCheck:
     """`app.add_middleware(AppCheck, enforce=["/api/v1/generate", …])`.
 
@@ -75,6 +87,9 @@ class AppCheck:
       `enforce_now=True`, for tests). All other paths are only counted.
     - `exempt`: path prefixes never checked nor counted (webhooks from stores, the website's
       forms). Health, readiness, the docs and CORS preflights are always exempt.
+
+    An entry can name methods before the prefix, to leave the reads under a path alone:
+    `"POST /api/v1/nodes"`, `"POST,PUT /api/v1/me/photo"`.
     - `verify(token) -> claims`: raises on a bad token. Defaults to Firebase Admin.
     """
 
@@ -90,8 +105,8 @@ class AppCheck:
         clock: Callable[[], float] = time.time,
     ):
         self.app = app
-        self.enforce = tuple(enforce)
-        self.exempt = tuple(exempt)
+        self.enforce = [_rule(entry) for entry in enforce]
+        self.exempt = [_rule(entry) for entry in exempt]
         self.enforce_now = enforcing() if enforce_now is None else enforce_now
         self.verify = verify
         self.report_every = report_every
@@ -100,10 +115,10 @@ class AppCheck:
         self._valid: dict[str, float] = {}  # token -> expiry, so a token is verified once
         self._lock = threading.Lock()
         if self.enforce_now and self.enforce:
-            logger.info("App Check enforced on %s", ", ".join(self.enforce))
+            logger.info("App Check enforced on %s", ", ".join(enforce))
 
-    def enforced(self, path: str) -> bool:
-        return self.enforce_now and path.startswith(self.enforce)
+    def enforced(self, path: str, method: str = "GET") -> bool:
+        return self.enforce_now and _matches(self.enforce, method, path)
 
     async def check(self, token: str | None) -> str:
         """'valid', 'missing' or 'invalid'."""
@@ -134,12 +149,12 @@ class AppCheck:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         path = scope.get("path", "")
         if (scope["type"] != "http" or scope.get("method") == "OPTIONS"
-                or path in ALWAYS_EXEMPT or (self.exempt and path.startswith(self.exempt))):
+                or path in ALWAYS_EXEMPT or _matches(self.exempt, scope.get("method", ""), path)):
             await self.app(scope, receive, send)
             return
         token = next((v.decode("latin-1") for k, v in scope.get("headers", []) if k == HEADER.encode()), None)
         outcome = await self.check(token)
-        reject = outcome != "valid" and self.enforced(path)
+        reject = outcome != "valid" and self.enforced(path, scope.get("method", ""))
         self._count(outcome, reject)
         if reject:
             response = JSONResponse(

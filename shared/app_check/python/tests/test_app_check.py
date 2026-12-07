@@ -104,3 +104,31 @@ def test_env_switch(monkeypatch):
     monkeypatch.setenv("APP_CHECK_ENFORCE", "")
     client, _ = make(None)
     assert client.get("/api/ai/generate").status_code == 200
+
+
+def test_rules_can_name_methods():
+    app = FastAPI()
+
+    @app.get("/api/nodes/1")
+    def read():
+        return {}
+
+    @app.post("/api/nodes/1")
+    def write():
+        return {}
+
+    @app.get("/api/catalog")
+    def catalog():
+        return {}
+
+    app.add_middleware(AppCheck, enforce=["POST,PUT /api/nodes"], exempt=["GET /api/catalog"],
+                       enforce_now=True, verify=verify)
+    client = TestClient(app)
+    assert client.get("/api/nodes/1").status_code == 200
+    assert client.post("/api/nodes/1").status_code == 403
+    assert client.post("/api/nodes/1", headers={"X-Firebase-AppCheck": "good"}).status_code == 200
+    assert client.get("/api/catalog").status_code == 200
+    middleware = app.middleware_stack
+    while not isinstance(middleware, AppCheck):
+        middleware = middleware.app
+    assert middleware.stats.total == 3  # the catalogue read is not counted

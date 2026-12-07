@@ -48,6 +48,7 @@ app.add_middleware(
 )
 ```
 
+- An entry can name methods before the prefix, to leave the reads under a path alone: `"POST /api/v1/knowledge/nodes"`, `"POST,PUT /api/v1/me/photo"`, or to exempt only a public read: `"GET /api/v1/dinosaurs"`.
 - Tokens are verified with Firebase Admin (signature, project, expiry), using the app's Firebase project: `FIREBASE_SERVICE_ACCOUNT_JSON`, as for sign-in ([`account/`](../account/SPEC.md)). A valid token is verified once and then remembered until it expires.
 - Health, readiness, the docs and CORS preflights are never checked.
 - `verify=` replaces the check in tests; `enforce_now=` overrides the environment variable.

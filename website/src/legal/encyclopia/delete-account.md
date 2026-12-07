@@ -1,6 +1,6 @@
 # Request account deletion
 
-Last updated: December 6, 2026
+Last updated: December 7, 2026
 
 This page explains how to permanently delete your Encyclopia account and the data associated with it.
 
@@ -19,6 +19,10 @@ In the Encyclopia app:
 5. Type **DELETE** and confirm.
 
 You do not need to contact support. After confirmation, deletion starts immediately and cannot be undone. You must be signed in to complete this request.
+
+### Without the app
+
+You don't need the app installed or to be signed in. Email **info@learnfromdata.ai** from the email address of your Encyclopia account, with the subject **Delete my Encyclopia account**. We confirm by reply and delete the account and the data listed below within 30 days.
 
 ## What we delete
 

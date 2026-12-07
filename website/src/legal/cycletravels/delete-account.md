@@ -1,6 +1,6 @@
 # Request account deletion
 
-Last updated: December 4, 2026
+Last updated: December 7, 2026
 
 This page explains how to permanently delete your Cycle Travels account and everything in it.
 
@@ -20,7 +20,9 @@ In the Cycle Travels app:
 
 Deletion starts immediately and cannot be undone. You must be signed in.
 
-Can't sign in any more? Write to info@learnfromdata.ai from the email address of your account and we will delete it for you.
+### Without the app
+
+You don't need the app installed or to be signed in. Email **info@learnfromdata.ai** from the email address of your Cycle Travels account, with the subject **Delete my Cycle Travels account**. We confirm by reply and delete the account and the data listed below within 30 days.
 
 ## What we delete
 

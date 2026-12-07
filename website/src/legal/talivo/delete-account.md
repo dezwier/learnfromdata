@@ -1,6 +1,6 @@
 # Talivo Delete Account
 
-Last updated: May 24, 2026
+Last updated: December 7, 2026
 
 This page explains how to permanently delete your Talivo account and the data associated with it.
 
@@ -19,6 +19,10 @@ In the Talivo app:
 5. Type `DELETE` and confirm.
 
 After confirmation, deletion starts immediately and cannot be undone.
+
+### Without the app
+
+You don't need the app installed or to be signed in. Email **info@learnfromdata.ai** from the email address of your Talivo account, with the subject **Delete my Talivo account**. We confirm by reply and delete the account and the data listed below within 30 days.
 
 ## What we delete
 

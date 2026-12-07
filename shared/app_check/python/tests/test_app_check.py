@@ -132,3 +132,20 @@ def test_rules_can_name_methods():
     while not isinstance(middleware, AppCheck):
         middleware = middleware.app
     assert middleware.stats.total == 3  # the catalogue read is not counted
+
+
+def test_star_is_one_segment():
+    app = FastAPI()
+
+    @app.post("/api/activities/{aid}/media")
+    def media(aid: int):
+        return {}
+
+    @app.post("/api/activities/{aid}/like")
+    def like(aid: int):
+        return {}
+
+    app.add_middleware(AppCheck, enforce=["POST /api/activities/*/media"], enforce_now=True, verify=verify)
+    client = TestClient(app)
+    assert client.post("/api/activities/7/media").status_code == 403
+    assert client.post("/api/activities/7/like").status_code == 200

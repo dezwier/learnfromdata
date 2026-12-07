@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import threading
 import time
 from collections.abc import Callable, Iterable
@@ -68,16 +69,18 @@ def _firebase_verify(token: str) -> dict:
     return app_check.verify_token(token)
 
 
-def _rule(entry: str) -> tuple[frozenset[str] | None, str]:
-    """"/prefix" (any method) or "POST,PUT /prefix" -> (methods or None, prefix)."""
+def _rule(entry: str) -> tuple[frozenset[str] | None, re.Pattern[str]]:
+    """"/prefix" (any method) or "POST,PUT /prefix" -> (methods or None, prefix pattern).
+    A `*` in the prefix stands for one path segment: "/api/v1/activities/*/media"."""
     methods, _, prefix = entry.strip().rpartition(" ")
     names = frozenset(m.strip().upper() for m in methods.split(",") if m.strip())
-    return (names or None, prefix)
+    pattern = re.compile("[^/]+".join(re.escape(part) for part in prefix.split("*")))
+    return (names or None, pattern)
 
 
-def _matches(rules: list[tuple[frozenset[str] | None, str]], method: str, path: str) -> bool:
-    return any((methods is None or method.upper() in methods) and path.startswith(prefix)
-               for methods, prefix in rules)
+def _matches(rules, method: str, path: str) -> bool:
+    return any((methods is None or method.upper() in methods) and pattern.match(path)
+               for methods, pattern in rules)
 
 
 class AppCheck:
@@ -89,7 +92,8 @@ class AppCheck:
       forms). Health, readiness, the docs and CORS preflights are always exempt.
 
     An entry can name methods before the prefix, to leave the reads under a path alone:
-    `"POST /api/v1/nodes"`, `"POST,PUT /api/v1/me/photo"`.
+    `"POST /api/v1/nodes"`, `"POST,PUT /api/v1/me/photo"`. A `*` stands for one path segment:
+    `"POST /api/v1/activities/*/media"`.
     - `verify(token) -> claims`: raises on a bad token. Defaults to Firebase Admin.
     """
 

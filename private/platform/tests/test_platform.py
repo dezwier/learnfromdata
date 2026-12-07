@@ -7,6 +7,12 @@ from app.pricing import cost
 from app.railway import Railway, RailwayError
 from fastapi.testclient import TestClient
 
+@pytest.fixture(autouse=True)
+def no_ecb(monkeypatch):
+    """Endpoints never read the ECB in tests."""
+    monkeypatch.setattr(main, "eur_per_usd", lambda: {"eurPerUsd": 0.9, "date": "2026-12-04", "source": "ECB"})
+
+
 MESO = "5d3b1c93-dc81-496e-96cb-dac829f0c673"
 NOW = datetime(2026, 12, 4, 12, tzinfo=timezone.utc)
 
@@ -322,15 +328,43 @@ def test_google_endpoint_hides_project_ids_from_visitors(monkeypatch):
     data = {"range": "7d", "days": [], "connected": True, "currency": "EUR", "errors": ["Access Denied"],
             "apps": [{"slug": "talivo", "projects": ["talivo-367f8"], "cost": 1}],
             "otherProjects": [{"project": "x", "cost": 1}]}
-    monkeypatch.setattr(main, "collect_google", lambda r: data)
+    monkeypatch.setattr(main, "collect_google", lambda r, k=None: data)
     main._google_cache.clear()
     c = TestClient(main.app)
     public = c.get("/api/google?range=7d").json()
     assert public["apps"] == [{"slug": "talivo", "cost": 1}]
     assert public["otherProjects"] == [{"project": "Other Cloud projects", "cost": 1}]  # no ids
     assert public["errors"] == ["Google billing could not be read"]
+    assert public["fx"]["eurPerUsd"] == 0.9
     admin = c.get("/api/google?range=7d", headers={"x-usage-scope": "admin"}).json()
     assert admin["apps"][0]["projects"] == ["talivo-367f8"] and admin["errors"] == ["Access Denied"]
+    assert c.get("/api/google?range=7d&kind=bogus").status_code == 400
+
+
+def test_collect_google_splits_ai_models_from_hosting():
+    rows = GCP_ROWS + [
+        {"day": "2026-12-04", "project": "talivo-367f8", "service": "Vertex AI", "sku": "Gemini 2.5 Flash", "cost": "0.25", "currency": "EUR"},
+        {"day": "2026-12-04", "project": "talivo-367f8", "service": "Cloud Run", "sku": "CPU", "cost": "0.75", "currency": "EUR"},
+    ]
+    table = "talivo-367f8.billing_export.gcp_billing_export_v1_X"
+    ai = gcp.collect_google("7d", "ai", table=table, query=lambda *a: rows, now=NOW)
+    hosting = gcp.collect_google("7d", "hosting", table=table, query=lambda *a: rows, now=NOW)
+    talivo = lambda out: next(a for a in out["apps"] if a["slug"] == "talivo")
+    assert {r["service"] for r in talivo(ai)["breakdown"]} == {"Vertex AI", "Cloud Text-to-Speech API"}
+    assert talivo(ai)["cost"] == 2.25
+    assert [r["service"] for r in talivo(hosting)["breakdown"]] == ["Cloud Run"]
+    assert hosting["otherProjects"] == [{"project": "someone-else", "cost": 3.0}] and ai["otherProjects"] == []
+
+
+def test_eur_per_usd_reads_the_ecb_and_keeps_the_last_rate(monkeypatch):
+    from app import fx
+
+    monkeypatch.setattr(fx, "_state", {"at": 0.0, "eurPerUsd": fx.FALLBACK, "date": None, "source": "fallback"})
+    xml = "<Cube time='2026-12-04'><Cube currency='USD' rate='1.25'/><Cube currency='JPY' rate='160'/></Cube>"
+    assert fx.eur_per_usd(lambda: xml) == {"eurPerUsd": 0.8, "date": "2026-12-04", "source": "ECB"}
+    assert fx.eur_per_usd(lambda: 1 / 0)["eurPerUsd"] == 0.8  # cached, not read again
+    fx._state["at"] = 0.0
+    assert fx.eur_per_usd(lambda: 1 / 0)["eurPerUsd"] == 0.8  # ECB down: the last rate
 
 
 def test_feedback_is_public_post_with_cors(monkeypatch):

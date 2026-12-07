@@ -38,6 +38,19 @@ GROUP BY day, project, service, sku
 """
 
 
+# Google services that are AI models (shown under AI Models); every other service is hosting.
+AI_SERVICE = re.compile(
+    r"vertex ai|gemini|generative language|ai platform|text-to-speech|speech-to-text|"
+    r"cloud speech|cloud vision|translat|natural language|document ai|video intelligence",
+    re.IGNORECASE,
+)
+KINDS = ("ai", "hosting")
+
+
+def kind_of(service: str) -> str:
+    return "ai" if AI_SERVICE.search(service or "") else "hosting"
+
+
 class BillingError(RuntimeError):
     pass
 
@@ -85,14 +98,17 @@ def _days(n: int, today: date) -> list[str]:
     return [(today - timedelta(days=i)).isoformat() for i in range(n - 1, -1, -1)]
 
 
-def collect_google(range_key: str, *, table: str | None = None, query: Query = bigquery_query,
+def collect_google(range_key: str, kind: str | None = None, *, table: str | None = None, query: Query = bigquery_query,
                    now: datetime | None = None) -> dict:
-    """Per app: daily cost, and totals per service and SKU, over the range's UTC days."""
+    """Per app: daily cost, and totals per service and SKU, over the range's UTC days.
+
+    kind "ai" keeps only AI model services (Gemini, Vertex AI, speech, ...), "hosting" the rest;
+    None keeps everything."""
     n = DAYS[range_key]
     table = os.getenv("GOOGLE_BILLING_TABLE", "").strip() if table is None else table
     today = (now or datetime.now(timezone.utc)).date()
     days = _days(n, today)
-    out = {"range": range_key, "days": days, "connected": bool(table), "currency": None,
+    out = {"range": range_key, "kind": kind, "days": days, "connected": bool(table), "currency": None,
            "apps": [], "otherProjects": [], "otherDaily": [[d, 0.0] for d in days], "errors": []}
     if not table:
         return out
@@ -113,7 +129,7 @@ def collect_google(range_key: str, *, table: str | None = None, query: Query = b
     other: dict[str, float] = defaultdict(float)
     other_daily: dict[str, float] = defaultdict(float)
     for r in rows:
-        if r["day"] not in days:
+        if r["day"] not in days or (kind and kind_of(r["service"]) != kind):
             continue
         cost = float(r["cost"] or 0)
         out["currency"] = out["currency"] or r.get("currency")

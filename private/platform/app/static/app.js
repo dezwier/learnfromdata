@@ -1,8 +1,12 @@
-// Usage and cost on Railway: all apps (default) or one (?app=<slug>), over 24 hours, 7 or 30 days.
-// ?view= shows one service: railway, openai or google; without it, Railway and OpenAI.
+// App Monitoring: usage and cost of all apps (default) or one (?app=<slug>), over 24 hours, 7 or 30 days.
+// ?view=hosting (default): Railway, and Google Cloud's non-AI services. ?view=ai: AI models, OpenAI
+// (each app's own record) and Google's AI services (Gemini, Vertex AI, speech, ...). A provider an
+// app does not use is left out. Every amount is in euros (dollars at the ECB's daily rate).
 const params = new URLSearchParams(location.search);
 const ONLY = params.get("app");
-const VIEW = ["railway", "openai", "google"].includes(params.get("view")) ? params.get("view") : "both";
+// Old view names (railway, openai, google) still land on their tab.
+const VIEW = { ai: "ai", openai: "ai" }[params.get("view")] || "hosting";
+const VIEW_LABEL = VIEW === "ai" ? "AI models" : "Hosting";
 const SERIES = ["CPU_USAGE", "MEMORY_USAGE_GB", "DISK_USAGE_GB", "NETWORK_TX_GB"];
 const SERVICE_COLORS = ["#c9962f", "#d0574b", "#5f9e6e", "#6f95c4", "#a77bc2", "#c27b4f", "#4fa3a5", "#9a8f5a", "#b5667f", "#7c8a99"];
 const $ = (s) => document.querySelector(s);
@@ -12,7 +16,24 @@ const el = (tag, cls, text) => {
   if (text !== undefined) n.textContent = text;
   return n;
 };
-const money = (v) => (v == null ? "–" : v < 10 ? `$${v.toFixed(2)}` : `$${v.toFixed(0)}`);
+// Euros per dollar, from the server (ECB reference rate); every response carries it.
+let fx = { eurPerUsd: 0.92, date: null, source: "fallback" };
+const takeFx = (body) => {
+  if (body && body.fx && body.fx.eurPerUsd) fx = body.fx;
+  const note = $("#fx-note");
+  const day = fx.date ? new Date(`${fx.date}T00:00:00Z`).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "";
+  note.textContent = fx.source === "ECB"
+    ? `Amounts in dollars (Railway, OpenAI) are shown in euros at the ECB's reference rate of ${day}: $1 = €${fx.eurPerUsd.toFixed(4)}.`
+    : `Amounts in dollars (Railway, OpenAI) are shown in euros at an approximate rate ($1 = €${fx.eurPerUsd.toFixed(2)}); the ECB's rate could not be read.`;
+  note.hidden = false;
+};
+const eur = (v) => {
+  if (v == null) return "–";
+  const a = Math.abs(v);
+  return `${v < 0 ? "−" : ""}€${a.toFixed(a && a < 0.1 ? 3 : a < 100 ? 2 : 0)}`;
+};
+const usdToEur = (v) => (v == null ? null : v * fx.eurPerUsd);
+const money = (usd) => eur(usdToEur(usd));
 const num = (v, d = 2) => (v == null || Number.isNaN(v) ? "–" : v.toFixed(d));
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
@@ -21,11 +42,47 @@ let data = null;
 let llm = null;
 const charts = {};
 
-async function load(fresh = false) {
-  if (VIEW === "openai") return loadLlm(fresh);
-  if (VIEW === "google") return loadGoogle(fresh);
+// Several providers load at once: the page is "loading" until all are in.
+let pending = 0;
+const busy = (on) => {
+  pending += on ? 1 : -1;
+  document.body.classList.toggle("loading", pending > 0);
+  if (pending === 0) showEmpty();
+};
+
+// The tab's own name; the app's name once any provider has told it.
+let appName = null;
+function header() {
+  $("#kicker").textContent = `${VIEW_LABEL} · ${ONLY ? appName || ONLY : "all apps"}`;
+  $("#title").textContent = ONLY && appName ? `${appName}: usage and cost` : "Usage and cost";
+}
+const learnName = (apps) => {
+  const a = ONLY && apps && apps.find((x) => x.slug === ONLY);
+  if (a && !appName) {
+    appName = a.name;
+    header();
+  }
+};
+
+// No provider shown at all (an app without AI models, say): say so.
+function showEmpty() {
+  const any = [...document.querySelectorAll(".provider")].some((p) => !p.hidden);
+  const empty = $("#empty");
+  empty.hidden = any || $("#error").hidden === false;
+  empty.textContent = VIEW === "ai"
+    ? `${ONLY ? appName || "This app" : "No app"} uses no AI models${ONLY ? "" : " yet"} in this range.`
+    : "Nothing to show in this range.";
+}
+
+function load(fresh = false) {
+  if (VIEW === "hosting") loadRailway(fresh);
+  else loadLlm(fresh);
+  loadGoogle(fresh);
+}
+
+async function loadRailway(fresh = false) {
   $("#error").hidden = true;
-  document.body.classList.add("loading");
+  busy(true);
   try {
     const res = await fetch(`api/usage?range=${range}${fresh ? "&fresh=1" : ""}`, { redirect: "manual" });
     if (res.type === "opaqueredirect") {
@@ -35,13 +92,15 @@ async function load(fresh = false) {
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(body.detail || `HTTP ${res.status}`);
     data = body;
+    takeFx(body);
+    learnName(body.apps);
+    $("#railway").hidden = false;
     render();
-    if (VIEW === "both") loadLlm(fresh);
   } catch (err) {
     $("#error").textContent = `Could not load Railway data: ${err.message}`;
     $("#error").hidden = false;
   } finally {
-    document.body.classList.remove("loading");
+    busy(false);
   }
 }
 
@@ -126,8 +185,6 @@ function render() {
   const day = (s) => (s ? new Date(s).toLocaleDateString([], { day: "numeric", month: "short" }) : "");
   $("#period").textContent = b.periodStart ? `${day(b.periodStart)} – ${day(b.periodEnd)}` : "";
   $("#updated").textContent = `Updated ${new Date(data.generatedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
-  $("#kicker").textContent = app ? `Railway · ${app.project}` : "Railway · all apps";
-  $("#title").textContent = app ? `${app.name}: usage and cost` : "Usage and cost";
 
   const kpis = $("#kpis");
   kpis.replaceChildren();
@@ -137,7 +194,7 @@ function render() {
   const since = b.periodStart ? `since ${day(b.periodStart)}` : "this billing period";
   const until = b.periodEnd ? `${day(b.periodStart)} – ${day(b.periodEnd)}` : "the whole billing period";
   const admin = data.scope === "admin";
-  $("#refresh").hidden = !admin;
+  if (admin) $("#refresh").hidden = false;
   $("#billed-note").hidden = !admin;
   if (!app && admin) kpis.append(kpi("Billed so far", money(b.currentUsage), `Railway, ${since}, whole workspace`));
   kpis.append(kpi(app ? "Cost so far" : "Apps so far", money(so), `${since}, estimated`));
@@ -219,7 +276,7 @@ function render() {
 // ---- OpenAI: per app from each app's own record (shared lfd-llm). Public and admin.
 async function loadLlm(fresh = false) {
   const section = $("#llm");
-  if (VIEW === "openai") document.body.classList.add("loading");
+  busy(true);
   try {
     const res = await fetch(`api/llm?range=${range}${fresh ? "&fresh=1" : ""}`, { redirect: "manual" });
     if (res.type === "opaqueredirect") {
@@ -228,67 +285,78 @@ async function loadLlm(fresh = false) {
     }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     llm = await res.json();
+    takeFx(llm);
+    learnName(llm.apps);
+    renderLlm();
   } catch (err) {
     llm = null;
     section.hidden = false;
     $("#llm-error").textContent = `Could not load OpenAI usage: ${err.message}`;
     $("#llm-error").hidden = false;
-    return;
   } finally {
-    document.body.classList.remove("loading");
+    busy(false);
   }
-  renderLlm();
 }
 
-// ---- Google Cloud: per app from the Cloud Billing export (each Cloud project mapped to an app).
+// ---- Google: per app from the Cloud Billing export (each Cloud project mapped to an app). Under
+// Hosting its non-AI services, under AI models its AI ones (kind=hosting / ai).
 let gcp = null;
+const G_KIND = VIEW === "ai" ? "ai" : "hosting";
 
 async function loadGoogle(fresh = false) {
-  document.body.classList.add("loading");
-  $("#google").hidden = false;
+  busy(true);
   try {
-    const res = await fetch(`api/google?range=${range}${fresh ? "&fresh=1" : ""}`, { redirect: "manual" });
+    const res = await fetch(`api/google?range=${range}&kind=${G_KIND}${fresh ? "&fresh=1" : ""}`, { redirect: "manual" });
     if (res.type === "opaqueredirect") {
       (window.top || window).location.reload();
       return;
     }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     gcp = await res.json();
+    takeFx(gcp);
+    learnName(gcp.apps);
+    renderGoogle();
   } catch (err) {
     gcp = null;
+    $("#google").hidden = false;
     $("#g-error").textContent = `Could not load Google billing: ${err.message}`;
     $("#g-error").hidden = false;
-    return;
   } finally {
-    document.body.classList.remove("loading");
+    busy(false);
   }
-  renderGoogle();
 }
 
 function renderGoogle() {
   const apps = ONLY ? gcp.apps.filter((a) => a.slug === ONLY) : gcp.apps;
-  $("#kicker").textContent = `Google · ${ONLY ? (apps[0]?.name ?? ONLY) : "all apps"}`;
-  $("#title").textContent = ONLY && apps[0] ? `${apps[0].name}: usage and cost` : "Usage and cost";
-  $("#refresh").hidden = gcp.scope !== "admin";
+  const ai = G_KIND === "ai";
+  const other = ONLY ? 0 : (gcp.otherProjects || []).reduce((s, o) => s + o.cost, 0);
+  const total = apps.reduce((s, a) => s + a.cost, 0) + other;
+  // Only where it is used: an app with Cloud projects (Hosting), or with AI cost in this range (AI models).
+  const section = $("#google");
+  section.hidden = gcp.connected ? !apps.length || (ai && !total) : ai || Boolean(ONLY);
+  if (gcp.errors.length) section.hidden = false;
+  if (section.hidden) return;
+  if (gcp.scope === "admin") $("#refresh").hidden = false;
+  $("#g-name").textContent = ai ? "Google AI" : "Google Cloud";
+  $("#g-sub").textContent = ai ? "Gemini, Vertex AI, speech and other AI services" : "Firebase, Cloud Run, storage and other services";
   $("#g-error").hidden = !gcp.errors.length;
   $("#g-error").textContent = gcp.errors.length ? `Google billing: ${gcp.errors.join("; ")}` : "";
   $("#g-off").hidden = gcp.connected;
   $("#g-on").hidden = !gcp.connected;
   if (!gcp.connected) return;
-  const cur = gcp.currency || "";
-  const fmt = (v) => (v == null ? "–" : `${v < 0 ? "−" : ""}${cur === "EUR" ? "€" : cur === "USD" ? "$" : ""}${Math.abs(v).toFixed(Math.abs(v) < 100 ? 2 : 0)}${cur && !["EUR", "USD"].includes(cur) ? ` ${cur}` : ""}`);
+  // In euros: the billing account's currency is euros; dollars are converted like the rest.
+  const cur = gcp.currency || "EUR";
+  const fmt = (v) => (v == null ? "–" : cur === "USD" ? money(v) : cur === "EUR" ? eur(v) : `${v.toFixed(2)} ${cur}`);
   // All apps: cost on Cloud projects that are no app's counts too, so the total is the whole bill.
-  const other = ONLY ? 0 : (gcp.otherProjects || []).reduce((s, o) => s + o.cost, 0);
-  const total = apps.reduce((s, a) => s + a.cost, 0) + other;
   const days = gcp.days.length;
   const projects = apps.flatMap((a) => a.projects || []);
   $("#g-kpis").replaceChildren(
-    kpi("Google cost", fmt(total), days === 1 ? "today (UTC)" : `last ${days} days (UTC)`),
+    kpi(ai ? "Google AI cost" : "Google Cloud cost", fmt(total), days === 1 ? "today (UTC)" : `last ${days} days (UTC)`),
     kpi("Per day", fmt(total / days), "average"),
     kpi("Services", int(new Set(apps.flatMap((a) => a.breakdown.map((r) => r.service))).size), "with cost in this range"),
     ...(projects.length ? [kpi("Cloud projects", int(projects.length), projects.join(", "))] : []),
   );
-  $("#g-currency").textContent = cur;
+  $("#g-currency").textContent = cur === "USD" ? "EUR" : cur;
   $("#g-chart-title").textContent = ONLY ? "Cost per day, by service" : "Cost per day, by app";
   $("#g-range").textContent = `${gcp.days[0]} – ${gcp.days[gcp.days.length - 1]}`;
 
@@ -364,7 +432,7 @@ function drawGoogleChart(apps, fmt) {
 }
 
 const int = (v) => (v == null ? "–" : v.toLocaleString());
-const usd = (v) => (v == null ? "–" : v < 1 ? `$${v.toFixed(3)}` : v < 100 ? `$${v.toFixed(2)}` : `$${v.toFixed(0)}`);
+const usd = money; // OpenAI's dollars, shown in euros
 
 function llmApps() {
   return ONLY ? llm.apps.filter((a) => a.slug === ONLY) : llm.apps;
@@ -373,12 +441,9 @@ function llmApps() {
 function renderLlm() {
   const apps = llmApps();
   const section = $("#llm");
-  if (VIEW === "openai") {
-    $("#kicker").textContent = `OpenAI · ${ONLY ? (apps[0]?.name ?? ONLY) : "all apps"}`;
-    $("#title").textContent = ONLY && apps[0] ? `${apps[0].name}: usage and cost` : "Usage and cost";
-    $("#refresh").hidden = llm.scope !== "admin";
-  }
-  section.hidden = apps.length === 0 && VIEW !== "openai";
+  if (llm.scope === "admin") $("#refresh").hidden = false;
+  // Only for apps that record OpenAI calls (they have an API serving lfd-llm's usage).
+  section.hidden = apps.length === 0;
   if (!apps.length) return;
   const err = $("#llm-error");
   err.hidden = !llm.errors.length;
@@ -463,7 +528,7 @@ function drawLlmChart() {
       interaction: { mode: "index", intersect: false },
       scales: {
         x: { stacked: true, ticks: { color: ink, maxTicksLimit: 10 }, grid: { display: false } },
-        y: { stacked: true, beginAtZero: true, ticks: { color: ink, callback: (v) => `$${v}` }, grid: { color: grid } },
+        y: { stacked: true, beginAtZero: true, ticks: { color: ink, callback: (v) => usd(v) }, grid: { color: grid } },
       },
       plugins: {
         legend: { labels: { color: ink, boxWidth: 10, boxHeight: 10 } },
@@ -483,12 +548,10 @@ for (const b of document.querySelectorAll("#ranges button")) {
   });
 }
 $("#refresh").addEventListener("click", () => load(true));
-// One service per view: hide the others' sections.
-if (VIEW !== "railway" && VIEW !== "both") for (const id of ["#railway", "#services", "#railway-note"]) $(id).hidden = true;
-if (VIEW === "openai") $("#llm").classList.add("only");
+header();
 window.addEventListener("lfd-theme", () => {
   if (data) drawCharts();
   if (llm) drawLlmChart();
-  if (gcp && gcp.connected) renderGoogle();
+  if (gcp) renderGoogle();
 });
 load();

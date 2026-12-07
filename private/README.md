@@ -16,11 +16,12 @@ a login check. Old `learnfromdata.ai/private/...` links redirect there.
 
 ## Admin: one switcher over every app
 
-First entry **All apps**: Railway usage and cost of every app together (CPU, memory, volumes,
-egress over 24 hours, 7 or 30 days; cost so far and projected), from `platform/`. Then
-learnfromdata.ai itself and each app. For whichever is picked, one view per service, as each
-counts cost its own way: **Railway** (the default, `#railway`), **OpenAI** (`#openai`), **Google**
-(`#google`, not connected yet) and, for an app with an admin of its own, **Admin** (`#admin`).
+First entry **All apps**: App Monitoring, usage and cost of every app together, from `platform/`.
+Then learnfromdata.ai itself and each app. For whichever is picked, two views by kind of cost, each
+listing only the providers that app uses: **Hosting** (the default, `#hosting`: Railway, and Google
+Cloud's non-AI services) and **AI Models** (`#ai`: OpenAI, and Google's AI services such as
+Gemini and Vertex AI); and, for an app with an admin of its own, **Admin** (`#admin`). Every amount
+is in euros. Old links (`#railway`, `#google`, `#openai`) land on the tab that holds them now.
 
 **Usage is public** at `learnfromdata.ai/usage/<app>/` (and `/usage/all/`): the same switcher, Usage
 only, from the platform's public view (no Railway bill, workspace or plan, no service ids, the

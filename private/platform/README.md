@@ -1,9 +1,14 @@
-# Platform: usage and cost on Railway
+# App Monitoring (platform): hosting and AI model usage and cost
 
-What every app uses on Railway (CPU, memory, volumes, egress) and what it costs, shown in the
-Admin at `private.learnfromdata.ai/admin/all/` (all apps) and per app, as the **Railway**,
-**OpenAI** and **Google** views (`?view=railway|openai|google`; Google is a placeholder until its
-billing export is read; without `view`, Railway and OpenAI on one page).
+What every app uses and what it costs, shown in the Admin at `private.learnfromdata.ai/admin/all/`
+(all apps) and per app, as two views by kind of cost, named generically, not by brand:
+**Hosting** (`?view=hosting`, the default: Railway, and Google Cloud's non-AI services) and
+**AI Models** (`?view=ai`: OpenAI, and Google's AI services: Gemini, Vertex AI, speech, vision,
+translation; see `AI_SERVICE` in `app/gcp.py`). Each view lists only the providers the app uses.
+
+- Every amount is in **euros**. Railway and OpenAI report dollars; `app/fx.py` reads the ECB's daily
+  reference rate (at most every 12 hours, the last rate kept if the ECB cannot be read) and every
+  API response carries it as `fx`; the page converts. Google's billing account is in euros already.
 
 - Railway service `private-platform` (root `/private/platform`), no public domain. The website's
   nginx proxies `/admin/usage/app/` to it after the Google login, with `X-Private-Gate`.
@@ -19,7 +24,7 @@ billing export is read; without `view`, Railway and OpenAI on one page).
   `GET /api/v1/internal/llm-usage?days=N` (shared `lfd-llm`, see `shared/llm/SPEC.md`) with
   `X-Usage-Key: $LFD_USAGE_KEY`. The apps share one OpenAI key, so OpenAI's own usage pages
   cannot split it per app; each app records every call itself. App API bases: `app/apps.py`.
-- Google Cloud cost per app (`GET /api/google`, public without project ids): `app/gcp.py` queries the
+- Google Cloud cost per app (`GET /api/google?kind=ai|hosting`, public without project ids): `app/gcp.py` queries the
   Cloud Billing export of the **Archipelago** billing account in BigQuery
   (`talivo-367f8.billing_export`, EU; standard usage cost), as the service account
   `lfd-platform-billing@talivo-367f8.iam.gserviceaccount.com` (BigQuery Job User on the project, Data

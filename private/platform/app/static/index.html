@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Usage</title>
+<title>App Monitoring</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@380;500;600&display=swap">
 <link rel="stylesheet" href="static/style.css">
 <script>
@@ -32,7 +32,7 @@
 <main>
   <div class="bar">
     <div>
-      <p class="kicker" id="kicker">Railway · all apps</p>
+      <p class="kicker" id="kicker">Hosting · all apps</p>
       <h1 id="title">Usage and cost</h1>
     </div>
     <div class="controls">
@@ -41,12 +41,15 @@
         <button data-range="7d">7 days</button>
         <button data-range="30d">30 days</button>
       </div>
-      <button class="ghost" id="refresh" hidden title="Fetch fresh numbers from Railway">Refresh</button>
+      <button class="ghost" id="refresh" hidden title="Fetch fresh numbers">Refresh</button>
     </div>
   </div>
   <p class="error" id="error" hidden></p>
 
-  <div id="railway">
+  <p class="empty" id="empty" hidden></p>
+
+  <section id="railway" class="provider" hidden>
+  <div class="provider-head"><h2>Railway</h2><span class="muted">servers, databases and volumes</span></div>
   <section class="kpis" id="kpis"></section>
 
   <section class="panel" id="costs-panel">
@@ -61,21 +64,25 @@
     <div class="panel"><div class="panel-head"><h2>Egress</h2><span class="muted">GB</span></div><div class="chart"><canvas id="c-NETWORK_TX_GB"></canvas></div></div>
   </section>
 
-  </div>
-
-  <section id="llm" hidden>
-    <div class="panel-head llm-head"><h2>OpenAI</h2><span class="muted" id="llm-note">one key for all apps; each app records its own calls</span></div>
-    <section class="kpis" id="llm-kpis"></section>
-    <p class="error" id="llm-error" hidden></p>
-    <div class="panel"><div class="panel-head"><h2 id="llm-chart-title">Cost per day</h2><span class="muted">USD</span></div><div class="chart"><canvas id="c-llm"></canvas></div></div>
-    <div class="panel"><div class="panel-head"><h2>By feature and model</h2><span class="muted" id="llm-range"></span></div><div class="table-wrap"><table id="llm-table"></table></div></div>
-  </section>
-
   <section class="panel" id="services">
     <div class="panel-head"><h2 id="table-title">Services</h2><span class="muted" id="updated"></span></div>
     <div class="table-wrap"><table id="table"></table></div>
   </section>
-  <section id="google" hidden>
+  <p class="note">Costs are estimates from Railway's usage times its prices, which are in dollars ($20 per vCPU-month,
+    $10 per GB-month of memory, $0.15 per GB-month of volume, $0.05 per GB egress).<span id="billed-note" hidden> “Billed so far”
+    is Railway's own figure for the whole workspace.</span> Projections share each project's Railway estimate by use so far.</p>
+  </section>
+
+  <section id="llm" class="provider" hidden>
+    <div class="provider-head"><h2>OpenAI</h2><span class="muted" id="llm-note">one key for all apps; each app records its own calls</span></div>
+    <section class="kpis" id="llm-kpis"></section>
+    <p class="error" id="llm-error" hidden></p>
+    <div class="panel"><div class="panel-head"><h2 id="llm-chart-title">Cost per day</h2><span class="muted">EUR</span></div><div class="chart"><canvas id="c-llm"></canvas></div></div>
+    <div class="panel"><div class="panel-head"><h2>By feature and model</h2><span class="muted" id="llm-range"></span></div><div class="table-wrap"><table id="llm-table"></table></div></div>
+  </section>
+
+  <section id="google" class="provider" hidden>
+    <div class="provider-head"><h2 id="g-name">Google Cloud</h2><span class="muted" id="g-sub"></span></div>
     <p class="error" id="g-error" hidden></p>
     <section class="panel" id="g-off" hidden>
       <div class="panel-head"><h2>Not connected yet</h2></div>
@@ -87,14 +94,12 @@
       <section class="kpis" id="g-kpis"></section>
       <div class="panel"><div class="panel-head"><h2 id="g-chart-title">Cost per day</h2><span class="muted" id="g-currency"></span></div><div class="chart"><canvas id="c-google"></canvas></div></div>
       <div class="panel"><div class="panel-head"><h2>By service and SKU</h2><span class="muted" id="g-range"></span></div><div class="table-wrap"><table id="g-table"></table></div></div>
-      <p class="note">From Google's billing export: cost after credits (free tier, promotions), in the billing
-        account's currency. Google exports with a delay of several hours.</p>
+      <p class="note">From Google's billing export: cost after credits (free tier, promotions). Google exports
+        with a delay of several hours.</p>
     </div>
   </section>
 
-  <p class="note" id="railway-note">Costs are estimates from Railway's usage times its prices ($20 per vCPU-month, $10 per GB-month
-    of memory, $0.15 per GB-month of volume, $0.05 per GB egress).<span id="billed-note" hidden> “Billed so far” is Railway's own figure for the
-    whole workspace.</span> Projections share each project's Railway estimate by use so far.</p>
+  <p class="note" id="fx-note" hidden></p>
 </main>
 <script src="static/chart.umd.min.js"></script>
 <script src="static/app.js"></script>

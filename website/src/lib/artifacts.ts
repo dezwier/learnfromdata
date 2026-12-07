@@ -73,9 +73,9 @@ export const sitePages: Artifact[] = [
   {
     slug: "usage",
     topic: "Studio",
-    title: "App Supervision",
+    title: "App Monitoring",
     blurb:
-      "Keep an eye on every app in the studio: live CPU, memory, storage and traffic on Railway, and what each one costs this month.",
+      "Keep an eye on every app in the studio: live CPU, memory, storage and traffic on its hosting, the AI models it calls, and what each one costs this month.",
     thumb: { light: "/work/artifacts/usage-light.jpg", dark: "/work/artifacts/usage-dark.jpg" },
     href: "/usage/all/",
   },

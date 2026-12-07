@@ -17,7 +17,6 @@ body { margin: 0; background: var(--bg); color: var(--fg); font-size: 15px; }
 body.loading main { opacity: 0.6; transition: opacity 0.2s; }
 main { padding: 24px var(--pad) 48px; }
 [hidden] { display: none !important; }
-#llm.only .llm-head h2 { display: none; }
 .muted { color: var(--muted); }
 h1 { margin: 2px 0 0; font-size: 22px; font-weight: 500; letter-spacing: -0.01em; }
 h2 { margin: 0; font-size: 15px; font-weight: 600; }
@@ -56,8 +55,11 @@ td { padding: 7px 10px; border-bottom: 1px solid var(--line); white-space: nowra
 td.num, th:nth-child(n+3) { text-align: right; font-variant-numeric: tabular-nums; }
 .app-row td { font-weight: 600; background: var(--soft); }
 .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; }
-.llm-head { margin: 8px 0 12px; }
-.llm-head h2 { font-size: 18px; font-weight: 500; }
+.provider { margin-bottom: 28px; }
+.provider-head { display: flex; align-items: baseline; gap: 12px; margin: 4px 0 12px; }
+.provider-head h2 { font-size: 18px; font-weight: 500; }
+.provider-head .muted { font-size: 13px; }
+.empty { color: var(--muted); margin: 24px 0; }
 .note { color: var(--muted); font-size: 12px; max-width: 760px; }
 @media (max-width: 900px) {
   .charts { grid-template-columns: 1fr; }

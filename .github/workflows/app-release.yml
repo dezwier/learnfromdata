@@ -143,6 +143,15 @@ jobs:
           printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload.jks"
           printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' \
             "$RUNNER_TEMP/upload.jks" "$STORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > android/key.properties
+      # The apps ask Gradle for 8 GB of heap, more than a private repo's 7 GB runner has: the runner
+      # died mid-build (first Talivo beta). The user-level file wins over the app's gradle.properties.
+      - name: Gradle memory
+        run: |
+          mkdir -p "${GRADLE_USER_HOME:-$HOME/.gradle}"
+          printf '%s\n' \
+            'org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g -XX:+UseParallelGC' \
+            'kotlin.daemon.jvmargs=-Xmx1g' \
+            'org.gradle.workers.max=2' >> "${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
       - name: Build
         working-directory: ${{ env.APP_DIR }}
         run: $GITHUB_WORKSPACE/learnfromdata/shared/deploy/deploy android

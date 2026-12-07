@@ -7,6 +7,7 @@ from app.pricing import cost
 from app.railway import Railway, RailwayError
 from fastapi.testclient import TestClient
 
+
 @pytest.fixture(autouse=True)
 def no_ecb(monkeypatch):
     """Endpoints never read the ECB in tests."""
@@ -349,7 +350,10 @@ def test_collect_google_splits_ai_models_from_hosting():
     table = "talivo-367f8.billing_export.gcp_billing_export_v1_X"
     ai = gcp.collect_google("7d", "ai", table=table, query=lambda *a: rows, now=NOW)
     hosting = gcp.collect_google("7d", "hosting", table=table, query=lambda *a: rows, now=NOW)
-    talivo = lambda out: next(a for a in out["apps"] if a["slug"] == "talivo")
+
+    def talivo(out):
+        return next(a for a in out["apps"] if a["slug"] == "talivo")
+
     assert {r["service"] for r in talivo(ai)["breakdown"]} == {"Vertex AI", "Cloud Text-to-Speech API"}
     assert talivo(ai)["cost"] == 2.25
     assert [r["service"] for r in talivo(hosting)["breakdown"]] == ["Cloud Run"]

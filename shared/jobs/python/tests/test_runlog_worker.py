@@ -46,3 +46,22 @@ def test_worker_stops_when_asked():
     stop = threading.Event()
     stop.set()
     run_worker([lambda: True], stop=stop, max_loops=10)  # returns at once
+
+
+def test_cron_settings_overlay_the_yaml(tmp_path):
+    from lfd_jobs import load_jobs
+    from lfd_jobs.settings import SqlCronSettings, cron_settings_table
+
+    engine = create_engine(f"sqlite:///{tmp_path / 's.db'}")
+    yaml = tmp_path / "crons.yaml"
+    yaml.write_text("jobs:\n  - id: a\n    schedule: '0 1 * * *'\n    params: {n: 1}\n  - id: b\n    schedule: '0 2 * * *'\n")
+    settings = SqlCronSettings(engine)
+    # No table yet: the YAML as is.
+    assert [j.schedule for j in load_jobs(yaml, overlay=settings.overlay, env={})] == ["0 1 * * *", "0 2 * * *"]
+    cron_settings_table(MetaData()).create(engine, checkfirst=True)
+    settings.put("a", {"enabled": False, "schedule": "*/30 * * * *", "params": {"n": 5}})
+    settings.put("a", {"enabled": False, "schedule": "*/15 * * * *", "params": {"n": 5}})  # update, not a second row
+    a, b = load_jobs(yaml, overlay=settings.overlay, env={})
+    assert (a.enabled, a.schedule, a.params) == (False, "*/15 * * * *", {"n": 5}) and b.schedule == "0 2 * * *"
+    settings.delete("a")
+    assert settings.overlay() == {}

@@ -5,7 +5,7 @@ import { ChartStatus } from '../components/ChartStatus'
 import { apiFetch } from '../lib/api'
 import { chartTheme } from '../lib/chartTheme'
 import { adminPath } from './adminApi'
-import { PAGE_SIZE, formatCell, runningTotal, usersQuery, type Sort, type UserItem, type UserList } from './usersData'
+import { PAGE_SIZE, formatCell, runningTotal, shortId, usersQuery, type Sort, type UserItem, type UserList } from './usersData'
 
 const RANGES = [
   { days: 30, label: '30 days' },
@@ -184,7 +184,7 @@ export function UsersPage() {
               <tbody>
                 {items.map((u) => (
                   <tr key={u.id} className="lfd-row" onClick={() => setSelected(u)}>
-                    <td className="col-hide-mobile lfd-muted-cell">{u.id}</td>
+                    <td className="col-hide-mobile lfd-muted-cell" title={String(u.id)}>{shortId(u.id)}</td>
                     <td className="lfd-user">
                       <button type="button" className="lfd-user-name" onClick={() => setSelected(u)}>
                         {u.name ?? u.email ?? `User ${u.id}`}
@@ -223,6 +223,7 @@ export function UsersPage() {
       {selected && (
         <UserDialog
           user={selected}
+          hasAdmin={list.data?.has_admin !== false}
           onClose={() => setSelected(null)}
           onChanged={() => void qc.invalidateQueries({ queryKey: ['lfd-admin'] })}
         />
@@ -231,7 +232,17 @@ export function UsersPage() {
   )
 }
 
-function UserDialog({ user, onClose, onChanged }: { user: UserItem; onClose: () => void; onChanged: () => void }) {
+function UserDialog({
+  user,
+  hasAdmin,
+  onClose,
+  onChanged,
+}: {
+  user: UserItem
+  hasAdmin: boolean
+  onClose: () => void
+  onChanged: () => void
+}) {
   const [confirmDelete, setConfirmDelete] = useState('')
   const toggle = useMutation({
     mutationFn: () =>
@@ -265,8 +276,12 @@ function UserDialog({ user, onClose, onChanged }: { user: UserItem; onClose: () 
           <dd>{user.email ?? '—'}</dd>
           <dt>Joined</dt>
           <dd>{user.created_at?.slice(0, 16).replace('T', ' ') ?? '—'}</dd>
-          <dt>Admin</dt>
-          <dd>{user.is_admin ? 'Yes' : 'No'}</dd>
+          {hasAdmin && (
+            <>
+              <dt>Admin</dt>
+              <dd>{user.is_admin ? 'Yes' : 'No'}</dd>
+            </>
+          )}
           {user.is_premium !== null && (
             <>
               <dt>Premium</dt>
@@ -282,9 +297,11 @@ function UserDialog({ user, onClose, onChanged }: { user: UserItem; onClose: () 
         </dl>
         {error && <p className="error">{error}</p>}
         <div className="modal-actions">
-          <button type="button" className="btn" disabled={toggle.isPending} onClick={() => toggle.mutate()}>
-            {user.is_admin ? 'Remove admin' : 'Make admin'}
-          </button>
+          {hasAdmin && (
+            <button type="button" className="btn" disabled={toggle.isPending} onClick={() => toggle.mutate()}>
+              {user.is_admin ? 'Remove admin' : 'Make admin'}
+            </button>
+          )}
           <button type="button" className="btn" onClick={onClose}>
             Close
           </button>

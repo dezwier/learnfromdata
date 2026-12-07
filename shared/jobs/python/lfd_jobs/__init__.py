@@ -2,6 +2,7 @@
 
 - `schedule`: the YAML job registry and `Scheduler` (run due jobs, or one job now).
 - `runlog`: run history in the app's database (`lfd_job_runs`) and a Postgres lock.
+- `settings`: scheduled-job settings edited in the admin (`lfd_cron_settings`), an overlay for `load_jobs`.
 - `worker`: the always-on loop for queue workers, with clean stops on deploys.
 - `queue`: the on-demand job queue in the app's database (`lfd_jobs`), and its worker (needs `sql`).
 - `cli`: `python -m app.jobs` style entry points.

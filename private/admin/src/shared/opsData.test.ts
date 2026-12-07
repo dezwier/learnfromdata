@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDuration, queueRows, runState } from './opsData'
+import { formatDuration, queueRows, runState, ago, describeCron, jobLabel, paramField, paramText, paramValue, sameEntry } from './opsData'
 
 describe('queueRows', () => {
   it('one row per kind with every status, sorted, plus a total', () => {
@@ -29,5 +29,48 @@ describe('formatDuration', () => {
     expect(formatDuration(3.4)).toBe('3 s')
     expect(formatDuration(125)).toBe('2 min 5 s')
     expect(formatDuration(7260)).toBe('2 h 1 min')
+  })
+})
+
+describe('scheduled jobs', () => {
+  it('describes common schedules in words', () => {
+    expect(describeCron('*/15 * * * *')).toBe('Every 15 min')
+    expect(describeCron('0 * * * *')).toBe('Hourly')
+    expect(describeCron('30 * * * *')).toBe('Hourly at :30')
+    expect(describeCron('0 */6 * * *')).toBe('Every 6 h at :00')
+    expect(describeCron('15 0 * * *')).toBe('Daily 00:15')
+    expect(describeCron('0 9 * * 0')).toBe('Sundays 09:00')
+    expect(describeCron('0 9 * * 1-5')).toBe('Weekdays 09:00')
+    expect(describeCron('0 4 1 * *')).toBe('Monthly, day 1, 04:00')
+    expect(describeCron('0 4 * 2 *')).toBe('0 4 * 2 *')
+  })
+
+  it('labels ids and tells how long ago', () => {
+    expect(jobLabel('grammar_article_quiz')).toBe('Grammar article quiz')
+    const now = Date.parse('2026-12-07T12:00:00Z')
+    expect(ago('2026-12-07T11:56:00', now)).toBe('4 min ago')
+    expect(ago('2026-12-07T09:00:00+00:00', now)).toBe('3 h ago')
+    expect(ago(null, now)).toBe('')
+  })
+
+  it('turns params into typed fields and back', () => {
+    const topics = paramField('topics', null, ['A1 Vocab'])
+    expect(topics).toMatchObject({ kind: 'list', nullable: true })
+    expect(paramText(topics, ['A1 Vocab', 'B1'])).toBe('A1 Vocab, B1')
+    expect(paramValue(topics, ' A1 Vocab , B1 ,')).toEqual(['A1 Vocab', 'B1'])
+    expect(paramValue(topics, '')).toBeNull()
+    const max = paramField('max_items', 100, 100)
+    expect(max.kind).toBe('number')
+    expect(paramValue(max, '250')).toBe(250)
+    expect(() => paramValue(max, 'lots')).toThrow('max_items must be a number')
+    expect(paramValue(paramField('dry_run', false, true), true)).toBe(true)
+    const nested = paramField('limits', { a: 1 }, { a: 1 })
+    expect(nested.kind).toBe('json')
+    expect(paramValue(nested, '{"a": 2}')).toEqual({ a: 2 })
+  })
+
+  it('compares entries ignoring spacing', () => {
+    expect(sameEntry({ enabled: true, schedule: '0  1 * * *', params: {} }, { enabled: true, schedule: '0 1 * * *', params: {} })).toBe(true)
+    expect(sameEntry({ enabled: true, schedule: '0 1 * * *', params: { a: 1 } }, { enabled: true, schedule: '0 1 * * *', params: {} })).toBe(false)
   })
 })

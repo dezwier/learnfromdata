@@ -8,8 +8,6 @@ import {
   type PlatformConfigItem,
 } from '../lib/contracts/adminPlatformConfigContract'
 import { EnabledLanguagesConfigField } from './EnabledLanguagesConfigField'
-import { CronJobsConfigField } from './CronJobsConfigField'
-import { cronDraftToPayload, type CronJobsDraft } from './cronJobsDraft'
 import {
   CefrMilestonesConfigField,
   XpRewardsConfigField,
@@ -36,7 +34,6 @@ const GROUP_ORDER: PlatformConfigGroup[] = [
   'notifications',
   'srs',
   'exercise',
-  'crons',
 ]
 
 const EXERCISE_FLOW_KEYS = ['new', 'learned', 'practice_swipe', 'drawer_single'] as const
@@ -61,7 +58,6 @@ export function ConfigTab() {
   const [draft, setDraft] = useState<Record<string, string>>({})
   const [exerciseDraft, setExerciseDraft] = useState<Record<string, string>>({})
   const [languagesDraft, setLanguagesDraft] = useState<string[] | undefined>(undefined)
-  const [cronDraft, setCronDraft] = useState<CronJobsDraft | undefined>(undefined)
   const [xpDraft, setXpDraft] = useState<XpRewardsDraft | undefined>(undefined)
   const [cefrDraft, setCefrDraft] = useState<CefrMilestonesDraft | undefined>(undefined)
   const [saveErr, setSaveErr] = useState<string | null>(null)
@@ -72,13 +68,14 @@ export function ConfigTab() {
     Object.keys(draft).length > 0 ||
     Object.keys(exerciseDraft).length > 0 ||
     languagesDraft !== undefined ||
-    cronDraft !== undefined ||
     xpDraft !== undefined ||
     cefrDraft !== undefined
 
+  // Scheduled jobs (cron_jobs) are edited under Ops, with every app's.
   const byGroup = useMemo(() => {
     const map = new Map<PlatformConfigGroup, PlatformConfigItem[]>()
     for (const item of items) {
+      if (item.key === 'cron_jobs' || item.group === 'crons') continue
       const list = map.get(item.group) ?? []
       list.push(item)
       map.set(item.group, list)
@@ -95,7 +92,6 @@ export function ConfigTab() {
       setDraft({})
       setExerciseDraft({})
       setLanguagesDraft(undefined)
-      setCronDraft(undefined)
       setXpDraft(undefined)
       setCefrDraft(undefined)
       setSaveOk('Saved.')
@@ -164,10 +160,6 @@ export function ConfigTab() {
       updates.exercise_flows = base
     }
 
-    if (cronDraft) {
-      updates.cron_jobs = cronDraftToPayload(cronDraft)
-    }
-
     if (xpDraft) updates.xp_rewards = xpDraft
     if (cefrDraft) updates.cefr_milestones = cefrDraft
 
@@ -185,7 +177,7 @@ export function ConfigTab() {
       }
       saveMutation.mutate(updates)
     } catch (e: unknown) {
-      setSaveErr(e instanceof Error ? e.message : 'Invalid JSON in exercise flows or cron params')
+      setSaveErr(e instanceof Error ? e.message : 'Invalid JSON in exercise flows')
     }
   }
 
@@ -202,7 +194,6 @@ export function ConfigTab() {
       })
       if (key === 'exercise_flows') setExerciseDraft({})
       if (key === 'enabled_language_codes') setLanguagesDraft(undefined)
-      if (key === 'cron_jobs') setCronDraft(undefined)
       if (key === 'xp_rewards') setXpDraft(undefined)
       if (key === 'cefr_milestones') setCefrDraft(undefined)
       setSaveOk(`Reset ${key} to default.`)
@@ -319,21 +310,6 @@ export function ConfigTab() {
                       onSave={onSave}
                       onReset={() => void onResetKey(item.key)}
                       savePending={saveMutation.isPending}
-                    />
-                  )
-                }
-
-                if (item.key === 'cron_jobs') {
-                  return (
-                    <CronJobsConfigField
-                      key={item.key}
-                      item={item}
-                      draft={cronDraft}
-                      onDraftChange={(next) => {
-                        setCronDraft(next)
-                        setSaveOk(null)
-                      }}
-                      onReset={() => onResetKey(item.key)}
                     />
                   )
                 }

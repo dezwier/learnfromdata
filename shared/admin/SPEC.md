@@ -17,7 +17,11 @@ side is [`lfd-admin`](python/) (Python), which each app's API mounts.
 
 - The job queue (`lfd_jobs`) per kind: pending, running, completed, failed, cancelled; the latest
   20 failed jobs with their error.
-- Each scheduled job (`crons.yaml`): schedule, enabled, its last run, and its runs of the last week.
+- Each scheduled job (`crons.yaml`), one compact row: on/off, its schedule in words (UTC), its runs
+  of the last week and its last run. When the app keeps admin settings for its jobs
+  (`cron_defaults` + `cron_settings`), the switch saves at once and a row opens into an editor:
+  the schedule (with presets) and the job's params as typed fields; "Custom" marks a job that
+  differs from `crons.yaml`, and Reset returns it there. Otherwise the list is read-only.
 - The app's own figures, if it has any (Talivo: database pool, latency, what to scale).
 
 An app without a queue or scheduled jobs shows that instead of an error.
@@ -29,7 +33,9 @@ from lfd_admin import AdminApp, admin_router
 
 api_router.include_router(admin_router(AdminApp(
     session=get_session,
-    user_model=User,                         # id, email, created_at, is_admin
+    user_model=User,                         # id (int or UUID), email, and the two fields below
+    created_field="created_at",              # when the user joined (a datetime or a date)
+    admin_field="is_admin",                  # None: the app has no admin flag (no Admin toggle)
     name_fields=("full_name", "username"),   # shown as the name (first set), searched
     delete_user=delete_user_account,         # (session, user_id), commits
     gateway_key=settings.admin_gateway_key,
@@ -39,14 +45,20 @@ api_router.include_router(admin_router(AdminApp(
     jobs=JobQueue(engine),                   # optional
     scheduled=lambda: load_jobs(CRONS_YAML), # optional
     runs=SqlRunLog(engine),                  # optional: anything with recent(limit=...)
+    cron_defaults=lambda: load_jobs(CRONS_YAML),  # optional, with cron_settings: editable jobs
+    cron_settings=SqlCronSettings(engine),   # lfd_jobs.settings, or the app's own overlay/put/delete
     ops_figures=lambda: [{"label": "DB pool", "value": "3/20", "hint": None}],  # optional
 )), prefix="/admin/lfd")
 ```
 
 Only the admin gateway gets in: requests must carry `X-Admin-Gateway-Key` equal to the API's
-`ADMIN_GATEWAY_KEY`, and act as the admin `ADMIN_GATEWAY_USER_EMAIL` (that user must be admin).
-nginx adds the key after the site's login; the browser never has it. Without a key set, the
-admin endpoints refuse everything.
+`ADMIN_GATEWAY_KEY`. nginx adds the key after the site's login; the browser never has it. Without
+a key set, the admin endpoints refuse everything. The API acts as `ADMIN_GATEWAY_USER_EMAIL` when
+the app has an account for it (refused if that account is not an admin), so nobody removes their
+own admin rights or deletes their own account; without such an account the key alone is enough.
+
+With editable jobs, the scheduler loads them the same way, so a change applies at the next tick:
+`load_jobs(CRONS_YAML, overlay=SqlCronSettings(engine).overlay)`.
 
 | Endpoint | |
 | --- | --- |
@@ -54,18 +66,22 @@ admin endpoints refuse everything.
 | `GET users/over-time?days=30\|90\|365` | `{buckets: [{date, count}], before}`, every day; `before`: users who joined earlier |
 | `PATCH users/{id}` `{is_admin}` | the user |
 | `DELETE users/{id}` | 204 |
-| `GET ops` | `{queue, failed, scheduled, figures}`; `queue` and `scheduled` are null when the app has none |
+| `GET ops` | `{queue, failed, scheduled, figures, editable}`; `queue` and `scheduled` are null when the app has none; each scheduled job has `params`, `default` (as in `crons.yaml`) and `custom` |
+| `PUT ops/scheduled/{id}` `{enabled, schedule, params}` | saves the job's settings (the defaults again: removes them); 422 for a schedule that is not five valid cron fields |
+| `DELETE ops/scheduled/{id}` | 204, back to `crons.yaml` |
 
 ## Adding an app
 
 1. Its API: `lfd-admin` in `requirements.txt`, the router as above, `ADMIN_GATEWAY_KEY` and
    `ADMIN_GATEWAY_USER_EMAIL` on its Railway API service.
-2. `website/nginx.conf` and `website/start.sh`: its `/admin/<app>/(api|assets)/` route with its
-   API's upstream, client key and gateway key (as Talivo's).
+2. `website/nginx.conf` and `website/start.sh`: its `/admin/<app>/api/` route with its API's
+   upstream and gateway key (`<APP>_ADMIN_UPSTREAM`, `<APP>_ADMIN_GATEWAY_KEY` on
+   `learnfromdata-web`), plus a client key if its API wants one (Talivo).
 3. `private/admin/src/apps.ts`: its API prefix and any pages of its own; `live: true` in
    `website/src/lib/private.ts`.
 
 | App | Status |
 | --- | --- |
-| Talivo | Users, Ops, and its own Cards, Learn, Guides, Report, Config |
-| Mesozoica, Encyclopia, Cycle Travels | Not yet |
+| Talivo | Users, Ops (jobs editable, kept in its platform config `cron_jobs`), and its own Cards, Learn, Guides, Report, Config |
+| Mesozoica, Encyclopia | Users, Ops (jobs editable, `lfd_cron_settings`) |
+| Cycle Travels | Users (UUID ids, joined from `joined_since`, no admin flag), Ops (job queue; no scheduled jobs) |

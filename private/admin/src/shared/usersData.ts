@@ -2,7 +2,8 @@
 export const PAGE_SIZE = 50
 
 export type UserItem = {
-  id: number
+  /** A number, or a UUID as a string (Encyclopia, Cycle Travels). */
+  id: number | string
   name: string | null
   email: string | null
   created_at: string | null
@@ -11,7 +12,13 @@ export type UserItem = {
   columns: Record<string, unknown>
 }
 
-export type UserList = { items: UserItem[]; total: number; columns: string[] }
+/** has_admin: false when the app has no admin flag (no Admin badge or toggle). */
+export type UserList = { items: UserItem[]; total: number; columns: string[]; has_admin?: boolean }
+
+/** A short id for the table: UUIDs by their first block, full in the tooltip and the dialog. */
+export function shortId(id: number | string): string {
+  return typeof id === 'string' && id.length > 12 ? `${id.slice(0, 8)}…` : String(id)
+}
 
 export type Sort = 'created_at' | 'email' | 'id'
 

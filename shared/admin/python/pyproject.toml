@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lfd-admin"
-version = "0.1.0"
+version = "0.2.0"
 description = "The shared admin pages of the Learn from Data apps: Users and Ops, behind the admin gateway (see ../SPEC.md)"
 requires-python = ">=3.10"
 dependencies = ["fastapi>=0.100", "sqlalchemy>=2.0"]

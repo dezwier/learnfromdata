@@ -1,4 +1,5 @@
-from datetime import datetime, timedelta, timezone
+import uuid
+from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 
 import pytest
@@ -8,7 +9,7 @@ from lfd_admin import AdminApp, admin_router
 from lfd_jobs import JobDef
 from lfd_jobs.queue import JobQueue
 from lfd_jobs.runlog import SqlRunLog
-from sqlalchemy import Boolean, DateTime, String, create_engine, update
+from sqlalchemy import Boolean, Date, DateTime, String, Uuid, create_engine, update
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 from sqlalchemy.pool import StaticPool
 
@@ -101,6 +102,13 @@ def test_gateway_user_must_be_an_admin():
     assert client.get("/admin/lfd/users").status_code == 401
 
 
+def test_the_key_is_enough_when_the_app_has_no_account_for_the_gateway_user():
+    client, _ = client_for(gateway_user_email="nobody@example.com")
+    assert client.get("/admin/lfd/users").status_code == 200
+    client, _ = client_for(gateway_user_email="")
+    assert client.get("/admin/lfd/users").status_code == 200
+
+
 # ---- users
 
 def test_list_newest_first_with_total_and_names():
@@ -188,7 +196,7 @@ def test_delete_uses_the_apps_account_deletion():
 def test_ops_without_jobs_is_empty_not_an_error():
     client, _ = client_for()
     body = client.get("/admin/lfd/ops").json()
-    assert body == {"queue": None, "failed": [], "scheduled": None, "figures": []}
+    assert body == {"queue": None, "failed": [], "scheduled": None, "figures": [], "editable": False}
 
 
 def test_ops_queue_failed_jobs_scheduled_runs_and_figures():
@@ -231,3 +239,95 @@ def test_gateway_settings_can_be_read_per_request():
     assert client.get("/admin/lfd/users").status_code == 401
     settings["key"] = KEY
     assert client.get("/admin/lfd/users").status_code == 200
+
+
+# ---- apps with UUID ids, another "created" column and no admin flag (Cycle Travels)
+
+class Profile(Base):
+    __tablename__ = "profiles"
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    email: Mapped[str] = mapped_column(String)
+    full_name: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    joined_since: Mapped[date] = mapped_column(Date)
+
+
+def test_uuid_ids_created_field_and_no_admin_flag():
+    engine = make_engine()
+    Base.metadata.create_all(engine)
+    a, b = uuid.uuid4(), uuid.uuid4()
+    with Session(engine) as s:
+        s.add_all([Profile(id=a, email=ADMIN, full_name="Me", joined_since=date.today() - timedelta(days=3)),
+                   Profile(id=b, email="rider@example.com", full_name="Rider", joined_since=date.today())])
+        s.commit()
+    deleted = []
+
+    def get_session():
+        with Session(engine) as s:
+            yield s
+
+    def delete_user(session, user_id):
+        deleted.append(user_id)
+
+    app = FastAPI()
+    app.include_router(admin_router(AdminApp(
+        session=get_session, user_model=Profile, name_fields=("full_name",), delete_user=delete_user,
+        gateway_key=KEY, gateway_user_email=ADMIN, created_field="joined_since", admin_field=None,
+    )), prefix="/admin/lfd")
+    client = TestClient(app, headers={"X-Admin-Gateway-Key": KEY})
+    body = client.get("/admin/lfd/users").json()
+    assert body["has_admin"] is False and body["total"] == 2
+    assert [u["id"] for u in body["items"]] == [str(b), str(a)]  # newest first, ids as strings
+    assert body["items"][0]["created_at"].startswith(date.today().isoformat())
+    over = client.get("/admin/lfd/users/over-time?days=30").json()
+    assert over["buckets"][-1]["count"] == 1 and over["before"] == 0
+    assert client.patch(f"/admin/lfd/users/{b}", json={"is_admin": True}).status_code == 400
+    assert client.delete(f"/admin/lfd/users/{a}").status_code == 400  # yourself
+    assert client.delete(f"/admin/lfd/users/{b}").status_code == 204 and deleted == [b]
+    assert client.delete("/admin/lfd/users/not-a-uuid").status_code == 404
+
+
+# ---- editable scheduled jobs
+
+def test_scheduled_jobs_can_be_edited_and_reset(tmp_path):
+    from lfd_jobs import load_jobs
+    from lfd_jobs.settings import SqlCronSettings, cron_settings_table
+    from sqlalchemy import MetaData
+
+    engine = make_engine()
+    cron_settings_table(MetaData()).create(engine)
+    yaml = tmp_path / "crons.yaml"
+    yaml.write_text("jobs:\n  - id: trophies\n    schedule: '15 0 * * *'\n    params: {max: 10}\n")
+    settings = SqlCronSettings(engine)
+    client, _ = client_for(
+        engine=engine,
+        scheduled=lambda: load_jobs(yaml, overlay=settings.overlay, env={}),
+        cron_defaults=lambda: load_jobs(yaml, env={}),
+        cron_settings=settings,
+    )
+    body = client.get("/admin/lfd/ops").json()
+    assert body["editable"] is True
+    job = body["scheduled"][0]
+    assert job["custom"] is False and job["params"] == {"max": 10}
+    assert job["default"] == {"enabled": True, "schedule": "15 0 * * *", "params": {"max": 10}}
+
+    r = client.put("/admin/lfd/ops/scheduled/trophies", json={"enabled": False, "schedule": " */30  * * * * ", "params": {"max": 5}})
+    assert r.status_code == 200 and r.json()["custom"] is True
+    job = client.get("/admin/lfd/ops").json()["scheduled"][0]
+    assert (job["enabled"], job["schedule"], job["params"], job["custom"]) == (False, "*/30 * * * *", {"max": 5}, True)
+
+    assert client.put("/admin/lfd/ops/scheduled/trophies", json={"enabled": True, "schedule": "99 * * * *"}).status_code == 422
+    assert client.put("/admin/lfd/ops/scheduled/trophies", json={"enabled": True, "schedule": "* *"}).status_code == 422
+    assert client.put("/admin/lfd/ops/scheduled/nope", json={"enabled": True, "schedule": "* * * * *"}).status_code == 404
+
+    # Saving the defaults again is the same as a reset.
+    client.put("/admin/lfd/ops/scheduled/trophies", json={"enabled": True, "schedule": "15 0 * * *", "params": {"max": 10}})
+    assert settings.overlay() == {}
+    client.put("/admin/lfd/ops/scheduled/trophies", json={"enabled": False, "schedule": "15 0 * * *", "params": {"max": 10}})
+    assert client.delete("/admin/lfd/ops/scheduled/trophies").status_code == 204
+    assert client.get("/admin/lfd/ops").json()["scheduled"][0]["custom"] is False
+
+
+def test_scheduled_jobs_are_read_only_without_settings():
+    client, _ = client_for(scheduled=lambda: [JobDef("a", "* * * * *")])
+    assert client.get("/admin/lfd/ops").json()["editable"] is False
+    assert client.put("/admin/lfd/ops/scheduled/a", json={"enabled": True, "schedule": "* * * * *"}).status_code == 404

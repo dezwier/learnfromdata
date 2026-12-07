@@ -37,8 +37,12 @@ jobs:
     params: {}
 ```
 
-Overrides, in order: `CRON_CONFIG_PATH` (another YAML, merged by job id), an admin overlay (e.g.
-a platform-config row), and `CRON_<JOB_ID>_ENABLED=1|0` per job.
+Overrides, in order: `CRON_CONFIG_PATH` (another YAML, merged by job id), the admin's settings
+(the Ops page of the shared admin, `shared/admin/SPEC.md`), and `CRON_<JOB_ID>_ENABLED=1|0` per job.
+The admin's settings live in `lfd_cron_settings` (`lfd_jobs.settings.SqlCronSettings`), one row per
+job that differs from the YAML; pass `overlay=SqlCronSettings(engine).overlay` to `load_jobs`, and
+create the table in a migration: `cron_settings_table(MetaData()).create(op.get_bind(), checkfirst=True)`.
+Until it exists the jobs run from the YAML. (Talivo keeps them in its platform config instead.)
 
 `python -m app.crons.runner` runs every **due** job once: its latest scheduled time is after its
 last start and less than a day ago. The Railway tick decides only how soon a job runs, not

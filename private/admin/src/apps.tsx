@@ -40,6 +40,10 @@ export const APPS: AdminApp[] = [
       { id: 'config', label: 'Config', component: ConfigTab },
     ],
   },
+  // Only the shared pages for now (Users, Ops, with their scheduled-job settings).
+  { slug: 'mesozoica', name: 'Mesozoica', adminApi: '/api/v1/admin/lfd', pages: [] },
+  { slug: 'encyclopia', name: 'Encyclopia', adminApi: '/api/v1/admin/lfd', pages: [] },
+  { slug: 'cycletravels', name: 'Cycle Travels', adminApi: '/api/v1/admin/lfd', pages: [] },
 ]
 
 export function appFor(slug: string): AdminApp | undefined {

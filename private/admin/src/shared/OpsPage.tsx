@@ -1,18 +1,18 @@
 import { useQuery } from '@tanstack/react-query'
 import { apiFetch } from '../lib/api'
 import { adminPath } from './adminApi'
-import { STATUSES, formatDuration, queueRows, runState, type Ops, type Run } from './opsData'
+import { ScheduledJobs } from './ScheduledJobs'
+import { STATUSES, queueRows, type Ops } from './opsData'
 
 /** Columns left out on a phone, to keep the queue table on one screen. */
 const HIDDEN_ON_PHONE = new Set(['completed', 'cancelled'])
-
-const STATE_LABEL = { ok: 'OK', failed: 'Failed', running: 'Running', never: 'Never ran' } as const
 
 function when(value: string | null | undefined): string {
   return value ? value.slice(0, 16).replace('T', ' ') : '—'
 }
 
-/** Is the app keeping up? Its job queue, scheduled jobs and own figures (lfd-admin GET ops). */
+/** Is the app keeping up? Its job queue, scheduled jobs (editable when the app keeps their
+ * settings) and own figures (lfd-admin GET ops). */
 export function OpsPage() {
   const ops = useQuery({
     queryKey: ['lfd-admin', 'ops'],
@@ -115,51 +115,9 @@ export function OpsPage() {
         <h2>Scheduled jobs</h2>
         {data && data.scheduled === null && <p className="muted">This app has no scheduled jobs.</p>}
         {data && data.scheduled && data.scheduled.length > 0 && (
-          <ul className="lfd-list">
-            {data.scheduled.map((job) => {
-              const state = runState(job.last_run)
-              return (
-                <li key={job.id} className={job.enabled ? undefined : 'lfd-off'}>
-                  <div className="lfd-list-top">
-                    <span>
-                      <strong>{job.id}</strong>
-                      {!job.enabled && <span className="muted"> · off</span>}
-                    </span>
-                    <span className={`lfd-pill lfd-pill--${state}`}>{STATE_LABEL[state]}</span>
-                  </div>
-                  <div className="lfd-list-meta muted">
-                    <code>{job.schedule}</code> UTC
-                    {job.last_run && (
-                      <>
-                        {' · '}last {when(job.last_run.started_at)}, took {formatDuration(job.last_run.duration_s)}
-                      </>
-                    )}
-                  </div>
-                  <RunStrip runs={job.runs} />
-                </li>
-              )
-            })}
-          </ul>
+          <ScheduledJobs jobs={data.scheduled} editable={Boolean(data.editable)} />
         )}
       </section>
     </div>
-  )
-}
-
-function RunStrip({ runs }: { runs: Run[] }) {
-  if (runs.length === 0) return <span className="muted lfd-runs-none">No runs in the last 7 days</span>
-  return (
-    <span className="lfd-runs" aria-label={`${runs.length} runs`}>
-      {[...runs].reverse().map((r, i) => {
-        const state = runState(r)
-        return (
-          <span
-            key={i}
-            className={`lfd-run lfd-run--${state}`}
-            title={`${when(r.started_at)}: ${STATE_LABEL[state]}, ${formatDuration(r.duration_s)}${r.summary ? `. ${r.summary}` : ''}`}
-          />
-        )
-      })}
-    </span>
   )
 }

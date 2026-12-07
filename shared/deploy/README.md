@@ -38,7 +38,7 @@ The tag starts the app's `release.yml`, which runs the shared workflow:
 1. **Check:** the tag matches `pubspec.yaml`; picks production or beta; reads the release notes.
 2. **Google Play** (Linux): builds the App Bundle and uploads it to production at 100%, or to internal testing for a beta.
 3. **App Store** (macOS): signs with the certificates in the private `ios-certificates` repo (fastlane match creates them on the first run) and uploads to App Store Connect, where it shows up in TestFlight.
-4. **App Store review** (Linux, production only): waits until Apple has processed the build, then submits it for review with automatic release.
+4. **App Store review** (Linux, production only): waits until Apple has processed the build, then submits it for review with automatic release. A previous version still waiting for review (or rejected) is withdrawn and the new build takes its place; one Apple is reviewing at that moment stops the job, to re-run once the outcome is in.
 
 Android and iOS run side by side; one failing doesn't stop the other. Follow a run in the app repo's **Actions** tab. A platform whose secrets aren't set is skipped.
 

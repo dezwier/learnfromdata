@@ -24,7 +24,10 @@ end
 def beta? = ENV["TRACK"] == "beta"
 def app_dir = env!("APP_DIR")
 def notes = ENV["RELEASE_NOTES"].to_s.strip.empty? ? DEFAULT_NOTES : ENV["RELEASE_NOTES"].strip
-def deploy_script = File.expand_path("../deploy", __dir__)
+# The deploy script next to the Gemfile. Not from __dir__: in a Fastfile that's relative, and it
+# resolved against the app folder once the build had changed into it.
+DEPLOY_SCRIPT = File.join(File.dirname(File.expand_path(ENV.fetch("BUNDLE_GEMFILE", File.join(Dir.pwd, "Gemfile")))), "deploy")
+def deploy_script = DEPLOY_SCRIPT
 
 def asc_api_key
   app_store_connect_api_key(

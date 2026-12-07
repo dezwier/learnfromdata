@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 import time
+import weakref
 from collections import deque
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
@@ -90,6 +91,14 @@ class RateLimit:
       Health, readiness and the docs are never counted.
     """
 
+    _instances: "weakref.WeakSet[RateLimit]" = weakref.WeakSet()
+
+    @classmethod
+    def reset_all(cls) -> None:
+        """Forget every count (tests share one app across tests)."""
+        for limiter in list(cls._instances):
+            limiter._windows = _Windows(limiter._windows._clock)
+
     def __init__(
         self,
         app: ASGIApp,
@@ -106,6 +115,7 @@ class RateLimit:
         self.key = key
         self.exempt = exempt
         self._windows = _Windows(clock)
+        RateLimit._instances.add(self)
 
     def rule_for(self, path: str) -> Rule | None:
         for rule in self.rules:

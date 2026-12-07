@@ -85,3 +85,11 @@ def test_quiet_clients_are_forgotten():
     clock.now += 4000
     client.get("/a", headers={"X-Real-IP": "2.2.2.2"})
     assert [bucket[1] for bucket in limiter._windows._hits] == ["ip:2.2.2.2"]
+
+
+def test_reset_all_forgets_counts():
+    client = make(Clock(), default=Rule("", 1))
+    assert client.get("/a").status_code == 200
+    assert client.get("/a").status_code == 429
+    RateLimit.reset_all()
+    assert client.get("/a").status_code == 200

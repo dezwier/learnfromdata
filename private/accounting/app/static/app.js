@@ -702,10 +702,19 @@ function offerAi(note, after) {
   return true;
 }
 
+// Several receipts at once: one row each, with its own amount and note. AI help (when on) reads
+// them one by one. Each row warns about a likely duplicate (same amount already in the books) and
+// about a screenshot picked instead of a photo. Uploads go one by one; a failed one stays.
+let upRows = [];
+let upSeq = 0;
+const knownDocs = {}; // year -> purchase invoices, for the duplicate warning
+
 $("#upload-open").onclick = async () => {
   uploadMsg(null);
   aiNote(null);
-  offerAi($("#upload-ai"), () => { const f = $("#upload-form").file; if (f.files[0]) f.dispatchEvent(new Event("change")); });
+  upRows.filter((r) => r.status === "done").forEach(removeRow);
+  for (const y of Object.keys(knownDocs)) delete knownDocs[y]; // the books may have changed
+  offerAi($("#upload-ai"), () => upRows.forEach(queueAi));
   dlg.showModal();
   const sel = $("#upload-method");
   if (!sel.options.length) {
@@ -718,58 +727,152 @@ $("#upload-open").onclick = async () => {
 $("#upload-cancel").onclick = () => dlg.close();
 
 const aiNote = (text, bad) => { const n = $("#upload-ai"); n.hidden = !text; n.textContent = text || ""; n.classList.toggle("bad", !!bad); };
-let aiFilled = { amount: "", remarks: "" };
-// The drop area shows what was chosen: name, size and, for a photo, a thumbnail.
 const DROP_ICON = $("#upload-drop .drop-thumb").innerHTML;
-let dropUrl = null;
-function showChosen() {
-  const file = $("#upload-form").file.files[0];
-  if (dropUrl) { URL.revokeObjectURL(dropUrl); dropUrl = null; }
-  $("#upload-drop").classList.toggle("chosen", !!file);
-  $("#upload-drop-name").textContent = file ? file.name : "Choose a photo or PDF";
-  $("#upload-drop-hint").textContent = file
-    ? `${file.size < 1e6 ? `${Math.max(1, Math.round(file.size / 1e3))} KB` : `${(file.size / 1e6).toFixed(1)} MB`} · tap to choose another`
-    : "Tap to take a photo or pick a file";
-  const thumb = $("#upload-drop .drop-thumb");
-  if (file && /^image\/(jpeg|png|gif|webp)$/.test(file.type)) {
-    dropUrl = URL.createObjectURL(file);
-    thumb.replaceChildren(h("img", { src: dropUrl, alt: "" }));
-  } else thumb.innerHTML = DROP_ICON;
+const fileSize = (n) => (n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))} KB` : `${(n / 1e6).toFixed(1)} MB`);
+
+function updateDrop() {
+  const n = upRows.length;
+  $("#upload-drop-name").textContent = n ? "Add more photos or PDFs" : "Choose photos or PDFs";
+  $("#upload-drop-hint").textContent = n
+    ? `${n} receipt${n > 1 ? "s" : ""} below`
+    : "Tap to take a photo or pick files: several at once is fine";
+  const todo = upRows.filter((r) => r.status !== "done").length;
+  $("#upload-submit").textContent = todo > 1 ? `Upload ${todo}` : "Upload";
 }
-$("#upload-form").file.addEventListener("change", showChosen);
-$("#upload-form").addEventListener("reset", () => setTimeout(showChosen));
+
+// One note per kind on a row ("ai", "dup", "shot", "status"), replaced when it changes.
+function rowNote(row, kind, content, cls = "") {
+  row.notes[kind] = content ? { content, cls } : null;
+  row.notesEl.replaceChildren(...Object.values(row.notes).filter(Boolean).map((n) =>
+    h("p", { class: `up-note ${n.cls}` }, n.content)));
+}
+
+function addFiles(files) {
+  for (const file of files) {
+    if (upRows.some((r) => r.file.name === file.name && r.file.size === file.size && r.status !== "done")) {
+      uploadMsg(`${file.name} is already in the list.`, "bad");
+      continue;
+    }
+    const row = { id: ++upSeq, file, status: "new", notes: {}, ai: null, aiFilled: { amount: "", remarks: "" } };
+    const thumb = h("span", { class: "up-thumb", "aria-hidden": "true" });
+    if (/^image\/(jpeg|png|gif|webp)$/.test(file.type)) {
+      row.url = URL.createObjectURL(file);
+      thumb.append(h("img", { src: row.url, alt: "" }));
+    } else thumb.innerHTML = DROP_ICON;
+    row.amountEl = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", placeholder: "Amount incl. VAT (€)",
+      "aria-label": `Amount of ${file.name}`, oninput: () => { rowNote(row, "status", null); checkDuplicate(row); } });
+    row.remarksEl = h("input", { type: "text", maxlength: 250, placeholder: "Note for your accountant (optional)", "aria-label": `Note for ${file.name}` });
+    row.notesEl = h("div", { class: "up-notes" });
+    row.el = h("div", { class: "up-row" }, thumb,
+      h("div", { class: "up-main" },
+        h("div", { class: "up-top" },
+          h("span", { class: "up-name" }, h("b", {}, file.name), h("small", {}, fileSize(file.size))),
+          h("button", { type: "button", class: "ghost drawer-x", "aria-label": `Remove ${file.name}`, onclick: () => removeRow(row) }, "✕")),
+        h("div", { class: "up-fields" }, row.amountEl, row.remarksEl),
+        row.notesEl));
+    upRows.push(row);
+    $("#upload-list").append(row.el);
+    if (row.url) checkScreenshot(row);
+    queueAi(row);
+  }
+  updateDrop();
+}
+function removeRow(row) {
+  if (row.url) URL.revokeObjectURL(row.url);
+  row.el.remove();
+  upRows = upRows.filter((r) => r !== row);
+  updateDrop();
+}
+const fileInput = $("#upload-form").file;
+fileInput.addEventListener("change", () => { addFiles([...fileInput.files]); fileInput.value = ""; uploadMsg(null); });
 for (const [ev, on] of [["dragenter", true], ["dragover", true], ["dragleave", false], ["drop", false]]) {
   $("#upload-drop").addEventListener(ev, () => $("#upload-drop").classList.toggle("over", on));
 }
 
-$("#upload-form").file.onchange = async (ev) => {
-  const file = ev.target.files[0];
-  if (!me.ai) return; // the offer to turn it on stays
-  aiNote(null);
-  if (!file) return;
-  const form = $("#upload-form");
-  aiNote("Reading the receipt with AI…");
-  const body = new FormData();
-  body.append("file", file);
-  try {
-    const r = await api("/api/ai/receipt", { method: "POST", body });
-    if (form.file.files[0] !== file) return; // another file was chosen meanwhile
-    if (!r.isInvoice) { aiNote("This does not look like an invoice or receipt. Fill in the amount yourself.", true); return; }
-    // Only fill fields that are empty or still hold what the AI filled in before.
-    if (r.total != null && r.currency === "EUR" && (!form.amount.value || form.amount.value === aiFilled.amount)) {
-      form.amount.value = showAmount(r.total);
-      aiFilled.amount = form.amount.value;
+// Phone screenshots are PNGs about twice as tall as wide; photos of receipts are JPEG or HEIC.
+function checkScreenshot(row) {
+  if (row.file.type !== "image/png") return;
+  const img = new Image();
+  img.onload = () => {
+    const tall = Math.max(img.naturalWidth, img.naturalHeight) / Math.min(img.naturalWidth, img.naturalHeight);
+    const screen = Math.round(Math.min(window.screen.width, window.screen.height) * devicePixelRatio) === Math.min(img.naturalWidth, img.naturalHeight);
+    if (tall >= 1.85 || screen) rowNote(row, "shot", "This looks like a screenshot, not a photo of a receipt: is it the right file?", "warn");
+  };
+  img.src = row.url;
+}
+
+// A receipt with the same amount already in the books (and the same supplier or a date close by).
+async function purchaseDocs(year) {
+  if (!knownDocs[year]) {
+    knownDocs[year] = api(`/api/${state.admin}/invoices?year=${year}`)
+      .then((d) => d.invoices.filter((r) => r.kind === "purchase")).catch(() => []);
+  }
+  return knownDocs[year];
+}
+const firstWord = (s) => ((s || "").toLowerCase().match(/[a-z0-9]{3,}/) || [""])[0];
+async function checkDuplicate(row) {
+  const amount = parseAmount(row.amountEl.value);
+  const seq = (row.dupSeq = (row.dupSeq || 0) + 1);
+  if (!(amount > 0)) { rowNote(row, "dup", null); return; }
+  const day = row.ai?.date || "";
+  const year = Number((day || new Date().toISOString()).slice(0, 4));
+  const docs = [...(await purchaseDocs(year)), ...(new Date().getMonth() < 2 || day.slice(5, 7) <= "02" ? await purchaseDocs(year - 1) : [])];
+  if (seq !== row.dupSeq) return; // the amount changed meanwhile
+  const days = (a, b) => Math.abs((new Date(a) - new Date(b)) / 864e5);
+  const supplier = firstWord(row.ai?.supplier);
+  const match = docs.find((d) => Math.abs(Math.abs(d.amount) - amount) < 0.005
+    && ((supplier && firstWord(d.contact) === supplier) || (day ? days(d.date, day) <= 7 : days(d.date, new Date()) <= 60)));
+  rowNote(row, "dup", match ? [
+    `Possibly already in your books: ${match.contact || match.reference || "a receipt"}, ${fmtDate(match.date)} (${money(match.amount)}). `,
+    docLink(match, [match], "View"),
+  ] : null, "warn");
+}
+
+// AI help: read the receipts one by one, filling only what is empty or still the AI's own.
+const aiQueue = [];
+let aiBusy = false;
+function queueAi(row) {
+  if (!me.ai || row.status !== "new" || row.ai) return;
+  row.status = "reading";
+  rowNote(row, "ai", "Reading the receipt with AI…");
+  aiQueue.push(row);
+  runAi();
+}
+async function runAi() {
+  if (aiBusy) return;
+  aiBusy = true;
+  while (aiQueue.length) {
+    const row = aiQueue.shift();
+    if (!upRows.includes(row)) continue;
+    const body = new FormData();
+    body.append("file", row.file);
+    try {
+      const r = await api("/api/ai/receipt", { method: "POST", body });
+      row.ai = r;
+      if (!r.isInvoice) {
+        rowNote(row, "ai", "This does not look like an invoice or receipt. Fill in the amount yourself.", "bad");
+      } else {
+        if (r.total != null && r.currency === "EUR" && (!row.amountEl.value || row.amountEl.value === row.aiFilled.amount)) {
+          row.amountEl.value = row.aiFilled.amount = showAmount(r.total);
+        }
+        if (r.remarks && (!row.remarksEl.value || row.remarksEl.value === row.aiFilled.remarks)) {
+          row.remarksEl.value = row.aiFilled.remarks = r.remarks;
+        }
+        const vat = r.vat != null ? `, VAT ${money(r.vat)}` : "";
+        const total = r.total != null ? `${r.currency === "EUR" ? money(r.total) : `${r.total} ${r.currency}`}${vat}` : "no total found";
+        const check = r.confidence === "high" ? "Check before uploading." : "Not sure about the amount: check it.";
+        rowNote(row, "ai", `Filled in by AI: ${r.supplier || "unknown supplier"} · ${total}. ${check}`,
+          r.currency !== "EUR" || r.total == null ? "bad" : "");
+      }
+      checkDuplicate(row);
+    } catch (e) {
+      rowNote(row, "ai", `AI could not read it: ${e.message}`, "bad");
     }
-    if (r.remarks && (!form.remarks.value || form.remarks.value === aiFilled.remarks)) {
-      form.remarks.value = r.remarks;
-      aiFilled.remarks = r.remarks;
-    }
-    const vat = r.vat != null ? `, VAT ${money(r.vat)}` : "";
-    const total = r.total != null ? `${r.currency === "EUR" ? money(r.total) : `${r.total} ${r.currency}`}${vat}` : "no total found";
-    const check = r.confidence === "high" ? "Check before uploading." : "Not sure about the amount: check it.";
-    aiNote(`Filled in by AI: ${r.supplier || "unknown supplier"} · ${total}. ${check}`, r.currency !== "EUR" || r.total == null);
-  } catch (e) { aiNote(`AI could not read it: ${e.message}`, true); }
-};
+    if (row.status === "reading") row.status = "new";
+  }
+  aiBusy = false;
+}
+
 // "12,50", "12.50", "1.234,56" and "1 234,56" all mean the same amount: a comma is the decimal
 // separator here (Belgium), so with one present, dots and spaces only group thousands.
 function parseAmount(text) {
@@ -781,29 +884,43 @@ const showAmount = (v) => v.toFixed(2).replace(".", ",");
 
 $("#upload-form").onsubmit = async (ev) => {
   ev.preventDefault();
-  const form = ev.target;
-  const amount = parseAmount(form.amount.value);
-  if (!(amount > 0)) { uploadMsg("Enter the amount as a number, like 12,50", "bad"); form.amount.focus(); return; }
-  const body = new FormData(form);
-  body.set("amount", amount.toFixed(2));
+  uploadMsg(null);
+  const todo = upRows.filter((r) => r.status !== "done");
+  if (!todo.length) { uploadMsg("Choose a photo or PDF first.", "bad"); return; }
+  const bad = todo.filter((r) => !(parseAmount(r.amountEl.value) > 0));
+  bad.forEach((r) => rowNote(r, "status", "Enter the amount as a number, like 12,50", "bad"));
+  if (bad.length) { bad[0].amountEl.focus(); return; }
   const btn = $("#upload-submit");
   btn.disabled = true;
-  btn.textContent = "Uploading…";
-  uploadMsg(null);
-  try {
-    const res = await api(`/api/${state.admin}/upload`, { method: "POST", body });
-    uploadMsg(`Uploaded ${res.fileName} to Yuki.`, "ok");
-    form.reset();
-    aiNote(null);
-    aiFilled = { amount: "", remarks: "" };
-    $("#upload-method").value = PRIVATE_PAYMENT;
-    state.pnl = state.bank = state.invoices = state.vat = state.rc = state.checks = null;
-  } catch (e) {
-    uploadMsg(e.message, "bad");
-  } finally {
-    btn.disabled = false;
-    btn.textContent = "Upload";
+  let done = 0;
+  for (const row of todo) {
+    btn.textContent = todo.length > 1 ? `Uploading ${done + 1} of ${todo.length}…` : "Uploading…";
+    rowNote(row, "status", "Uploading…");
+    const body = new FormData();
+    body.append("file", row.file);
+    body.append("amount", parseAmount(row.amountEl.value).toFixed(2));
+    body.append("paymentMethod", $("#upload-method").value);
+    body.append("remarks", row.remarksEl.value);
+    try {
+      const res = await api(`/api/${state.admin}/upload`, { method: "POST", body });
+      row.status = "done";
+      row.el.classList.add("done");
+      row.amountEl.disabled = row.remarksEl.disabled = true;
+      rowNote(row, "status", `Uploaded to Yuki as ${res.fileName} ✓`, "ok");
+      done++;
+    } catch (e) {
+      rowNote(row, "status", e.message, "bad");
+    }
   }
+  btn.disabled = false;
+  updateDrop();
+  if (done) {
+    state.pnl = state.bank = state.invoices = state.vat = state.rc = state.checks = null;
+    for (const y of Object.keys(knownDocs)) delete knownDocs[y];
+  }
+  const failed = todo.length - done;
+  uploadMsg(failed ? `${done} uploaded, ${failed} not: see the red notes.` : `Uploaded ${done} receipt${done > 1 ? "s" : ""} to Yuki.`,
+    failed ? "bad" : "ok");
 };
 
 // ---- who is looking: demo company or their own books ----------------------

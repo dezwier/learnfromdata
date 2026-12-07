@@ -342,3 +342,31 @@ td.doc-cell { width: 1%; text-align: right; }
 .bad-text { color: var(--neg); font-weight: 500; }
 
 #updating { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 20; padding: 8px 16px; border-radius: 999px; background: var(--fg); color: var(--bg); font-size: 14px; box-shadow: 0 4px 14px rgb(0 0 0 / .2); }
+
+/* Upload: one row per receipt */
+.up-list { display: flex; flex-direction: column; gap: 10px; }
+.up-list:empty { display: none; }
+.up-row { display: flex; gap: 12px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); }
+.up-row.done { opacity: .7; }
+.up-thumb { flex-shrink: 0; width: 52px; height: 52px; border-radius: 8px; display: grid; place-items: center; overflow: hidden; color: var(--accent-text); background: var(--card); }
+.up-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.up-thumb svg { width: 22px; height: 22px; }
+.up-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.up-top { display: flex; align-items: center; gap: 8px; }
+.up-name { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 6px; }
+.up-name b { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.up-name small { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.up-top .drawer-x { width: 28px; height: 28px; font-size: 13px; }
+.up-fields { display: grid; grid-template-columns: minmax(110px, 1fr) 2fr; gap: 6px; }
+.up-fields input { min-width: 0; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); font: inherit; font-size: 14px; }
+.up-fields input:focus { outline: none; border-color: var(--accent); }
+@media (max-width: 600px) { .up-fields { grid-template-columns: 1fr; } }
+.up-notes:empty { display: none; }
+.up-notes { display: flex; flex-direction: column; gap: 4px; }
+.up-note { margin: 0; font-size: 13px; color: var(--muted); }
+.up-note.warn { color: var(--warn); }
+.up-note.bad { color: var(--neg); }
+.up-note.ok { color: var(--good); }
+.up-note a.doc-link { padding: 0 8px 0 6px; font-size: 12px; vertical-align: baseline; }
+dialog#upload { width: min(620px, calc(100vw - 32px)); }
+.up-note a.doc-link span { display: inline !important; }

@@ -42,7 +42,7 @@ from the books and `reports.py` / `checks.py`. `app/ai.py`, through the shared `
 
 | Where | What | Feature in the usage charts |
 | --- | --- | --- |
-| Upload | reads the receipt (photo, PDF or XML e-invoice) and fills in the amount and the note | `accounting_receipt` |
+| Upload | reads each receipt (photo, PDF or XML e-invoice; several at once, one by one) and fills in its amount and note | `accounting_receipt` |
 | Bank → **Suggest with AI** | what each unmatched bank line probably is: an open invoice or an account (only real ones are kept) | `accounting_bank_match` |
 | Checks → Mail → **Write with AI** | the mail to the accountant from the checks' points, in Dutch, French or English | `accounting_mail` |
 | **Ask** (floating button, opens a drawer) | questions about the books, answered from the figures the app computed; conversations are saved in the browser only (localStorage, per user and company), never on the server | `accounting_question` |

@@ -112,10 +112,10 @@ const { apps, current, base, all = false } = Astro.props;
       padding: 0.6rem 0;
     }
     .app-strip-apps {
-      padding: 0 1rem;
-      scroll-padding: 0 1rem;
+      padding: 0 0.875rem;
+      scroll-padding: 0 0.875rem;
       scroll-snap-type: x proximity;
-      mask-image: linear-gradient(to right, transparent 0, #000 1rem, #000 calc(100% - 1.5rem), transparent 100%);
+      mask-image: linear-gradient(to right, transparent 0, #000 0.875rem, #000 calc(100% - 1.5rem), transparent 100%);
     }
     .app-strip-app {
       scroll-snap-align: start;
@@ -126,7 +126,7 @@ const { apps, current, base, all = false } = Astro.props;
       border-color: var(--gold);
     }
     .app-strip-inner > :global(:not(.app-strip-apps)) {
-      margin: 0 1rem;
+      margin: 0 0.875rem;
     }
   }
 </style>

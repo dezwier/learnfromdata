@@ -33,6 +33,16 @@
    drop it, or the header's gap leaves a blank space before the tabs. */
 :root.lfd-embed .brand:not(:has(select:not([hidden]))) { display: none; }
 :root.lfd-embed main { padding-left: var(--pad); padding-right: var(--pad); }
+/* Phones: 14px side margins, as the site around it (website: main px-3.5, .header-inner). */
+@media (max-width: 640px) {
+  :root.lfd-embed { --pad: 14px; }
+  /* :root first: these come before the rules they shorten. */
+  :root main { padding: 16px 14px 48px; gap: 14px; }
+  :root section.tab { gap: 14px; }
+  :root .card { padding: 16px 14px; }
+  :root .tiles { gap: 10px; }
+  :root .tile { padding: 14px 16px; }
+}
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--fg); }
 .muted { color: var(--muted); font-weight: 400; }

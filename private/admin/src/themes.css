@@ -69,6 +69,12 @@
 :root.lfd-embed {
   --lfd-pad: max(24px, calc((100% - 1280px) / 2 + 24px));
 }
+/* Phones: 14px side margins, as the site around it (website: main px-3.5, .header-inner). */
+@media (max-width: 640px) {
+  :root.lfd-embed {
+    --lfd-pad: 14px;
+  }
+}
 :root.lfd-embed[data-theme='light'] {
   --app-gradient-a: transparent;
   --app-gradient-b: transparent;

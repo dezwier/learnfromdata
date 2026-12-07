@@ -71,7 +71,11 @@ td a { color: inherit; }
 @media (max-width: 900px) {
   .charts { grid-template-columns: 1fr; }
 }
+/* Phones: 14px side margins, as the site around it (website: main px-3.5, .header-inner). */
 @media (max-width: 640px) {
+  :root, :root.lfd-embed { --pad: 14px; }
+  main { padding-top: 16px; }
+  .panel { padding: 14px 12px; }
   .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .kpi { padding: 12px; }
   .kpi-value { font-size: 21px; }

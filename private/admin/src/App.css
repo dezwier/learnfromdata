@@ -2825,6 +2825,7 @@ tr.lfd-total td { font-weight: 600; }
 }
 
 @media (max-width: 640px) {
+  .panel { padding: 1rem 0.875rem; }
   .lfd-page { gap: 12px; }
   .lfd-seg button { padding: 0.4rem 0.6rem; }
   .lfd-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }

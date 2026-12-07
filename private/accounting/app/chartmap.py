@@ -113,6 +113,10 @@ class MappedLedger:
     def document_file(self, company: str, file: str) -> dict:
         return self.inner.document_file(company, file)
 
+    def vat_returns(self, company: str, year: int) -> dict[int, str]:
+        get = getattr(self.inner, "vat_returns", None)
+        return get(company, year) if get else {}
+
     def payment_methods(self) -> list[dict]:
         return self.inner.payment_methods()
 

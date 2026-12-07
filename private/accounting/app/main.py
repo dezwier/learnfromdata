@@ -35,7 +35,7 @@ from lfd_billing import Billing
 from lfd_billing.router import WEBHOOK_PATH as BILLING_WEBHOOK_PATH
 from lfd_llm.router import usage_router
 
-from . import ai, chartmap, checks, connections, exact, preview, reports
+from . import ai, chartmap, checks, connections, exact, preview, reports, vat
 from .demo import DemoLedger
 from .ledger import PLATFORM_NAMES, Ledger, LedgerError
 from .yuki import PRIVATE_PAYMENT, YukiClient, YukiError, YukiLedger
@@ -453,6 +453,8 @@ def income_expenses(admin_id: str) -> dict:
 @app.get("/api/{admin_id}/bank")
 def bank(admin_id: str, year: int) -> dict:
     lines = reports.bank_lines(year_lines(admin_id, year), account_names(admin_id))
+    # Payments of last year's invoices too.
+    reports.link_invoices(lines, invoice_rows(admin_id, year - 1) + invoice_rows(admin_id, year))
     unmatched = [line for line in lines if line["status"] == "unmatched"]
     return chartmap.unmap({
         "asOf": year_end(year).isoformat(),
@@ -626,6 +628,23 @@ def invoices(admin_id: str, year: int) -> dict:
         }
 
     return {"sales": summary("sales"), "purchase": summary("purchase"), "invoices": rows}
+
+
+@app.get("/api/{admin_id}/vat")
+def vat_quarters(admin_id: str, year: int) -> dict:
+    """VAT per quarter: to pay or to get back, due date, settled or not (app/vat.py)."""
+    today = date.today()
+    later = year_lines(admin_id, year + 1) if year < today.year else []
+    get_returns = getattr(ledger(), "vat_returns", None)
+    try:
+        returns = cached(("vatreturns", admin_id, year), lambda: get_returns(admin_id, year)) if get_returns else {}
+    except LedgerError:
+        returns = {}  # the status is extra: the figures come from the bookings
+    pending = [r for r in invoice_rows(admin_id, year) if r["kind"] == "purchase" and r["status"] == "pending"]
+    region = viewer().region or "be"
+    return {"region": region,
+            **vat.quarters(year_lines(admin_id, year), year, later_lines=later, returns=returns,
+                           pending=pending, today=today, region=region)}
 
 
 # -- AI help (opt-in; app/ai.py) ---------------------------------------------

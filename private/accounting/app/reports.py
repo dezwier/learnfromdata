@@ -273,6 +273,55 @@ def bank_lines(lines: list[dict], names: dict[str, str]) -> list[dict]:
     return out
 
 
+def _doc_ref(row: dict) -> dict:
+    """What the page needs to show an invoice in its drawer."""
+    return {k: row.get(k) for k in ("file", "kind", "contact", "reference", "date", "amount")}
+
+
+def link_invoices(bank_rows: list[dict], invoice_rows: list[dict]) -> None:
+    """Give bank lines paid against an invoice that invoice (`invoice`), when one fits.
+
+    Payments don't carry the invoice's document (Yuki leaves it empty), so the invoice is the one
+    of the same customer or supplier for the same amount, dated on or before the payment: the
+    latest such one. Each invoice is used once; split or combined payments get none.
+    """
+    used: set[str] = set()
+    rows = [r for r in invoice_rows if r.get("file") and r.get("contact")]
+    lines = sorted((b for b in bank_rows if b["status"] == "invoice" and b.get("contact")), key=lambda b: b["date"])
+
+    def fits(r: dict, line: dict) -> bool:
+        return r["id"] not in used and r["date"] <= line["date"] and abs(abs(r["amount"]) - abs(line["amount"])) < 0.005
+
+    # The same name first; then names that only share their first word ("Xerius Sociaal ..." and
+    # "XERIUS ONDERLINGE ..."), within LINK_DAYS.
+    for same in (_same_contact, _same_first_word):
+        for line in lines:
+            if "invoice" in line:
+                continue
+            candidates = [r for r in rows if fits(r, line) and same(r["contact"], line["contact"])
+                          and (same is _same_contact or _days(r["date"], line["date"]) <= LINK_DAYS)]
+            if candidates:
+                best = max(candidates, key=lambda r: r["date"])
+                used.add(best["id"])
+                line["invoice"] = _doc_ref(best)
+
+
+LINK_DAYS = 120
+
+
+def _days(a: str, b: str) -> int:
+    return abs((date.fromisoformat(b) - date.fromisoformat(a)).days)
+
+
+def _same_contact(a: str, b: str) -> bool:
+    return a.strip().lower() == b.strip().lower()
+
+
+def _same_first_word(a: str, b: str) -> bool:
+    wa, wb = (re.findall(r"[a-z0-9]+", x.lower()) for x in (a, b))
+    return bool(wa and wb) and wa[0] == wb[0] and len(wa[0]) >= 4
+
+
 def key_balances(balances: list[dict]) -> dict:
     """Bank and rekening-courant balances from balance rows."""
     bank, rc = [], []

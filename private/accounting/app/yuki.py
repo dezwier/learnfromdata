@@ -240,6 +240,12 @@ class YukiClient:
     def payment_methods(self) -> list[dict[str, str]]:
         return rows_from(self.call("Archive", "PaymentMethods"))
 
+    def vat_returns(self, admin_id: str, year: int) -> list[dict[str, str]]:
+        """The VAT returns of a year: period and status (Draft, Closed, ...), without amounts."""
+        return rows_from(
+            self.call("VAT", "VATReturnList", administrationID=admin_id, year=year, modifiedAfter=datetime(2000, 1, 1))
+        )
+
     def document_data(self, document_id: str) -> bytes:
         """The file of an archive document, as it was uploaded."""
         result = self.call("Archive", "DocumentBinaryData", documentID=document_id)
@@ -376,6 +382,17 @@ class YukiLedger:
             }
             for o in rows
         ]
+
+    def vat_returns(self, company: str, year: int) -> dict[int, str]:
+        """Quarter -> "filed" | "draft", for quarterly returns."""
+        out = {}
+        for r in self.client.vat_returns(company, year):
+            start, end = _day(r.get("startDate")), _day(r.get("endDate"))
+            if start[:4] != str(year) or not end or int(end[5:7]) - int(start[5:7]) != 2:
+                continue  # monthly returns: no quarter status
+            status = (r.get("status") or "").lower()
+            out[(int(start[5:7]) - 1) // 3 + 1] = "draft" if status == "draft" else "filed"
+        return out
 
     def document_file(self, company: str, file: str) -> dict:
         data = self.client.document_data(file)

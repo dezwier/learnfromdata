@@ -133,3 +133,40 @@ def test_bank_lines_pair_on_booking_id_when_the_platform_has_one():
     # Exact Online: the bank line and its counter-entry share an entry, not the description.
     lines = [line("550000", -50, desc="SEPA 123", entry="20-7"), line("440000", 50, desc="Telenet invoice", entry="20-7")]
     assert reports.bank_lines(lines, NAMES)[0]["status"] == "invoice"
+
+
+def test_link_invoices_by_contact_and_amount():
+    from app import reports as r
+
+    bank = [
+        {"date": "2026-03-10", "amount": -121.0, "contact": "Telco One", "status": "invoice"},
+        {"date": "2026-04-10", "amount": -121.0, "contact": "Telco One", "status": "invoice"},
+        {"date": "2026-05-02", "amount": -50.0, "contact": "XERIUS ONDERLINGE KAS", "status": "invoice"},
+        {"date": "2026-05-03", "amount": -9.0, "contact": "Nobody", "status": "invoice"},
+        {"date": "2026-05-04", "amount": -121.0, "contact": "Telco One", "status": "booked"},
+    ]
+    inv = [
+        {"id": "a", "file": "fa", "kind": "purchase", "contact": "Telco One", "reference": "T1", "date": "2026-03-01", "amount": 121.0},
+        {"id": "b", "file": "fb", "kind": "purchase", "contact": "Telco One", "reference": "T2", "date": "2026-04-01", "amount": 121.0},
+        {"id": "c", "file": "fc", "kind": "purchase", "contact": "Xerius Sociaal Fonds", "reference": "X", "date": "2026-04-20", "amount": 50.0},
+        {"id": "d", "file": "", "kind": "purchase", "contact": "Nobody", "reference": "", "date": "2026-05-01", "amount": 9.0},
+    ]
+    r.link_invoices(bank, inv)
+    assert [b.get("invoice", {}).get("file") for b in bank] == ["fa", "fb", "fc", None, None]
+
+
+def test_check_items_carry_their_invoices():
+    from datetime import date
+
+    from app import checks
+
+    rows = [
+        {"id": "1", "file": "f1", "kind": "purchase", "contact": "Druk & Zo", "reference": "DZ 1", "date": "2026-10-01",
+         "amount": 214.75, "open": 214.75, "status": "open", "description": ""},
+        {"id": "2", "file": "f2", "kind": "purchase", "contact": "Druk & Zo", "reference": "DZ1", "date": "2026-10-01",
+         "amount": 214.75, "open": 214.75, "status": "pending", "description": ""},
+    ]
+    dup = checks.duplicate_invoices(rows)[0]
+    assert [d["file"] for d in dup["items"][0]["docs"]] == ["f1", "f2"]
+    pending = checks.pending_documents(rows, date(2026, 12, 7))[0]
+    assert pending["items"][0]["docs"][0]["file"] == "f2"

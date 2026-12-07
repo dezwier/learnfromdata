@@ -17,6 +17,7 @@ positive and credit negative, as in a general ledger.
     open item     {document, due, open, contact, description, reference}
                                                   what is still to be paid on an invoice
     payment method {id, name}                     only for platforms that take uploads
+    vat_returns   {quarter: "filed" | "draft"}    optional: platforms that know their VAT returns
 """
 
 from __future__ import annotations

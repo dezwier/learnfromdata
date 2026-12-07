@@ -7,10 +7,10 @@ function storeSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
 const state = {
   admin: storeGet("admin"),
   tab: location.hash === "#rc" ? "bank"
-    : ["pnl", "bank", "invoices", "checks"].includes(location.hash.slice(1)) ? location.hash.slice(1) : storeGet("tab") || "pnl",
+    : ["pnl", "bank", "invoices", "vat", "checks"].includes(location.hash.slice(1)) ? location.hash.slice(1) : storeGet("tab") || "pnl",
   year: new Date().getFullYear(),
   years: [],
-  pnl: null, bank: null, invoices: null, rc: null, checks: null, rcOpen: false,
+  pnl: null, bank: null, invoices: null, vat: null, rc: null, checks: null, rcOpen: false,
   bankFilter: "", invStatus: "",
 };
 
@@ -37,8 +37,41 @@ const amountCell = (v, extra = "") => h("td", { class: `num ${v < 0 ? "neg" : ""
 
 // ---- api -----------------------------------------------------------------
 // Paths are relative ("api/..."), so the app works at / locally and at /accounting/app/ online.
+// A deploy restarts the app: for a few seconds the site answers 502/504 or not at all. Reads
+// are retried quietly (with a note after the first miss); changes are never sent twice.
+const RETRY_WAITS = [1500, 3000, 5000, 8000];
+const RETRY_WITHIN = 20000; // ms
+let retrying = 0;
+function updatingNote(on) {
+  retrying += on ? 1 : -1;
+  let n = $("#updating");
+  if (!n) { n = h("div", { id: "updating", role: "status" }, "The app is updating, one moment…"); document.body.append(n); }
+  n.hidden = retrying <= 0;
+}
+async function fetchRetrying(url, opts) {
+  const read = !opts?.method || opts.method === "GET";
+  let noted = false;
+  try {
+    for (let i = 0; ; i++) {
+      let res = null, err = null;
+      const started = Date.now();
+      try { res = await fetch(url, opts); } catch (e) { err = e; }
+      // Only quick failures: a restart fails within seconds, slow books take minutes (never retried).
+      const quick = Date.now() - started < RETRY_WITHIN;
+      const retry = read && quick && i < RETRY_WAITS.length && (err || [502, 503, 504].includes(res.status));
+      if (!retry) {
+        if (err) throw new Error("The app could not be reached: check your connection");
+        return res;
+      }
+      if (!noted) { noted = true; updatingNote(true); }
+      await new Promise((ok) => setTimeout(ok, RETRY_WAITS[i]));
+    }
+  } finally {
+    if (noted) updatingNote(false);
+  }
+}
 async function api(path, opts) {
-  const res = await fetch(path.replace(/^\//, ""), { ...opts, redirect: "manual" });
+  const res = await fetchRetrying(path.replace(/^\//, ""), { ...opts, redirect: "manual" });
   // Online, an expired session answers with a redirect to the login: reload the page around
   // the app, which nginx then sends through Google sign-in.
   if (res.type === "opaqueredirect") {
@@ -115,7 +148,7 @@ function chipGroup(sel, key, onChange) {
 
 $("#refresh").onclick = () => guarded(async () => {
   await api("/api/refresh", { method: "POST" });
-  state.pnl = state.bank = state.invoices = state.rc = state.checks = state.bankAi = null;
+  state.pnl = state.bank = state.invoices = state.vat = state.rc = state.checks = state.bankAi = null;
   showTab(state.tab);
 });
 
@@ -291,21 +324,22 @@ function renderBank() {
   const rows = b.lines.filter((l) => (!state.bankFilter || l.status === state.bankFilter)
     && (!q || `${l.description} ${l.contact} ${l.bookedTo.map((x) => x.name).join(" ")}`.toLowerCase().includes(q)));
   if (!rows.length) { $("#b-table").replaceChildren(h("div", { class: "empty" }, "Nothing here.")); return; }
-  const head = h("tr", {}, ["Date", "Status", "Counterparty", "Booked to", "Description"].map((c) => h("th", {}, c)), h("th", { class: "num" }, "Amount"));
+  const head = h("tr", {}, ["Date", "Status", "Counterparty", "Booked to", "Description"].map((c) => h("th", {}, c)), h("th", { class: "num" }, "Amount"), h("th", {}, ""));
   const body = h("tbody", {}, rows.map((l) => {
     const [label, cls] = BANK_STATUS[l.status];
     const desc = l.description.replace(/\s+/g, " ");
     const row = h("tr", {},
       h("td", {}, fmtDate(l.date)),
       h("td", {}, h("span", { class: `pill ${cls}` }, label)),
-      h("td", {}, l.contact),
-      h("td", {}, l.bookedTo.map((x) => x.name || x.code).join(", ")),
-      h("td", { class: "desc", "data-tip": desc }, l.summary),
-      amountCell(l.amount));
+      clipCell(l.contact, "contact"),
+      clipCell(l.bookedTo.map((x) => x.name || x.code).join(", "), "contact"),
+      h("td", { class: "desc clip", "data-tip": desc }, l.summary),
+      amountCell(l.amount),
+      docCell(l.invoice ? [l.invoice] : null));
     const s = ai && l.status === "unmatched" ? ai.byId[l.id] : null;
     return s ? [row, aiSuggestionRow(s)] : row;
   }));
-  $("#b-table").replaceChildren(h("table", {}, h("thead", {}, head), body));
+  $("#b-table").replaceChildren(h("table", { class: "fit" }, h("thead", {}, head), body));
 }
 chipGroup("#b-filter", "bankFilter", renderBank);
 
@@ -320,7 +354,7 @@ function aiSuggestionRow(s) {
     what = `AI: book on ${s.account.code} ${s.account.name}`;
   }
   return h("tr", { class: "ai-suggest" }, h("td", {}, ""),
-    h("td", { colspan: 5 }, h("span", { class: `pill ${cls}` }, word), what, s.why ? h("span", { class: "muted" }, ` — ${s.why}`) : null));
+    h("td", { colspan: 6 }, h("span", { class: `pill ${cls}` }, word), what, s.why ? h("span", { class: "muted" }, ` — ${s.why}`) : null));
 }
 
 $("#b-ai").onclick = () => guarded(async () => {
@@ -390,15 +424,20 @@ function renderInvoices() {
 
 // The invoice's own file (PDF, photo or e-invoice), in a new tab. The path is relative, as in api().
 // "View" opens the invoice in a drawer (a ctrl/cmd-click still opens the file in a new tab).
+// With several (`all`), the drawer shows them side by side, e.g. the copies of a duplicate.
 const docUrl = (file) => `api/${encodeURIComponent(state.admin)}/documents/${encodeURIComponent(file)}`;
-const docLink = (r) => h("a", {
-  class: "doc-link", href: docUrl(r.file), target: "_blank", rel: "noopener", title: "Show the invoice", "aria-label": "View the invoice",
+const docLink = (r, all = [r], label = "View") => h("a", {
+  class: "doc-link", href: docUrl(r.file), target: "_blank", rel: "noopener",
+  title: all.length > 1 ? "Show them side by side" : "Show the invoice", "aria-label": all.length > 1 ? "Compare the invoices" : "View the invoice",
   onclick: (ev) => {
     if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.button) return;
     ev.preventDefault();
-    openDoc(r);
+    openDocs(all);
   },
-}, docIcon(), h("span", {}, "View"));
+}, docIcon(), h("span", {}, label));
+const docCell = (docs) => h("td", { class: "doc-cell" },
+  docs && docs.length ? docLink(docs[0], docs, docs.length > 1 ? "Compare" : "View") : "");
+const openDoc = (r) => openDocs([r]);
 
 // A small page icon for the View button.
 function docIcon() {
@@ -415,31 +454,40 @@ function docIcon() {
 }
 
 const docDlg = $("#doc");
-let docShown = null; // the invoice in the drawer: a late answer for an earlier one is dropped
-async function openDoc(r) {
-  docShown = r.file;
-  $("#doc-title").textContent = [r.contact, r.reference].filter(Boolean).join(" · ") || "Invoice";
-  $("#doc-sub").textContent = `${fmtDate(r.date)} · ${money(r.amount)}`;
+let docShown = null; // what the drawer shows: a late answer for something else is dropped
+function docPages(p) {
+  if (p.pages.length) {
+    const pages = p.pages.map((src, i) => h("img", { src, alt: `Page ${i + 1}`, class: "doc-page" }));
+    if (p.more) pages.push(h("p", { class: "empty" }, `${p.more} more pages: open the file to see them.`));
+    return pages;
+  }
+  if (p.text) return [h("pre", { class: "doc-text" }, p.text)];
+  return [h("p", { class: "empty" }, "This file can't be shown here: open it to see it.")];
+}
+async function openDocs(docs) {
+  const key = docs.map((d) => d.file).join(",");
+  docShown = key;
+  const one = docs.length === 1, r = docs[0];
+  docDlg.classList.toggle("wide", !one);
+  $("#doc-title").textContent = one
+    ? [r.contact, r.reference].filter(Boolean).join(" · ") || "Invoice"
+    : `${r.contact || "Invoices"} · ${docs.length} copies`;
+  $("#doc-sub").textContent = one ? `${fmtDate(r.date)} · ${money(r.amount)}` : "Side by side";
+  $("#doc-open").hidden = !one;
   $("#doc-open").href = docUrl(r.file);
   const body = $("#doc-body");
-  body.replaceChildren(h("div", { class: "empty" }, "Loading the invoice…"));
+  body.replaceChildren(h("div", { class: "empty" }, one ? "Loading the invoice…" : "Loading the invoices…"));
   body.scrollTop = 0;
   if (!docDlg.open) docDlg.showModal();
-  try {
-    const p = await api(`${docUrl(r.file)}/preview`);
-    if (docShown !== r.file) return;
-    if (p.pages.length) {
-      const pages = p.pages.map((src, i) => h("img", { src, alt: `Page ${i + 1}`, class: "doc-page" }));
-      if (p.more) pages.push(h("p", { class: "empty" }, `${p.more} more pages: open the file to see them.`));
-      body.replaceChildren(...pages);
-    } else if (p.text) {
-      body.replaceChildren(h("pre", { class: "doc-text" }, p.text));
-    } else {
-      body.replaceChildren(h("p", { class: "empty" }, "This file can't be shown here: open it to see it."));
-    }
-  } catch (e) {
-    if (docShown === r.file) body.replaceChildren(h("p", { class: "empty bad" }, e.message));
-  }
+  const results = await Promise.allSettled(docs.map((d) => api(`${docUrl(d.file)}/preview`)));
+  if (docShown !== key) return;
+  const show = (res) => res.status === "fulfilled" ? docPages(res.value) : [h("p", { class: "empty bad" }, res.reason.message)];
+  if (one) { body.replaceChildren(...show(results[0])); return; }
+  body.replaceChildren(h("div", { class: "doc-cols" }, docs.map((d, i) => h("div", { class: "doc-col" },
+    h("div", { class: "doc-col-head" },
+      h("span", {}, h("b", {}, d.reference || `Copy ${i + 1}`), h("small", {}, `${fmtDate(d.date)} · ${money(d.amount)}`)),
+      h("a", { class: "ghost", href: docUrl(d.file), target: "_blank", rel: "noopener" }, "Open file")),
+    show(results[i])))));
 }
 $("#doc-close").onclick = () => docDlg.close();
 // A click on the backdrop (outside the drawer) closes it.
@@ -468,6 +516,42 @@ function invoiceTable(rows, kind) {
 }
 chipGroup("#i-status", "invStatus", renderInvoices);
 $("#i-search").oninput = renderInvoices;
+
+// ---- VAT per quarter ------------------------------------------------------------
+const VAT_STATUS = { filed: ["Return filed", "good"], draft: ["Return in progress", "warn"], "to file": ["To file", "warn"], running: ["Running", ""] };
+async function loadVat() {
+  if (!state.vat || state.vat.year !== state.year) {
+    loading("#v-quarters");
+    state.vat = { year: state.year, ...(await api(`/api/${state.admin}/vat?year=${state.year}`)) };
+  }
+  renderVat();
+}
+function renderVat() {
+  const v = state.vat;
+  if (!v.found) {
+    $("#v-quarters").replaceChildren(h("div", { class: "empty" }, "No VAT bookings found in this year."));
+    return;
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  $("#v-quarters").replaceChildren(...v.quarters.map((q) => {
+    const [label, cls] = VAT_STATUS[q.status] || VAT_STATUS.running;
+    const back = q.amount > 0;
+    const what = Math.abs(q.amount) < 0.01 ? "Nothing to pay" : back ? "Comes back to you" : "To pay";
+    let when;
+    if (q.settled) when = `${back ? "Received" : "Paid"} on ${fmtDate(q.settled.date)}`;
+    else if (back) when = "Refund not received yet";
+    else if (Math.abs(q.amount) >= 0.01) when = `${q.due < today ? "Was due" : "Due"} ${fmtDate(q.due)}`;
+    const u = q.unbooked;
+    return h("div", { class: `tile vat-q ${q.settled ? "settled" : ""}` },
+      h("span", { class: "vat-head" }, h("b", {}, q.label), h("span", { class: `pill ${cls}` }, label)),
+      h("small", { class: "muted" }, what),
+      h("strong", {}, money(Math.abs(q.amount))),
+      when ? h("small", { class: !q.settled && !back && q.due < today ? "bad-text" : "" }, when) : null,
+      q.fromReturn || q.status === "running" ? null : h("small", { class: "muted" }, "Estimate from the bookings"),
+      u.count ? h("small", { class: "muted" },
+        `${u.count} receipt${u.count > 1 ? "s" : ""} not booked yet (${money(u.total)}): could lower this by about ${money(u.vat)}`) : null);
+  }));
+}
 
 // ---- 4. checks ------------------------------------------------------------
 async function loadChecks() {
@@ -509,7 +593,8 @@ function renderChecks() {
       h("tr", {},
         h("td", {}, fmtDate(it.date)),
         h("td", { class: "desc", "data-tip": it.text }, it.text),
-        it.amount == null ? h("td") : amountCell(it.amount))));
+        it.amount == null ? h("td") : amountCell(it.amount),
+        docCell(it.docs))));
     fill(false);
     const more = c.items.length > SHOW_ITEMS
       ? h("button", { class: "ghost more", onclick: (ev) => { fill(true); ev.target.remove(); } }, `Show all ${c.items.length}`)
@@ -587,7 +672,7 @@ $("#mail-open").onclick = (ev) => {
   (window.top || window).location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent($("#mail-text").value)}`;
 };
 
-const loaders = { pnl: loadPnl, bank: loadBank, invoices: loadInvoices, checks: loadChecks };
+const loaders = { pnl: loadPnl, bank: loadBank, invoices: loadInvoices, vat: loadVat, checks: loadChecks };
 
 // ---- upload (Yuki only; the only write the app does) ----------------------
 const PRIVATE_PAYMENT = 10; // "Privé betaald (onkosten nota)"
@@ -712,7 +797,7 @@ $("#upload-form").onsubmit = async (ev) => {
     aiNote(null);
     aiFilled = { amount: "", remarks: "" };
     $("#upload-method").value = PRIVATE_PAYMENT;
-    state.pnl = state.bank = state.invoices = state.rc = state.checks = null;
+    state.pnl = state.bank = state.invoices = state.vat = state.rc = state.checks = null;
   } catch (e) {
     uploadMsg(e.message, "bad");
   } finally {
@@ -1002,7 +1087,7 @@ $("#chart-propose").onclick = async () => {
   } catch (e) { chartMsg(e.message, "bad"); }
   finally { btn.disabled = false; }
 };
-const resetData = () => { state.pnl = state.bank = state.invoices = state.rc = state.checks = state.bankAi = null; };
+const resetData = () => { state.pnl = state.bank = state.invoices = state.vat = state.rc = state.checks = state.bankAi = null; };
 $("#chart-form").onsubmit = async (ev) => {
   ev.preventDefault();
   const mapping = Object.fromEntries($$("#chart-table select").filter((s) => s.value).map((s) => [s.dataset.code, s.value]));
@@ -1039,7 +1124,7 @@ async function start() {
       $("#company").textContent = a.name;
       const now = new Date().getFullYear();
       state.years = Array.from({ length: now - a.startYear + 1 }, (_, i) => now - i);
-      state.pnl = state.bank = state.invoices = state.rc = state.checks = null;
+      state.pnl = state.bank = state.invoices = state.vat = state.rc = state.checks = null;
       renderYears();
     };
     const sel = $("#admin");

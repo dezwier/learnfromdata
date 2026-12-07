@@ -173,6 +173,8 @@ p.intro { margin: 0; font-size: 14px; }
 .check td:first-child { width: 120px; }
 .check td.num { width: 140px; }
 .check td.desc { max-width: 680px; color: var(--fg); }
+.check td.doc-cell { width: 124px; }
+@media (max-width: 1100px) { .check td.doc-cell { width: 52px; } }
 .check .more { margin-top: 8px; }
 
 .tip { position: fixed; pointer-events: none; background: var(--fg); color: var(--bg); padding: 6px 10px; border-radius: 6px; font-size: 13px; z-index: 10; }
@@ -319,3 +321,24 @@ dialog form.drawer-foot { flex-direction: row; align-items: center; gap: 8px; pa
 .ask-open-conv b { font-weight: 500; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ask-open-conv small { color: var(--muted); font-size: 12px; }
 .ask-clear-all { align-self: flex-start; margin-top: 6px; font-size: 13px; }
+
+/* Several invoices side by side (duplicates) */
+dialog.drawer.wide { width: min(1240px, 96vw); }
+.doc-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; align-items: start; }
+.doc-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.doc-col-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.doc-col-head span { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.doc-col-head small { color: var(--muted); font-size: 12px; }
+.doc-col-head a.ghost { color: var(--fg); text-decoration: none; font-size: 13px; white-space: nowrap; }
+td.doc-cell { width: 1%; text-align: right; }
+
+/* VAT per quarter */
+.vat-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.vat-head b { font-size: 15px; color: var(--fg); }
+.vat-q strong { margin: 2px 0; }
+.vat-q small { font-size: 13px; }
+.vat-q.settled strong { color: var(--muted); }
+.neg-text { color: var(--neg); }
+.bad-text { color: var(--neg); font-weight: 500; }
+
+#updating { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 20; padding: 8px 16px; border-radius: 999px; background: var(--fg); color: var(--bg); font-size: 14px; box-shadow: 0 4px 14px rgb(0 0 0 / .2); }

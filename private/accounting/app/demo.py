@@ -23,6 +23,10 @@ ACCOUNTS = {
     "440000": "Leveranciers",
     "488000": "RC Jan Peeters",
     "471000": "Uit te keren dividenden",
+    "494000": "Btw aftrekbaar",
+    "494100": "Btw over leveringen/diensten belast aan 21%",
+    "494500": "Spiegelrekening btw-aangiften",
+    "494900": "Rekening courant Btw",
     "499900": "Rekening onbekend",
     "550000": "Demo Bank zichtrekening",
     "610000": "Huur kantoor",
@@ -37,6 +41,16 @@ ACCOUNTS = {
     "700000": "Omzet",
     "740000": "Andere bedrijfsopbrengsten",
 }
+VAT_RATE = 0.21
+NO_VAT = {"610000", "613000"}  # office rent and insurance: no VAT
+
+
+def _split(total: float) -> tuple[float, float]:
+    """An amount including 21% VAT: (net, VAT)."""
+    net = round(total / (1 + VAT_RATE), 2)
+    return net, round(total - net, 2)
+
+
 CUSTOMERS = ["Brightlane NV", "Meridian Labs", "Kortrijk Tools", "Studio Vaart", "Northfield BV"]
 # supplier, account, amount, months it bills in, payment description
 SUPPLIERS = [
@@ -115,7 +129,8 @@ class _Books:
                 amount = round(r.uniform(3300, 5200) * growth, 2)
                 subject = f"Consultancy {month:%B %Y}"
                 doc = document("sales", d, customer, amount, subject)
-                book(d, f"Factuur {customer}", [("400000", amount), ("700000", -amount)], customer, doc)
+                net, vat = _split(amount)
+                book(d, f"Factuur {customer}", [("400000", amount), ("700000", -net), ("494100", -vat)], customer, doc)
                 paid = d + timedelta(days=r.choice((21, 28, 35, 44)))
                 if paid <= today:
                     book(paid, f"Overschrijving te uwen gunste · {customer}", [("550000", amount), ("400000", -amount)], customer)
@@ -131,7 +146,9 @@ class _Books:
                 amount = round(base * (1 + 0.03 * (y - START.year)), 2)
                 subject = f"{ACCOUNTS[code]} {month:%m/%Y}"
                 doc = document("purchase", d, supplier, amount, subject)
-                book(d, f"Factuur {supplier}", [(code, amount), ("440000", -amount)], supplier, doc)
+                net, vat = (amount, 0.0) if code in NO_VAT else _split(amount)
+                book(d, f"Factuur {supplier}", [(code, net), *([("494000", vat)] if vat else []), ("440000", -amount)],
+                     supplier, doc)
                 paid = d + timedelta(days=2 if "opdracht" in pay_desc or "Domic" in pay_desc else 20)
                 # The current year misses one rent payment: shows up under Checks.
                 skip = supplier == "Kantoren Zuid" and y == today.year and m == max(1, today.month - 2)
@@ -166,10 +183,30 @@ class _Books:
         dup_date = today - timedelta(days=50)
         for _ in range(2):  # the same invoice uploaded and booked twice
             doc = document("purchase", dup_date, "Druk & Zo", 214.75, "Visitekaartjes")
-            book(dup_date, "Factuur Druk & Zo", [("640000", 214.75), ("440000", -214.75)], "Druk & Zo", doc)
+            net, vat = _split(214.75)
+            book(dup_date, "Factuur Druk & Zo", [("640000", net), ("494000", vat), ("440000", -214.75)], "Druk & Zo", doc)
             unpaid(doc, dup_date, dup_date + timedelta(days=30), "Druk & Zo", 214.75, "Visitekaartjes", "DZ 2026/118")
             self.docs[-1]["reference"] = "DZ 2026/118" if _ == 0 else "DZ2026118"
         document("purchase", today - timedelta(days=3), "Koffie Corner", 38.6, "Klantenlunch")  # not booked yet
+
+        # VAT: a return at the end of each quarter that is over, paid on the 20th of the next month
+        # (a refund comes about two months later). The running quarter stays open.
+        q_start = START
+        while True:
+            nxt = date(q_start.year + (q_start.month > 9), (q_start.month + 2) % 12 + 1, 1)
+            q_end = nxt - timedelta(days=1)
+            if q_end >= today:
+                break
+            lo, hi = q_start.isoformat(), q_end.isoformat()
+            net = round(sum(line["amount"] for line in self.lines
+                            if line["account"] in ("494000", "494100") and lo <= line["date"] <= hi), 2)
+            period = f"{q_start:%B %Y} - {q_end:%B %Y}".lower()
+            book(q_end, f"Btw-aangifte {period}", [("494900", net), ("494500", -net)])
+            settle = (q_end + timedelta(days=20)) if net < 0 else (q_end + timedelta(days=60))
+            if settle <= today:
+                desc = "Overschrijving · FOD FINANCIEN BTW" if net < 0 else "Overschrijving te uwen gunste · BTW - TERUGBETALING"
+                book(settle, desc, [("550000", net), ("494900", -net)], "FOD Financiën")
+            q_start = q_end + timedelta(days=1)
 
     # -- balances, as every platform reports them ---------------------------------
     def balance(self, on: date) -> list[dict]:

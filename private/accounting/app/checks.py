@@ -80,8 +80,13 @@ def _month(d: str) -> int:
     return int(d[5:7])
 
 
-def _item(d: str, text: str, amount: float | None) -> dict:
-    return {"date": d, "text": text, "amount": None if amount is None else round(amount, 2)}
+def _item(d: str, text: str, amount: float | None, docs: list[dict] = ()) -> dict:
+    item = {"date": d, "text": text, "amount": None if amount is None else round(amount, 2)}
+    # The invoices behind the item, to show in the page's drawer (several: side by side).
+    shown = [{k: r.get(k) for k in ("file", "kind", "contact", "reference", "date", "amount")} for r in docs if r.get("file")]
+    if shown:
+        item["docs"] = shown
+    return item
 
 
 # -- standing orders --------------------------------------------------------
@@ -162,7 +167,7 @@ def unmatched_bank_lines(bank_rows: list[dict], invoice_rows: list[dict] | None 
         doc = _document_for(r, invoice_rows or [])
         if doc:
             label = doc["contact"] or doc["reference"] or "a document"
-            found.append(_item(r["date"], f"Probably {label} (document of {doc['date']}) · {r['summary']}", r["amount"]))
+            found.append(_item(r["date"], f"Probably {label} (document of {doc['date']}) · {r['summary']}", r["amount"], [doc]))
         else:
             missing.append(_item(r["date"], r["summary"], r["amount"]) | {"accounts": r.get("bookedTo") or []})
     out = []
@@ -237,7 +242,8 @@ def duplicate_invoices(invoice_rows: list[dict]) -> list[dict]:
             "all booked" if rows in booked else "not all booked",
         ]
         ref_text = " / ".join(r.get("reference") or "no reference" for r in rows)
-        items.append(_item(rows[0]["date"], f"{rows[0]['contact']} · {len(rows)}× · {', '.join(notes)} · {ref_text}", rows[0]["amount"]))
+        items.append(_item(rows[0]["date"], f"{rows[0]['contact']} · {len(rows)}× · {', '.join(notes)} · {ref_text}",
+                           rows[0]["amount"], rows))
     if booked:
         n = len(booked)
         title = f"{n} purchase invoice{'s' * (n > 1)} booked twice"
@@ -272,7 +278,7 @@ def old_unpaid_invoices(invoice_rows: list[dict], today: date) -> list[dict]:
     for r in rows:
         by_contact[r["contact"] or "Unknown supplier"].append(r)
     items = [
-        _item(min(r["date"] for r in rs), f"{contact} · {len(rs)} invoice{'s' * (len(rs) > 1)}", sum(r["open"] for r in rs))
+        _item(min(r["date"] for r in rs), f"{contact} · {len(rs)} invoice{'s' * (len(rs) > 1)}", sum(r["open"] for r in rs), rs)
         for contact, rs in sorted(by_contact.items(), key=lambda kv: -sum(r["open"] for r in kv[1]))
     ]
     return [
@@ -304,7 +310,7 @@ def open_credit_notes(invoice_rows: list[dict]) -> list[dict]:
             f"{len(rows)} credit note{'s' * (len(rows) > 1)} not offset yet",
             "A credit note should be set off against an invoice or a refund. If it stays open, both sides look unpaid.",
             sum(r["open"] for r in rows),
-            [_item(r["date"], f"{r['contact']} · {r['description']}", r["open"]) for r in rows],
+            [_item(r["date"], f"{r['contact']} · {r['description']}", r["open"], [r]) for r in rows],
             _mail("Credit notes to offset:", [(_ref({**r, "amount": r["open"]}), r["open"]) for r in rows]),
         )
     ]
@@ -326,7 +332,7 @@ def pending_documents(invoice_rows: list[dict], today: date | None = None) -> li
             f"{len(rows)} document{'s' * (len(rows) > 1)} not booked yet",
             "Uploaded but not processed by your accountant yet. Nothing to do unless this stays for weeks.",
             sum(r["amount"] for r in rows),
-            [_item(r["date"], r["contact"] or r["reference"] or "Unknown", r["amount"]) for r in rows],
+            [_item(r["date"], r["contact"] or r["reference"] or "Unknown", r["amount"], [r]) for r in rows],
             _mail(
                 f"Not booked after {PENDING_MAIL_DAYS} days:", [(_ref(r), r["amount"]) for r in old]
             ) if old else None,

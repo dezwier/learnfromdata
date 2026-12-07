@@ -38,6 +38,7 @@
     <button data-tab="pnl" class="active">Results</button>
     <button data-tab="bank">Bank</button>
     <button data-tab="invoices">Invoices</button>
+    <button data-tab="vat">VAT</button>
     <button data-tab="checks">Checks <b id="checks-count" class="badge"></b></button>
   </nav>
   <div class="year">
@@ -263,6 +264,12 @@
       <h2>Purchases <span class="muted" id="i-purchase-n"></span></h2>
       <div class="table" id="i-table-purchase"></div>
     </div>
+  </section>
+
+  <!-- VAT per quarter -->
+  <section id="vat" class="tab" hidden>
+    <p class="muted intro" id="v-intro">VAT per quarter, from what is booked so far. Your accountant files the return; the running quarter is an estimate until then.</p>
+    <div class="tiles" id="v-quarters"></div>
   </section>
 
   <!-- 4. Checks -->

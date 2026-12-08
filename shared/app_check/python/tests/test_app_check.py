@@ -149,3 +149,12 @@ def test_star_is_one_segment():
     client = TestClient(app)
     assert client.post("/api/activities/7/media").status_code == 403
     assert client.post("/api/activities/7/like").status_code == 200
+
+
+def test_the_summary_is_printed_without_the_app_configuring_logging():
+    import logging
+
+    from lfd_app_check import middleware
+
+    assert middleware.logger.handlers
+    assert middleware.logger.isEnabledFor(logging.INFO)

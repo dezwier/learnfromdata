@@ -26,6 +26,14 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 logger = logging.getLogger("lfd_app_check")
+# The apps don't configure logging (only uvicorn's own loggers print), so the hourly summary
+# would be dropped: this logger prints its INFO lines to stderr itself, once.
+if not logger.handlers:
+    _handler = logging.StreamHandler()
+    _handler.setFormatter(logging.Formatter("%(levelname)s %(name)s %(message)s"))
+    logger.addHandler(_handler)
+    logger.setLevel(logging.INFO)
+    logger.propagate = False
 
 HEADER = "x-firebase-appcheck"
 ALWAYS_EXEMPT = ("/health", "/ready", "/docs", "/redoc", "/openapi.json")

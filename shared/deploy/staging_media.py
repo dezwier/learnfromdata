@@ -79,7 +79,7 @@ def main() -> None:
         for attempt in range(4):
             try:
                 obj = s3_src.get_object(Bucket=src, Key=key)
-                extra = {k: obj[v] for k, v in (("ContentType", "ContentType"), ("CacheControl", "CacheControl")) if obj.get(v)}
+                extra = {k: obj[v] for k, v in (("ContentType", "ContentType"), ("CacheControl", "CacheControl"), ("ContentEncoding", "ContentEncoding")) if obj.get(v)}
                 s3_dst.put_object(Bucket=dst, Key=key, Body=obj["Body"].read(), **extra)
                 return
             except Exception:  # noqa: BLE001 - a dropped read; the last try raises

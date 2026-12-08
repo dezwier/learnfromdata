@@ -12,13 +12,17 @@
 #   deploy secrets [--dry-run]        set the app repo's GitHub release secrets from files on this Mac
 #   deploy shared [<commit>|status]   every learnfromdata package at one commit (default: main on GitHub):
 #                                     Python pins and Flutter refs; status lists the commits in use
+#   deploy promote [<commit>|status]  backend to production: fast-forwards the production branch, which
+#                                     Railway's production environment deploys (default: main on GitHub,
+#                                     once its checks passed); status lists what main has that production lacks
+#   deploy rollback <commit>          production branch back to an earlier commit
 #
 # phone, ios and android run from the app's Flutter folder (where pubspec.yaml is) or with APP_DIR set;
 # bump and notes run anywhere in the app repo.
 set -euo pipefail
 
 die() { echo "deploy: $*" >&2; exit 1; }
-usage() { sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
 DEFAULT_NOTES="Bug fixes and improvements."
 
@@ -194,6 +198,51 @@ PY
   echo "deploy: learnfromdata ${sha:0:7} for every shared package; run the tests, then commit"
 }
 
+# Backend deploys (README.md, "Backend"): Railway's production environment deploys the production
+# branch, never main. Promoting fast-forwards production to a commit of main whose checks passed.
+cmd_promote() {
+  local root; root="$(git rev-parse --show-toplevel 2>/dev/null)" || die "not inside a git repo"
+  cd "$root"
+  git fetch -q origin main production 2>/dev/null || git fetch -q origin main || die "can't fetch from GitHub"
+  git rev-parse -q --verify origin/production >/dev/null || die "no production branch on GitHub yet"
+  if [ "${1:-}" = status ]; then
+    local n; n="$(git rev-list --count origin/production..origin/main)"
+    echo "deploy: production is at $(git log -1 --format='%h %s' origin/production)"
+    [ "$n" = 0 ] && { echo "deploy: nothing on main to promote"; return; }
+    echo "deploy: $n commit(s) on main not in production:"
+    git log --format='  %h %s' origin/production..origin/main
+    return
+  fi
+  local sha; sha="$(git rev-parse --verify "${1:-origin/main}^{commit}" 2>/dev/null)" || die "unknown commit '${1:-}'"
+  git merge-base --is-ancestor "$sha" origin/main || die "${sha:0:7} is not on main on GitHub; push it first"
+  git merge-base --is-ancestor origin/production "$sha" \
+    || die "production has commits that ${sha:0:7} lacks; to go back, use deploy rollback"
+  [ "$sha" = "$(git rev-parse origin/production)" ] && { echo "deploy: production is already at ${sha:0:7}"; return; }
+  # Every workflow that ran for the push of this commit to main has finished and none failed (a workflow
+  # its paths skip has no run). Release runs for a tag on the same commit don't count.
+  local runs; runs="$(gh api "repos/{owner}/{repo}/actions/runs?head_sha=$sha&branch=main&event=push&per_page=100" \
+    --jq '.workflow_runs[] | "\(.status) \(.conclusion) \(.name)"')" || die "can't read the CI runs (gh auth status)"
+  local bad; bad="$(echo "$runs" | grep -Ev '^completed (success|skipped|neutral) ' | grep . || true)"
+  [ -z "$bad" ] || die "CI on ${sha:0:7} has not passed (wait, or fix it on main):
+$bad"
+  echo "deploy: to production:"
+  git log --format='  %h %s' "origin/production..$sha"
+  git push -q origin "$sha:refs/heads/production"
+  echo "deploy: production -> ${sha:0:7}; Railway deploys it now"
+}
+
+cmd_rollback() {
+  local root; root="$(git rev-parse --show-toplevel 2>/dev/null)" || die "not inside a git repo"
+  cd "$root"
+  [ -n "${1:-}" ] || die "rollback needs the commit to go back to (deploy promote status shows the current one)"
+  git fetch -q origin main production || die "can't fetch from GitHub"
+  local sha; sha="$(git rev-parse --verify "$1^{commit}" 2>/dev/null)" || die "unknown commit '$1'"
+  git merge-base --is-ancestor "$sha" origin/production || die "${sha:0:7} was never in production"
+  git push -q --force origin "$sha:refs/heads/production"
+  echo "deploy: production -> $(git log -1 --format='%h %s' "$sha"); Railway deploys it now"
+  echo "deploy: fix it on main, then deploy promote"
+}
+
 cmd="${1:-}"
 case "$cmd" in
   phone|ios|android) ;;
@@ -201,6 +250,8 @@ case "$cmd" in
   notes) shift; cmd_notes "$@"; exit ;;
   secrets) shift; cmd_secrets "$@"; exit ;;
   shared) shift; cmd_shared "$@"; exit ;;
+  promote) shift; cmd_promote "$@"; exit ;;
+  rollback) shift; cmd_rollback "$@"; exit ;;
   *) usage ;;
 esac
 

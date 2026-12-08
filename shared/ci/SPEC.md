@@ -64,4 +64,4 @@ ruff check --config ../../learnfromdata/shared/ci/ruff.toml .   # --fix sorts im
 
 ## Deploys
 
-Railway deploys a service on a push to main. With "Wait for CI" on (service settings, Source), it waits for the commit's checks and skips the deploy when one fails.
+Railway's production environment deploys the `production` branch, not `main`; `make promote` moves it to a commit of `main` whose CI passed ([`shared/deploy`](../deploy/README.md#backend)).

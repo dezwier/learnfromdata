@@ -1,4 +1,4 @@
-# Deploy: phone, App Store, Google Play
+# Deploy: phone, App Store, Google Play, backend
 
 One script builds and releases every studio Flutter app the same way: [`deploy`](deploy), with the store steps in [`fastlane/Fastfile`](fastlane/Fastfile) and the CI in [`app-release.yml`](../../.github/workflows/app-release.yml).
 
@@ -7,6 +7,10 @@ make release            # 1.4.1 -> 1.4.2: to everyone (Android at once, iOS once
 make release beta       # 1.4.1 -> 1.4.2: TestFlight and Play internal testing only
 make release minor      # 1.4.1 -> 1.5.0   (also: major; combine with beta)
 make release ios        # App Store only   (or android: Google Play only; combine with beta)
+
+make promote            # backend: production branch -> main (once main's CI passed); Railway deploys it
+make promote status     # what main has that production lacks
+make rollback SHA=abc123   # production branch back to an earlier commit
 
 make phone              # release build, installed and started on the connected phone
 make ios                # IPA for the App Store            -> build/ios/ipa/
@@ -45,6 +49,18 @@ Android and iOS run side by side; one failing doesn't stop the other. Follow a r
 **Release notes** ("What's new", both stores): `store/release_notes.txt` in the app repo. Edit it before `make release`; if it hasn't changed since the previous public release (betas don't count), the stores get "Bug fixes and improvements." Play gets it in English (en-US); the App Store in every language of the listing.
 
 Screenshots and listing texts aren't touched: change those in the consoles.
+
+## Backend
+
+Railway's production environment deploys each app's **`production`** branch, not `main`. A push to `main` runs CI and changes nothing users see; `make promote` takes it live:
+
+1. Fetches `main` and `production` from GitHub.
+2. Refuses unless the CI that ran for the push of that commit to `main` finished green (a workflow its paths skip doesn't count), and unless it is a fast-forward of `production`.
+3. Lists the commits going out and pushes the commit to `production`. Every service in the project deploys it (Railway's watch paths still skip a service whose folder didn't change).
+
+`production` is never committed to: it only moves to commits already on `main`. Pass a commit to promote an older one than the tip (`deploy promote <sha>`). To go back, `make rollback SHA=<commit>` force-moves `production` to an earlier commit it held; Railway's "Redeploy" on an earlier deployment is quicker still. Then fix it on `main` and promote again.
+
+Backend and app ship separately. Promote first, then `make release`: the new app finds its API live, and the apps already on phones keep working because a promoted change only adds (new endpoints, new optional fields; removing something waits until the minimum version in `app_update` is past the apps that used it).
 
 ## In each app
 

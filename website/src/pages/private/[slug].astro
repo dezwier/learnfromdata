@@ -37,10 +37,20 @@ const { app } = Astro.props;
     new MutationObserver(send).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   }
 
-  // Phones: while the app is scrolled down it asks for the top bar to step aside (more room),
-  // and back when scrolled up. The app only asks on narrow screens.
+  // Phones: an app that can (Accounting) says so with a first "lfd-chrome" message, and then asks
+  // for the top bar to step aside while scrolled down. From that hello on, the frame keeps the
+  // whole screen's height (global.css), and the app learns how tall the bar is, to keep its bottom
+  // clear while the bar shows.
+  const main = document.querySelector<HTMLElement>(".fill-main");
+  const sendBar = () =>
+    frame?.contentWindow?.postMessage({ type: "lfd-chrome-h", height: header?.offsetHeight ?? 0 }, location.origin);
   window.addEventListener("message", (e) => {
     if (e.origin !== location.origin || e.source !== frame?.contentWindow || e.data?.type !== "lfd-chrome") return;
+    if (main && !("slides" in main.dataset)) {
+      main.dataset.slides = "";
+      window.addEventListener("resize", sendBar);
+    }
     document.documentElement.classList.toggle("chrome-hidden", !!e.data.hidden);
+    sendBar();
   });
 </script>

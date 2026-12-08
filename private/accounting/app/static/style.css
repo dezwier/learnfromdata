@@ -468,3 +468,18 @@ td.doc-cell { width: 1%; text-align: right; }
 .up-note a.doc-link { padding: 0 8px 0 6px; font-size: 12px; vertical-align: baseline; }
 dialog#upload { width: min(620px, calc(100vw - 32px)); }
 .up-note a.doc-link span { display: inline !important; }
+
+/* Inside learnfromdata.ai on a phone the frame is the whole screen tall while the site's top bar
+   (--chrome-h tall) may cover its top: --chrome is how much of the frame's bottom is then under
+   the screen's edge (app.js). The page ends that much later, and what sits at the bottom stays
+   in sight. */
+@media (max-width: 900px) {
+  :root.lfd-embed body { padding-bottom: var(--chrome-h, 0px); }
+  :root.lfd-embed .fab { bottom: calc(max(20px, env(safe-area-inset-bottom)) + var(--chrome, 0px)); transition: bottom .25s ease; }
+  :root.lfd-embed dialog:modal { bottom: var(--chrome, 0px); }
+  :root.lfd-embed dialog:modal:not(.drawer) { max-height: calc(100dvh - 24px - var(--chrome, 0px)); }
+}
+@media (max-width: 600px) {
+  :root.lfd-embed dialog.drawer { height: calc(92dvh - var(--chrome, 0px)); max-height: calc(92dvh - var(--chrome, 0px)); }
+}
+@media (prefers-reduced-motion: reduce) { :root.lfd-embed .fab { transition: none; } }

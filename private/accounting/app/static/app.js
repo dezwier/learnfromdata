@@ -1728,31 +1728,40 @@ async function start() {
 
 // ---- phones: the site's top bar steps aside while you scroll down ---------------
 // Inside learnfromdata.ai, scrolling down asks the site to slide its top bar away; scrolling up,
-// or reaching the top, brings it back. This app's own header stays.
+// or reaching the top, brings it back. This app's own header stays. The site's frame then keeps
+// the whole screen's height (resizing it mid-scroll would stop the scroll's momentum), so while
+// the bar shows, the frame's bottom --chrome pixels are under the screen's edge: style.css keeps
+// the floating button, drawers and dialogs above that.
 (() => {
-  if (!document.documentElement.classList.contains("lfd-embed")) return;
+  const root = document.documentElement;
+  if (!root.classList.contains("lfd-embed")) return;
   const header = document.querySelector("body > header");
   const narrow = matchMedia("(max-width: 900px)");
+  let bar = 0; // the site's top bar height, from the site
   let tucked = false;
   let lastY = scrollY;
-  let quietUntil = 0; // while the bars move, the frame resizes and scrollY jumps: ignore that
+  const gap = () => root.style.setProperty("--chrome", `${narrow.matches && !tucked ? bar : 0}px`);
+  addEventListener("message", (e) => {
+    if (e.origin !== location.origin || !e.data || e.data.type !== "lfd-chrome-h") return;
+    bar = e.data.height || 0;
+    root.style.setProperty("--chrome-h", `${bar}px`);
+    gap();
+  });
   const set = (on) => {
     if (on === tucked) return;
     tucked = on;
-    quietUntil = performance.now() + 400;
+    gap();
     window.parent.postMessage({ type: "lfd-chrome", hidden: on }, location.origin);
   };
+  window.parent.postMessage({ type: "lfd-chrome", hidden: false }, location.origin); // hello
   addEventListener("scroll", () => {
     const y = scrollY;
     const dy = y - lastY;
     if (!narrow.matches || y <= header.offsetHeight) set(false);
-    else if (performance.now() < quietUntil) { lastY = y; return; }
-    // At the bottom, a taller frame pulls scrollY back: that is no scroll up.
-    else if (dy < 0 && y + innerHeight >= document.documentElement.scrollHeight - 2) { lastY = y; return; }
     else if (dy > 8) set(true);
     else if (dy < -8) set(false);
     else return; // small moves: keep counting from the same point
     lastY = y;
   }, { passive: true });
-  narrow.addEventListener("change", () => narrow.matches || set(false));
+  narrow.addEventListener("change", () => { if (!narrow.matches) set(false); gap(); });
 })();

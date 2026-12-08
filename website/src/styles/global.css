@@ -1342,25 +1342,31 @@ html:not([data-auth]) #nav-login {
   height: calc(100dvh - var(--header-h, 4.3rem));
 }
 
-/* A private app scrolled down on a phone: the top bar slides up and the app takes its room. */
-.fill-main,
-html:has(.fill-main) .site-header {
-  transition: transform 0.25s ease, margin-top 0.25s ease, height 0.25s ease;
-}
-html.chrome-hidden .site-header {
-  transform: translateY(-100%);
-}
-html.chrome-hidden .fill-main {
-  margin-top: calc(-1 * var(--header-h, 4.3rem));
-  height: 100dvh;
-}
-@media (prefers-reduced-motion: reduce) {
-  .fill-main,
-  html:has(.fill-main) .site-header {
-    transition: none;
+/* A private app on a phone: scrolled down, the top bar slides up and the app slides up with it.
+   The frame keeps one height (the whole screen, its bottom under the edge while the bar shows):
+   resizing it mid-scroll would stop the scroll's momentum. The app keeps its own bottom clear. */
+@media (max-width: 900px) {
+  html:has(.fill-main[data-slides]) .fill-main {
+    position: fixed;
+    inset-inline: 0;
+    top: var(--header-h, 4.3rem);
+    height: 100dvh;
+    transition: transform 0.25s ease;
+  }
+  html:has(.fill-main[data-slides]) .site-header {
+    transition: transform 0.25s ease;
+  }
+  html.chrome-hidden .site-header,
+  html.chrome-hidden .fill-main {
+    transform: translateY(calc(-1 * var(--header-h, 4.3rem)));
   }
 }
-
+@media (prefers-reduced-motion: reduce) {
+  html:has(.fill-main[data-slides]) .fill-main,
+  html:has(.fill-main[data-slides]) .site-header {
+    transition: none !important;
+  }
+}
 .artifact-app {
   display: block;
   flex: 1;

@@ -1726,42 +1726,26 @@ async function start() {
   if (failed) showError(new Error("Connecting was cancelled or failed. Try again from Connect."));
 })();
 
-// ---- phones: the site's top bar steps aside while you scroll down ---------------
-// Inside learnfromdata.ai, scrolling down asks the site to slide its top bar away; scrolling up,
-// or reaching the top, brings it back. This app's own header stays. The site's frame then keeps
-// the whole screen's height (resizing it mid-scroll would stop the scroll's momentum), so while
-// the bar shows, the frame's bottom --chrome pixels are under the screen's edge: style.css keeps
-// the floating button, drawers and dialogs above that.
+// ---- phones: room for the site's top bar ---------------------------------------
+// Inside learnfromdata.ai the site slides its top bar away while you scroll down (its
+// lib/topbar.ts watches this page's scrolling). Told that this app keeps its own bottom in sight
+// (the hello), the site keeps the frame the whole screen tall, so a scroll is never cut short by
+// a resize. While the bar shows, the frame's bottom --chrome pixels are under the screen's edge:
+// style.css keeps the floating button, drawers and dialogs above that.
 (() => {
   const root = document.documentElement;
   if (!root.classList.contains("lfd-embed")) return;
-  const header = document.querySelector("body > header");
   const narrow = matchMedia("(max-width: 900px)");
-  let bar = 0; // the site's top bar height, from the site
-  let tucked = false;
-  let lastY = scrollY;
-  const gap = () => root.style.setProperty("--chrome", `${narrow.matches && !tucked ? bar : 0}px`);
+  let bar = 0;
+  let hidden = false;
+  const gap = () => root.style.setProperty("--chrome", `${narrow.matches && !hidden ? bar : 0}px`);
   addEventListener("message", (e) => {
     if (e.origin !== location.origin || !e.data || e.data.type !== "lfd-chrome-h") return;
     bar = e.data.height || 0;
+    hidden = !!e.data.hidden;
     root.style.setProperty("--chrome-h", `${bar}px`);
     gap();
   });
-  const set = (on) => {
-    if (on === tucked) return;
-    tucked = on;
-    gap();
-    window.parent.postMessage({ type: "lfd-chrome", hidden: on }, location.origin);
-  };
-  window.parent.postMessage({ type: "lfd-chrome", hidden: false }, location.origin); // hello
-  addEventListener("scroll", () => {
-    const y = scrollY;
-    const dy = y - lastY;
-    if (!narrow.matches || y <= header.offsetHeight) set(false);
-    else if (dy > 8) set(true);
-    else if (dy < -8) set(false);
-    else return; // small moves: keep counting from the same point
-    lastY = y;
-  }, { passive: true });
-  narrow.addEventListener("change", () => { if (!narrow.matches) set(false); gap(); });
+  narrow.addEventListener("change", gap);
+  window.parent.postMessage({ type: "lfd-chrome" }, location.origin); // hello
 })();

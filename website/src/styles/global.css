@@ -1342,28 +1342,35 @@ html:not([data-auth]) #nav-login {
   height: calc(100dvh - var(--header-h, 4.3rem));
 }
 
-/* A private app on a phone: scrolled down, the top bar slides up and the app slides up with it.
-   The frame keeps one height (the whole screen, its bottom under the edge while the bar shows):
-   resizing it mid-scroll would stop the scroll's momentum. The app keeps its own bottom clear. */
+/* Phones: scrolled down, the top bar slides up out of sight; scrolled up, it comes back
+   (lib/topbar.ts). Only transforms move while a scroll runs, so it keeps its momentum. On a
+   full-screen page the app slides up with the bar; its frame is fitted to the room left once the
+   scroll is over (--bar-room), or, for an app that keeps its own bottom in sight (data-slides),
+   is the whole screen tall for good. */
 @media (max-width: 900px) {
-  html:has(.fill-main[data-slides]) .fill-main {
+  .site-header,
+  .fill-main {
+    transition: transform 0.25s ease;
+  }
+  html.chrome-hidden .site-header {
+    transform: translateY(-100%);
+  }
+  .fill-main {
     position: fixed;
     inset-inline: 0;
     top: var(--header-h, 4.3rem);
+    height: calc(100dvh - var(--bar-room, var(--header-h, 4.3rem)));
+  }
+  .fill-main[data-slides] {
     height: 100dvh;
-    transition: transform 0.25s ease;
   }
-  html:has(.fill-main[data-slides]) .site-header {
-    transition: transform 0.25s ease;
-  }
-  html.chrome-hidden .site-header,
   html.chrome-hidden .fill-main {
     transform: translateY(calc(-1 * var(--header-h, 4.3rem)));
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  html:has(.fill-main[data-slides]) .fill-main,
-  html:has(.fill-main[data-slides]) .site-header {
+  .site-header,
+  .fill-main {
     transition: none !important;
   }
 }

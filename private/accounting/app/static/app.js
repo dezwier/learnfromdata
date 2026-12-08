@@ -585,7 +585,7 @@ async function loadChecksBadge() {
 }
 
 // Three groups by who acts (app/checks.py's `owner`): for you, for your accountant, good to know.
-// What the director did with an item (mailed, answered, hidden) is kept per item key on the
+// What the director did with an item (mailed, answered) is kept per item key on the
 // server for someone signed in; a visitor's lasts until the page reloads.
 const todayIso = () => new Date().toISOString().slice(0, 10);
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -600,7 +600,7 @@ async function setItemState(keys, changes) {
   for (const k of keys) {
     const s = { ...itemState(k) };
     if ("sent" in changes) s.sent = changes.sent ? todayIso() : null;
-    for (const f of ["hidden", "answer", "note"]) if (f in changes) s[f] = changes[f];
+    for (const f of ["answer", "note"]) if (f in changes) s[f] = changes[f];
     state.checks.state[k] = s;
   }
   renderChecks();
@@ -613,10 +613,8 @@ async function setItemState(keys, changes) {
 // accountant's group, under its answer's mail line.
 function checkCards() {
   const groups = { you: [], accountant: [], info: [] };
-  const hidden = [];
   for (const c of state.checks.checks) {
-    const shown = c.items.filter((i) => !itemState(i.key).hidden);
-    hidden.push(...c.items.filter((i) => itemState(i.key).hidden).map((i) => ({ c, i })));
+    const shown = c.items;
     if (c.owner === "you") {
       const open = shown.filter((i) => !itemState(i.key).answer);
       if (open.length || !c.items.length) groups.you.push({ c, items: open });
@@ -636,7 +634,7 @@ function checkCards() {
       groups[c.owner].push({ c, items, mailLine: c.mailLine });
     }
   }
-  return { groups, hidden };
+  return { groups };
 }
 
 function mailPoints() {
@@ -675,7 +673,6 @@ function itemRows(card, group) {
       }
     }
     if (card.answer) actions.push(h("button", { class: "ghost small", onclick: () => setItemState([it.key], { answer: null, note: null }) }, "Undo answer"));
-    if (group !== "info") actions.push(h("button", { class: "ghost small", title: "Hide: on purpose, or not a problem", onclick: () => setItemState([it.key], { hidden: true }) }, "Hide"));
     const tags = [];
     if (group === "accountant" && s.sent) tags.push(h("span", { class: "pill" }, `mailed ${fmtDate(s.sent)}`));
     if (it.confidence) { const [w, cls] = CONF_PILL[it.confidence]; tags.push(h("span", { class: `pill ${cls}` }, `AI: ${w}`)); }
@@ -685,33 +682,34 @@ function itemRows(card, group) {
             onchange: (ev) => { ticks.set(it.key, ev.target.checked); updateMailButton(); } }))
         : null,
       h("td", { class: "date" }, fmtDate(it.date)),
-      h("td", { class: "desc" }, h("div", { class: "clip", "data-tip": it.text }, tags, it.text),
-        actions.length ? h("div", { class: "acts" }, actions) : null),
+      h("td", { class: "desc clip", "data-tip": it.text }, tags, it.text),
       it.amount == null ? h("td") : amountCell(it.amount),
-      docCell(it.docs, it.compare)));
+      docCell(it.docs, it.compare),
+      h("td", { class: "acts" }, actions)));
     // What the AI says about this item.
     const ai = state.checkAi && state.checkAi.year === state.year ? state.checkAi : null;
     const bankHint = ai && it.bank && ai.bank[it.bank];
     if (group === "you" && bankHint) {
       const [w, cls] = CONF_PILL[bankHint.confidence] || CONF_PILL.low;
-      rows.push(h("tr", { class: "ai-suggest" }, h("td"),
-        h("td", { colspan: 3 }, h("span", { class: `pill ${cls}` }, `AI: ${w}`), `${bankHint.text} · ${bankHint.why}`,
-          bankHint.type !== "unknown" ? h("div", { class: "acts" },
-            h("button", { class: "ghost small", onclick: () => setItemState([it.key], { answer: "explain", note: bankHint.text }) }, "Use this")) : null)));
+      rows.push(h("tr", { class: "ai-suggest" }, h("td", { class: "date" }),
+        h("td", { colspan: 3, class: "clip", "data-tip": `${bankHint.text} · ${bankHint.why}` }, h("span", { class: `pill ${cls}` }, `AI: ${w}`), `${bankHint.text} · ${bankHint.why}`),
+        h("td", { class: "acts" }, bankHint.type !== "unknown"
+          ? h("button", { class: "ghost small", onclick: () => setItemState([it.key], { answer: "explain", note: bankHint.text }) }, "Use this")
+          : null)));
     }
     const verdict = ai && ai.dupes[it.key];
     if (verdict) {
       const [label, cls] = verdict.same === true ? ["AI: same document", "bad"] : verdict.same === false ? ["AI: different invoices", "good"] : ["AI: can't tell", ""];
-      rows.push(h("tr", { class: "ai-suggest" }, group === "accountant" ? h("td") : null, h("td"),
-        h("td", { colspan: 3 }, h("span", { class: `pill ${cls}` }, label), verdict.why)));
+      rows.push(h("tr", { class: "ai-suggest" }, group === "accountant" ? h("td") : null, h("td", { class: "date" }),
+        h("td", { colspan: 4, class: "clip", "data-tip": verdict.why }, h("span", { class: `pill ${cls}` }, label), verdict.why)));
     }
     if (noteFor && noteFor.key === it.key) {
       const input = h("input", { type: "text", value: noteFor.text, placeholder: "E.g. fuel for the company car, receipt lost", "aria-label": "What this bank line is" });
       const save = () => { const text = input.value.trim(); noteFor = null; if (text) setItemState([it.key], { answer: "explain", note: text }); else renderChecks(); };
       input.addEventListener("keydown", (ev) => { if (ev.key === "Enter") save(); if (ev.key === "Escape") { noteFor = null; renderChecks(); } });
-      rows.push(h("tr", { class: "note-row" }, h("td"), h("td", { colspan: 3 }, input,
-        h("div", { class: "acts" }, h("button", { class: "primary small", onclick: save }, "Save"),
-          h("button", { class: "ghost small", onclick: () => { noteFor = null; renderChecks(); } }, "Cancel")))));
+      rows.push(h("tr", { class: "note-row" }, group === "accountant" ? h("td") : null, h("td", { class: "date" }), h("td", { colspan: 3 }, input),
+        h("td", { class: "acts" }, h("button", { class: "primary small", onclick: save }, "Save"),
+          h("button", { class: "ghost small", onclick: () => { noteFor = null; renderChecks(); } }, "Cancel"))));
       setTimeout(() => input.focus());
     }
   }
@@ -802,7 +800,7 @@ const GROUPS = {
 
 function renderChecks() {
   updateMailButton();
-  const { groups, hidden } = checkCards();
+  const { groups } = checkCards();
   const sections = [];
   for (const g of ["you", "accountant"]) {
     const cards = groups[g];
@@ -828,16 +826,6 @@ function renderChecks() {
     sections.push(h("details", { class: "check-group info" },
       h("summary", {}, h("h2", {}, GROUPS.info[0], h("b", { class: "count" }, groups.info.length))),
       groups.info.map((card) => checkCard(card, "info"))));
-  }
-  if (hidden.length) {
-    sections.push(h("details", { class: "check-group hidden-items" },
-      h("summary", {}, h("h2", {}, "Hidden", h("b", { class: "count" }, hidden.length))),
-      h("div", { class: "check" }, h("div", { class: "table" }, h("table", {}, h("tbody", {}, hidden.map(({ c, i }) =>
-        h("tr", {},
-          h("td", { class: "date" }, fmtDate(i.date)),
-          h("td", { class: "desc" }, h("div", { class: "clip", "data-tip": `${c.title} · ${i.text}` }, `${c.title} · ${i.text}`),
-            h("div", { class: "acts" }, h("button", { class: "ghost small", onclick: () => setItemState([i.key], { hidden: false }) }, "Show again"))),
-          i.amount == null ? h("td") : amountCell(i.amount)))))))));
   }
   $("#c-list").replaceChildren(...sections);
 }

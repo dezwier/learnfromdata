@@ -36,7 +36,7 @@ Four views, each for a selectable year:
    - **For your accountant**: bookings to fix: duplicate purchase invoices, supplier invoices still open after 60 days, credit notes not offset, documents not booked after 21 days, VAT returns not booked, unusual balances (unknown account, suppliers in your favour, customers who paid too much, salary without a payslip), plus the AI's questions. Tick what goes in **Mail accountant**; copying or opening the mail marks those items as mailed (with the date) and unticks them.
    - **Good to know** (collapsed): documents waiting to be booked, a bank line with a matching document, tax and dividend still to pay, a late VAT refund, receipts that would lower the VAT.
 
-   Every item has a key that stays the same while the problem lasts, so what was mailed, answered or hidden (**Hide**, with **Show again** under Hidden) is remembered: on the server per user and company (`check_state` in `ACCOUNTING_DB`) for someone signed in, until the page reloads for a visitor. A fixed problem disappears by itself. The badge counts the cards for you plus the accountant's cards with points not mailed yet. Items about invoices open them in the drawer; duplicates side by side (**Compare**).
+   Every item has a key that stays the same while the problem lasts, so what was mailed or answered is remembered: on the server per user and company (`check_state` in `ACCOUNTING_DB`) for someone signed in, until the page reloads for a visitor. A fixed problem disappears by itself. The badge counts the cards for you plus the accountant's cards with points not mailed yet. Items about invoices open them in the drawer; duplicates side by side (**Compare**).
 
 ### AI help (opt-in)
 

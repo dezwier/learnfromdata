@@ -67,11 +67,11 @@ def _connect() -> sqlite3.Connection:
         " PRIMARY KEY (email, company, code))"
     )
     # What the director did with each item on the Checks page (app/checks.py's item keys): mailed
-    # to the accountant (`sent`, a date), answered ("paid", with an optional note), or hidden.
+    # to the accountant (`sent`, a date), or answered ("paid", with an optional note).
     db.execute(
         "CREATE TABLE IF NOT EXISTS check_state ("
         " email TEXT NOT NULL, company TEXT NOT NULL, key TEXT NOT NULL, answer TEXT, note TEXT,"
-        " sent TEXT, hidden INTEGER NOT NULL DEFAULT 0, updated TEXT NOT NULL,"
+        " sent TEXT, updated TEXT NOT NULL,"
         " PRIMARY KEY (email, company, key))"
     )
     # The last AI review of the bookings per year, so it stays on the page until run again.
@@ -154,15 +154,12 @@ def save_chart_mapping(email: str, company: str, mapping: dict[str, str]) -> Non
         )
 
 
-STATE_FIELDS = ("answer", "note", "sent", "hidden")
-
-
 def check_state(email: str, company: str) -> dict[str, dict]:
-    """item key -> {answer, note, sent, hidden}, for one company."""
+    """item key -> {answer, note, sent}, for one company."""
     with _lock, _connect() as db:
-        rows = db.execute("SELECT key, answer, note, sent, hidden FROM check_state WHERE email = ? AND company = ?",
+        rows = db.execute("SELECT key, answer, note, sent FROM check_state WHERE email = ? AND company = ?",
                           (email.lower(), company)).fetchall()
-    return {k: {"answer": a, "note": n, "sent": s, "hidden": bool(h)} for k, a, n, s, h in rows}
+    return {k: {"answer": a, "note": n, "sent": s} for k, a, n, s in rows}
 
 
 def set_check_state(email: str, company: str, keys: list[str], changes: dict) -> dict[str, dict]:
@@ -172,16 +169,15 @@ def set_check_state(email: str, company: str, keys: list[str], changes: dict) ->
     out = {}
     with _lock, _connect() as db:
         for k in keys:
-            row = {**{"answer": None, "note": None, "sent": None, "hidden": False}, **current.get(k, {}), **changes}
-            if not (row["answer"] or row["note"] or row["sent"] or row["hidden"]):
+            row = {**{"answer": None, "note": None, "sent": None}, **current.get(k, {}), **changes}
+            if not (row["answer"] or row["note"] or row["sent"]):
                 db.execute("DELETE FROM check_state WHERE email = ? AND company = ? AND key = ?", (email.lower(), company, k))
                 continue
             db.execute(
-                "INSERT INTO check_state (email, company, key, answer, note, sent, hidden, updated)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(email, company, key) DO UPDATE SET"
-                " answer = excluded.answer, note = excluded.note, sent = excluded.sent, hidden = excluded.hidden,"
-                " updated = excluded.updated",
-                (email.lower(), company, k, row["answer"], row["note"], row["sent"], int(bool(row["hidden"])), now),
+                "INSERT INTO check_state (email, company, key, answer, note, sent, updated)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(email, company, key) DO UPDATE SET"
+                " answer = excluded.answer, note = excluded.note, sent = excluded.sent, updated = excluded.updated",
+                (email.lower(), company, k, row["answer"], row["note"], row["sent"], now),
             )
             out[k] = row
     return out

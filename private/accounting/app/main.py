@@ -614,7 +614,7 @@ def computed_checks(admin_id: str, year: int) -> list[dict]:
 def run_checks(admin_id: str, year: int) -> dict:
     """The checks, the last AI review of the bookings, and what was done with each item.
 
-    Only for someone signed in (`saved`): a visitor's answers and hidden items last until the page
+    Only for someone signed in (`saved`): a visitor's answers and mailed marks last until the page
     reloads, since there is nobody to keep them for.
     """
     v = viewer()
@@ -638,7 +638,7 @@ MAX_STATE_KEYS = 500
 @app.put("/api/{admin_id}/checks/state")
 def save_check_state(admin_id: str, payload: dict = Body(...)) -> dict:
     """Remembers what the director did with check items: `sent` (true: mailed today), `answer`
-    and `note` (a reply to a check for you), `hidden`. A field left out stays as it was."""
+    and `note` (a reply to a check for you). A field left out stays as it was."""
     v = _signed_in()
     keys = payload.get("keys")
     if not isinstance(keys, list) or not keys or len(keys) > MAX_STATE_KEYS \
@@ -647,8 +647,6 @@ def save_check_state(admin_id: str, payload: dict = Body(...)) -> dict:
     changes: dict = {}
     if "sent" in payload:
         changes["sent"] = date.today().isoformat() if payload["sent"] else None
-    if "hidden" in payload:
-        changes["hidden"] = bool(payload["hidden"])
     for field, limit in (("answer", 30), ("note", 500)):
         if field in payload:
             value = payload[field]

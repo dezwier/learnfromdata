@@ -161,13 +161,13 @@ def test_check_state_is_kept_per_user_and_visitors_keep_nothing(monkeypatch, tmp
     k = dup["items"][0]["key"]
     put = lambda body, email="ann@x.be": c.put("/api/demo/checks/state", headers=headers(email, post=True), json=body)  # noqa: E731
     assert put({"keys": [k], "sent": True}).status_code == 200
-    assert put({"keys": [k], "hidden": True}).json()["state"][k]["sent"] == date.today().isoformat()
+    assert put({"keys": [k], "answer": "paid", "note": " by card "}).json()["state"][k]["sent"] == date.today().isoformat()
     assert put({"keys": ["not-a-key"], "sent": True}).status_code == 400
     assert put({"keys": [k], "sent": True}, email="").status_code == 401
     state = c.get("/api/demo/checks?year=2026", headers=headers("ann@x.be")).json()["state"]
-    assert state[k]["hidden"] is True and state[k]["sent"]
+    assert state[k] == {"answer": "paid", "note": "by card", "sent": date.today().isoformat()}
     assert c.get("/api/demo/checks?year=2026", headers=headers("bob@x.be")).json()["state"] == {}
-    put({"keys": [k], "sent": False, "hidden": False})
+    put({"keys": [k], "sent": False, "answer": None, "note": None})
     assert c.get("/api/demo/checks?year=2026", headers=headers("ann@x.be")).json()["state"] == {}
 
 

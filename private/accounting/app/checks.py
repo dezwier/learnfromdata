@@ -15,7 +15,7 @@ balances), so they are easy to test. Every check returns the same shape:
 
 `kind` is "fix" (the rules are sure) or "question" (AI suspects it: worth asking, may be wrong).
 Every item has a `key` that stays the same while the problem lasts, so the page can remember that
-it was mailed, answered or hidden (app/connections.py); a fixed problem simply stops showing up.
+it was mailed or answered (app/connections.py); a fixed problem simply stops showing up.
 """
 
 from __future__ import annotations

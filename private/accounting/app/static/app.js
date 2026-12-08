@@ -160,7 +160,9 @@ function chipGroup(sel, key, onChange) {
   }));
 }
 
-$("#refresh").onclick = () => guarded(async () => {
+// In the Books dialog: forget what was read and read the books again.
+$("#conn-refresh").onclick = () => guarded(async () => {
+  $("#conn").close();
   await api("/api/refresh", { method: "POST" });
   state.pnl = state.bank = state.invoices = state.vat = state.rc = state.checks = state.bankAi = state.checkAi = null;
   showTab(state.tab);
@@ -1441,6 +1443,8 @@ function openConn() {
   $("#conn-ai-on").checked = !!me.ai;
   $("#conn-chart").hidden = !(connected && me.region === "nl");
   $("#conn-delete").hidden = !connected;
+  $("#conn-refresh").hidden = !connected;
+  $("#conn-refresh").title = `Read your books again from ${me.platformName}`;
   $("#conn-submit").hidden = connected;
   $("#conn-cancel").textContent = connected ? "Close" : "Cancel";
   const sel = $("#conn-exact-region");
@@ -1720,4 +1724,36 @@ async function start() {
   if (failed) history.replaceState(null, "", location.pathname + location.search);
   await start();
   if (failed) showError(new Error("Connecting was cancelled or failed. Try again from Connect."));
+})();
+
+// ---- phones: the top bars step aside while you scroll down ----------------------
+// Scrolling down tucks the header away (and, inside learnfromdata.ai, asks the site to slide its
+// top bar away too); scrolling up, or reaching the top, brings both back.
+(() => {
+  const header = document.querySelector("body > header");
+  const narrow = matchMedia("(max-width: 900px)");
+  const embedded = document.documentElement.classList.contains("lfd-embed");
+  let tucked = false;
+  let lastY = scrollY;
+  let quietUntil = 0; // while the bars move, the frame resizes and scrollY jumps: ignore that
+  const set = (on) => {
+    if (on === tucked) return;
+    tucked = on;
+    header.classList.toggle("tucked", on);
+    quietUntil = performance.now() + 400;
+    if (embedded) window.parent.postMessage({ type: "lfd-chrome", hidden: on }, location.origin);
+  };
+  addEventListener("scroll", () => {
+    const y = scrollY;
+    const dy = y - lastY;
+    if (!narrow.matches || y <= header.offsetHeight) set(false);
+    else if (performance.now() < quietUntil) { lastY = y; return; }
+    // At the bottom, a taller frame pulls scrollY back: that is no scroll up.
+    else if (dy < 0 && y + innerHeight >= document.documentElement.scrollHeight - 2) { lastY = y; return; }
+    else if (dy > 8) set(true);
+    else if (dy < -8) set(false);
+    else return; // small moves: keep counting from the same point
+    lastY = y;
+  }, { passive: true });
+  narrow.addEventListener("change", () => narrow.matches || set(false));
 })();

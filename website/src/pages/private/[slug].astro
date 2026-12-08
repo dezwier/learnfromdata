@@ -36,4 +36,11 @@ const { app } = Astro.props;
     frame.src = `${frame.dataset.src}&theme=${theme()}${location.hash}`;
     new MutationObserver(send).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   }
+
+  // Phones: while the app is scrolled down it asks for the top bar to step aside (more room),
+  // and back when scrolled up. The app only asks on narrow screens.
+  window.addEventListener("message", (e) => {
+    if (e.origin !== location.origin || e.source !== frame?.contentWindow || e.data?.type !== "lfd-chrome") return;
+    document.documentElement.classList.toggle("chrome-hidden", !!e.data.hidden);
+  });
 </script>

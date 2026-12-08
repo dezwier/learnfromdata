@@ -548,3 +548,12 @@ dialog#upload { width: min(620px, calc(100vw - 32px)); }
   [id^=i-table-] tr:has(> td:nth-child(9):last-child) > td:nth-child(7) { grid-area: 1 / 4; text-align: right; font-weight: 500; }
   [id^=i-table-] tr:has(> td:nth-child(9):last-child) > td:nth-child(9) { grid-area: 1 / 5 / 3 / 6; overflow: visible; text-align: right; }
 }
+
+/* Phones: the year-by-year table shows only the year picked at the top (the others: a larger
+   screen), so it fits without scrolling sideways; a long label ends in an ellipsis. */
+@media (max-width: 640px) {
+  table.pnl { min-width: 0; width: 100%; }
+  table.pnl th.num:not(.sel), table.pnl td.num:not(.sel) { display: none; }
+  table.pnl th:first-child, table.pnl td.label { width: auto; white-space: nowrap; }
+  table.pnl .num.sel { width: 112px; }
+}

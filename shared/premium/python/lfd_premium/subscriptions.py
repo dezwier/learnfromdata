@@ -108,7 +108,8 @@ class Subscriptions:
         """Create or update the user's row for a store. Flushes; the caller commits.
 
         No expiry means 31 days from now. A revoke stays unless `clear_revoke` (a new
-        purchase, not a restore).
+        purchase, not a restore). Another user's row with the same store subscription is
+        canceled: the account that registered it last has it.
         """
         now = datetime.now(timezone.utc)
         row = self._row(session, user_id, store)
@@ -122,8 +123,22 @@ class Subscriptions:
             row.revoked_at_utc = None
         row.updated_at = now
         session.add(row)
+        if store in STORES:
+            self._take_from_others(session, user_id, store, store_subscription_id, now)
         session.flush()
         return row
+
+    def _take_from_others(self, session, user_id, store, store_subscription_id, now) -> None:
+        """Last restore wins: a store subscription gives premium to one account at a time."""
+        m = self.model
+        others = select(m).where(
+            m.store == store, m.store_subscription_id == store_subscription_id, m.user_id != user_id
+        )
+        for other in session.execute(others).scalars():
+            if other.status != "canceled":
+                other.status = "canceled"
+                other.updated_at = now
+                session.add(other)
 
     def register(self, session, user_id: Any, *, store: str, purchase_token: str,
                  product_id: str | None, is_restore: bool | None, config: StoreConfig):

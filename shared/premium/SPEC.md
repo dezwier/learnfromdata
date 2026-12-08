@@ -22,11 +22,13 @@ A user has premium when a row has an active status (`active` or `in_grace_period
 
 | | |
 | --- | --- |
-| `POST /api/v1/auth/subscription` `{store, purchase_token, product_id?, is_restore?}` | `subscriptions.router(config=..., current_user=..., get_session=..., respond=...)`. Verifies with Google Play (`purchases.subscriptionsv2`) or the App Store (StoreKit 2 JWS checked against Apple's root certificate, or a legacy receipt through `verifyReceipt`), then saves the row, with the product id the store reports. 400 when the store refuses, or when the receipt holds none of the app's premium products. Google's `CANCELED` (auto-renew off) stays `active` until its expiry. |
+| `POST /api/v1/auth/subscription` `{store, purchase_token, product_id?, is_restore?}` | `subscriptions.router(config=..., current_user=..., get_session=..., respond=...)`. Verifies with Google Play (`purchases.subscriptionsv2`) or the App Store (StoreKit 2 JWS checked against Apple's root certificate, or a legacy receipt through `verifyReceipt`), then saves the row, with the product id the store reports. 400 when the store refuses, or when the receipt holds none of the app's premium products. Google's `CANCELED` (auto-renew off) stays `active` until its expiry; `PAUSED` is `canceled` (no premium until it resumes). |
 | Who has premium | `subscriptions.is_active(session, user_id)`, `active_user_ids(session, ids)` for lists, `active_subquery()` inside queries |
 | Admin | `grant(session, user_id, expires_at=None)` (store `legacy`, no end by default), `revoke(session, user_id)` |
 
 Only an explicit new purchase (`is_restore: false`) undoes an admin revoke; a restore, or an older client that omits the flag, cannot re-grant premium.
+
+One store subscription gives premium to one account: the account that registered it last (a purchase or a restore) has it, and another account's row with the same store subscription becomes `canceled`. Backend grants are never moved.
 
 `StoreConfig.from_env(product_ids)` reads `APPLE_BUNDLE_ID`, `APPLE_SHARED_SECRET`, `GOOGLE_PLAY_PACKAGE_NAME` and `GOOGLE_PLAY_CREDENTIALS_JSON` (a service account invited in Play Console with the financial and subscription permissions).
 

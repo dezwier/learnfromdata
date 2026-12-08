@@ -166,6 +166,39 @@ def test_rows_per_store_are_separate(session):
     assert count(session) == 2
 
 
+# --- one subscription, one account -------------------------------------------------------------
+
+
+def test_restoring_on_another_account_moves_premium_there(session):
+    """Last restore wins: a store subscription gives premium to one account at a time."""
+    subs.upsert(session, 1, "app_store", "tx", expires_at_utc=later())
+    subs.upsert(session, 2, "app_store", "tx", expires_at_utc=later())
+    session.commit()
+    assert subs.active_user_ids(session, [1, 2]) == {2}
+
+    subs.upsert(session, 1, "app_store", "tx", expires_at_utc=later())  # and back again
+    session.commit()
+    assert subs.active_user_ids(session, [1, 2]) == {1}
+
+
+def test_moving_a_subscription_leaves_other_subscriptions_alone(session):
+    subs.upsert(session, 1, "google_play", "pt-1", expires_at_utc=later())
+    subs.upsert(session, 3, "google_play", "pt-3", expires_at_utc=later())
+    subs.upsert(session, 1, "app_store", "pt-1", expires_at_utc=later())  # same id, other store
+    subs.upsert(session, 2, "google_play", "pt-1", expires_at_utc=later())
+    session.commit()
+    assert subs.active_user_ids(session, [1, 2, 3]) == {1, 2, 3}
+    rows = session.execute(select(Sub).where(Sub.user_id == 1)).scalars().all()
+    assert {r.store: r.status for r in rows} == {"google_play": "canceled", "app_store": "active"}
+
+
+def test_grants_are_never_moved(session):
+    subs.grant(session, 1)
+    subs.grant(session, 2)
+    session.commit()
+    assert subs.active_user_ids(session, [1, 2]) == {1, 2}
+
+
 # --- revoke and grant -----------------------------------------------------------------------------
 
 

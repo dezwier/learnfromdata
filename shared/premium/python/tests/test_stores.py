@@ -457,6 +457,7 @@ def test_play_asks_the_right_package_and_token(google_says):
         ("SUBSCRIPTION_STATE_ACTIVE", "active"),
         ("SUBSCRIPTION_STATE_IN_GRACE_PERIOD", "in_grace_period"),
         ("SUBSCRIPTION_STATE_ON_HOLD", "canceled"),
+        ("SUBSCRIPTION_STATE_PAUSED", "canceled"),  # a paused subscription gives no premium
         ("SUBSCRIPTION_STATE_EXPIRED", "expired"),
         ("SUBSCRIPTION_STATE_PENDING", "expired"),
         ("SUBSCRIPTION_STATE_UNSPECIFIED", "expired"),

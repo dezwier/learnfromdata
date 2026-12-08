@@ -43,7 +43,7 @@ def usage_table(metadata: MetaData) -> Table:
         Column("created_at", DateTime(timezone=True), nullable=False),
         Column("feature", String(64), nullable=False),
         Column("model", String(64), nullable=False),
-        Column("user_id", String(64), nullable=True),
+        Column("user_id", String(USER_ID_LENGTH), nullable=True),
         Column("input_tokens", Integer, nullable=False, default=0),
         Column("cached_tokens", Integer, nullable=False, default=0),
         Column("output_tokens", Integer, nullable=False, default=0),
@@ -59,6 +59,15 @@ def day_start(now: datetime | None = None) -> datetime:
     now = now or datetime.now(timezone.utc)
     return now.astimezone(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
 
+
+
+USER_ID_LENGTH = 64  # the user_id column
+
+
+def _uid(user_id: object) -> str:
+    """The user id as stored: written and looked up the same way, so a long id is still counted
+    (ids sharing their first 64 characters share one allowance, never escape it)."""
+    return str(user_id)[:USER_ID_LENGTH]
 
 class UsageStore:
     """Records calls and answers "how much since …" for caps and charts."""
@@ -77,7 +86,7 @@ class UsageStore:
                     created_at=at or datetime.now(timezone.utc),
                     feature=usage.feature[:64],
                     model=usage.model[:64],
-                    user_id=None if usage.user_id is None else str(usage.user_id)[:64],
+                    user_id=None if usage.user_id is None else _uid(usage.user_id),
                     input_tokens=usage.input_tokens,
                     cached_tokens=usage.cached_tokens,
                     output_tokens=usage.output_tokens,
@@ -91,20 +100,20 @@ class UsageStore:
     def forget_user(self, user_id: object) -> None:
         """Account deletion: keep the cost rows, drop who made them."""
         with self.engine.begin() as conn:
-            conn.execute(update(self.table).where(self.table.c.user_id == str(user_id)).values(user_id=None))
+            conn.execute(update(self.table).where(self.table.c.user_id == _uid(user_id)).values(user_id=None))
 
     def spent_usd(self, since: datetime, *, user_id: object | None = None) -> float:
         t = self.table
         query = select(func.coalesce(func.sum(t.c.cost_usd), 0.0)).where(t.c.created_at >= since)
         if user_id is not None:
-            query = query.where(t.c.user_id == str(user_id))
+            query = query.where(t.c.user_id == _uid(user_id))
         with self.engine.connect() as conn:
             return float(conn.execute(query).scalar() or 0.0)
 
     def tokens(self, since: datetime, *, user_id: object) -> int:
         t = self.table
         query = select(func.coalesce(func.sum(t.c.input_tokens + t.c.output_tokens), 0)).where(
-            t.c.created_at >= since, t.c.user_id == str(user_id))
+            t.c.created_at >= since, t.c.user_id == _uid(user_id))
         with self.engine.connect() as conn:
             return int(conn.execute(query).scalar() or 0)
 

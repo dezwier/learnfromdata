@@ -245,15 +245,16 @@ def _choose_receipt_item(
     expected_product_id: Optional[str],
     product_ids: frozenset[str],
 ) -> dict[str, Any]:
+    """The newest item for one of the app's premium products, the one the client named first.
+    A receipt without any of them is refused, as the StoreKit 2 path refuses an unknown product."""
+    premium = [item for item in sorted_items if (item.get("product_id") or "").strip() in product_ids]
+    if not premium:
+        raise AppStoreVerificationError("The receipt holds no premium subscription of this app.")
     normalized_expected = (expected_product_id or "").strip()
-    if normalized_expected:
-        for item in sorted_items:
-            if (item.get("product_id") or "").strip() == normalized_expected:
-                return item
-    for item in sorted_items:
-        if (item.get("product_id") or "").strip() in product_ids:
+    for item in premium:
+        if (item.get("product_id") or "").strip() == normalized_expected:
             return item
-    return sorted_items[0]
+    return premium[0]
 
 
 def _verify_receipt_subscription(

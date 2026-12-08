@@ -99,7 +99,7 @@ class Filters:
 
     def window(self) -> tuple[datetime, datetime]:
         try:
-            to_d = date.fromisoformat(self.to_day.strip()[:10]) if self.to_day else date.today()
+            to_d = date.fromisoformat(self.to_day.strip()[:10]) if self.to_day else datetime.now(timezone.utc).date()  # created_at is UTC
             from_d = date.fromisoformat(self.from_day.strip()[:10]) if self.from_day else to_d - timedelta(days=89)
         except ValueError as exc:
             raise ReportError("from and to must be YYYY-MM-DD") from exc

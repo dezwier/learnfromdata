@@ -466,11 +466,6 @@ def test_dimensions(env):
     assert dims["reason_codes"] == sorted(dims["reason_codes"])
 
 
-@pytest.mark.xfail(
-    reason="Filters.window defaults `to` to date.today(), the server's local date, while created_at is naive "
-    "UTC; on a server behind UTC, today's reports (already tomorrow in UTC) fall outside the default window",
-    strict=True,
-)
 def test_default_window_includes_reports_just_made_on_a_server_behind_utc(env, monkeypatch):
     s, reports, _, _ = env
 

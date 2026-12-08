@@ -285,16 +285,14 @@ def test_forgotten_user_starts_fresh(store):
         llm.check(reserve=1.0)  # the app still paid for it
 
 
-@pytest.mark.xfail(
-    reason="UsageStore.record truncates user_id to 64 characters but spent_usd/tokens/forget_user compare the "
-    "full str(user_id), so a user id longer than 64 characters never accumulates spend and is never capped",
-    strict=True,
-)
 def test_long_user_ids_are_capped_too(store):
     long_id = "u" * 80
     spend(store, 1.0, user_id=long_id)
     with pytest.raises(UserLimitReached):
         LLM(app="t", client=FakeOpenAI(), store=store, user_daily_limit_usd=1.0).check(user_id=long_id)
+    assert store.tokens(datetime(2000, 1, 1, tzinfo=timezone.utc), user_id=long_id) >= 0
+    store.forget_user(long_id)
+    LLM(app="t", client=FakeOpenAI(), store=store, user_daily_limit_usd=1.0).check(user_id=long_id)
 
 
 # --- allowance ----------------------------------------------------------------------------------

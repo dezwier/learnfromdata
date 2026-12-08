@@ -22,11 +22,13 @@ ANDROIDPUBLISHER_SCOPE = "https://www.googleapis.com/auth/androidpublisher"
 
 # Map Google subscriptionState to our subscription status
 # We treat ACTIVE and PAUSED as active (user keeps access until expiry); IN_GRACE_PERIOD as in_grace_period.
+# CANCELED is Google's "auto-renew turned off": the period already paid for still runs, so it is active
+# too, and premium ends with expiryTime like any other (a refund or revocation comes as EXPIRED).
 _SUBSCRIPTION_STATE_MAP = {
     "SUBSCRIPTION_STATE_ACTIVE": "active",
     "SUBSCRIPTION_STATE_PAUSED": "active",  # paused subscription still has access until expiry
     "SUBSCRIPTION_STATE_IN_GRACE_PERIOD": "in_grace_period",
-    "SUBSCRIPTION_STATE_CANCELED": "canceled",
+    "SUBSCRIPTION_STATE_CANCELED": "active",  # renewal off; access until expiryTime
     "SUBSCRIPTION_STATE_EXPIRED": "expired",
     "SUBSCRIPTION_STATE_ON_HOLD": "canceled",  # payment issue; treat as no access
 }

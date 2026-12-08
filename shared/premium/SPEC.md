@@ -22,7 +22,7 @@ A user has premium when a row has an active status (`active` or `in_grace_period
 
 | | |
 | --- | --- |
-| `POST /api/v1/auth/subscription` `{store, purchase_token, product_id?, is_restore?}` | `subscriptions.router(config=..., current_user=..., get_session=..., respond=...)`. Verifies with Google Play (`purchases.subscriptionsv2`) or the App Store (StoreKit 2 JWS checked against Apple's root certificate, or a legacy receipt through `verifyReceipt`), then saves the row. 400 when the store refuses. |
+| `POST /api/v1/auth/subscription` `{store, purchase_token, product_id?, is_restore?}` | `subscriptions.router(config=..., current_user=..., get_session=..., respond=...)`. Verifies with Google Play (`purchases.subscriptionsv2`) or the App Store (StoreKit 2 JWS checked against Apple's root certificate, or a legacy receipt through `verifyReceipt`), then saves the row, with the product id the store reports. 400 when the store refuses, or when the receipt holds none of the app's premium products. Google's `CANCELED` (auto-renew off) stays `active` until its expiry. |
 | Who has premium | `subscriptions.is_active(session, user_id)`, `active_user_ids(session, ids)` for lists, `active_subquery()` inside queries |
 | Admin | `grant(session, user_id, expires_at=None)` (store `legacy`, no end by default), `revoke(session, user_id)` |
 

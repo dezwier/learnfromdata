@@ -64,7 +64,8 @@ In the API, `lfd_llm.router.add_limit_handler(app)` answers any `LimitReached` w
   `UsageStore.forget_user(id)` (rows stay, the user id goes). The app creates it in a
   migration with `usage_table(MetaData()).create(bind, checkfirst=True)`.
 - Cost is an estimate from `lfd_llm/pricing.py` (OpenAI's list prices). A model missing there
-  is billed high on purpose; add it when you switch models.
+  is billed high on purpose; add it when you switch models. A dated snapshot (`gpt-5-mini-2025-08-07`)
+  costs what its model costs; any other suffix (`gpt-5-pro`) is a different model, so missing.
 - `GET /api/v1/internal/llm-usage?days=30` with header `X-Usage-Key: $LFD_USAGE_KEY` returns
   totals per UTC day, feature and model (`lfd_llm.router.usage_router`). The learnfromdata
   platform (`private/platform`) reads it from every app and charts it next to Railway.

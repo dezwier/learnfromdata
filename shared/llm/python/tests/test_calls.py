@@ -322,14 +322,14 @@ def test_dated_snapshot_uses_the_base_price():
     assert text_cost("gpt-4o-mini-2024-07-18", 1_000_000, 0, 0) == pytest.approx(0.15)
 
 
-@pytest.mark.xfail(
-    reason="pricing._lookup treats any '<known>-<suffix>' as a snapshot, so a different, missing model such as "
-    "gpt-5-pro is billed at gpt-5's price instead of the high unknown rate SPEC.md promises",
-    strict=True,
-)
 def test_missing_model_with_a_known_prefix_is_billed_high():
     rate_in, _, rate_out = (2.50, 2.50, 15.00)  # UNKNOWN_TEXT
     assert text_cost("gpt-5-pro", 1_000_000, 0, 1_000_000) >= rate_in + rate_out
+    assert text_cost("gpt-5-mini-preview", 1_000_000, 0, 0) >= rate_in
+
+
+def test_short_dated_snapshot_uses_the_base_price():
+    assert text_cost("gpt-5-mini-0807", 1_000_000, 0, 0) == pytest.approx(0.25)
 
 
 def test_image_prices():

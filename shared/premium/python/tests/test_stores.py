@@ -371,15 +371,17 @@ def test_empty_purchase_token_is_refused(apple_says, token):
     assert calls == []
 
 
-@pytest.mark.xfail(
-    reason="_choose_receipt_item falls back to the newest item whatever its product, so a receipt with no "
-    "configured premium product still verifies (the JWS path refuses unknown products)",
-    strict=True,
-)
 def test_receipt_without_a_premium_product_is_refused(apple_says):
     apple_says(ok(item("some_other_subscription", timedelta(days=30))))
-    with pytest.raises(AppStoreVerificationError):
+    with pytest.raises(AppStoreVerificationError, match="no premium"):
         receipt()
+
+
+def test_receipt_naming_a_non_premium_product_gets_the_premium_item(apple_says):
+    premium_id = sorted(CONFIG.product_ids)[0]
+    apple_says(ok(item("some_other_subscription", timedelta(days=60)), item(premium_id, timedelta(days=30))))
+    info = apple.verify_app_store_subscription("receipt-data", "some_other_subscription", config=CONFIG)
+    assert info.product_id == premium_id
 
 
 # --- Google Play --------------------------------------------------------------------------------
@@ -466,14 +468,12 @@ def test_play_states(google_says, state, status):
     assert google().status == status
 
 
-@pytest.mark.xfail(
-    reason="google_play maps SUBSCRIPTION_STATE_CANCELED to 'canceled', which gives no premium; Google defines "
-    "it as auto-renew turned off but not yet expired, so the user should keep premium until expiryTime",
-    strict=True,
-)
 def test_play_canceled_but_not_expired_keeps_premium(google_says):
+    # Google's CANCELED: auto-renew off, the paid period still runs until expiryTime.
     google_says(play("SUBSCRIPTION_STATE_CANCELED", timedelta(days=5)))
-    assert google().status in ("active", "in_grace_period")
+    info = google()
+    assert info.status == "active"
+    assert info.expires_at_utc > datetime.now(timezone.utc)
 
 
 def test_play_latest_line_item_expiry_wins(google_says):

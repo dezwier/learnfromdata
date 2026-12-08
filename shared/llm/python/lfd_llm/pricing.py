@@ -7,6 +7,7 @@ is billed at a deliberately high rate, so a new model cannot go unnoticed as fre
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
 # USD per 1M tokens: (input, cached input, output)
@@ -51,13 +52,17 @@ UNKNOWN_IMAGE = 0.20
 AUDIO_MINUTE: dict[str, float] = {"whisper-1": 0.006}
 
 
+_SNAPSHOT = re.compile(r"\d{4}(-\d{2}-\d{2})?")
+
+
 def _lookup(table: dict, model: str):
     key = (model or "").strip().lower()
     if key in table:
         return table[key]
-    # dated snapshots (gpt-5-mini-2025-08-07): longest matching name wins
+    # dated snapshots (gpt-5-mini-2025-08-07, gpt-4-0613) cost what their model costs; any other
+    # suffix is another model (gpt-5-pro is not gpt-5) and gets the unknown price
     for name in sorted(table, key=len, reverse=True):
-        if key.startswith(name + "-"):
+        if key.startswith(name + "-") and _SNAPSHOT.fullmatch(key[len(name) + 1:]):
             return table[name]
     return None
 

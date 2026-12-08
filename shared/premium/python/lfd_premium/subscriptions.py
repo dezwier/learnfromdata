@@ -44,7 +44,7 @@ def verify(store: str, purchase_token: str, product_id: str | None, config: Stor
             info = verify_google_play_subscription(purchase_token, config=config)
         except GooglePlayVerificationError as error:
             raise VerificationError(str(error)) from error
-        return Verified(purchase_token, product_id or info.product_id or "premium", info.expires_at_utc, info.status)
+        return Verified(purchase_token, info.product_id or product_id or "premium", info.expires_at_utc, info.status)
     if store == "app_store":
         from lfd_premium.apple import AppStoreVerificationError, verify_app_store_subscription
 
@@ -53,7 +53,7 @@ def verify(store: str, purchase_token: str, product_id: str | None, config: Stor
         except AppStoreVerificationError as error:
             raise VerificationError(str(error)) from error
         transaction_id = (info.original_transaction_id or "").strip() or purchase_token
-        return Verified(transaction_id, product_id or info.product_id or "premium", info.expires_at_utc, info.status)
+        return Verified(transaction_id, info.product_id or product_id or "premium", info.expires_at_utc, info.status)
     raise VerificationError(f"Unsupported store: {store}")
 
 

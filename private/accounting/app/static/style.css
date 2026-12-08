@@ -216,8 +216,10 @@ button.small { padding: 3px 8px; font-size: 13px; }
   .check tr { display: flex; flex-wrap: wrap; align-items: center; }
   .check td { border: 0; }
   .check tr + tr { border-top: 1px solid var(--line); }
-  .check td.clip { flex: 1; width: auto; max-width: none; min-width: 0; }
-  .check td.acts { flex-basis: 100%; text-align: left; padding-top: 0; }
+  .check td.clip { flex: 1; width: auto; max-width: none; min-width: 0; white-space: normal;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .check td.acts { flex-basis: 100%; text-align: left; padding-top: 0; white-space: normal; display: flex; flex-wrap: wrap; gap: 6px; }
+  .check td.acts button + button { margin-left: 0; }
   .check td.acts:empty { display: none; }
 }
 .check .more { margin-top: 8px; }
@@ -244,7 +246,19 @@ dialog#mail { width: min(600px, calc(100vw - 24px)); }
 dialog#link { width: min(720px, calc(100vw - 24px)); }
 #link-list table { width: 100%; }
 #link-list td.acts { white-space: nowrap; text-align: right; }
-#link-list .pill { margin-right: 6px; }
+#link-list td.desc { white-space: normal; }
+#link-list td.desc b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+#link-list td.desc small { display: block; }
+#link-list td.desc b { font-weight: 600; }
+#link-list td.desc small { color: var(--muted); margin-top: 2px; }
+#link-list .pill { margin-left: 6px; }
+#link-for { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+button .short { display: none; }
+@media (max-width: 600px) {
+  button .long { display: none; }
+  button .short { display: inline; }
+  #link-list td { padding-left: 4px; padding-right: 4px; }
+}
 /* Every dialog fits the screen: the form scrolls, the mail text takes the room that is left. */
 dialog { max-height: calc(100dvh - 24px); overflow: hidden; }
 dialog[open] { display: flex; flex-direction: column; }

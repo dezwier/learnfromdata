@@ -97,7 +97,14 @@ def test_invoice_statuses():
 def test_short_description_strips_prefix_and_amount_echo():
     raw = ("Binnenlandse overschrijvingen - SEPA credit transfers : Overschrijving te uwen gunste "
            "| Netto bedrag: 306,060 : BTW - TERUGBETALING | Klantreferentie: 1   ")
-    assert reports.short_description(raw) == "Overschrijving te uwen gunste · BTW - TERUGBETALING · Klantreferentie: 1"
+    assert reports.short_description(raw) == "Overschrijving te uwen gunste · BTW - TERUGBETALING"
+    card = ("Kaarten : Betaling met debetkaart binnen eurozone | Netto bedrag: 13,440 : | Debet ATM/POS - Gemaskeerde PAN "
+            "of kaartnummer: 5559200000003066 - Kaartschema: TINA - Terminalnummer: 000000 - Volgnummer verrichting: "
+            "277602 - Datum verrichting: 02-12-26 - Uur")
+    assert reports.short_description(card) == "Betaling met debetkaart · TINA 02-12-26"
+    sepa = ("Binnenlandse overschrijvingen - SEPA credit transfers : Enkelvoudige overschrijving | Netto bedrag: 409,300 : "
+            "| Overschrijving of storting met een gestructureerde mededeling: 926395335372 | XERIUS SOCIAAL VERZEKERINGSFONDS")
+    assert reports.short_description(sepa) == "Enkelvoudige overschrijving · Mededeling 926395335372 · XERIUS SOCIAAL VERZEKERINGSFONDS"
     assert reports.short_description("Balan&#39;z") == "Balan'z"
 
 

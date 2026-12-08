@@ -1,6 +1,17 @@
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 
+// Online the app lives in the site's page (/accounting/: its top bar around this frame). Opened on
+// its own (an old link, a bookmark), it goes there, keeping the tab.
+if (window.top === window && /\/accounting\/app\/$/.test(location.pathname)) location.replace(`/accounting/${location.hash}`);
+
+// A button with a shorter label for phones ("Upload invoice" -> "Upload").
+const SHORT = { "Upload invoice": "Upload", "Link invoice": "Link", "Say what it is": "Explain", "I don't know either": "Don't know",
+  "I don't know": "Don't know", "That's the one": "That's it", "Another invoice": "Other", "Ask to book as a debt": "Book as debt",
+  "Not this one": "Undo", "Undo answer": "Undo" };
+const act = (label, onclick, cls = "ghost small") => h("button", { class: cls, onclick },
+  SHORT[label] ? [h("span", { class: "long" }, label), h("span", { class: "short" }, SHORT[label])] : label);
+
 function storeGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
 function storeSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
 
@@ -357,8 +368,8 @@ function renderBank() {
 chipGroup("#b-filter", "bankFilter", renderBank);
 function bankActs(pay) {
   return h("td", { class: "acts" },
-    h("button", { class: "ghost small", onclick: () => openLink(pay) }, "Link invoice"),
-    me.canUpload ? h("button", { class: "ghost small", onclick: () => openUpload(pay) }, "Upload") : null);
+    act("Link invoice", () => openLink(pay)),
+    me.canUpload ? act("Upload invoice", () => openUpload(pay)) : null);
 }
 // A bank line the director uploaded the invoice for: the invoice, waiting for the accountant.
 function matchedCell(l) {
@@ -685,22 +696,22 @@ function itemRows(card, group) {
     const actions = [];
     if (group === "you") {
       for (const a of c.answers) {
-        actions.push(h("button", { class: "ghost small", onclick: () => {
+        actions.push(act(a.label, () => {
           if (a.note) { noteFor = { key: it.key, answer: a.id, text: s.note || "" }; renderChecks(); return; }
           setItemState([it.key], { answer: a.id });
-        } }, a.label));
+        }));
       }
     }
     if (it.line && !it.matched && !card.answer) {
       const pay = { line: it.line, date: it.date, amount: it.amount, text: it.text.replace(/^Probably .*? · /, "") };
       const found = [];
-      if (it.suggested && me.signedIn) found.push(h("button", { class: "ghost small", onclick: () => linkDoc(pay, it.docs[0].file) }, "That's the one"));
-      if (it.upload && me.signedIn) found.push(h("button", { class: "ghost small", onclick: () => openLink(pay) }, it.suggested ? "Another invoice" : "Link invoice"));
-      if (it.upload && me.canUpload) found.push(h("button", { class: "ghost small", onclick: () => openUpload(pay) }, "Upload invoice"));
+      if (it.suggested && me.signedIn) found.push(act("That's the one", () => linkDoc(pay, it.docs[0].file)));
+      if (it.upload && me.signedIn) found.push(act(it.suggested ? "Another invoice" : "Link invoice", () => openLink(pay)));
+      if (it.upload && me.canUpload) found.push(act("Upload invoice", () => openUpload(pay)));
       actions.unshift(...found);
     }
-    if (it.matched && me.signedIn) actions.push(h("button", { class: "ghost small", onclick: () => undoMatch(it.line) }, "Not this one"));
-    if (card.answer) actions.push(h("button", { class: "ghost small", onclick: () => setItemState([it.key], { answer: null, note: null }) }, "Undo answer"));
+    if (it.matched && me.signedIn) actions.push(act("Not this one", () => undoMatch(it.line)));
+    if (card.answer) actions.push(act("Undo answer", () => setItemState([it.key], { answer: null, note: null })));
     const tags = [];
     if (group === "accountant" && s.sent) tags.push(h("span", { class: "pill" }, `mailed ${fmtDate(s.sent)}`));
     if (it.confidence) { const [w, cls] = CONF_PILL[it.confidence]; tags.push(h("span", { class: `pill ${cls}` }, `AI: ${w}`)); }
@@ -773,11 +784,12 @@ async function openLink(pay) {
     const STATUS = { pending: ["not booked yet", "warn"], open: ["open", ""], overdue: ["open", ""], partial: ["partly paid", ""] };
     $("#link-list").replaceChildren(h("table", { class: "fit" }, h("tbody", {}, candidates.map((c) => {
       const [label, cls] = STATUS[c.status] || ["", ""];
+      const name = [c.contact || "Not booked yet", c.reference].filter(Boolean).join(" · ");
       return h("tr", {},
-        h("td", { class: "date" }, fmtDate(c.date)),
-        h("td", { class: "desc clip", "data-tip": `${c.contact || ""} ${c.reference || ""}` },
-          h("span", { class: `pill ${cls}` }, label), c.same ? h("span", { class: "pill good" }, "same amount") : null,
-          [c.contact || "Unknown supplier", c.reference].filter(Boolean).join(" · ")),
+        h("td", { class: "desc clip", "data-tip": name },
+          h("b", {}, name),
+          h("small", {}, fmtDate(c.date), " ", h("span", { class: `pill ${cls}` }, label),
+            c.same ? h("span", { class: "pill good" }, "same amount") : null)),
         amountCell(c.status === "pending" ? c.amount : c.open),
         docCell(c.file ? [c] : null),
         h("td", { class: "acts" }, h("button", { class: c.same ? "primary small" : "ghost small", onclick: () => linkDoc(pay, c.file || c.id) }, "Link")));

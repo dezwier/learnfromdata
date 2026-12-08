@@ -69,9 +69,25 @@ def short_description(text: str) -> str:
         if i == 0 and " : " in part:
             part = part.split(" : ", 1)[1]
         part = re.sub(r"^Netto bedrag: [\d.,]+\s*:?\s*", "", part).strip()
+        part = _shorter(part)
         if part:
             parts.append(part)
     return " · ".join(parts)
+
+
+def _shorter(part: str) -> str:
+    """Bank boilerplate that says nothing: card details, customer references."""
+    # Card payments: the bank cuts the line off before the shop's name, so card scheme and day are
+    # all there is ("Debet ATM/POS - Gemaskeerde PAN ...: 5559... - Kaartschema: TINA - ... Datum
+    # verrichting: 02-12-26 - Uur ...").
+    if part.startswith("Debet ATM/POS"):
+        scheme = re.search(r"Kaartschema: ([^-]+?) -", part)
+        day = re.search(r"Datum verrichting: ([\d-]+)", part)
+        return " ".join(x.group(1).strip() for x in (scheme, day) if x)
+    if part.startswith("Klantreferentie:"):
+        return ""
+    part = part.replace("Betaling met debetkaart binnen eurozone", "Betaling met debetkaart")
+    return re.sub(r"^Overschrijving of storting met een gestructureerde mededeling: ", "Mededeling ", part)
 
 
 def expense_category(code: str, name: str) -> str:

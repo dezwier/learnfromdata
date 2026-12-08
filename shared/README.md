@@ -58,7 +58,7 @@ A module has only the halves it needs. An app takes every package from one learn
 
 ## Starting a new app
 
-The order that gives a working, shippable app with the least code of its own:
+In the layout below ([App layout](#app-layout)). The order that gives a working, shippable app with the least code of its own:
 
 1. **API** (FastAPI, SQLModel, Alembic, Postgres on Railway): `lfd-errors` first; `lfd-api`'s `Database`, `add_error_handlers`, `add_health_routes`, the migrations and testing helpers; then `lfd-account` (its `/auth/firebase` router, `AppTokens` and `UserAuth`, `account_router`), and `RateLimit` from `lfd-api` with the app's JWT as key (`bearer_user`).
 2. **Jobs and settings**: `lfd-jobs` (queue table, worker service, `crons.yaml`) and `lfd-config` with `min_app_version()` and the app's own limits; migrations create `lfd_jobs`, `lfd_cron_settings`, `lfd_config`, `lfd_config_history`.
@@ -67,6 +67,44 @@ The order that gives a working, shippable app with the least code of its own:
 5. **Phone** (Flutter): one `ApiClient` from `lfd_api` with `lfd_account`'s `AppSession` (token, renewal, session expired), its `SignInView` and `AccountSettingsSheet`; then `lfd_errors`, `lfd_app_update`, `lfd_settings`, `lfd_feedback`, `lfd_legal`.
 6. **List it** in `apps.json` at the learnfromdata root, then `python3 scripts/sync_apps.py`: App Monitoring, Code Analysis, the admin, the site's app strip, staging media and the Shared latest check all read it.
 7. **Ship**: CI from `ci/` (`app-backend.yml`, `app-flutter.yml`), releases from `deploy/` (`make release`); legal texts on the website.
+
+## App layout
+
+Every new app takes this shape, so the shared CI, `deploy`, `check_hotspots.py` and `apps.json` find everything by the same names. It is Mesozoica's and Encyclopia's layout, grouped by feature:
+
+```
+<app>/
+  backend/                    FastAPI, SQLModel, Alembic; Railway services api, worker and cron (root backend)
+    app/
+      main.py                 the API: lfd-api bootstrap, routers, lfd packages wired in
+      core/                   settings, database, security, the app's lfd wiring
+      features/<feature>/     api.py (routes), models/, schemas/, application/ (what it does), public.py (what other features may use)
+      workers/                the lfd-jobs worker loop
+      crons/                  crons.yaml and the scheduled jobs
+      model_registry.py       every table, for Alembic
+    alembic/  tests/  requirements.txt  requirements-dev.txt  Dockerfile
+    railway.toml  railway.worker.toml  railway.cron.toml
+  flutter/
+    lib/
+      main.dart  app.dart
+      core/                   the lfd_api client and session, config, theme
+      features/<feature>/     screens, widgets, and a controller (a ChangeNotifier, read with provider)
+    test/
+  store/                      store listing and release notes
+  docs/
+  hotspot_allowlist.json      big files that may only shrink (ci/SPEC.md, "File sizes")
+  Makefile  AGENTS.md  README.md
+  .github/workflows/          backend.yml, flutter.yml, release.yml, shared-latest.yml
+```
+
+The apps already running keep their names: renaming a folder means new Railway root directories, CI paths, Makefile and deploy settings, for no change in what the app does. Inside the folders, new code follows the layout: a new backend feature goes in `features/<feature>/`, a new Flutter screen gets a provider controller.
+
+| App | Backend | Flutter | Backend grouped by | Railway config | Flutter state |
+| --- | --- | --- | --- | --- | --- |
+| Talivo | `api/` | `app/` | kind (`models/`, `services/`, `schemas/`) | `api/railway*.toml` | provider |
+| Mesozoica | `backend/` | `flutter/` | feature (plus older `models/`) | `backend/railway*.toml` | provider (plus older `controllers/`, `screens/`) |
+| Encyclopia | `backend/` | `flutter/` | feature | `deploy/railway-*.toml` | provider |
+| Cycle Travels | `backend/` | `frontend/` | kind | `backend/railway*.toml` | `setState` and plain `ChangeNotifier`s, no provider yet |
 
 ## Not shared
 

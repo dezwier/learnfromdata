@@ -221,3 +221,25 @@ def test_say_an_invoice_was_paid_privately(monkeypatch, tmp_path):
     (line, m), = connections.payment_matches("me@example.com", "adm").items()  # it replaced the bank link
     assert line.startswith("paid:") and m["how"] == "private" and m["payment"]["amount"] == 99.0
     assert client.delete(f"/api/adm/matches/{line}").status_code == 200
+
+
+def test_a_link_on_a_payment_the_books_placed_is_deleted(monkeypatch, tmp_path):
+    from datetime import date
+
+    from app import connections
+
+    monkeypatch.setenv("ACCOUNTING_DB", str(tmp_path / "a.db"))
+    fake, client = setup(monkeypatch)
+    year = date.today().year
+    pay = {"date": f"{year}-01-05", "amount": 30.0, "text": "Apidura"}
+    connections.save_payment_match("me@example.com", "adm", "aaaaaaaaaaaa", "Apidura · 7", "", 30.0, "invoice", payment=pay)
+    connections.save_payment_match("me@example.com", "adm", "bbbbbbbbbbbb", "Bol · 8", "", 20.0, "invoice", payment=pay)
+    listed = [{"id": "purchase-no-invoice", "owner": "you", "title": "t", "amount": 30.0,
+               "items": [{"key": "aaaaaaaaaaaa", "line": "aaaaaaaaaaaa", "date": pay["date"], "text": "Apidura", "amount": 30.0}]}]
+    monkeypatch.setattr(main, "computed_checks", lambda admin, y: listed)
+    monkeypatch.setattr(main, "invoice_rows", lambda admin, y: [])
+    monkeypatch.setattr(main, "year_lines", lambda admin, y: [])
+    monkeypatch.setattr(main, "account_names", lambda admin: {})
+    got = client.get("/api/adm/checks", params={"year": year}).json()
+    assert [i["line"] for c in got["checks"] if c["id"] == "matched-by-you" for i in c["items"]] == ["aaaaaaaaaaaa"]
+    assert set(connections.payment_matches("me@example.com", "adm")) == {"aaaaaaaaaaaa"}

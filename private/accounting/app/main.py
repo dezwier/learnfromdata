@@ -834,7 +834,16 @@ def run_checks(admin_id: str, year: int) -> dict:
     reloads, since there is nobody to keep them for.
     """
     v = viewer()
-    found = checks.apply_matches(computed_checks(admin_id, year), active_matches(admin_id))
+    found = computed_checks(admin_id, year)
+    matches = active_matches(admin_id)
+    if year == date.today().year and v.email:
+        # A payment without a bank line (a booking on a supplier or the unknown account) that no check
+        # lists any more: the books placed it, so they win over the link (see active_matches).
+        listed = {i.get("line") for c in found for i in c.get("items") or []}
+        for k in [k for k in matches if not k.startswith(("bank:", "paid:")) and k not in listed]:
+            connections.delete_payment_match(v.email, admin_id, k)
+            del matches[k]
+    found = checks.apply_matches(found, matches)
     saved = bool(v.email)
     review = connections.check_review(v.email, admin_id, year) if saved else None
     if review:

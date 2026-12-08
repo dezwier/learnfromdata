@@ -94,3 +94,19 @@ def delete_user(uid: str | None) -> None:
         auth.delete_user(uid)
     except auth.UserNotFoundError:
         return
+
+
+def delete_user_after_rows(uid: str | None) -> bool:
+    """Delete the Firebase user once the app's rows are committed; True when it is gone.
+
+    Account deletion deletes the rows first: Firebase first would leave, when the rows then fail,
+    a user who cannot sign in (a new sign-in's email still belongs to the old row) and whose data
+    stays. Here a failure is logged, never raised: the data is gone, so the request succeeded, and
+    the leftover sign-in can only open a new, empty account.
+    """
+    try:
+        delete_user(uid)
+    except Exception:
+        logger.exception("Account rows deleted but Firebase user %s was not; delete it in the console", uid)
+        return False
+    return True

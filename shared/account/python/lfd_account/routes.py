@@ -20,7 +20,7 @@ def account_router(
     """FastAPI router: ``DELETE {prefix}/data`` and ``DELETE {prefix}``, both 204.
 
     ``delete_data(session, user)`` deletes what the user made and keeps the account;
-    ``delete_account(session, user)`` deletes the Firebase user (``delete_user``), the rows and files.
+    ``delete_account(session, user)`` commits the rows, deletes the files, then the Firebase user (``delete_user_after_rows``).
     The descriptions are the routes' text in the app's OpenAPI.
     """
     from fastapi import APIRouter, Depends, status

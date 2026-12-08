@@ -3,7 +3,15 @@
 import firebase_admin
 import pytest
 from firebase_admin import auth
-from lfd_account import Claims, FirebaseUnavailable, InvalidToken, delete_user, firebase, verify_id_token
+from lfd_account import (
+    Claims,
+    FirebaseUnavailable,
+    InvalidToken,
+    delete_user,
+    delete_user_after_rows,
+    firebase,
+    verify_id_token,
+)
 
 
 @pytest.fixture
@@ -113,6 +121,32 @@ def test_other_delete_failures_reach_the_caller(admin):
     admin["delete"] = RuntimeError("firebase down")
     with pytest.raises(RuntimeError):
         delete_user("u1")
+
+
+def test_delete_after_rows_deletes(admin):
+    assert delete_user_after_rows("u1") is True
+    assert admin["deleted"] == ["u1"]
+
+
+def test_delete_after_rows_without_uid_is_done(admin):
+    assert delete_user_after_rows(None) is True
+    assert admin["deleted"] == []
+
+
+def test_delete_after_rows_logs_a_failure_instead_of_raising(admin, caplog):
+    """The rows are already gone, so the request has succeeded; the leftover sign-in is logged."""
+    admin["delete"] = RuntimeError("firebase down")
+    assert delete_user_after_rows("u1") is False
+    assert "u1" in caplog.text
+
+
+def test_delete_after_rows_logs_firebase_unavailable(monkeypatch, caplog):
+    def unavailable(*a, **k):
+        raise FirebaseUnavailable("no credentials")
+
+    monkeypatch.setattr(firebase, "firebase_app", unavailable)
+    assert delete_user_after_rows("u1") is False
+    assert "u1" in caplog.text
 
 
 @pytest.fixture

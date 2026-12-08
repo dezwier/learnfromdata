@@ -1,6 +1,6 @@
 """Backend side of shared/account/SPEC.md, for every app's API.
 
-- `verify_id_token` and `delete_user` talk to Firebase Admin.
+- `verify_id_token`, `delete_user` and `delete_user_after_rows` talk to Firebase Admin.
 - `sign_in` decides which app user a Firebase token belongs to.
 - `sign_in_with_token` and `firebase_router` do POST /auth/firebase for an app's model.
 - `AppTokens` issues and checks the app's own JWT; `UserAuth` turns it into the signed-in user.
@@ -14,6 +14,7 @@ from lfd_account.firebase import (
     FirebaseUnavailable,
     InvalidToken,
     delete_user,
+    delete_user_after_rows,
     firebase_app,
     verify_id_token,
 )
@@ -33,6 +34,7 @@ __all__ = [
     "UserAuth",
     "account_router",
     "delete_user",
+    "delete_user_after_rows",
     "firebase_app",
     "firebase_router",
     "profile_jpeg",

@@ -75,3 +75,10 @@ td.num, th:nth-child(n+3) { text-align: right; font-variant-numeric: tabular-num
   .cost-row { grid-template-columns: 1fr; gap: 4px; }
   .cost-val { text-align: left; }
 }
+/* Loading placeholders: blocks the size of what is coming, pulsing until the first data is in. */
+@keyframes skel-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+.skel { animation: skel-pulse 1.4s ease-in-out infinite; }
+.kpi.skel { background: var(--soft); border-color: transparent; }
+.skel-text { display: block; background: var(--soft); border-radius: 6px; color: transparent; }
+.chart.skel { background: var(--soft); border-radius: 10px; }
+@media (prefers-reduced-motion: reduce) { .skel { animation: none; } }

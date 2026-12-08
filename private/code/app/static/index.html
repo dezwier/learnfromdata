@@ -28,7 +28,7 @@
 })();
 </script>
 </head>
-<body>
+<body class="wait-code wait-health">
 
 <dialog id="repos">
   <form id="repos-form" method="dialog">
@@ -80,22 +80,22 @@
       </div>
     </div>
     <p class="error" id="code-error" hidden></p>
-    <section class="kpis" id="code-kpis"></section>
+    <section class="kpis" id="code-kpis"><div class="kpi skel"><p class="kpi-label">&nbsp;</p><p class="kpi-value">&nbsp;</p><p class="kpi-sub">&nbsp;</p></div><div class="kpi skel"><p class="kpi-label">&nbsp;</p><p class="kpi-value">&nbsp;</p><p class="kpi-sub">&nbsp;</p></div><div class="kpi skel"><p class="kpi-label">&nbsp;</p><p class="kpi-value">&nbsp;</p><p class="kpi-sub">&nbsp;</p></div><div class="kpi skel"><p class="kpi-label">&nbsp;</p><p class="kpi-value">&nbsp;</p><p class="kpi-sub">&nbsp;</p></div></section>
     <section class="charts">
       <div class="panel"><div class="panel-head"><h2>Lines of code</h2><span class="muted">total, axis zoomed to the range</span></div><div class="chart"><canvas id="c-code-total"></canvas></div></div>
       <div class="panel"><div class="panel-head"><h2 id="code-change-title">Change by category</h2><span class="muted">net lines in this range</span></div><div class="chart" id="code-change-wrap"><canvas id="c-code-change"></canvas></div></div>
       <div class="panel"><div class="panel-head"><h2 id="code-stack-title">Lines by category</h2><span class="muted">stacked</span></div><div class="chart"><canvas id="c-code-stack"></canvas></div></div>
       <div class="panel"><div class="panel-head"><h2>Lines added and removed</h2><span class="muted" id="code-churn-unit">per day</span></div><div class="chart"><canvas id="c-code-churn"></canvas></div></div>
     </section>
-    <div class="panel"><div class="panel-head"><h2 id="code-table-title">Categories</h2><span class="muted" id="code-range-label"></span></div><div class="table-wrap"><table id="code-table"></table></div></div>
-    <div class="panel"><div class="panel-head"><h2>Latest commits</h2><span class="muted">newest first</span></div><div class="table-wrap"><table id="code-latest"></table></div></div>
-    <div class="panel"><div class="panel-head"><h2>Biggest commits</h2><span class="muted">by net lines, in this range</span></div><div class="table-wrap"><table id="code-commits"></table></div></div>
+    <div class="panel"><div class="panel-head"><h2 id="code-table-title">Categories</h2><span class="muted" id="code-range-label"></span></div><div class="table-wrap"><table class="code-table" id="code-table"></table></div></div>
+    <div class="panel"><div class="panel-head"><h2>Latest commits</h2><span class="muted">newest first</span></div><div class="table-wrap"><table class="code-table" id="code-latest"></table></div></div>
+    <div class="panel"><div class="panel-head"><h2>Biggest commits</h2><span class="muted">by net lines, in this range</span></div><div class="table-wrap"><table class="code-table" id="code-commits"></table></div></div>
     <h2 class="section-title">Code health <span class="muted" id="health-head"></span></h2>
     <p class="error" id="health-error" hidden></p>
-    <section class="kpis" id="health-kpis"></section>
-    <div class="panel"><div class="panel-head"><h2>Dead code</h2><span class="muted">candidates: check before deleting</span></div><div class="table-wrap"><table id="health-dead"></table></div></div>
-    <div class="panel"><div class="panel-head"><h2>Duplicated blocks</h2><span class="muted">8+ lines repeated, biggest first</span></div><div class="table-wrap"><table id="health-dup"></table></div></div>
-    <div class="panel"><div class="panel-head"><h2>Longest files</h2><span class="muted">over 800 lines is hard to maintain</span></div><div class="table-wrap"><table id="health-long"></table></div></div>
+    <section class="kpis" id="health-kpis"><div class="kpi skel"><p class="kpi-label">&nbsp;</p><p class="kpi-value">&nbsp;</p><p class="kpi-sub">&nbsp;</p></div><div class="kpi skel"><p class="kpi-label">&nbsp;</p><p class="kpi-value">&nbsp;</p><p class="kpi-sub">&nbsp;</p></div><div class="kpi skel"><p class="kpi-label">&nbsp;</p><p class="kpi-value">&nbsp;</p><p class="kpi-sub">&nbsp;</p></div><div class="kpi skel"><p class="kpi-label">&nbsp;</p><p class="kpi-value">&nbsp;</p><p class="kpi-sub">&nbsp;</p></div></section>
+    <div class="panel"><div class="panel-head"><h2>Dead code</h2><span class="muted">candidates: check before deleting</span></div><div class="table-wrap"><table class="health-table" id="health-dead"></table></div></div>
+    <div class="panel"><div class="panel-head"><h2>Duplicated blocks</h2><span class="muted">8+ lines repeated, biggest first</span></div><div class="table-wrap"><table class="health-table" id="health-dup"></table></div></div>
+    <div class="panel"><div class="panel-head"><h2>Longest files</h2><span class="muted">over 800 lines is hard to maintain</span></div><div class="table-wrap"><table class="health-table" id="health-long"></table></div></div>
     <p class="note">Code health is measured on each app's newest commit. Dead code: Dart files under lib/ that nothing
       imports, and Python functions and classes nothing calls (found with vulture; routes, validators, framework hooks
       and names that appear in strings are left out). "Tests only" means only tests use it: dead in the app, with its

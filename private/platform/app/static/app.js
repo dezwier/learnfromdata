@@ -42,11 +42,45 @@ let data = null;
 let llm = null;
 const charts = {};
 
+// Until the first provider is in: pulsing blocks the size of the tab's own tiles and charts.
+function skeleton() {
+  const [tiles, charts] = { hosting: [5, 4], storage: [4, 3], ai: [4, 1] }[VIEW];
+  const text = (tag, width) => {
+    const n = el(tag, "skel-text", "\u00a0");
+    n.style.width = width;
+    return n;
+  };
+  const tile = () => {
+    const k = el("div", "kpi skel");
+    k.append(el("p", "kpi-label", "\u00a0"), el("p", "kpi-value", "\u00a0"), el("p", "kpi-sub", "\u00a0"));
+    return k;
+  };
+  const panel = () => {
+    const p = el("div", "panel");
+    const head = el("div", "panel-head skel");
+    head.append(text("h2", "30%"));
+    p.append(head, el("div", "chart skel"));
+    return p;
+  };
+  const head = el("div", "provider-head skel");
+  head.append(text("h2", "120px"));
+  const kpis = el("section", "kpis");
+  kpis.append(...Array.from({ length: tiles }, tile));
+  const grid = el("section", charts > 1 ? "charts" : "");
+  grid.append(...Array.from({ length: charts }, panel));
+  $("#skeleton").replaceChildren(head, kpis, grid);
+}
+skeleton();
+
 // Several providers load at once: the page is "loading" until all are in.
 let pending = 0;
 const busy = (on) => {
   pending += on ? 1 : -1;
-  document.body.classList.toggle("loading", pending > 0);
+  const skel = $("#skeleton");
+  const shown = [...document.querySelectorAll(".provider")].some((p) => !p.hidden);
+  if (skel && (shown || pending === 0)) skel.remove();
+  // Dimmed while a new range loads; not over the placeholders.
+  document.body.classList.toggle("loading", pending > 0 && !$("#skeleton"));
   if (pending === 0) showEmpty();
 };
 

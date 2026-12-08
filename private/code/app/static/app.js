@@ -57,11 +57,14 @@ async function loadCode() {
   } catch (err) {
     $("#code-error").textContent = `Could not load lines of code: ${err.message}`;
     $("#code-error").hidden = false;
+    if (!code) $("#code-kpis").replaceChildren();
+    document.body.classList.remove("wait-code");
     return;
   } finally {
     document.body.classList.remove("loading");
   }
   renderCode();
+  document.body.classList.remove("wait-code");
 }
 
 const signed = (v) => (v > 0 ? `+${v.toLocaleString()}` : v < 0 ? `−${Math.abs(v).toLocaleString()}` : "0");
@@ -355,9 +358,12 @@ async function loadHealth() {
   } catch (err) {
     $("#health-error").textContent = `Could not load code health: ${err.message}`;
     $("#health-error").hidden = false;
+    $("#health-kpis").replaceChildren();
+    document.body.classList.remove("wait-health");
     return;
   }
   renderHealth();
+  document.body.classList.remove("wait-health");
 }
 
 const ghLink = (app, path, line) => {

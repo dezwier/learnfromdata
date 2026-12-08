@@ -11,6 +11,7 @@ make release ios        # App Store only   (or android: Google Play only; combin
 make promote            # backend: production branch -> main (once main's CI passed); Railway deploys it
 make promote status     # what main has that production lacks
 make rollback SHA=abc123   # production branch back to an earlier commit
+make staging-refresh    # staging gets a scrubbed copy of production's data
 
 make phone              # release build, installed and started on the connected phone
 make ios                # IPA for the App Store            -> build/ios/ipa/
@@ -62,15 +63,23 @@ Railway's production environment deploys each app's **`production`** branch, not
 
 ### Staging
 
-An app can have a Railway **`staging`** environment that deploys `main`, so a change runs against a real backend before it is promoted. It is a duplicate of production (Railway: new environment, duplicate from production) with these changes, all made in staging only:
+Each app has a Railway **`staging`** environment that deploys `main`, so a change runs against a real backend before it is promoted. It is a duplicate of production (Railway: new environment, duplicate from production) with these changes, all made in staging only:
 
 - every app service's source branch set to `main` (as a staged change scoped to staging: a live branch change applies to every environment);
 - its own Postgres, which `${{Postgres.DATABASE_URL}}` resolves to on its own; check no variable hardcodes a production URL;
-- no shared storage that writes: object storage switched off (`AWS_S3_BUCKET` empty) so media lands on the service's own disk, and the asset URLs on the staging API's domain;
+- its own `SECRET_KEY` (a copied key would let a token staging issues sign in to production as whoever has that user id there);
+- its own media bucket, `<app>-media-staging` (until it has one, object storage is off and media lands on the service's disk);
 - `SENTRY_ENVIRONMENT=staging`, and the API on Serverless (it sleeps when idle; workers that poll the database don't);
-- the app's API URL a build define with production as the default, so release builds never reach staging, and `make run-app` passing the staging URL.
+- the app's API URL a build define with production as the default, so release builds never reach staging, and `make run-app` (Mesozoica: `make run-flutter`) passing the staging URL.
 
-Talivo has one (its AGENTS.md).
+**A real test runs on real data.** The environments never share writes: production holds what users do, staging what you test. `make staging-refresh` (`deploy staging-refresh`) replaces staging with a copy of production:
+
+1. `pg_dump` in production's Postgres container and `pg_restore` in staging's, through `railway ssh` (no public database port); the dump sits in a private temp folder on this Mac and is deleted after.
+2. The app's `scripts/staging_scrub.sql` runs on the copy before anything uses it: device tokens (no push to real phones), third-party OAuth tokens (Cycle Travels' Strava accounts) and queued `lfd_jobs` go. Users, emails and Firebase ids stay, so you sign in as yourself. A failing scrub stops the refresh and says so.
+3. The media bucket is mirrored into the staging bucket ([`staging_media.py`](staging_media.py), each bucket with its own token), and listed volume folders are copied (Mesozoica's `/data` images).
+4. The API redeploys, so the migrations on `main` run on the copy: the migration is tested on production's data before it reaches production.
+
+New tables that hold anything reaching a person (tokens, webhooks, outgoing messages) belong in the app's scrub.
 
 Backend and app ship separately. Promote first, then `make release`: the new app finds its API live, and the apps already on phones keep working because a promoted change only adds (new endpoints, new optional fields; removing something waits until the minimum version in `app_update` is past the apps that used it).
 

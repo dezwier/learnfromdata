@@ -40,7 +40,8 @@ const amountCell = (v, extra = "") => h("td", { class: `num ${v < 0 ? "neg" : ""
 // ---- api -----------------------------------------------------------------
 // Paths are relative ("api/..."), so the app works at / locally and at /accounting/app/ online.
 // A deploy restarts the app: for a few seconds the site answers 502/504 or not at all. Reads
-// are retried quietly (with a note after the first miss); changes are never sent twice.
+// are retried quietly (with a note after the first miss); changes are never sent twice, unless
+// the call says it is safe to repeat (opts.retry: an AI read that changes nothing).
 const RETRY_WAITS = [1500, 3000, 5000, 8000];
 const RETRY_WITHIN = 20000; // ms
 let retrying = 0;
@@ -51,7 +52,7 @@ function updatingNote(on) {
   n.hidden = retrying <= 0;
 }
 async function fetchRetrying(url, opts) {
-  const read = !opts?.method || opts.method === "GET";
+  const read = !opts?.method || opts.method === "GET" || opts.retry;
   let noted = false;
   try {
     for (let i = 0; ; i++) {
@@ -1062,6 +1063,16 @@ async function checkDuplicate(row) {
   ] : null, "warn");
 }
 
+// The file's bytes, read once: a File only points at the disk, and Chrome drops the request when
+// the file changes or goes away after it was picked (a download still finishing, a cloud folder).
+async function fileBlob(row) {
+  if (!row.blob) {
+    try { row.blob = new Blob([await row.file.arrayBuffer()], { type: row.file.type }); }
+    catch { throw new Error("the file could not be read: remove it and add it again"); }
+  }
+  return row.blob;
+}
+
 // AI help: read the receipts one by one, filling only what is empty or still the AI's own.
 const aiQueue = [];
 let aiBusy = false;
@@ -1078,10 +1089,10 @@ async function runAi() {
   while (aiQueue.length) {
     const row = aiQueue.shift();
     if (!upRows.includes(row)) continue;
-    const body = new FormData();
-    body.append("file", row.file);
     try {
-      const r = await api("/api/ai/receipt", { method: "POST", body });
+      const body = new FormData();
+      body.append("file", await fileBlob(row), row.file.name);
+      const r = await api("/api/ai/receipt", { method: "POST", body, retry: true });
       row.ai = r;
       if (!r.isInvoice) {
         rowNote(row, "ai", "This does not look like an invoice or receipt. Fill in the amount yourself.", "bad");
@@ -1131,7 +1142,8 @@ $("#upload-form").onsubmit = async (ev) => {
     btn.textContent = todo.length > 1 ? `Uploading ${done + 1} of ${todo.length}…` : "Uploading…";
     rowNote(row, "status", "Uploading…");
     const body = new FormData();
-    body.append("file", row.file);
+    try { body.append("file", await fileBlob(row), row.file.name); }
+    catch (e) { rowNote(row, "status", e.message, "bad"); continue; }
     body.append("amount", parseAmount(row.amountEl.value).toFixed(2));
     body.append("paymentMethod", $("#upload-method").value);
     body.append("remarks", row.remarksEl.value);

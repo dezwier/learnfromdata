@@ -299,12 +299,12 @@ cmd_staging_refresh() {
   local tmp; tmp="$(mktemp -d)"; chmod 700 "$tmp"; trap 'rm -rf "$tmp"' RETURN
 
   echo "deploy: dumping production"
-  rssh production Postgres 'pg_dump -U postgres -d railway --format=custom --no-owner --no-acl | base64 -w0; echo' \
+  rssh production database 'pg_dump -U postgres -d railway --format=custom --no-owner --no-acl | base64 -w0; echo' \
     2>/dev/null | tail -n 1 | base64 -d > "$tmp/db.dump" || die "dump failed"
   [ -s "$tmp/db.dump" ] && [ "$(head -c 5 "$tmp/db.dump")" = PGDMP ] || die "dump is empty or not a pg_dump archive"
   echo "deploy: $(du -h "$tmp/db.dump" | cut -f1) dump; restoring into staging"
-  rupload staging Postgres "$tmp/db.dump" /tmp/prod.dump
-  out="$(rssh staging Postgres 'set -e
+  rupload staging database "$tmp/db.dump" /tmp/prod.dump
+  out="$(rssh staging database 'set -e
     psql -U postgres -d railway -qAt -v ON_ERROR_STOP=1 \
       -c "select count(pg_terminate_backend(pid)) from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid()" \
       -c "drop schema public cascade" -c "create schema public" >/dev/null
@@ -314,7 +314,7 @@ cmd_staging_refresh() {
   # railway ssh exits 0 with an account overview when it reaches no container: trust only the marker.
   grep -q LFD-RESTORED <<< "$out" || die "restore did not run in staging's Postgres container"
   echo "deploy: scrubbing ($scrub)"
-  out="$(rssh staging Postgres 'psql -U postgres -d railway -v ON_ERROR_STOP=1 -q -f - && echo LFD-SCRUBBED' < "$scrub" 2>&1)" \
+  out="$(rssh staging database 'psql -U postgres -d railway -v ON_ERROR_STOP=1 -q -f - && echo LFD-SCRUBBED' < "$scrub" 2>&1)" \
     && grep -q LFD-SCRUBBED <<< "$out" || die "scrub failed, staging holds an unscrubbed copy; fix $scrub and run again: $(echo "$out" | grep -v 'SSH key' | tail -n 5)"
 
   if [ -n "${STAGING_MEDIA_SERVICE:-}" ]; then

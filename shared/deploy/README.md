@@ -66,7 +66,7 @@ Railway's production environment deploys each app's **`production`** branch, not
 Each app has a Railway **`staging`** environment that deploys `main`, so a change runs against a real backend before it is promoted. It is a duplicate of production (Railway: new environment, duplicate from production) with these changes, all made in staging only:
 
 - every app service's source branch set to `main` (as a staged change scoped to staging: a live branch change applies to every environment);
-- its own Postgres, which `${{Postgres.DATABASE_URL}}` resolves to on its own; check no variable hardcodes a production URL;
+- its own Postgres, which `${{database.DATABASE_URL}}` resolves to on its own; check no variable hardcodes a production URL;
 - its own `SECRET_KEY` (a copied key would let a token staging issues sign in to production as whoever has that user id there);
 - its own media bucket, `<app>-media-staging`: private (no `MEDIA_PUBLIC_URL`, the API serves the files), with one R2 token (Object Read & Write, the `-staging` buckets only, no IP filter: Railway's outgoing addresses change). `python3 staging_media_keys.py` asks for that token and sets it on every staging service whose production twin has a bucket;
 - `SENTRY_ENVIRONMENT=staging`, and the API on Serverless (it sleeps when idle; workers that poll the database don't);

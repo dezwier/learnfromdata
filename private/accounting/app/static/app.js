@@ -33,6 +33,9 @@ const eur0 = new Intl.NumberFormat("nl-BE", { style: "currency", currency: "EUR"
 const money = (v) => (v == null ? "–" : eur.format(v));
 const money0 = (v) => (v == null ? "–" : eur0.format(v));
 const fmtDate = (d) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString("nl-BE", { day: "numeric", month: "short", year: "numeric" }) : "");
+// In a table of one year (the year picked at the top): the year only when it is another one.
+const fmtDay = (d) => (!d ? "" : d.startsWith(`${state.year}-`)
+  ? new Date(`${d}T00:00:00`).toLocaleDateString("nl-BE", { day: "numeric", month: "short" }) : fmtDate(d));
 
 function h(tag, props = {}, ...children) {
   const e = document.createElement(tag);
@@ -355,7 +358,7 @@ function renderBank() {
     const [label, cls] = l.matched ? ["Matched by you", "good"] : BANK_STATUS[l.status];
     const desc = l.description.replace(/\s+/g, " ");
     const row = h("tr", {},
-      h("td", {}, fmtDate(l.date)),
+      h("td", { class: "day" }, fmtDay(l.date)),
       h("td", {}, h("span", { class: `pill ${cls}` }, label)),
       clipCell(l.contact, "contact"),
       clipCell(l.bookedTo.map((x) => x.name || x.code).join(", "), "contact"),
@@ -552,12 +555,12 @@ function invoiceTable(rows, kind) {
     const linkedTip = r.matched ? `${way ? `${way}, you said. ` : p ? `Paid ${fmtDate(p.date)} · ${p.text} · ${money(Math.abs(p.amount))}. ` : ""}`
       + `${INV_STATUS[r.status][0]} in Yuki: your accountant still has to book it there.` : null;
     return h("tr", {},
-      h("td", {}, fmtDate(r.date)),
+      h("td", { class: "day" }, fmtDay(r.date)),
       h("td", { "data-tip": linkedTip }, h("span", { class: `pill ${cls}` }, label)),
       r.contact ? clipCell(r.contact, "contact") : h("td", {}, h("span", { class: "muted" }, "unknown")),
       clipCell(r.description, "desc"),
       clipCell(r.reference, "ref"),
-      h("td", {}, fmtDate(r.dueDate)),
+      h("td", { class: "day" }, fmtDay(r.dueDate)),
       amountCell(r.amount),
       h("td", { class: r.open && Math.abs(r.open) < Math.abs(r.amount) - 0.005 ? "num part" : "num" }, r.open ? money(r.open) : "–"),
       h("td", { class: "acts" }, r.file ? docLink(r) : "", kind === "purchase" ? invoiceLinkButton(r) : null));

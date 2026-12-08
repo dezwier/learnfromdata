@@ -512,16 +512,16 @@ dialog#upload { width: min(620px, calc(100vw - 32px)); }
   :root.lfd-embed dialog.drawer { height: calc(92dvh - var(--chrome, 0px)); max-height: calc(92dvh - var(--chrome, 0px)); }
 }
 
-/* Phones: the bank and invoice tables as a list, each row on two or three short lines, the amount
-   always in sight. Top: who (or, for a bank line without a counterparty, its description), the
-   amount, the document. Below: date, status and what fits. Only full rows: an added row (a
-   suggestion, a note) keeps its own layout. */
+/* Phones: the bank and invoice tables as a list, each row on a few short lines on fixed columns, so
+   rows line up: who, then the amount and the document on the right; under it the date, what it is,
+   and the status on the right; under that what is left. One line per field, cut with an ellipsis.
+   Buttons get a line of their own. Only full rows: an added row (a suggestion) keeps its own layout. */
 @media (max-width: 600px) {
   #b-table thead, [id^=i-table-] thead { display: none; }
   #b-table table, #b-table tbody, [id^=i-table-] table, [id^=i-table-] tbody { display: block; width: 100%; min-width: 0; }
   #b-table tbody tr:has(> td:nth-child(7):last-child),
   [id^=i-table-] tbody tr:has(> td:nth-child(9):last-child) {
-    display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto 30px; column-gap: 8px; row-gap: 3px;
+    display: grid; grid-template-columns: 46px minmax(0, 1fr) auto 28px; column-gap: 8px; row-gap: 4px;
     align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line);
   }
   #b-table tbody tr:has(> td:nth-child(7):last-child) > td,
@@ -529,41 +529,48 @@ dialog#upload { width: min(620px, calc(100vw - 32px)); }
     padding: 0; border: 0; width: auto; max-width: none; min-width: 0;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
+  #b-table tbody tr > td:empty, [id^=i-table-] tbody tr > td:empty { display: none; }
+  #b-table tr:has(> td:nth-child(7):last-child) > td.day,
+  [id^=i-table-] tr:has(> td:nth-child(9):last-child) > td.day:first-child { font-size: 13px; color: var(--muted); }
+  #b-table tr:has(> td:nth-child(7):last-child) > td:nth-child(2),
+  [id^=i-table-] tr:has(> td:nth-child(9):last-child) > td:nth-child(2) { text-align: right; overflow: visible; }
+
   /* bank: date, status, counterparty, booked to, description, amount, document */
-  #b-table tr:has(> td:nth-child(7):last-child) > td:nth-child(1) { grid-area: 2 / 1; font-size: 13px; color: var(--muted); }
-  #b-table tr:has(> td:nth-child(7):last-child) > td:nth-child(2) { grid-area: 2 / 2; }
-  #b-table tr:has(> td:nth-child(7):last-child) > td:nth-child(3) { grid-area: 1 / 1 / 2 / 4; font-weight: 500; }
-  #b-table tr:has(> td:nth-child(7):last-child) > td:nth-child(3):empty { display: none; }
-  #b-table tr:has(> td:nth-child(7):last-child) > td:nth-child(4) { grid-area: 2 / 3 / 3 / 6; font-size: 13px; color: var(--muted); }
-  #b-table tr:has(> td:nth-child(7):last-child) > td:nth-child(5) { grid-area: 3 / 1 / 4 / 6; font-size: 13px; color: var(--muted); }
-  #b-table tr:has(> td:nth-child(3):empty):has(> td:nth-child(7):last-child) > td:nth-child(5) { grid-area: 1 / 1 / 2 / 4; font-size: inherit; color: var(--fg); font-weight: 500; }
-  #b-table tr:has(> td:nth-child(7):last-child) > td:nth-child(6) { grid-area: 1 / 4; text-align: right; font-weight: 500; }
-  #b-table tr:has(> td:nth-child(7):last-child) > td:nth-child(7) { grid-area: 1 / 5; overflow: visible; text-align: right; }
+  #b-table tr:has(> td:nth-child(7):last-child) > td:nth-child(3) { grid-area: 1 / 1 / 2 / 3; font-weight: 500; }
+  #b-table tr:has(> td:nth-child(7):last-child) > td:nth-child(6) { grid-area: 1 / 3; text-align: right; font-weight: 500; }
+  #b-table tr:has(> td:nth-child(7):last-child) > td:nth-child(7) { grid-area: 1 / 4; overflow: visible; text-align: right; }
+  #b-table tr:has(> td:nth-child(7):last-child) > td:nth-child(1) { grid-area: 2 / 1; }
+  #b-table tr:has(> td:nth-child(7):last-child) > td:nth-child(4) { grid-area: 2 / 2; font-size: 13px; color: var(--muted); }
+  #b-table tr:has(> td:nth-child(7):last-child) > td:nth-child(2) { grid-area: 2 / 3 / 3 / 5; }
+  #b-table tr:has(> td:nth-child(7):last-child) > td:nth-child(5) { grid-area: 3 / 1 / 4 / 5; font-size: 13px; color: var(--muted); }
+  /* no counterparty: the description is the line's name */
+  #b-table tr:has(> td:nth-child(3):empty):has(> td:nth-child(7):last-child) > td:nth-child(5) { grid-area: 1 / 1 / 2 / 3; font-size: inherit; color: var(--fg); font-weight: 500; }
+
   /* invoices: date, status, who, description, reference, due, amount, open, document */
-  [id^=i-table-] tr:has(> td:nth-child(9):last-child) > td:nth-child(1) { grid-area: 2 / 1; font-size: 13px; color: var(--muted); }
-  [id^=i-table-] tr:has(> td:nth-child(9):last-child) > td:nth-child(2) { grid-area: 2 / 2; }
-  [id^=i-table-] tr:has(> td:nth-child(9):last-child) > td:nth-child(3) { grid-area: 1 / 1 / 2 / 4; font-weight: 500; }
-  [id^=i-table-] tr:has(> td:nth-child(9):last-child) > td:nth-child(4) { grid-area: 2 / 3 / 3 / 6; font-size: 13px; color: var(--muted);
-    white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-  /* Third line: the reference, and on the right the due date, or what is still open on a partly paid one. */
-  [id^=i-table-] tr:has(> td:nth-child(9):last-child) > td:nth-child(5) { grid-area: 3 / 1 / 4 / 4; font-size: 13px; color: var(--muted); }
-  [id^=i-table-] tr:has(> td:nth-child(9):last-child) > td:nth-child(6) { grid-area: 3 / 4 / 4 / 6; text-align: right; font-size: 13px; color: var(--muted); }
-  [id^=i-table-] tr:has(> td:nth-child(9):last-child) > td:nth-child(6):not(:empty)::before { content: "due "; }
+  [id^=i-table-] tr:has(> td:nth-child(9):last-child) > td:nth-child(3) { grid-area: 1 / 1 / 2 / 3; font-weight: 500; }
+  [id^=i-table-] tr:has(> td:nth-child(9):last-child) > td:nth-child(7) { grid-area: 1 / 3; text-align: right; font-weight: 500; }
+  [id^=i-table-] tr:has(> td:nth-child(9):last-child) > td:nth-child(9) { grid-area: 1 / 4; overflow: visible; text-align: right; }
+  [id^=i-table-] tr:has(> td:nth-child(9):last-child) > td:nth-child(1) { grid-area: 2 / 1; }
+  [id^=i-table-] tr:has(> td:nth-child(9):last-child) > td:nth-child(4) { grid-area: 2 / 2; font-size: 13px; color: var(--muted); }
+  [id^=i-table-] tr:has(> td:nth-child(9):last-child) > td:nth-child(2) { grid-area: 2 / 3 / 3 / 5; }
+  /* the reference, and on the right the due date, or what is still open on a partly paid one */
+  [id^=i-table-] tr:has(> td:nth-child(9):last-child) > td:nth-child(5) { grid-area: 3 / 1 / 4 / 3; font-size: 13px; color: var(--muted); }
+  [id^=i-table-] tr:has(> td:nth-child(9):last-child) > td:nth-child(6) { grid-area: 3 / 3 / 4 / 5; text-align: right; font-size: 13px; color: var(--muted); }
+  [id^=i-table-] tr:has(> td:nth-child(9):last-child) > td:nth-child(6)::before { content: "due "; }
   [id^=i-table-] tr:has(> td:nth-child(9):last-child) > td:nth-child(8) { display: none; }
-  [id^=i-table-] tr:has(> td:nth-child(9):last-child) > td:nth-child(8).part { display: block; grid-area: 3 / 4 / 4 / 6; text-align: right; font-size: 13px; }
-  [id^=i-table-] tr:has(> td:nth-child(8).part) > td:nth-child(6) { display: none; }
+  [id^=i-table-] tr:has(> td:nth-child(9):last-child) > td:nth-child(8).part { display: block; grid-area: 3 / 3 / 4 / 5; text-align: right; font-size: 13px; }
   [id^=i-table-] tr:has(> td:nth-child(9):last-child) > td:nth-child(8).part::after { content: " open"; color: var(--muted); }
-  [id^=i-table-] tr:has(> td:nth-child(9):last-child) > td:nth-child(5):empty,
-  [id^=i-table-] tr:has(> td:nth-child(9):last-child) > td:nth-child(6):empty { display: none; }
-  [id^=i-table-] tr:has(> td:nth-child(9):last-child) > td:nth-child(7) { grid-area: 1 / 4; text-align: right; font-weight: 500; }
-  [id^=i-table-] tr:has(> td:nth-child(9):last-child) > td:nth-child(9) { grid-area: 1 / 5; overflow: visible; text-align: right; }
-  /* A row you can act on: its buttons on a line of their own, whole, under the rest. */
+  [id^=i-table-] tr:has(> td:nth-child(8).part) > td:nth-child(6) { display: none; }
+
+  /* A row you can act on: the document stays at the top right, the buttons get a line of their own,
+     on the right, whole. */
   #b-table tr:has(> td:nth-child(7):last-child) > td.acts:has(button),
-  [id^=i-table-] tr:has(> td:nth-child(9):last-child) > td.acts:has(button) {
-    grid-area: 4 / 1 / 5 / 6; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-start;
-    margin-top: 4px; white-space: normal;
-  }
-  #b-table td.acts:has(button) > * + *, [id^=i-table-] td.acts:has(button) > * + * { margin-left: 0; }
+  [id^=i-table-] tr:has(> td:nth-child(9):last-child) > td.acts:has(button) { display: contents; }
+  #b-table td.acts:has(button) > a, [id^=i-table-] td.acts:has(button) > a { grid-area: 1 / 4; justify-self: end; margin: 0; }
+  #b-table td.acts:has(button) > button, [id^=i-table-] td.acts:has(button) > button { grid-row: 4; grid-column: 1 / 5; justify-self: end; margin: 4px 0 0; }
+  /* two buttons: side by side, the last one under the amount */
+  #b-table td.acts > button:not(:last-child), [id^=i-table-] td.acts > button:not(:last-child) { grid-column: 2; }
+  #b-table td.acts > button:not(:last-child) ~ button, [id^=i-table-] td.acts > button:not(:last-child) ~ button { grid-column: 3 / 5; }
 }
 
 /* Phones: the year-by-year table shows only the year picked at the top (the others: a larger

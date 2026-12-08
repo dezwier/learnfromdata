@@ -115,3 +115,19 @@ def test_unexpected_error_explains_itself(monkeypatch):
     client = TestClient(main.app, raise_server_exceptions=False)
     res = client.post("/api/adm/upload", files={"file": ("bon.pdf", b"%PDF", "application/pdf")}, data={"amount": "5"})
     assert res.status_code == 500 and "disk full" in res.json()["detail"]
+
+
+def test_upload_for_a_payment_remembers_the_match(monkeypatch, tmp_path):
+    from app import connections
+
+    monkeypatch.setenv("ACCOUNTING_DB", str(tmp_path / "a.db"))
+    fake, client = setup(monkeypatch)
+    pdf = {"file": ("tank.pdf", b"%PDF", "application/pdf")}
+    assert client.post("/api/adm/upload", files=pdf, data={"amount": "5", "match": "../x"}).status_code == 400
+    res = client.post("/api/adm/upload", files=pdf, data={"amount": "68.4", "match": "bank:aaaaaaaaaaaa"})
+    assert res.status_code == 200, res.text
+    m = connections.payment_matches("me@example.com", "adm")["bank:aaaaaaaaaaaa"]
+    assert (m["fileName"], m["doc"], m["amount"]) == ("tank.pdf", "doc-1", 68.4)
+    assert connections.payment_matches("me@example.com", "other") == {}
+    assert client.delete("/api/adm/matches/bank:aaaaaaaaaaaa").status_code == 200
+    assert connections.payment_matches("me@example.com", "adm") == {}

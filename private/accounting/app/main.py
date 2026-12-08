@@ -455,6 +455,11 @@ def bank(admin_id: str, year: int) -> dict:
     lines = reports.bank_lines(year_lines(admin_id, year), account_names(admin_id))
     # Payments of last year's invoices too.
     reports.link_invoices(lines, invoice_rows(admin_id, year - 1) + invoice_rows(admin_id, year))
+    matches = matches_for(admin_id)
+    for line in lines:
+        m = matches.get(f"bank:{line['id']}")
+        if m and line["status"] in ("unmatched", "unknown"):
+            line["matched"] = m  # an invoice the director uploaded for it, not booked yet
     unmatched = [line for line in lines if line["status"] == "unmatched"]
     return chartmap.unmap({
         "asOf": year_end(year).isoformat(),
@@ -516,8 +521,12 @@ async def upload(
     amount: float = Form(...),
     paymentMethod: int = Form(PRIVATE_PAYMENT),
     remarks: str = Form(""),
+    match: str = Form(""),
 ) -> dict:
-    """Uploads a purchase document (Yuki only). This is the only write the app does."""
+    """Uploads a purchase document (Yuki only). This is the only write the app does.
+
+    `match`: the payment it is the invoice for (a bank line or check item, see payment_matches),
+    remembered for the person signed in so the app shows it as matched until it is booked."""
     v = viewer()
     if not (v.write and v.ledger.can_upload):
         raise HTTPException(403, "Uploads are off: connect with 'Read and upload' first")
@@ -533,10 +542,33 @@ async def upload(
         raise HTTPException(400, "Enter the invoice amount")
     if paymentMethod not in {m["id"] for m in payment_methods()}:
         raise HTTPException(400, "Unknown payment method")
+    if match and not _MATCH_LINE.fullmatch(match):
+        raise HTTPException(400, "Unknown payment")
     name, data = shrink_photo(name, data)
     result = ledger().upload(admin_id, name, data, amount, paymentMethod, remarks.strip())
     clear_cache()
+    if match and v.email:
+        doc = result if isinstance(result, str) and _FILE_ID.fullmatch(result) else ""
+        connections.save_payment_match(v.email, admin_id, match, name, doc, round(amount, 2))
     return {"ok": True, "fileName": name, "result": result}
+
+
+_MATCH_LINE = re.compile(r"(bank:)?[0-9a-f]{12}")
+
+
+@app.delete("/api/{admin_id}/matches/{line}")
+def delete_match(admin_id: str, line: str) -> dict:
+    """Forgets that an uploaded invoice is for a payment (the document stays in the books)."""
+    v = _signed_in()
+    if not _MATCH_LINE.fullmatch(line):
+        raise HTTPException(404, "Unknown payment")
+    connections.delete_payment_match(v.email, admin_id, line)
+    return {"ok": True}
+
+
+def matches_for(admin_id: str) -> dict[str, dict]:
+    v = viewer()
+    return connections.payment_matches(v.email, admin_id) if v.email else {}
 
 
 def invoice_rows(admin_id: str, year: int) -> list[dict]:
@@ -627,7 +659,7 @@ def run_checks(admin_id: str, year: int) -> dict:
     reloads, since there is nobody to keep them for.
     """
     v = viewer()
-    found = computed_checks(admin_id, year)
+    found = checks.apply_matches(computed_checks(admin_id, year), matches_for(admin_id))
     saved = bool(v.email)
     review = connections.check_review(v.email, admin_id, year) if saved else None
     if review:

@@ -265,6 +265,7 @@ a.ghost { text-decoration: none; color: inherit; display: inline-flex; align-ite
 /* AI help */
 .ai-note { margin: -6px 0 0; padding: 8px 12px; border-radius: 10px; font-size: 13px; background: var(--accent-soft); color: var(--fg); }
 .ai-note.bad { background: var(--neg-soft); color: var(--neg); }
+.up-for { margin: -6px 0 0; padding: 8px 12px; border-radius: 10px; font-size: 13px; background: var(--accent-soft); }
 .ai-bar { display: flex; gap: 8px; align-items: center; }
 .ai-bar select { padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
 label.switch input { width: 16px; height: 16px; }

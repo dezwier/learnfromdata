@@ -317,7 +317,9 @@ function renderBank() {
     : rc < 0 ? "the company owes you" : rc > 0 ? "you owe the company" : "settled";
   $("#b-unmatched").textContent = b.unmatched.count;
   $("#b-unmatched").classList.toggle("neg", b.unmatched.count > 0);
-  $("#b-unmatched-d").textContent = b.unmatched.count ? `${money(b.unmatched.total)} still to book` : "everything is booked";
+  const mine = b.lines.filter((l) => l.matched).length;
+  $("#b-unmatched-d").textContent = b.unmatched.count
+    ? `${money(b.unmatched.total)} still to book${mine ? ` · ${mine} matched by you` : ""}` : "everything is booked";
 
   $("#b-ai").hidden = !me.ai || !b.unmatched.count;
   const ai = state.bankAi && state.bankAi.year === state.year ? state.bankAi : null;
@@ -335,7 +337,7 @@ function renderBank() {
   if (!rows.length) { $("#b-table").replaceChildren(h("div", { class: "empty" }, "Nothing here.")); return; }
   const head = h("tr", {}, ["Date", "Status", "Counterparty", "Booked to", "Description"].map((c) => h("th", {}, c)), h("th", { class: "num" }, "Amount"), h("th", {}, ""));
   const body = h("tbody", {}, rows.map((l) => {
-    const [label, cls] = BANK_STATUS[l.status];
+    const [label, cls] = l.matched ? ["Matched by you", "good"] : BANK_STATUS[l.status];
     const desc = l.description.replace(/\s+/g, " ");
     const row = h("tr", {},
       h("td", {}, fmtDate(l.date)),
@@ -344,13 +346,24 @@ function renderBank() {
       clipCell(l.bookedTo.map((x) => x.name || x.code).join(", "), "contact"),
       h("td", { class: "desc clip", "data-tip": desc }, l.summary),
       amountCell(l.amount),
-      docCell(l.invoice ? [l.invoice] : null));
+      l.matched ? matchedCell(l) : l.status !== "booked" && l.status !== "invoice" && l.amount < 0 && me.canUpload
+        ? h("td", { class: "acts" }, h("button", { class: "ghost small", onclick: () => openUpload({ line: `bank:${l.id}`, date: l.date, amount: l.amount, text: l.summary }) }, "Upload invoice"))
+        : docCell(l.invoice ? [l.invoice] : null));
     const s = ai && l.status === "unmatched" ? ai.byId[l.id] : null;
     return s ? [row, aiSuggestionRow(s)] : row;
   }));
   $("#b-table").replaceChildren(h("table", { class: "fit" }, h("thead", {}, head), body));
 }
 chipGroup("#b-filter", "bankFilter", renderBank);
+// A bank line the director uploaded the invoice for: the invoice, waiting for the accountant.
+function matchedCell(l) {
+  const m = l.matched;
+  const doc = m.doc ? [{ file: m.doc, kind: "purchase", contact: m.fileName, date: m.date, amount: m.amount,
+    reference: `uploaded by you for the payment of ${fmtDate(l.date)} ${money(Math.abs(l.amount))} ${l.summary}` }] : null;
+  const cell = doc ? docCell(doc) : h("td", { class: "muted", "data-tip": m.fileName }, m.fileName);
+  cell.title = `${m.fileName}, uploaded ${fmtDate(m.date)}: your accountant still has to book it`;
+  return cell;
+}
 
 const CONFIDENCE = { high: ["likely", "good"], medium: ["maybe", "warn"], low: ["unsure", ""] };
 function aiSuggestionRow(s) {
@@ -673,6 +686,10 @@ function itemRows(card, group) {
         } }, a.label));
       }
     }
+    if (it.upload && me.canUpload && !card.answer) {
+      actions.unshift(h("button", { class: "ghost small", onclick: () => openUpload({ line: it.line, date: it.date, amount: it.amount, text: it.text }) }, "Upload invoice"));
+    }
+    if (it.matched && me.signedIn) actions.push(h("button", { class: "ghost small", onclick: () => undoMatch(it.line) }, "Not this one"));
     if (card.answer) actions.push(h("button", { class: "ghost small", onclick: () => setItemState([it.key], { answer: null, note: null }) }, "Undo answer"));
     const tags = [];
     if (group === "accountant" && s.sent) tags.push(h("span", { class: "pill" }, `mailed ${fmtDate(s.sent)}`));
@@ -715,6 +732,15 @@ function itemRows(card, group) {
     }
   }
   return rows;
+}
+
+// Forget an uploaded invoice's match (wrong payment): the document itself stays in the books.
+async function undoMatch(line) {
+  await guarded(async () => {
+    await api(`/api/${state.admin}/matches/${line}`, { method: "DELETE" });
+    state.checks = state.bank = null;
+    await loaders[state.tab]();
+  });
 }
 
 const SHOW_ITEMS = 6;
@@ -944,10 +970,20 @@ let upRows = [];
 let upSeq = 0;
 const knownDocs = {}; // year -> purchase invoices, for the duplicate warning
 
-$("#upload-open").onclick = async () => {
+// With `pay` ({line, date, amount, text}): the invoice for one payment (a bank line or a check
+// item). Its amount and a note on the payment are filled in, and the app remembers the match.
+let uploadFor = null;
+$("#upload-open").onclick = () => openUpload();
+async function openUpload(pay = null) {
   uploadMsg(null);
   aiNote(null);
   upRows.filter((r) => r.status === "done").forEach(removeRow);
+  if (pay) upRows.filter((r) => r.status !== "reading").forEach(removeRow);
+  uploadFor = pay;
+  $("#upload-for").hidden = !pay;
+  if (pay) $("#upload-for").replaceChildren("The invoice for: ", h("b", {}, `${fmtDate(pay.date)} · ${pay.text} · ${money(Math.abs(pay.amount))}`));
+  $("#upload-form").file.multiple = !pay;
+  updateDrop();
   for (const y of Object.keys(knownDocs)) delete knownDocs[y]; // the books may have changed
   offerAi($("#upload-ai"), () => upRows.forEach(queueAi));
   dlg.showModal();
@@ -958,8 +994,17 @@ $("#upload-open").onclick = async () => {
       methods.forEach((m) => sel.add(new Option(m.name, m.id, false, m.id === PRIVATE_PAYMENT)));
     } catch (e) { uploadMsg(e.message, "bad"); }
   }
-};
+  // A bank line was paid from the company's account, not privately: suggest the bank card.
+  const card = pay && pay.line.startsWith("bank:") && [...sel.options].find((o) => /bancontact|debet|bank/i.test(o.text));
+  if (card) sel.value = card.value;
+}
 $("#upload-cancel").onclick = () => dlg.close();
+dlg.addEventListener("close", () => {
+  if (!uploaded) return;
+  uploaded = false;
+  if (state.tab === "checks" || state.tab === "bank") guarded(() => loaders[state.tab]());
+});
+let uploaded = false; // something went up: the open page reloads when the dialog closes
 
 const aiNote = (text, bad) => { const n = $("#upload-ai"); n.hidden = !text; n.textContent = text || ""; n.classList.toggle("bad", !!bad); };
 const DROP_ICON = $("#upload-drop .drop-thumb").innerHTML;
@@ -967,6 +1012,12 @@ const fileSize = (n) => (n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))} KB` : `$
 
 function updateDrop() {
   const n = upRows.length;
+  if (uploadFor) {
+    $("#upload-drop-name").textContent = n ? "Pick another file instead" : "Choose the photo or PDF";
+    $("#upload-drop-hint").textContent = "One invoice for this payment";
+    $("#upload-submit").textContent = "Upload";
+    return;
+  }
   $("#upload-drop-name").textContent = n ? "Add more photos or PDFs" : "Choose photos or PDFs";
   $("#upload-drop-hint").textContent = n
     ? `${n} receipt${n > 1 ? "s" : ""} below`
@@ -983,6 +1034,10 @@ function rowNote(row, kind, content, cls = "") {
 }
 
 function addFiles(files) {
+  if (uploadFor) {  // one invoice per payment: a new pick replaces the last
+    files = files.slice(0, 1);
+    if (files.length) upRows.filter((r) => r.status !== "done").forEach(removeRow);
+  }
   for (const file of files) {
     if (upRows.some((r) => r.file.name === file.name && r.file.size === file.size && r.status !== "done")) {
       uploadMsg(`${file.name} is already in the list.`, "bad");
@@ -997,6 +1052,11 @@ function addFiles(files) {
     row.amountEl = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", placeholder: "Amount incl. VAT (€)",
       "aria-label": `Amount of ${file.name}`, oninput: () => { rowNote(row, "status", null); checkDuplicate(row); } });
     row.remarksEl = h("input", { type: "text", maxlength: 250, placeholder: "Note for your accountant (optional)", "aria-label": `Note for ${file.name}` });
+    if (uploadFor) {
+      row.match = uploadFor.line;
+      row.amountEl.value = showAmount(Math.abs(uploadFor.amount));
+      row.remarksEl.value = `Paid ${fmtDate(uploadFor.date)} · ${uploadFor.text}`.slice(0, 250);
+    }
     row.notesEl = h("div", { class: "up-notes" });
     row.el = h("div", { class: "up-row" }, thumb,
       h("div", { class: "up-main" },
@@ -1105,9 +1165,12 @@ async function runAi() {
         }
         const vat = r.vat != null ? `, VAT ${money(r.vat)}` : "";
         const total = r.total != null ? `${r.currency === "EUR" ? money(r.total) : `${r.total} ${r.currency}`}${vat}` : "no total found";
-        const check = r.confidence === "high" ? "Check before uploading." : "Not sure about the amount: check it.";
-        rowNote(row, "ai", `Filled in by AI: ${r.supplier || "unknown supplier"} · ${total}. ${check}`,
-          r.currency !== "EUR" || r.total == null ? "bad" : "");
+        const payAmount = row.match ? parseAmount(row.amountEl.value) : null;
+        const differs = payAmount && r.total != null && r.currency === "EUR" && Math.abs(r.total - payAmount) >= 0.01;
+        const check = differs ? `The payment was ${money(payAmount)}: is this the right invoice?`
+          : r.confidence === "high" ? "Check before uploading." : "Not sure about the amount: check it.";
+        rowNote(row, "ai", `${differs ? "AI read" : "Filled in by AI"}: ${r.supplier || "unknown supplier"} · ${total}. ${check}`,
+          r.currency !== "EUR" || r.total == null ? "bad" : differs ? "warn" : "");
       }
       checkDuplicate(row);
     } catch (e) {
@@ -1147,8 +1210,10 @@ $("#upload-form").onsubmit = async (ev) => {
     body.append("amount", parseAmount(row.amountEl.value).toFixed(2));
     body.append("paymentMethod", $("#upload-method").value);
     body.append("remarks", row.remarksEl.value);
+    if (row.match) body.append("match", row.match);
     try {
       const res = await api(`/api/${state.admin}/upload`, { method: "POST", body });
+      uploaded = true;
       row.status = "done";
       row.el.classList.add("done");
       row.amountEl.disabled = row.remarksEl.disabled = true;

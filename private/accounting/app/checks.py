@@ -210,14 +210,19 @@ def unmatched_bank_lines(bank_rows: list[dict], invoice_rows: list[dict] | None 
         line_id = r.get("id") or f"{r['date']}|{r['amount']}|{r['summary']}"
         if doc:
             label = doc["contact"] or doc["reference"] or "a document"
-            found.append(_item(key("bank-doc", line_id), r["date"],
-                               f"Probably {label} (document of {doc['date']}) · {r['summary']}", r["amount"], [doc]))
+            item = _item(key("bank-doc", line_id), r["date"],
+                         f"Probably {label} (document of {doc['date']}) · {r['summary']}", r["amount"], [doc])
+            if r.get("id"):
+                item["line"] = f"bank:{r['id']}"
+            found.append(item)
         else:
             accounts |= {f"{a['code']} {a['name']}".strip() for a in r.get("bookedTo") or []}
             item = _item(key("bank", line_id), r["date"], r["summary"], r["amount"],
                          mail=f"{short_day(r['date'])} {eur(r['amount'])} {r['summary'].split(' · ')[-1]}")
             if r.get("id"):
                 item["bank"] = r["id"]  # what the AI's suggestions refer to
+                item["line"] = f"bank:{r['id']}"  # what an invoice uploaded for it is matched to
+                item["upload"] = r["amount"] < 0  # money out: an invoice or receipt can explain it
             missing.append(item)
     out = []
     if missing:
@@ -698,9 +703,11 @@ def contact_checks(lines: list[dict], invoice_rows: list[dict], kind: str,
         if shown:
             total = sum(abs(p["amount"]) for p in shown)
             listed = ", ".join(_payment_text(p) for p in shown[:4]) + (f" and {len(shown) - 4} more" if len(shown) > 4 else "")
-            missing.append(_item(key(f"no-invoice-{kind}", name.lower(), shown[0]["date"]), shown[0]["date"],
-                                 f"{name} · {plural(len(shown), 'payment')}: {listed}", total,
-                                 mail=f"{name}: {listed}"))
+            item = _item(key(f"no-invoice-{kind}", name.lower(), shown[0]["date"]), shown[0]["date"],
+                         f"{name} · {plural(len(shown), 'payment')}: {listed}", total, mail=f"{name}: {listed}")
+            if kind == "purchase":
+                item["line"], item["upload"] = item["key"], True
+            missing.append(item)
 
     out = []
     if twins:
@@ -797,6 +804,8 @@ def unknown_account_lines(lines: list[dict], bank_rows: list[dict]) -> list[dict
                    short_description(g["description"]) or "No description", g["amount"],
                    mail=f"{short_day(g['date'])} {eur(g['amount'])} {short_description(g['description'])}".strip())
              for g in sorted(left, key=lambda g: g["date"], reverse=True)]
+    for i in items:
+        i["line"], i["upload"] = i["key"], i["amount"] > 0  # a debit: money paid out
     return [_check(
         "unknown-account", "accountant",
         f"{plural(len(items), 'booking')} on the unknown account",
@@ -926,6 +935,60 @@ def _standing_month(r: dict, standing: list[dict]) -> bool:
     """An open invoice that is a month a standing order missed (the rent's invoice): that check has it."""
     return any(r["date"][:7] == i["date"][:7] and abs(abs(i["amount"]) - r["open"]) < 0.005
                for c in standing for i in c["items"])
+
+
+# -- payments the director matched -----------------------------------------
+def _recount(title: str, old: int, new: int) -> str:
+    """ "2 bank lines nobody knows" -> "1 bank line nobody knows", for the checks a match can shrink."""
+    for noun in ("bank line", "supplier", "booking", "document"):
+        was = f"{old} {noun}{'s' * (old != 1)}"
+        if title.startswith(was):
+            return f"{new} {noun}{'s' * (new != 1)}{title[len(was):]}"
+    return title
+
+
+def apply_matches(found: list[dict], matches: dict[str, dict]) -> list[dict]:
+    """Payments the director uploaded an invoice for leave their check for one "matched by you" check,
+    until the accountant books the invoice (then the payment's own check no longer has it either).
+    The uploaded document leaves the "not booked yet" checks: the matched point shows it."""
+    if not matches:
+        return found
+    taken, docs = [], {m["doc"] for m in matches.values() if m.get("doc")}
+    out = []
+    for c in found:
+        keep = []
+        for i in c.get("items") or []:
+            m = matches.get(i.get("line"))
+            if m:
+                taken.append((i, m))
+            elif not (c["id"].startswith("documents-pending") and any(d.get("file") in docs for d in i.get("docs") or [])):
+                keep.append(i)
+        if len(keep) == len(c.get("items") or []):
+            out.append(c)
+        elif keep:
+            amount = round(sum(i["amount"] or 0 for i in keep), 2) if c.get("amount") is not None else None
+            out.append({**c, "items": keep, "amount": amount, "title": _recount(c["title"], len(c["items"]), len(keep))})
+    if not taken:
+        return out
+    items = []
+    for i, m in sorted(taken, key=lambda im: im[0]["date"], reverse=True):
+        statement = i["text"].split(" · ", 1)[-1] if i["text"].startswith("Probably ") else i["text"]
+        doc = [{"file": m["doc"], "kind": "purchase", "contact": m["fileName"],
+                "reference": f"uploaded by you for the payment of {short_day(i['date'])} {eur(abs(i['amount'] or 0))} {statement}",
+                "date": m["date"], "amount": m["amount"]}] if m.get("doc") else []
+        payment = i.get("mail") or f"{short_day(i['date'])} {eur(i['amount'] or 0)} {statement}"
+        items.append({**_item(key("matched", i["line"]), i["date"], f"{statement} → {m['fileName']}", i["amount"], doc,
+                              mail=f"{payment}: {m['fileName']} (uploaded {short_day(m['date'])})"),
+                      "line": i["line"], "matched": m})
+    out.append(_check(
+        "matched-by-you", "accountant",
+        f"{plural(len(items), 'payment')} matched by you, not booked yet",
+        "You uploaded the invoice for these payments. Your accountant still has to book it and link it to the "
+        "payment; then the point goes away.",
+        sum(i["amount"] or 0 for i in items), items,
+        mail_line="I uploaded the invoices for these payments (in the Yuki inbox), could you book and link them:",
+    ))
+    return sorted(out, key=lambda c: OWNERS.index(c["owner"]))
 
 
 def run_all(

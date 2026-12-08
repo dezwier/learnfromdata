@@ -301,3 +301,37 @@ def test_with_the_books_each_invoice_is_in_one_check_only():
     found = {c["id"]: c for c in checks.run_all([], rows, [], date(2026, 12, 8), history=history)}
     assert [i["text"] for i in found["invoice-old-open"]["items"]] == ["Balan'z · R2"]
     assert found["invoice-old-open"]["owner"] == "you" and "purchase-moved" in found and "invoice-duplicates" in found
+
+
+def test_uploaded_invoice_moves_its_payment_to_matched_by_you():
+    rows = [dict(bank("2026-11-18", -68.4, "Betaling Bancontact · TANKSTATION E40", status="unmatched"), id="aaaaaaaaaaaa"),
+            dict(bank("2026-11-09", -312.0, "Overschrijving · ONBEKEND 2291", status="unmatched"), id="bbbbbbbbbbbb"),
+            dict(bank("2026-11-10", 50.0, "Storting", status="unmatched"), id="cccccccccccc")]
+    up = inv("", 68.4, "2026-12-08", status="pending")
+    up["file"] = up["id"] = "doc-9"
+    found = checks.unmatched_bank_lines(rows) + checks.pending_documents([up], date(2026, 12, 8))
+    items = {i["text"]: i for c in found for i in c["items"]}
+    assert items["Betaling Bancontact · TANKSTATION E40"]["upload"] is True
+    assert items["Storting"]["upload"] is False  # money in: no purchase invoice for it
+    matches = {"bank:aaaaaaaaaaaa": {"fileName": "tank.jpg", "doc": "doc-9", "amount": 68.4, "date": "2026-12-08"}}
+    after = {c["id"]: c for c in checks.apply_matches(found, matches)}
+    assert [i["text"] for i in after["bank-unmatched"]["items"]] == ["Overschrijving · ONBEKEND 2291", "Storting"]
+    assert after["bank-unmatched"]["amount"] == -262.0
+    assert after["bank-unmatched"]["title"] == "2 bank lines nobody knows"
+    one = {"bank:bbbbbbbbbbbb": {**matches["bank:aaaaaaaaaaaa"], "doc": ""}, **matches}
+    assert checks.apply_matches(found, one)[0]["title"] == "1 bank line nobody knows"
+    assert "documents-pending" not in after  # the upload is shown with its payment instead
+    matched = after["matched-by-you"]
+    assert matched["owner"] == "accountant"
+    (item,) = matched["items"]
+    assert item["text"] == "Betaling Bancontact · TANKSTATION E40 → tank.jpg"
+    assert item["docs"][0]["file"] == "doc-9" and item["line"] == "bank:aaaaaaaaaaaa"
+    assert item["mail"].endswith("tank.jpg (uploaded 8/12/26)")
+    assert checks.apply_matches(found, {}) == found
+
+
+def test_a_match_for_a_payment_already_booked_shows_nothing():
+    rows = [dict(bank("2026-11-18", -68.4, "Betaling", status="unmatched"), id="aaaaaaaaaaaa")]
+    found = checks.unmatched_bank_lines(rows)
+    stale = {"bank:dddddddddddd": {"fileName": "old.pdf", "doc": "", "amount": 9.0, "date": "2026-10-01"}}
+    assert checks.apply_matches(found, stale) == found

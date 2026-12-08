@@ -80,6 +80,15 @@ def _connect() -> sqlite3.Connection:
         " email TEXT NOT NULL, company TEXT NOT NULL, year INTEGER NOT NULL, result TEXT NOT NULL,"
         " updated TEXT NOT NULL, PRIMARY KEY (email, company, year))"
     )
+    # Invoices the director uploaded for a payment (a bank line, or a booking without an invoice):
+    # shown as "matched by you" until the accountant books it. `line` is the payment's id in the
+    # app (a bank line's id, or a check item's key); `doc` is the platform's id for the document.
+    db.execute(
+        "CREATE TABLE IF NOT EXISTS payment_matches ("
+        " email TEXT NOT NULL, company TEXT NOT NULL, line TEXT NOT NULL, file_name TEXT NOT NULL,"
+        " doc TEXT NOT NULL, amount REAL NOT NULL, created TEXT NOT NULL,"
+        " PRIMARY KEY (email, company, line))"
+    )
     return db
 
 
@@ -201,6 +210,31 @@ def save_check_review(email: str, company: str, year: int, result: dict) -> str:
     return now
 
 
+def payment_matches(email: str, company: str) -> dict[str, dict]:
+    """line -> {fileName, doc, amount, date}, for one company."""
+    with _lock, _connect() as db:
+        rows = db.execute("SELECT line, file_name, doc, amount, created FROM payment_matches"
+                          " WHERE email = ? AND company = ?", (email.lower(), company)).fetchall()
+    return {line: {"fileName": f, "doc": d, "amount": a, "date": c[:10]} for line, f, d, a, c in rows}
+
+
+def save_payment_match(email: str, company: str, line: str, file_name: str, doc: str, amount: float) -> None:
+    now = datetime.now(timezone.utc).isoformat()
+    with _lock, _connect() as db:
+        db.execute(
+            "INSERT INTO payment_matches (email, company, line, file_name, doc, amount, created)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(email, company, line) DO UPDATE SET"
+            " file_name = excluded.file_name, doc = excluded.doc, amount = excluded.amount, created = excluded.created",
+            (email.lower(), company, line, file_name, doc, amount, now),
+        )
+
+
+def delete_payment_match(email: str, company: str, line: str) -> None:
+    with _lock, _connect() as db:
+        db.execute("DELETE FROM payment_matches WHERE email = ? AND company = ? AND line = ?",
+                   (email.lower(), company, line))
+
+
 def delete(email: str) -> None:
     """Disconnect: the stored secret and everything kept for this user's books go."""
     with _lock, _connect() as db:
@@ -208,3 +242,4 @@ def delete(email: str) -> None:
         db.execute("DELETE FROM chart_mappings WHERE email = ?", (email.lower(),))
         db.execute("DELETE FROM check_state WHERE email = ?", (email.lower(),))
         db.execute("DELETE FROM check_reviews WHERE email = ?", (email.lower(),))
+        db.execute("DELETE FROM payment_matches WHERE email = ?", (email.lower(),))

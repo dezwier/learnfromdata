@@ -158,6 +158,15 @@ def test_cancel_pending_and_running(jobs):
     assert jobs.get(d).status == CANCELLED
 
 
+def test_force_cancel_ends_a_running_job_and_ignores_its_worker(jobs):
+    a = jobs.enqueue("x", dedupe_key="only-one")
+    claimed = jobs.claim()
+    job = jobs.cancel(a, force=True)
+    assert job.status == CANCELLED and job.cancel_requested and job.finished_at is not None
+    assert jobs.complete(claimed, "late") is False and jobs.get(a).status == CANCELLED
+    assert jobs.enqueue("x", dedupe_key="only-one") != a  # no longer active
+
+
 def test_retry_pauses_without_using_an_attempt(jobs):
     a = jobs.enqueue("sync", max_attempts=1)
     step = queue_step(jobs, {"sync": lambda job: (_ for _ in ()).throw(

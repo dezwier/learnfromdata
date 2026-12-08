@@ -2,7 +2,16 @@
 
 What every app (Talivo, Mesozoica, Cycle Travels, Encyclopia, and any new one) does for sign-in, the account, the profile and app settings. Each app keeps its own look. The behaviour below is the same everywhere.
 
-The shared Flutter code is the [`lfd_account`](flutter/) package in this folder: `AccountController` for the logic, and the `AccountTab` and `ProfileTab` widgets for the settings sheet. The sign-in screen and the sheet around the tabs stay each app's own. The backend contract is in [Backend](#backend).
+The shared Flutter code is the [`lfd_account`](flutter/) package in this folder:
+
+| Piece | What |
+| --- | --- |
+| `AccountController` | the Firebase logic: sign-in, linking, password, email, deletion |
+| `SignInView` | the sign-in screen ([Sign-in screen](#sign-in-screen)) |
+| `AccountSettingsSheet` | the settings sheet with `ProfileTab` and `AccountTab` ([Settings sheet](#settings-sheet)) |
+| `AppSession`, `SessionStore`, `AccountApi` | the app's own session on the device and the account calls, on the app's `lfd_api` client ([Session](#session), [Backend](#backend)) |
+
+Colours and text styles come from the app's theme, texts from `SignInStrings` and `AccountStrings` (English defaults; an app with translations maps its own). What stays the app's: its App tab, the photo widget and its upload, profile fields of its own, its user model, and what happens around sign-in (push, purchases, caches). The backend contract is in [Backend](#backend).
 
 ## Principles
 
@@ -31,9 +40,23 @@ Firebase project setting: **one account per email address** (the default). Each 
 | Continue with Google / Apple | One button signs in or creates the account. Native picker on Android and iOS, popup on web. Cancelling is silent. |
 | Email already used by another method | Message: "This email already has an account. Sign in with your original method, then link {provider} in Account settings." |
 
+`SignInView(account: ...)` is this screen: a Sign in and a Sign up tab, Google and Apple where `account.isAvailable` says so, and forgot password. The app chooses:
+
+| Option | |
+| --- | --- |
+| `signUpFields` | besides email and password: `username` (Talivo), `fullName` and `username` (Mesozoica) |
+| `socialButtons` | `row`: outlined Google and Apple side by side (Talivo); `stacked`: Apple's own black or white button, Google under it (Mesozoica) |
+| `resetWithDialog` | forgot password asks for the email in a dialog (Talivo), or uses the email field (Mesozoica) |
+| `onError`, `onNotice`, `errorMessage` | the app's toasts or snackbars; default a snackbar and `accountErrorMessage` |
+| `onSignedIn`, `onAccountCreated` | after a sign-in; after an email sign-up, with what was typed (Mesozoica saves the chosen username) |
+| `header`, `footer` | slots above the tabs and under each tab (the apps' debug quick logins) |
+| `strings` | `SignInStrings` |
+
 ## Settings sheet
 
 One sheet, opened from the profile screen or drawer, with three tabs in this order: **App**, **Profile**, **Account**. An app may add its own tabs after these (for example Integrations in Cycle Travels).
+
+`AccountSettingsSheet(appTab: ..., profile: ProfileSettings(...), accountTab: AccountTab(...))` in `lfd_account` is this sheet: the handle, the title with a close button, the tabs (`extraTabs` after them) and the Profile tab's Save bar. It takes the height its bottom sheet gives it.
 
 ### App tab
 
@@ -53,7 +76,7 @@ One sheet, opened from the profile screen or drawer, with three tabs in this ord
 | Username | required, 3 to 30 characters, `a-z 0-9 _ .`, unique; checked as you type (debounced 500 ms) |
 | App-specific fields | for example bio and location in Cycle Travels |
 
-Saved with one Save button through the app's own profile endpoint. `ProfileTab` in `lfd_account` lays it out: the app's `avatar` widget (photo and its buttons), username (with the app's `usernameError` from its availability check), full name, then `extraFields`; the app owns the controllers and the Save.
+Saved with one Save button (shown on this tab only) through the app's own profile endpoint, then the sheet closes with "Profile saved". `ProfileTab` in `lfd_account` lays it out: the app's `avatar` widget (photo and its buttons; the app uploads), username, full name, then `extraFields`. Inside `AccountSettingsSheet` the sheet owns the fields: `ProfileSettings` gives the current values, `isUsernameAvailable` (for example `AccountApi.usernameAvailable`), `save` (gets the username only when it changed, and the trimmed full name; throws to show an error) and the lengths (`usernameMaxLength`, default 30; Talivo and Mesozoica allow 50). Save is refused while the username is empty, too short or long, being checked or taken.
 
 ### Account tab
 
@@ -101,6 +124,16 @@ Firebase requires a recent sign-in for email, password and link changes. `lfd_ac
 
 The app session the backend hands out lasts 7 days. The app renews it from Firebase, so someone using the app stays signed in, a stolen session expires within a week, and an email change reaches the app. Either at every launch with `AccountController.refreshSession()` (Talivo, Cycle Travels), or by re-exchanging a fresh Firebase ID token when the API answers 401 and retrying once (Mesozoica, Encyclopia). If Firebase no longer knows the user or the backend refuses, the app signs out. Offline it keeps the current session.
 
+In `lfd_account`:
+
+| | |
+| --- | --- |
+| `SessionStore(userKey: ...)` | the app's JWT (`auth_token`) and the user's JSON in shared preferences; the token also in memory for every request. A stored user without a token is dropped |
+| `AccountApi(api, prefix: ...)` | the [Backend](#backend) calls on the app's `lfd_api` `ApiClient`: `exchange` (`POST /auth/firebase`; 409 and 401 become an `AccountException`), `usernameAvailable`, `updateProfile`, `uploadProfileImage`, `deleteData`, `deleteAccount` |
+| `AppSession(store:, api:)` | `start(idToken)` for `AccountBackend.signedIn` (stores token and user), `end()` for `signedOut`, `refresh()` for `ApiClient(refresh:)` (a fresh Firebase token, re-exchanged), `endQuietly()` before the account is deleted |
+| `AppSession.unauthorized` | for `ApiClient(onUnauthorized:)`: calls the app's `onExpired` (sign out, "Session expired"), except in the seconds after the session ended on purpose, when requests still in flight get 401s |
+| `accountErrorMessage(error)` | one line for an `AccountException`, an `ApiException` (offline: "No connection") or anything else |
+
 ## Backend
 
 Every backend implements these. New apps use these exact paths. Existing apps may keep older paths as aliases while old app versions are still in use.
@@ -110,6 +143,8 @@ Every backend implements these. New apps use these exact paths. Existing apps ma
 | `POST /auth/firebase` `{id_token}` | none | Verifies the Firebase ID token. Finds the user by Firebase uid, creating it if new. Syncs email from the token. Returns the app session and user. |
 | `DELETE /account/data` | session | Deletes the user's app data and keeps the account. 204. |
 | `DELETE /account` | session | Deletes all app rows and files for the user, then the Firebase user through the Admin SDK. 204. |
+
+The Profile tab's calls, which `AccountApi` also makes (Talivo and Mesozoica have them): `GET /auth/check-username?username=` gives `{available}`; `PATCH /auth/update-profile` `{username?, full_name?, ...the app's own}` and `POST /auth/upload-profile-image` (multipart, `file`) give `{user}`.
 
 Rules for `POST /auth/firebase`:
 
@@ -123,16 +158,16 @@ Not part of the contract, and in none of the apps any more: password hashes, `/a
 
 | App | Sign-in | Account tab | Backend contract |
 | --- | --- | --- | --- |
-| Talivo | **On `lfd_account`.** Password, Google, Apple | Spec | Spec. The admin web has no login: the learnfromdata gateway signs its calls |
-| Mesozoica | **On `lfd_account`.** Password, Google, Apple | Spec; Apple-only accounts see no email or password fields until they link a password (App Store guideline 4) | Spec |
-| Encyclopia | **On `lfd_account`.** Password, Google, Apple (Google and Apple need enabling in Firebase) | Spec | Spec |
-| Cycle Travels | **On `lfd_account`.** Password, Google, Apple (iOS) | Spec; tabs App, Profile, Account, Integrations | Spec. Existing passwords were imported into Firebase (uid = profile id); the hash column is gone |
+| Talivo | **On `lfd_account`**, with `SignInView`, `AccountSettingsSheet` and `AppSession`. Password, Google, Apple | Spec | Spec. The admin web has no login: the learnfromdata gateway signs its calls |
+| Mesozoica | **On `lfd_account`**, with `SignInView`, `AccountSettingsSheet` and `AppSession`. Password, Google, Apple | Spec; Apple-only accounts see no email or password fields until they link a password (App Store guideline 4) | Spec |
+| Encyclopia | **On `lfd_account`**; its own sign-in screen and session. Password, Google, Apple (Google and Apple need enabling in Firebase) | Spec | Spec |
+| Cycle Travels | **On `lfd_account`**; its own sign-in screen, sheet and session. Password, Google, Apple (iOS) | Spec; tabs App, Profile, Account, Integrations | Spec. Existing passwords were imported into Firebase (uid = profile id); the hash column is gone |
 
 Update this table as each app moves onto `lfd_account`.
 
 ## Adding a new app
 
 1. Create a Firebase project; enable Email/Password, Google, and Apple if the app ships on iOS.
-2. Add `lfd_account` (see [flutter/README.md](flutter/README.md)) and implement its `AccountBackend` (four short methods calling your API).
-3. Implement the three backend endpoints above.
-4. Build the settings sheet with the three tabs: the app's App tab, `ProfileTab` and `AccountTab`, given the `AccountController`.
+2. Add `lfd_account` (see [flutter/README.md](flutter/README.md)): one `SessionStore`, `AccountApi` and `AppSession` on the app's `ApiClient`, and an `AccountBackend` whose four methods call them.
+3. Implement the backend endpoints above (and `/auth/check-username`, `/auth/update-profile`, `/auth/upload-profile-image` for the Profile tab).
+4. Show `SignInView` while signed out, and `AccountSettingsSheet` with the app's App tab, its photo widget and `AccountTab`.

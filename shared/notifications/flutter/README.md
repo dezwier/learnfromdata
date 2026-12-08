@@ -9,3 +9,11 @@ LfdPush.register((token, platform) => api.post('/api/v1/auth/device-token',
 LfdPush.onForeground.listen((data) { ... });            // message while open
 LfdPush.onOpen().listen((data) { ... });                // notification tapped
 ```
+
+The inbox and its bell:
+
+```dart
+final inbox = InboxController<Item>(api: InboxApi(get: ..., patch: ..., post: ...), parse: Item.fromJson,
+    toJson: (i) => i.toJson(), withRead: (i) => i.copyWith(read: true));
+InboxBell<Item>(inbox: inbox, tile: (context, item) => InboxTile(...), onTap: (item) => ...);
+```

@@ -65,3 +65,21 @@ def test_cron_settings_overlay_the_yaml(tmp_path):
     assert (a.enabled, a.schedule, a.params) == (False, "*/15 * * * *", {"n": 5}) and b.schedule == "0 2 * * *"
     settings.delete("a")
     assert settings.overlay() == {}
+
+
+def test_job_log_reads_from_a_cursor_and_purges(tmp_path):
+    from lfd_jobs.logs import JobLog, job_logs_table
+
+    engine = create_engine(f"sqlite:///{tmp_path / 'l.db'}")
+    job_logs_table(MetaData()).create(engine, checkfirst=True)
+    log = JobLog(engine, keep_days=7)
+    log.append("a", "one")
+    log.append("b", "other job")
+    log.append("a", "two")
+    lines, cursor = log.read("a")
+    assert lines == ["one", "two"]
+    assert log.read("a", cursor) == ([], cursor)
+    log.append("a", "three")
+    assert log.read("a", cursor)[0] == ["three"]
+    assert log.purge() == 0
+    assert JobLog(engine, keep_days=-1).purge() == 4

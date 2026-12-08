@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:lfd_settings/lfd_settings.dart';
 
 import '../account_controller.dart';
+import '../account_error_message.dart';
 import '../account_exception.dart';
 import '../sign_in_method.dart';
 import 'account_strings.dart';
@@ -35,8 +36,8 @@ class AccountTab extends StatefulWidget {
   final String deleteDataBody;
   final AccountStrings strings;
 
-  /// One readable line for a failure; default: an [AccountException]'s
-  /// message, else [AccountStrings.failed].
+  /// One readable line for a failure; default: [accountErrorMessage] (an
+  /// [AccountException]'s or the API's message, else [AccountStrings.failed]).
   final String Function(Object error)? errorMessage;
 
   /// Shown above the sections (e.g. the subscription).
@@ -113,8 +114,7 @@ class _AccountTabState extends State<AccountTab> with AutomaticKeepAliveClientMi
   String _message(Object error) {
     final custom = widget.errorMessage;
     if (custom != null) return custom(error);
-    if (error is AccountException) return error.message;
-    return _s.failed;
+    return accountErrorMessage(error, failed: _s.failed, offline: _s.offline);
   }
 
   void _show(String? message, {required bool error}) {

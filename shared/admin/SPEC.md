@@ -105,6 +105,6 @@ With editable jobs, the scheduler loads them the same way, so a change applies a
 
 | App | Status |
 | --- | --- |
-| Talivo | Users, Ops (jobs editable, kept in its setting `cron_jobs`), Config (quotas, Leitner bins, languages, exercise flows, XP and milestones, with their own editors), and its own Cards, Learn, Guides, Report |
+| Talivo | Users, Ops (jobs editable, `lfd_cron_settings`; its own Prefill panel with live logs, `lfd_job_logs`), Config (quotas, Leitner bins, languages, exercise flows, XP and milestones, with their own editors), and its own Cards, Learn, Guides, Report |
 | Mesozoica, Encyclopia | Users, Ops (jobs editable, `lfd_cron_settings`), Config (minimum app version, AI allowance per user) |
 | Cycle Travels | Users (UUID ids, joined from `joined_since`, no admin flag), Ops (job queue; no scheduled jobs), Config (minimum app version) |

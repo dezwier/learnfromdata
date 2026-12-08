@@ -54,9 +54,9 @@ import 'package:lfd_api/lfd_api.dart';
 
 final api = ApiClient(
   baseUrl: '${AppConfig.baseUrl}/api/v1',
-  token: TokenStorage.read,                       // the app's own JWT, null when signed out
-  refresh: auth.exchangeFirebaseToken,            // optional: a new JWT; true when it worked
-  onUnauthorized: (_) => auth.signOut(),          // optional: a 401 the refresh did not fix
+  token: store.token,                             // the app's own JWT, null when signed out (lfd_account SessionStore)
+  refresh: session.refresh,                       // optional: a new JWT from Firebase; true when it worked (AppSession)
+  onUnauthorized: session.unauthorized,           // optional: a 401 the refresh did not fix: session.onExpired
   headers: () => {'X-Client-Key': clientKey},     // optional: on every request
 );
 
@@ -79,6 +79,9 @@ try {
 | `getBytes`, `multipart` | bytes (an image); an upload, its JSON reply |
 | `send`, `sendMultipart` | the `http.Response` whatever its status, for an app that maps errors itself (Talivo); token, refresh, retries and timeouts still apply |
 | `ApiException` | `status` (0: no answer), `code`, `message`, `retryAfter`, `body`; `isNetwork`, `isUnauthorized`, `isNotFound`, `isValidation`, `isServer`, `isRateLimited`, `isAiLimit` |
+
+The token's storage, the Firebase exchange and the session-expired hook are the account's:
+`SessionStore` and `AppSession` in [`lfd_account`](../account/SPEC.md#session).
 
 Both error shapes are read: `{detail, code, retry_after}` and Encyclopia's
 `{code, message, details: {retry_after}}`. A refresh is shared by every request that waits on it,

@@ -51,7 +51,28 @@ inbox.add(session, recipient_id, "friend_request_received", actor_user_id=me)  #
 
 Reading updates the app icon badge with a silent push (`badge(session, user_id)`, default: every unread row). `view(session, user, rows)` hides rows (types the user turned off) and adds top-level fields. Account deletion: `inbox.delete_for_user` (notifications to the user and ones the user caused).
 
-In the app, `InboxController<T>` holds the list: the cached list at once (`hydrate`), then a refresh; unread counts for the app icon (`onUnread`) and for the bell (`unreadCountForBadge`, cleared when the panel opens); optimistic mark read, retried on the next refresh when offline; mark all read in one request. The app's item class implements `InboxEntry` (`id`, `read`) and draws itself.
+In the app, `InboxController<T>` holds the list: the cached list at once (`hydrate`), then a refresh; unread counts for the app icon (`onUnread`) and for the bell (`unreadCountForBadge`, cleared when the panel opens); optimistic mark read, retried on the next refresh when offline; mark all read in one request. The app's item class implements `InboxEntry` (`id`, `read`).
+
+### The bell
+
+`InboxBell<T>` is the bell and its panel: the unread count on the icon (`unreadCountForBadge`), and a tap opens a 320-wide panel below it with "Mark all as read" (while anything shown is unread), the items, a spinner on the first load and an empty state. Opening it refreshes the inbox and clears the bell. Tapping an item marks it read, closes the panel, then calls the app's `onTap`, where the app opens the right screen.
+
+```dart
+InboxBell<UserNotificationItem>(
+  inbox: notifications,                              // the app's InboxController
+  userId: () => auth.currentUser?.id,                // for the refresh on open
+  tile: (context, item) => switch (item.type) {      // what a row says; null leaves it out
+    'friend_request_received' => InboxTile(icon: Icons.person_add_alt_1_outlined,
+        title: '${item.actorUsername} sent you a friend request', subtitle: 'Tap to review', time: item.createdAt),
+    _ => null,
+  },
+  sort: (a, b) => b.createdAt.compareTo(a.createdAt),
+  onTap: (item) => openScreenFor(item),
+  markReadOnTap: (item) => !item.isCelebration,      // default: always
+)
+```
+
+The app gives the words (`markAllReadLabel`, `emptyLabel`, each row's title and subtitle) and the look: colours from its `Theme`, text sizes through `InboxPanelStyle` (defaults: the `TextTheme`), and the button. The default button is an `IconButton` with a `Badge` count (`iconColor`, `badgeColor`, `badgeTextColor`); `button: (context, unread) => ...` draws the app's own, with an `InboxUnreadDot` while there is unread. An unread row has a primary-coloured icon and a bold title; under the icon is the time (`HH:mm`).
 
 Refresh the inbox when a push arrives in the foreground (`LfdPush.onForeground`) and when the app resumes.
 
@@ -59,5 +80,5 @@ Refresh the inbox when a push arrives in the foreground (`LfdPush.onForeground`)
 
 | App | Flutter | Backend |
 | --- | --- | --- |
-| Talivo | `lfd_notifications` (push, inbox) | `lfd-notifications` (push, inbox) |
-| Mesozoica | `lfd_notifications` (push, inbox) | `lfd-notifications` (push, inbox) |
+| Talivo | `lfd_notifications` (push, inbox, bell) | `lfd-notifications` (push, inbox) |
+| Mesozoica | `lfd_notifications` (push, inbox, bell) | `lfd-notifications` (push, inbox) |

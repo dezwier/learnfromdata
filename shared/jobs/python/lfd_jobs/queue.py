@@ -34,7 +34,7 @@ Statuses: pending -> running -> completed | failed | cancelled.
 - `dedupe_key` keeps one active job per key: enqueueing it again returns the active job, raising
   its priority and moving its start earlier if the new request asks for that.
 - `cancel(id)`: a pending job is cancelled at once; a running one gets `cancel_requested` and
-  stops at its handler's next check.
+  stops at its handler's next check. `cancel(id, force=True)` ends a running one now.
 - `enqueue(..., conn=session_or_connection)` adds the job in the caller's transaction.
 """
 
@@ -292,15 +292,17 @@ class JobQueue:
             c.execute(update(t).where(t.c.id == row.id).values(**changes))
         return row.id
 
-    def cancel(self, job_id: str) -> Job | None:
-        """Cancel: a pending job at once; a running one asks its handler to stop."""
+    def cancel(self, job_id: str, *, force: bool = False) -> Job | None:
+        """Cancel: a pending job at once; a running one asks its handler to stop. `force` also
+        ends a running job now (its worker is stuck or gone; whatever it records later is ignored)."""
         now = _now()
         t = self.table
         with self.engine.begin() as c:
             c.execute(update(t).where(t.c.id == job_id, t.c.status == PENDING).values(
                 status=CANCELLED, finished_at=now, updated_at=now))
+            ended = dict(status=CANCELLED, finished_at=now, locked_until=None) if force else {}
             c.execute(update(t).where(t.c.id == job_id, t.c.status == RUNNING).values(
-                cancel_requested=True, updated_at=now))
+                cancel_requested=True, updated_at=now, **ended))
         return self.get(job_id)
 
     # ---------------------------------------------------------------- reading

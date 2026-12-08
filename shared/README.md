@@ -18,7 +18,7 @@ A module has only the halves it needs. An app takes every package from one learn
 | Module | What | Packages | Apps |
 | --- | --- | --- | --- |
 | [`api/`](api/SPEC.md) | How phone and API talk: one error shape, request limits per user or IP (429 with `retry_after`), and the client (token, one shared refresh on a 401, retried reads, typed errors) | `lfd-api`, `lfd_api` | all four |
-| [`account/`](account/SPEC.md) | Sign-in (Firebase: email, Google, Apple), the app's own JWT, account management and deletion | `lfd-account`, `lfd_account` | all four |
+| [`account/`](account/SPEC.md) | Sign-in (Firebase: email, Google, Apple) and its screen, the app's own JWT and session (stored, renewed, expired), the settings sheet with the Profile and Account tabs, account deletion | `lfd-account`, `lfd_account` | all four |
 | [`errors/`](errors/SPEC.md) | Crash reporting (Sentry, errors only, free plan) | `lfd-errors`, `lfd_errors` | all four |
 | [`app_check/`](app_check/SPEC.md) | Only the genuine app may call the API: Firebase App Check token on every request, counted first, then required on the expensive paths (`APP_CHECK_ENFORCE=1`) | `lfd-app-check`, `lfd_app_check` | all four |
 | [`ci/`](ci/SPEC.md) | Lint baseline, reusable workflows: tests on Postgres, Flutter analyze and tests | workflows | all four |
@@ -64,7 +64,7 @@ The order that gives a working, shippable app with the least code of its own:
 2. **Jobs and settings**: `lfd-jobs` (queue table, worker service, `crons.yaml`) and `lfd-config` with `min_app_version()` and the app's own limits; migrations create `lfd_jobs`, `lfd_cron_settings`, `lfd_config`, `lfd_config_history`.
 3. **Admin**: `lfd-admin` mounted at `/admin/lfd` with `config=`, `jobs=`, `scheduled=`; the nginx route and `apps.tsx` entry ([admin SPEC](admin/SPEC.md#adding-an-app)).
 4. **AI and files**, when needed: `lfd-llm` (from env, with `LLM_DAILY_LIMIT_USD` and `LLM_USER_DAILY_LIMIT_USD`, `add_limit_handler(app)`), `lfd-media` (R2 bucket), `lfd-images`.
-5. **Phone** (Flutter): one `ApiClient` from `lfd_api`, then `lfd_account`, `lfd_errors`, `lfd_app_update`, `lfd_settings`, `lfd_feedback`, `lfd_legal`.
+5. **Phone** (Flutter): one `ApiClient` from `lfd_api` with `lfd_account`'s `AppSession` (token, renewal, session expired), its `SignInView` and `AccountSettingsSheet`; then `lfd_errors`, `lfd_app_update`, `lfd_settings`, `lfd_feedback`, `lfd_legal`.
 6. **Ship**: CI from `ci/` (`app-backend.yml`, `app-flutter.yml`), releases from `deploy/` (`make release`); legal texts on the website.
 
 ## Not shared

@@ -1,6 +1,6 @@
 # lfd_account
 
-Shared sign-in and account logic for the Learn from Data apps. It implements the behaviour in [../SPEC.md](../SPEC.md). It has no widgets: each app keeps its own screens and binds them to one `AccountController`.
+Shared sign-in, session and account code for the Learn from Data apps. It implements the behaviour in [../SPEC.md](../SPEC.md): `AccountController` (Firebase), `AppSession` with `SessionStore` and `AccountApi` (the app's own session, on its `lfd_api` client), and the widgets `SignInView` and `AccountSettingsSheet` (with `ProfileTab` and `AccountTab`).
 
 ## Add it to an app
 
@@ -13,28 +13,44 @@ dependencies:
       ref: main   # or a commit, to pin
 ```
 
-Run `flutter pub upgrade lfd_account` to pick up changes.
+It needs `lfd_api` and `lfd_settings` from the same commit.
 
 ## Wire it up
 
-Implement the four backend calls with the app's own API client:
+The session, on the app's one `ApiClient` (lfd_api):
+
+```dart
+final store = SessionStore();                    // auth_token and current_user in shared preferences
+late final AppSession session = AppSession(store: store, api: AccountApi(api));
+final api = ApiClient(
+  baseUrl: '${AppConfig.baseUrl}/api/v1',
+  token: store.token,
+  refresh: session.refresh,                      // optional: a fresh Firebase token on a 401
+  onUnauthorized: session.unauthorized,          // calls session.onExpired, not right after a sign-out
+);
+```
+
+The four backend calls, with the app's own user model:
 
 ```dart
 class MyAccountBackend implements AccountBackend {
   @override
   Future<void> signedIn(String firebaseIdToken) async {
-    final body = await api.post('/auth/firebase', {'id_token': firebaseIdToken});
-    await tokenStorage.save(body['access_token']);
+    final grant = await session.start(firebaseIdToken);   // stores the JWT and the user
+    user = User.fromJson(grant.user);
   }
 
   @override
-  Future<void> signedOut() => tokenStorage.clear();
+  Future<void> signedOut() => session.end();
 
   @override
-  Future<void> deleteData() => api.delete('/account/data');
+  Future<void> deleteData() => session.api.deleteData();
 
   @override
-  Future<void> deleteAccount() => api.delete('/account');
+  Future<void> deleteAccount() async {
+    await session.api.deleteAccount();
+    await session.endQuietly();   // in-flight 401s are not "session expired"
+  }
 }
 ```
 
@@ -54,6 +70,33 @@ At every launch, once the controller exists, call `await account.refreshSession(
 
 ## Use it from the UI
 
+The sign-in screen and the settings sheet:
+
+```dart
+SignInView(
+  account: account,
+  strings: l10n.signInStrings,          // SignInStrings; English by default
+  signUpFields: {SignUpField.username},
+  socialButtons: SocialButtons.row,     // or stacked: Apple's own button
+  onError: showErrorToast,
+  onNotice: showToast,
+);
+
+AccountSettingsSheet(
+  appTab: const MyAppTab(),
+  profile: ProfileSettings(
+    username: user.username,
+    fullName: user.fullName,
+    avatar: MyPhoto(user: user),        // the app picks and uploads
+    isUsernameAvailable: session.api.usernameAvailable,
+    save: ({username, required fullName}) => saveProfile(username, fullName),
+  ),
+  accountTab: AccountTab(account: account, deleteDataBody: 'Your rides go.'),
+);
+```
+
+Building your own screens instead, the controller's calls:
+
 | Screen | Calls |
 | --- | --- |
 | Sign in | `signInWithEmail`, `createAccount`, `sendPasswordReset`, `signInWith(SignInMethod.google)` |
@@ -63,7 +106,7 @@ At every launch, once the controller exists, call `await account.refreshSession(
 | Account tab, danger zone | `deleteData()`, `deleteAccount()` |
 | App tab | `signOut()` |
 
-Every failure is an `AccountException` with an `error` code (to localize) and an English `message`. Google and Apple actions return `false` when the user closes the sheet; show nothing then.
+Every failure is an `AccountException` with an `error` code (to localize) and an English `message`; `accountErrorMessage(error)` gives one line for it, an `ApiException` or anything else. Google and Apple actions return `false` when the user closes the sheet; show nothing then.
 
 `AccountController` is a `ChangeNotifier`: rebuild with `ListenableBuilder` or `Provider` to show linked methods and `busy` state.
 

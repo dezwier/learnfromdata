@@ -5,6 +5,7 @@
 - `settings`: scheduled-job settings edited in the admin (`lfd_cron_settings`), an overlay for `load_jobs`.
 - `worker`: the always-on loop for queue workers, with clean stops on deploys.
 - `queue`: the on-demand job queue in the app's database (`lfd_jobs`), and its worker (needs `sql`).
+- `logs`: a job's log lines (`lfd_job_logs`), for a live log in an admin page (needs `sql`).
 - `cli`: `python -m app.jobs` style entry points.
 """
 

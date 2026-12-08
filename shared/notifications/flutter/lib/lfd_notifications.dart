@@ -2,4 +2,5 @@
 library;
 
 export 'src/inbox.dart';
+export 'src/inbox_bell.dart';
 export 'src/push.dart';

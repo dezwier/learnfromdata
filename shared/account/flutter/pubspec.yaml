@@ -14,6 +14,11 @@ dependencies:
   firebase_auth: ^6.0.2
   google_sign_in: ^7.2.0
   sign_in_with_apple: ^6.1.3
+  http: ">=1.2.0 <2.0.0"
+  shared_preferences: ">=2.2.0 <3.0.0"
+  # The API client the session and the account calls go through; the same commit as this package.
+  lfd_api:
+    path: ../../api/flutter
   # Settings styling for the Account and Profile tabs; the same commit as this package.
   lfd_settings:
     path: ../../settings/flutter

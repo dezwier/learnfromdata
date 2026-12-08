@@ -1,4 +1,5 @@
-/// The texts of [AccountTab] and [ProfileTab], English by default.
+/// The texts of [AccountTab], [ProfileTab] and [AccountSettingsSheet],
+/// English by default.
 ///
 /// An app with translations passes its own: `{email}` and `{method}` are
 /// replaced where a text names them.
@@ -44,6 +45,19 @@ class AccountStrings {
     this.failed = 'Something went wrong. Try again.',
     this.username = 'Username',
     this.fullName = 'Full name',
+    this.offline = 'No connection. Try again.',
+    this.settings = 'Settings',
+    this.appTab = 'App',
+    this.profileTab = 'Profile',
+    this.accountTab = 'Account',
+    this.save = 'Save',
+    this.profileSaved = 'Profile saved',
+    this.usernameRequired = 'Username is required',
+    this.usernameTooShort = 'Username must be at least {min} characters',
+    this.usernameTooLong = 'Username must be at most {max} characters',
+    this.usernameChecking = 'Please wait for username check to finish',
+    this.usernameTaken = 'Username taken',
+    this.usernameCheckFailed = 'Could not check the username',
   });
 
   final String email;
@@ -90,6 +104,25 @@ class AccountStrings {
   final String failed;
   final String username;
   final String fullName;
+
+  /// For a request that got no answer.
+  final String offline;
+
+  // The settings sheet around the tabs.
+  final String settings;
+  final String appTab;
+  final String profileTab;
+  final String accountTab;
+  final String save;
+  final String profileSaved;
+
+  // The username on the Profile tab; `{min}` and `{max}` are filled in.
+  final String usernameRequired;
+  final String usernameTooShort;
+  final String usernameTooLong;
+  final String usernameChecking;
+  final String usernameTaken;
+  final String usernameCheckFailed;
 }
 
 /// [text] with each `{key}` replaced by its value.

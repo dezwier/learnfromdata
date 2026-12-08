@@ -42,7 +42,7 @@ Overrides, in order: `CRON_CONFIG_PATH` (another YAML, merged by job id), the ad
 The admin's settings live in `lfd_cron_settings` (`lfd_jobs.settings.SqlCronSettings`), one row per
 job that differs from the YAML; pass `overlay=SqlCronSettings(engine).overlay` to `load_jobs`, and
 create the table in a migration: `cron_settings_table(MetaData()).create(op.get_bind(), checkfirst=True)`.
-Until it exists the jobs run from the YAML. (Talivo keeps them in its platform config instead.)
+Until it exists the jobs run from the YAML.
 
 `python -m app.crons.runner` runs every **due** job once: its latest scheduled time is after its
 last start and less than a day ago. The Railway tick decides only how soon a job runs, not
@@ -67,8 +67,8 @@ raise SystemExit(main(scheduler))
 ```
 
 The app creates the history table in a migration:
-`runs_table(MetaData()).create(op.get_bind(), checkfirst=True)`. An app with its own run history
-(Talivo's admin page) passes its own `RunLog` instead (`last_started`, `start`, `finish`).
+`runs_table(MetaData()).create(op.get_bind(), checkfirst=True)`. A job may call a function the
+scheduler passes as `summary=` to put a short note on its run (counts, language pairs).
 
 ## On-demand jobs (`worker`)
 
@@ -95,7 +95,7 @@ job_id = jobs.enqueue(
     conn=session,                            # optional: same transaction as the app's own write
 )
 jobs.find(owner=str(user_id), statuses=["pending", "running"])   # "my jobs"
-jobs.cancel(job_id)
+jobs.cancel(job_id)                          # force=True: end a running job now (stuck worker)
 
 # worker service: python -m app.workers
 def run_survey(job: Job) -> dict:
@@ -124,6 +124,11 @@ run_queue_worker(jobs, {"survey": run_survey}, threads=4, limits={"survey": 2})
 - `dedupe_key`: enqueueing a key that has an active job returns that job, raising its priority
   and moving its start earlier when the new request asks for that (a user waking a paused sync).
 - Finished jobs are deleted after `keep_days`. `jobs.counts(by_kind=True)` feeds ops pages.
+- A live log for an admin page: `JobLog(engine)` (`lfd_jobs.logs`, table `lfd_job_logs`, created
+  in a migration like the others): the handler calls `log.append(job.id, line)`, the page polls
+  `log.read(job_id, cursor)` for the lines after its cursor. Lines are kept 7 days (`log.purge`
+  as a worker `Sweep`). A log is output, not state: status stays on the job (Talivo's admin
+  prefills: one `admin_prefill` job per run, its settings in the payload).
 - Threads suit jobs that mostly wait (LLM, HTTP, TTS); scale with Railway replicas beyond that.
   Use a second queue (and worker service) only when one kind of job must never wait behind
   another (Talivo: admin batches vs. users).

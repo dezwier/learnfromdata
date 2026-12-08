@@ -74,8 +74,7 @@ export const artifacts: Artifact[] = [
 ];
 
 // Pages of the site shown among the web apps, after the artifacts.
-// Thumbnails: screenshots of the public view (learnfromdata.ai/usage/app/?theme=...), never the
-// private one, which shows Railway's bill.
+// Thumbnails: screenshots of App Monitoring at learnfromdata.ai/monitoring/app/?theme=...
 export const sitePages: Artifact[] = [
   {
     slug: "accounting",
@@ -93,7 +92,7 @@ export const sitePages: Artifact[] = [
     blurb:
       "Keep an eye on every app in the studio: live CPU, memory, storage and traffic on its hosting, the AI models it calls, and what each one costs this month.",
     thumb: { light: "/work/artifacts/usage-light.jpg", dark: "/work/artifacts/usage-dark.jpg" },
-    href: "/usage/all/",
+    href: "/monitoring/all/",
   },
   {
     slug: "code",

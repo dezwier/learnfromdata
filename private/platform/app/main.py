@@ -1,15 +1,11 @@
-"""App Monitoring (service `private-platform`): what every app uses on Railway (CPU, memory, volumes, network) and what it costs.
+"""App Monitoring (service `private-platform`): what every app uses and what it costs, on Railway
+(CPU, memory, volumes, network), Cloudflare R2 (app/cloudflare.py), OpenAI (app/llm.py) and Google
+Cloud (app/gcp.py).
 
-Runs as the private service `private-platform`: no public domain; the website's nginx shows it
-at private.learnfromdata.ai/monitoring/app/ after the Google login, with X-Private-Gate.
-Reads Railway's public API with RAILWAY_API_TOKEN (queries only), cached for a few minutes.
-
-Also OpenAI usage and cost per app (/api/llm), read from each app (app/llm.py); public too,
-with the same rules (cached, no forced fetch, errors without detail).
-
-Also public, at learnfromdata.ai/usage/app/: nginx's private server marks its requests with
-X-Usage-Scope: admin; every other request gets public_view() (no bill, no ids, private services
-as one row) and never forces a fresh fetch, so visitors cannot drive calls to Railway.
+Runs as the private service `private-platform`: no public domain; the website's nginx shows it,
+public, at learnfromdata.ai/monitoring/app/, with X-Private-Gate. One view for everyone: the bill
+and every service by name, no provider ids, always from a cache of a few minutes (nobody can force
+a fetch, so visitors cannot drive calls to the providers), errors without detail (logged here).
 """
 import hmac
 import os
@@ -24,6 +20,7 @@ from lfd_feedback import router as feedback_router
 
 from .data import RANGES, collect, public_view
 from .fx import eur_per_usd
+from .cloudflare import collect_cloudflare
 from .gcp import KINDS, collect_google
 from .llm import collect_llm
 from .railway import Railway, RailwayError
@@ -83,64 +80,62 @@ def index() -> FileResponse:
     return FileResponse(ROOT / "static" / "index.html")
 
 
-def is_admin(request: Request) -> bool:
-    return request.headers.get("x-usage-scope", "") == "admin"
+# Everyone gets the same view (learnfromdata.ai/monitoring/): always from the cache (no forced
+# fetch, so visitors cannot drive calls to the providers), errors without detail (logged here).
+
+
+def _hidden(errors: list[str], message: str) -> list[str]:
+    for e in errors:
+        print(f"WARNING {e}", flush=True)  # the service's log (no logging config here)
+    return [message] if errors else []
 
 
 @app.get("/api/usage")
-def usage(request: Request, range: str = "7d", fresh: bool = False) -> JSONResponse:
-    admin = is_admin(request)
-    fresh = fresh and admin
+def usage(range: str = "7d") -> JSONResponse:
     if range not in RANGES:
         raise HTTPException(400, "range must be one of " + ", ".join(RANGES))
     with _lock:
         hit = _cache.get(range)
         ttl = RETRY_SECONDS if hit and hit[1]["errors"] else CACHE_SECONDS
-        if hit and not fresh and time.time() - hit[0] < ttl:
+        if hit and time.time() - hit[0] < ttl:
             data = hit[1]
         else:
             try:
                 data = collect(railway(), range)
             except RailwayError as e:
-                raise HTTPException(502, str(e) if admin else "Railway could not be read") from e
+                print(f"WARNING Railway: {e}", flush=True)
+                raise HTTPException(502, "Railway could not be read") from e
             _cache[range] = (time.time(), data)
-    out = {**data, "scope": "admin"} if admin else public_view(data)
-    return JSONResponse({**out, "fx": eur_per_usd()})
+    out = public_view(data)
+    return JSONResponse({**out, "errors": _hidden(data["errors"], "some projects could not be read"), "fx": eur_per_usd()})
 
 
 _llm_cache: dict[str, tuple[float, dict]] = {}
 
 
 @app.get("/api/llm")
-def llm_usage(request: Request, range: str = "7d", fresh: bool = False) -> JSONResponse:
-    """OpenAI usage per app, feature and model. Visitors get the cached data, errors without detail."""
-    admin = is_admin(request)
-    fresh = fresh and admin
+def llm_usage(range: str = "7d") -> JSONResponse:
+    """OpenAI usage per app, feature and model."""
     if range not in RANGES:
         raise HTTPException(400, "range must be one of " + ", ".join(RANGES))
     with _lock:
         hit = _llm_cache.get(range)
         ttl = RETRY_SECONDS if hit and hit[1]["errors"] else CACHE_SECONDS
-        cached = hit[1] if hit and not fresh and time.time() - hit[0] < ttl else None
+        cached = hit[1] if hit and time.time() - hit[0] < ttl else None
     data = cached or collect_llm(range)
     if cached is None:
         with _lock:
             _llm_cache[range] = (time.time(), data)
-    if admin:
-        return JSONResponse({**data, "scope": "admin", "fx": eur_per_usd()})
-    errors = ["some apps could not be read"] if data["errors"] else []
-    return JSONResponse({**data, "errors": errors, "fx": eur_per_usd()})
+    return JSONResponse({**data, "errors": _hidden(data["errors"], "some apps could not be read"), "fx": eur_per_usd()})
 
 
 _google_cache: dict[str, tuple[float, dict]] = {}
 
 
 @app.get("/api/google")
-def google_usage(request: Request, range: str = "7d", kind: str | None = None, fresh: bool = False) -> JSONResponse:
+def google_usage(range: str = "7d", kind: str | None = None) -> JSONResponse:
     """Google Cloud cost per app (Cloud Billing export); kind=ai or hosting keeps only those
-    services. Visitors get the cached data, no project ids."""
-    admin = is_admin(request)
-    fresh = fresh and admin
+    services. No project ids."""
     if range not in RANGES:
         raise HTTPException(400, "range must be one of " + ", ".join(RANGES))
     if kind is not None and kind not in KINDS:
@@ -149,13 +144,11 @@ def google_usage(request: Request, range: str = "7d", kind: str | None = None, f
     with _lock:
         hit = _google_cache.get(key)
         ttl = RETRY_SECONDS if hit and hit[1]["errors"] else CACHE_SECONDS
-        cached = hit[1] if hit and not fresh and time.time() - hit[0] < ttl else None
+        cached = hit[1] if hit and time.time() - hit[0] < ttl else None
     data = cached or collect_google(range, kind)
     if cached is None:
         with _lock:
             _google_cache[key] = (time.time(), data)
-    if admin:
-        return JSONResponse({**data, "scope": "admin", "fx": eur_per_usd()})
     return JSONResponse({
         **data,
         "apps": [{k: v for k, v in a.items() if k != "projects"} for a in data["apps"]],
@@ -164,6 +157,25 @@ def google_usage(request: Request, range: str = "7d", kind: str | None = None, f
             [{"project": "Other Cloud projects", "cost": round(sum(o["cost"] for o in data["otherProjects"]), 4)}]
             if data["otherProjects"] else []
         ),
-        "errors": ["Google billing could not be read"] if data["errors"] else [],
+        "errors": _hidden(data["errors"], "Google billing could not be read"),
         "fx": eur_per_usd(),
     })
+
+
+_cloudflare_cache: dict[str, tuple[float, dict]] = {}
+
+
+@app.get("/api/cloudflare")
+def cloudflare_usage(range: str = "7d") -> JSONResponse:
+    """Cloudflare R2 per app: storage, objects, requests, and the month's cost (app/cloudflare.py)."""
+    if range not in RANGES:
+        raise HTTPException(400, "range must be one of " + ", ".join(RANGES))
+    with _lock:
+        hit = _cloudflare_cache.get(range)
+        ttl = RETRY_SECONDS if hit and hit[1]["errors"] else CACHE_SECONDS
+        cached = hit[1] if hit and time.time() - hit[0] < ttl else None
+    data = cached or collect_cloudflare(range)
+    if cached is None:
+        with _lock:
+            _cloudflare_cache[range] = (time.time(), data)
+    return JSONResponse({**data, "errors": _hidden(data["errors"], "Cloudflare could not be read"), "fx": eur_per_usd()})

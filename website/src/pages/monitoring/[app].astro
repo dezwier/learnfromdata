@@ -1,7 +1,7 @@
 ---
 // App Monitoring, public: what the studio's apps use on their hosting and AI models and what it
-// costs, at learnfromdata.ai/usage/<slug>/ (and /usage/all/). Admins also get a link to the full
-// view on the private origin. See src/components/MonitoringView.astro.
+// costs, at learnfromdata.ai/monitoring/<slug>/ (and /monitoring/all/). See
+// src/components/MonitoringView.astro.
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import MonitoringView from "../../components/MonitoringView.astro";
 import { studioApps, type StudioApp } from "../../lib/private";
@@ -24,8 +24,8 @@ const title = app ? `${app.name} · App Monitoring` : "App Monitoring";
 <BaseLayout
   fill
   noindex
-  description="What the studio's apps use on their hosting (Railway, Google Cloud) and AI models (OpenAI, Gemini), and what that costs in euros."
+  description="What the studio's apps use on their hosting (Railway, Cloudflare, Google Cloud) and AI models (OpenAI, Gemini), and what that costs in euros."
   title={`${title} · Learn from Data`}
 >
-  <MonitoringView app={app} mode="public" />
+  <MonitoringView app={app} />
 </BaseLayout>

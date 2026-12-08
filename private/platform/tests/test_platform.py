@@ -138,31 +138,20 @@ def test_api_needs_the_gate_and_is_read_only(monkeypatch):
     assert c.post("/api/usage", headers=gate).status_code == 405
 
 
-def test_public_view_hides_the_bill_ids_and_private_services(monkeypatch):
+def test_one_view_for_everyone_with_the_bill_and_no_ids(monkeypatch):
     monkeypatch.setattr(main, "GATE_SECRET", "s3cret")
     monkeypatch.setattr(main, "railway", lambda: FakeRailway())
     main._cache.clear()
     c = TestClient(main.app)
     gate = {"x-private-gate": "s3cret"}
-    pub = c.get("/api/usage", headers=gate).json()
-    assert pub["scope"] == "public"
-    assert pub["billing"] == {"periodStart": "2026-12-01T00:00:00Z", "periodEnd": "2027-01-01T00:00:00Z"}
-    text = str(pub)
-    for secret in ("7.5", "HOBBY", "'ws'", "private-auth", "private-accounting", "'id'"):
-        assert secret not in text
-    lfd = next(a for a in pub["apps"] if a["slug"] == "learnfromdata")
-    assert [s["name"] for s in lfd["services"]] == ["learnfromdata-web", "Private apps"]
-    assert lfd["services"][1]["series"]["MEMORY_USAGE_GB"] == [[3600, pytest.approx(0.12)]]
-    assert lfd["monthCost"] == pytest.approx(1)  # app totals unchanged
-    talivo = next(a for a in pub["apps"] if a["slug"] == "talivo")
-    assert {s["name"] for s in talivo["services"]} == {"FastAPI backend"}
-
-    full = c.get("/api/usage", headers={**gate, "x-usage-scope": "admin"}).json()
-    assert full["scope"] == "admin" and full["billing"]["currentUsage"] == 7.5
-    assert "private-auth" in str(full)
+    out = c.get("/api/usage", headers=gate).json()
+    assert out["billing"]["currentUsage"] == 7.5
+    assert "'id'" not in str(out)
+    lfd = next(a for a in out["apps"] if a["slug"] == "learnfromdata")
+    assert {s["name"] for s in lfd["services"]} == {"learnfromdata-web", "private-auth", "private-accounting"}
 
 
-def test_only_admins_can_force_a_fresh_fetch(monkeypatch):
+def test_nobody_can_force_a_fresh_fetch(monkeypatch):
     calls = []
 
     class Counting(FakeRailway):
@@ -175,10 +164,8 @@ def test_only_admins_can_force_a_fresh_fetch(monkeypatch):
     main._cache.clear()
     c = TestClient(main.app)
     for _ in range(3):
-        c.get("/api/usage?fresh=1")
+        c.get("/api/usage?fresh=1", headers={"x-usage-scope": "admin"})
     assert len(calls) == 1
-    c.get("/api/usage?fresh=1", headers={"x-usage-scope": "admin"})
-    assert len(calls) == 2
 
 
 def test_client_refuses_mutations_and_needs_a_token():
@@ -272,12 +259,10 @@ def test_llm_endpoint_is_public_with_errors_hidden(monkeypatch):
     main._llm_cache.clear()
     c = TestClient(main.app)
     assert c.get("/api/llm?range=7d").json()["range"] == "7d"
-    assert c.get("/api/llm?range=7d", headers={"x-usage-scope": "admin"}).json()["range"] == "7d"
-    assert c.get("/api/llm?range=1y", headers={"x-usage-scope": "admin"}).status_code == 400
+    assert c.get("/api/llm?range=1y").status_code == 400
     monkeypatch.setattr(main, "collect_llm", lambda r: {"range": r, "days": [], "apps": [], "errors": ["talivo: https://x"]})
     main._llm_cache.clear()
     assert c.get("/api/llm?range=30d").json()["errors"] == ["some apps could not be read"]
-    assert c.get("/api/llm?range=30d", headers={"x-usage-scope": "admin"}).json()["errors"] == ["talivo: https://x"]
 
 
 # ---- Google Cloud billing export
@@ -324,7 +309,7 @@ def test_collect_google_not_connected_or_failing():
     assert gcp.collect_google("24h", table="talivo-367f8.b.t", query=failing, now=NOW)["errors"] == ["Access Denied"]
 
 
-def test_google_endpoint_hides_project_ids_from_visitors(monkeypatch):
+def test_google_endpoint_hides_project_ids(monkeypatch):
     monkeypatch.setattr(main, "GATE_SECRET", "")
     data = {"range": "7d", "days": [], "connected": True, "currency": "EUR", "errors": ["Access Denied"],
             "apps": [{"slug": "talivo", "projects": ["talivo-367f8"], "cost": 1}],
@@ -337,8 +322,6 @@ def test_google_endpoint_hides_project_ids_from_visitors(monkeypatch):
     assert public["otherProjects"] == [{"project": "Other Cloud projects", "cost": 1}]  # no ids
     assert public["errors"] == ["Google billing could not be read"]
     assert public["fx"]["eurPerUsd"] == 0.9
-    admin = c.get("/api/google?range=7d", headers={"x-usage-scope": "admin"}).json()
-    assert admin["apps"][0]["projects"] == ["talivo-367f8"] and admin["errors"] == ["Access Denied"]
     assert c.get("/api/google?range=7d&kind=bogus").status_code == 400
 
 
@@ -383,3 +366,65 @@ def test_feedback_is_public_post_with_cors(monkeypatch):
     assert r.headers["access-control-allow-origin"] == "*"
     assert sent == ["Encyclopia feedback"]
     assert c.post("/api/usage").status_code == 405
+
+
+# ---- Cloudflare R2
+from app import cloudflare  # noqa: E402
+
+
+def fake_r2(seen):
+    def post(query, variables):
+        seen.append((query, variables))
+        acc = {
+            "total_ops": [{"sum": {"requests": 2_000_000}, "dimensions": {"actionType": "PutObject"}},
+                          {"sum": {"requests": 50}, "dimensions": {"actionType": "GetObject"}}],
+            "total_store": [{"max": {"objectCount": 30, "payloadSize": 13e9, "metadataSize": 0}}],
+        }
+        for i, name in enumerate(sorted(cloudflare.buckets())):
+            ops, store = [], []
+            if name == "talivo-media":
+                ops = [{"sum": {"requests": 10}, "dimensions": {"actionType": "PutObject"}},
+                       {"sum": {"requests": 40}, "dimensions": {"actionType": "GetObject"}},
+                       {"sum": {"requests": 5}, "dimensions": {"actionType": "DeleteObject"}}]
+                store = [{"max": {"objectCount": 20, "payloadSize": 2e9, "metadataSize": 1e6}}]
+            acc[f"b{i}_ops"], acc[f"b{i}_store"] = ops, store
+        return {"viewer": {"accounts": [acc]}}
+    return post
+
+
+def test_collect_cloudflare_per_app_bucket_and_free_tier():
+    seen = []
+    out = cloudflare.collect_cloudflare("7d", account="acc", token="t", post=fake_r2(seen), now=NOW)
+    assert len(seen) == 2 and seen[0][1]["account"] == "acc"
+    assert 'bucketName: "talivo-media"' in seen[0][0] and 'bucketName: "talivo-media-staging"' in seen[0][0]
+    assert seen[1][1]["start"] == NOW.strftime("%Y-%m-01T00:00:00Z")  # the month so far
+    talivo = next(a for a in out["apps"] if a["slug"] == "talivo")
+    assert talivo["storedGb"] == pytest.approx(2.001) and talivo["objects"] == 20
+    assert (talivo["classA"], talivo["classB"]) == (10, 40)  # deletes are free
+    assert [b["bucket"] for b in talivo["buckets"]] == ["talivo-media", "talivo-media-staging"]
+    assert "learnfromdata" not in {a["slug"] for a in out["apps"]}  # no bucket
+    assert out["other"]["classA"] == 2_000_000 - 10 and out["other"]["objects"] == 10
+    # account: 13 GB (3 over the free 10), 2M Class A (1M over), 50 Class B (within)
+    m = out["month"]
+    assert m["cost"] > 4.5 and m["cost"] < m["listCost"]
+
+
+def test_collect_cloudflare_not_connected_or_failing():
+    out = cloudflare.collect_cloudflare("24h", account="", token="", post=lambda *a: 1 / 0, now=NOW)
+    assert not out["connected"] and out["apps"] == [] and out["errors"] == []
+
+    def failing(*a):
+        raise cloudflare.CloudflareError("Authentication error")
+
+    out = cloudflare.collect_cloudflare("24h", account="a", token="t", post=failing, now=NOW)
+    assert out["errors"] == ["Authentication error"]
+
+
+def test_cloudflare_endpoint_hides_errors(monkeypatch):
+    monkeypatch.setattr(main, "GATE_SECRET", "")
+    monkeypatch.setattr(main, "collect_cloudflare", lambda r: {"range": r, "connected": True, "apps": [], "other": None,
+                                                              "month": None, "errors": ["Authentication error"]})
+    main._cloudflare_cache.clear()
+    c = TestClient(main.app)
+    assert c.get("/api/cloudflare?range=7d").json()["errors"] == ["Cloudflare could not be read"]
+    assert c.get("/api/cloudflare?range=1y").status_code == 400

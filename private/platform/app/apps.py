@@ -18,6 +18,7 @@ class App:
     api: str | None = None  # public API base; serves /api/v1/internal/llm-usage (shared lfd-llm)
     gcp_projects: tuple[str, ...] = ()  # Google Cloud projects whose cost is this app's (app/gcp.py)
     gated: bool = False  # a private service: the request also carries X-Private-Gate
+    r2_bucket: str | None = None  # Cloudflare R2 media bucket (shared/media/SPEC.md), app/cloudflare.py
 
 
 # learnfromdata.ai's own AI use: the private accounting app, over Railway's private network.
@@ -28,13 +29,13 @@ APPS = [
     App("learnfromdata", "learnfromdata.ai", LEARNFROMDATA_PROJECT, "#c9962f", ACCOUNTING_API,
         gcp_projects=("learnfromdata",), gated=True),
     App("talivo", "Talivo", TALIVO_PROJECT, "#d0574b", "https://archipelago-production.up.railway.app",
-        ("talivo-367f8",)),
+        ("talivo-367f8",), r2_bucket="talivo-media"),
     App("mesozoica", "Mesozoica", "5d3b1c93-dc81-496e-96cb-dac829f0c673", "#5f9e6e",
-        "https://mesozoica-production.up.railway.app", ("mesozoica-f7ea0",)),
+        "https://mesozoica-production.up.railway.app", ("mesozoica-f7ea0",), r2_bucket="mesozoica-media"),
     App("encyclopia", "Encyclopia", "1e9dd5da-db31-413a-a5d6-6924ce1d04f7", "#6f95c4",
-        "https://api-production-b1075.up.railway.app", ("learnfromai",)),
+        "https://api-production-b1075.up.railway.app", ("learnfromai",), r2_bucket="encyclopia-media"),
     App("cycletravels", "Cycle Travels", "e6aae756-95ae-41c3-a72c-5f282b1c41b9", "#a77bc2",
-        gcp_projects=("cycletravels-lfd",)),
+        gcp_projects=("cycletravels-lfd",), r2_bucket="cycletravels-media"),
 ]
 BY_SLUG = {a.slug: a for a in APPS}
 PROJECTS = sorted({a.project_id for a in APPS})

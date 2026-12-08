@@ -27,7 +27,7 @@ const { app } = Astro.props;
   const usage = ["hosting", "ai", "railway", "google", "openai"];
   const hash = location.hash.slice(1);
   if (usage.includes(hash)) {
-    location.replace(`${location.pathname.replace(/^\/admin\//, "/monitoring/")}#${hash}`);
+    location.replace(`https://learnfromdata.ai${location.pathname.replace(/^\/admin\//, "/monitoring/")}#${hash}`);
   } else {
     fillUnderHeader();
     const frame = document.querySelector<HTMLIFrameElement>("iframe[data-frame]");

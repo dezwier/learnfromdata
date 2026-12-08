@@ -1,9 +1,9 @@
 # App Monitoring (platform): hosting and AI model usage and cost
 
-What every app uses and what it costs, shown in the **App Monitoring** app: public at
-`learnfromdata.ai/usage/<app>/` (and `/usage/all/`), the full view at
-`private.learnfromdata.ai/monitoring/<app>/` (page `website/src/components/MonitoringView.astro`), as two views by kind of cost, named generically, not by brand:
-**Hosting** (`?view=hosting`, the default: Railway, and Google Cloud's non-AI services) and
+What every app uses and what it costs, shown in the **App Monitoring** app, public at
+`learnfromdata.ai/monitoring/<app>/` (and `/monitoring/all/`; page
+`website/src/components/MonitoringView.astro`), as two views by kind of cost, named generically, not by brand:
+**Hosting** (`?view=hosting`, the default: Railway, Cloudflare R2, and Google Cloud's non-AI services) and
 **AI Models** (`?view=ai`: OpenAI, and Google's AI services: Gemini, Vertex AI, speech, vision,
 translation; see `AI_SERVICE` in `app/gcp.py`). Each view lists only the providers the app uses.
 
@@ -12,16 +12,16 @@ translation; see `AI_SERVICE` in `app/gcp.py`). Each view lists only the provide
   API response carries it as `fx`; the page converts. Google's billing account is in euros already.
 
 - Railway service `private-platform` (root `/private/platform`), no public domain. The website's
-  nginx proxies `/monitoring/app/` to it after the Google login, with `X-Private-Gate`.
-- Also public at `learnfromdata.ai/usage/` (nginx `/usage/app/`, public server). Only the private
-  server's proxy sends `X-Usage-Scope: admin`; every other request gets `public_view()` in
-  `app/data.py`: no bill, workspace or plan, no service ids, the private services of
-  learnfromdata.ai as one row, and `?fresh=1` ignored, so visitors only ever read the cache.
+  nginx proxies `learnfromdata.ai/monitoring/app/` to it, with `X-Private-Gate`.
+- One view for everyone: Railway's bill and every service by name, without provider ids
+  (`public_view()` in `app/data.py`, no Google project ids). Every endpoint answers from a cache of
+  5 minutes and nobody can force a fetch, so visitors cannot drive calls to the providers; errors
+  reach the page without detail and are printed to the service's log.
 - Reads Railway's public GraphQL API with `RAILWAY_API_TOKEN` (a workspace token, set by hand in
   the Railway dashboard, never in git). Queries only; the client refuses mutations. Cached 5 min.
 - Which project and services make up each app: `app/apps.py`. Prices: `app/pricing.py` (estimates;
   "Billed so far" is Railway's own figure for the workspace).
-- OpenAI usage and cost per app (public and admin, `GET /api/llm`; visitors never force a fetch): `app/llm.py` reads each app's
+- OpenAI usage and cost per app (`GET /api/llm`): `app/llm.py` reads each app's
   `GET /api/v1/internal/llm-usage?days=N` (shared `lfd-llm`, see `shared/llm/SPEC.md`) with
   `X-Usage-Key: $LFD_USAGE_KEY`. The apps share one OpenAI key, so OpenAI's own usage pages
   cannot split it per app; each app records every call itself. App API bases: `app/apps.py`.
@@ -33,9 +33,15 @@ translation; see `AI_SERVICE` in `app/gcp.py`). Each view lists only the provide
   projects: `gcp_projects` in `app/apps.py`; other projects on the account are listed apart.
   The export itself is switched on in the Cloud console (Billing → Billing export → BigQuery export
   → Standard usage cost); Google has no API for that.
+- Cloudflare R2 per app (`GET /api/cloudflare`, Hosting): `app/cloudflare.py` reads Cloudflare's
+  GraphQL Analytics API (`r2StorageAdaptiveGroups`, `r2OperationsAdaptiveGroups`) for each app's
+  media bucket and its `-staging` twin (`r2_bucket` in `app/apps.py`, see `shared/media/SPEC.md`):
+  storage, objects, Class A and Class B requests, and the month's cost at R2's list prices, the
+  account's free tier taken off the account's total only. Buckets that are no app's show as one row.
 - Charts: Chart.js 4.5.1 (MIT), vendored in `app/static/` so the private origin loads no third-party script.
 
-Variables: `RAILWAY_API_TOKEN`, `LFD_USAGE_KEY` (same value as on each app's API), `GOOGLE_BILLING_TABLE`
+Variables: `RAILWAY_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` (an account API token
+with only Account Analytics: Read), `LFD_USAGE_KEY` (same value as on each app's API), `GOOGLE_BILLING_TABLE`
 (`talivo-367f8.billing_export.gcp_billing_export_v1_0129CC_3B3A18_0EEA76`), `GOOGLE_BILLING_CREDENTIALS` (the service
 account's JSON key, raw or base64), `PRIVATE_GATE_SECRET` (references `private-accounting`'s), `PORT=8080`.
 

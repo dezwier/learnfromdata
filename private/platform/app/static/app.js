@@ -1,5 +1,5 @@
 // App Monitoring: usage and cost of all apps (default) or one (?app=<slug>), over 24 hours, 7 or 30 days.
-// ?view=hosting (default): Railway, and Google Cloud's non-AI services. ?view=ai: AI models, OpenAI
+// ?view=hosting (default): Railway, Cloudflare R2, and Google Cloud's non-AI services. ?view=ai: AI models, OpenAI
 // (each app's own record) and Google's AI services (Gemini, Vertex AI, speech, ...). A provider an
 // app does not use is left out. Every amount is in euros (dollars at the ECB's daily rate).
 const params = new URLSearchParams(location.search);
@@ -74,17 +74,19 @@ function showEmpty() {
     : "Nothing to show in this range.";
 }
 
-function load(fresh = false) {
-  if (VIEW === "hosting") loadRailway(fresh);
-  else loadLlm(fresh);
-  loadGoogle(fresh);
+function load() {
+  if (VIEW === "hosting") {
+    loadRailway();
+    loadCloudflare();
+  } else loadLlm();
+  loadGoogle();
 }
 
-async function loadRailway(fresh = false) {
+async function loadRailway() {
   $("#error").hidden = true;
   busy(true);
   try {
-    const res = await fetch(`api/usage?range=${range}${fresh ? "&fresh=1" : ""}`, { redirect: "manual" });
+    const res = await fetch(`api/usage?range=${range}`, { redirect: "manual" });
     if (res.type === "opaqueredirect") {
       (window.top || window).location.reload(); // signed out: the page around us signs in again
       return;
@@ -193,10 +195,8 @@ function render() {
   // The billing period comes from Railway (it follows the subscription, not the calendar month).
   const since = b.periodStart ? `since ${day(b.periodStart)}` : "this billing period";
   const until = b.periodEnd ? `${day(b.periodStart)} – ${day(b.periodEnd)}` : "the whole billing period";
-  const admin = data.scope === "admin";
-  if (admin) $("#refresh").hidden = false;
-  $("#billed-note").hidden = !admin;
-  if (!app && admin) kpis.append(kpi("Billed so far", money(b.currentUsage), `Railway, ${since}, whole workspace`));
+  $("#billed-note").hidden = Boolean(app);
+  if (!app) kpis.append(kpi("Billed so far", money(b.currentUsage), `Railway, ${since}, whole workspace`));
   kpis.append(kpi(app ? "Cost so far" : "Apps so far", money(so), `${since}, estimated`));
   kpis.append(kpi("Projected", money(proj), `billing period ${until}`));
   const svcs = apps.flatMap((a) => a.services);
@@ -273,12 +273,12 @@ function render() {
   drawCharts();
 }
 
-// ---- OpenAI: per app from each app's own record (shared lfd-llm). Public and admin.
-async function loadLlm(fresh = false) {
+// ---- OpenAI: per app from each app's own record (shared lfd-llm).
+async function loadLlm() {
   const section = $("#llm");
   busy(true);
   try {
-    const res = await fetch(`api/llm?range=${range}${fresh ? "&fresh=1" : ""}`, { redirect: "manual" });
+    const res = await fetch(`api/llm?range=${range}`, { redirect: "manual" });
     if (res.type === "opaqueredirect") {
       (window.top || window).location.reload(); // signed out: the page around us signs in again
       return;
@@ -298,15 +298,87 @@ async function loadLlm(fresh = false) {
   }
 }
 
+// ---- Cloudflare R2: each app's media bucket (and its staging twin). Hosting only.
+let cf = null;
+
+async function loadCloudflare() {
+  busy(true);
+  try {
+    const res = await fetch(`api/cloudflare?range=${range}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    cf = await res.json();
+    takeFx(cf);
+    learnName(cf.apps);
+    renderCloudflare();
+  } catch (err) {
+    cf = null;
+    $("#cloudflare").hidden = false;
+    $("#cf-error").textContent = `Could not load Cloudflare: ${err.message}`;
+    $("#cf-error").hidden = false;
+  } finally {
+    busy(false);
+  }
+}
+
+function renderCloudflare() {
+  const apps = ONLY ? cf.apps.filter((a) => a.slug === ONLY) : cf.apps;
+  const section = $("#cloudflare");
+  // Only where it is used: connected, and an app with a bucket.
+  section.hidden = !cf.connected || !apps.length;
+  if (cf.errors.length) section.hidden = false;
+  if (section.hidden) return;
+  $("#cf-error").hidden = !cf.errors.length;
+  $("#cf-error").textContent = cf.errors.length ? `Cloudflare: ${cf.errors.join("; ")}` : "";
+  const gb = (v) => (v == null ? "–" : v < 1 ? `${(v * 1000).toFixed(v * 1000 < 10 ? 1 : 0)} MB` : `${v.toFixed(2)} GB`);
+  const sum = (k) => apps.reduce((s, a) => s + a[k], 0) + (!ONLY && cf.other ? cf.other[k] : 0);
+  const days = { "24h": "last 24 hours", "7d": "last 7 days", "30d": "last 30 days" }[cf.range];
+  const m = cf.month;
+  const since = m ? `since ${new Date(`${m.start}T00:00:00Z`).toLocaleDateString([], { day: "numeric", month: "short", timeZone: "UTC" })}` : "";
+  const kpis = [
+    kpi("Stored", gb(sum("storedGb")), `${int(sum("objects"))} objects`),
+    kpi("Class A requests", int(sum("classA")), `uploads and listings, ${days}`),
+    kpi("Class B requests", int(sum("classB")), `downloads, ${days}`),
+  ];
+  if (ONLY && apps[0]) kpis.push(kpi("Cost so far", money(apps[0].monthListCost), `${since}, list price, before the free tier`));
+  else if (m) kpis.push(kpi("Cost so far", money(m.cost), `${since}, whole account, after the free tier`));
+  $("#cf-kpis").replaceChildren(...kpis);
+  $("#cf-range").textContent = days;
+
+  const table = $("#cf-table");
+  table.replaceChildren();
+  const head = el("tr");
+  for (const h of ["Bucket", "Stored", "Objects", "Class A", "Class B"]) head.append(el("th", h === "Bucket" ? "" : "num", h));
+  table.append(el("thead"));
+  table.tHead.append(head);
+  const body = el("tbody");
+  const row = (first, u, cls) => {
+    const tr = el("tr", cls || "");
+    tr.append(first, el("td", "num", gb(u.storedGb)), el("td", "num", int(u.objects)), el("td", "num", int(u.classA)), el("td", "num", int(u.classB)));
+    body.append(tr);
+  };
+  for (const a of apps) {
+    if (!ONLY) {
+      const td = el("td");
+      const dot = el("span", "dot");
+      dot.style.background = a.color;
+      td.append(dot, el("span", "", a.name));
+      row(td, a, "app-row");
+    }
+    for (const b of a.buckets) row(el("td", "", b.bucket), b);
+  }
+  if (!ONLY && cf.other) row(el("td", "muted", "Other buckets on the account"), cf.other, "app-row");
+  table.append(body);
+}
+
 // ---- Google: per app from the Cloud Billing export (each Cloud project mapped to an app). Under
 // Hosting its non-AI services, under AI models its AI ones (kind=hosting / ai).
 let gcp = null;
 const G_KIND = VIEW === "ai" ? "ai" : "hosting";
 
-async function loadGoogle(fresh = false) {
+async function loadGoogle() {
   busy(true);
   try {
-    const res = await fetch(`api/google?range=${range}&kind=${G_KIND}${fresh ? "&fresh=1" : ""}`, { redirect: "manual" });
+    const res = await fetch(`api/google?range=${range}&kind=${G_KIND}`, { redirect: "manual" });
     if (res.type === "opaqueredirect") {
       (window.top || window).location.reload();
       return;
@@ -336,7 +408,6 @@ function renderGoogle() {
   section.hidden = gcp.connected ? !apps.length || (ai && !total) : ai || Boolean(ONLY);
   if (gcp.errors.length) section.hidden = false;
   if (section.hidden) return;
-  if (gcp.scope === "admin") $("#refresh").hidden = false;
   $("#g-name").textContent = ai ? "Google AI" : "Google Cloud";
   $("#g-sub").textContent = ai ? "Gemini, Vertex AI, speech and other AI services" : "Firebase, Cloud Run, storage and other services";
   $("#g-error").hidden = !gcp.errors.length;
@@ -441,7 +512,6 @@ function llmApps() {
 function renderLlm() {
   const apps = llmApps();
   const section = $("#llm");
-  if (llm.scope === "admin") $("#refresh").hidden = false;
   // Only for apps that record OpenAI calls (they have an API serving lfd-llm's usage).
   section.hidden = apps.length === 0;
   if (!apps.length) return;
@@ -547,11 +617,11 @@ for (const b of document.querySelectorAll("#ranges button")) {
     load();
   });
 }
-$("#refresh").addEventListener("click", () => load(true));
 header();
 window.addEventListener("lfd-theme", () => {
   if (data) drawCharts();
   if (llm) drawLlmChart();
   if (gcp) renderGoogle();
+  if (cf) renderCloudflare();
 });
 load();

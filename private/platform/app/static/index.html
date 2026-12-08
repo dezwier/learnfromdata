@@ -41,7 +41,6 @@
         <button data-range="7d">7 days</button>
         <button data-range="30d">30 days</button>
       </div>
-      <button class="ghost" id="refresh" hidden title="Fetch fresh numbers">Refresh</button>
     </div>
   </div>
   <p class="error" id="error" hidden></p>
@@ -71,6 +70,17 @@
   <p class="note">Costs are estimates from Railway's usage times its prices, which are in dollars ($20 per vCPU-month,
     $10 per GB-month of memory, $0.15 per GB-month of volume, $0.05 per GB egress).<span id="billed-note" hidden> “Billed so far”
     is Railway's own figure for the whole workspace.</span> Projections share each project's Railway estimate by use so far.</p>
+  </section>
+
+  <section id="cloudflare" class="provider" hidden>
+    <div class="provider-head"><h2>Cloudflare</h2><span class="muted">media storage (R2)</span></div>
+    <p class="error" id="cf-error" hidden></p>
+    <section class="kpis" id="cf-kpis"></section>
+    <div class="panel"><div class="panel-head"><h2>By bucket</h2><span class="muted" id="cf-range"></span></div><div class="table-wrap"><table id="cf-table"></table></div></div>
+    <p class="note">Storage is the latest figure; requests are counted over the range. Costs are R2's list prices in
+      dollars ($0.015 per GB-month, $4.50 per million Class A requests such as uploads and listings, $0.36 per
+      million Class B requests such as downloads). The free tier (10 GB-month, 1 million Class A and 10 million
+      Class B requests a month) is for the whole account, so only the account's cost takes it off.</p>
   </section>
 
   <section id="llm" class="provider" hidden>

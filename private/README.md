@@ -11,7 +11,7 @@ a login check. Old `learnfromdata.ai/private/...` links redirect there.
 | `auth/` | `private-auth` | `private.learnfromdata.ai/login`, `/logout`, `/session`, `/denied` |
 | `accounting/` | `private-accounting` | `private.learnfromdata.ai/accounting/`: open to everyone (demo company for visitors, own Yuki once signed in), see `accounting/README.md` |
 | `admin/` | none: built into the website image (`learnfromdata-web`) | `private.learnfromdata.ai/admin/<app>/`: Admin, one for every app, see `shared/admin/SPEC.md` |
-| `platform/` | `private-platform` | App Monitoring: public at `learnfromdata.ai/usage/<app>/`, full view at `private.learnfromdata.ai/monitoring/<app>/` |
+| `platform/` | `private-platform` | App Monitoring: public at `learnfromdata.ai/monitoring/<app>/` |
 | `code/` | `private-code` | public only: `learnfromdata.ai/code/` (Code Analysis, lines of code over time), see `code/README.md` |
 
 ## App Monitoring and Admin: two apps
@@ -23,15 +23,14 @@ card on the homepage.
 **App Monitoring** (`website/src/components/MonitoringView.astro`): what each app uses and costs,
 from `platform/`. First **All apps**, then learnfromdata.ai itself and each app; two views by kind
 of cost, each listing only the providers that app uses: **Hosting** (the default, `#hosting`:
-Railway, and Google Cloud's non-AI services) and **AI Models** (`#ai`: OpenAI, and Google's AI
+Railway, Cloudflare R2, and Google Cloud's non-AI services) and **AI Models** (`#ai`: OpenAI, and Google's AI
 services such as Gemini and Vertex AI). Every amount is in euros. Old links (`#railway`,
 `#google`, `#openai`) land on the tab that holds them now.
 
-- Public at `learnfromdata.ai/usage/<app>/` (and `/usage/all/`): the platform's public view (no
-  Railway bill, workspace or plan, no service ids, the private services as one "Private apps"
-  row, no Refresh). Signed in as an admin, it also shows **Full view**, a link to the next one.
-- Full view at `private.learnfromdata.ai/monitoring/<app>/`, behind the login: the same, with
-  Railway's bill, every service by name and Refresh.
+- Public at `learnfromdata.ai/monitoring/<app>/` (and `/monitoring/all/`), one view for everyone:
+  Railway's bill and every service by name, no provider ids, always from the platform's cache (no
+  Refresh). Old links (`learnfromdata.ai/usage/...`, `private.learnfromdata.ai/monitoring/...`)
+  redirect there.
 
 **Admin** (`website/src/components/AdminView.astro`, page `website/src/pages/private/admin/[app].astro`):
 only at `private.learnfromdata.ai/admin/<app>/`, behind the login, for `PRIVATE_ADMINS` only. Its

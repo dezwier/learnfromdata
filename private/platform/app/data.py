@@ -165,42 +165,10 @@ def collect(railway: Railway, range_key: str, now: datetime | None = None) -> di
     }
 
 
-# ---- The public view (learnfromdata.ai/usage/): no bill, no Railway ids, and the services that
-# only exist for the private apps (login, accounting, admin UIs, this one) as one row.
-PUBLIC_SERVICES = {"learnfromdata": {"learnfromdata-web"}}
-PRIVATE_ROW = "Private apps"
-
-
-def _merge(rows: list[dict]) -> dict:
-    series: dict[str, dict[int, float]] = defaultdict(dict)
-    for r in rows:
-        for m, pts in r["series"].items():
-            for ts, v in pts:
-                series[m][ts] = series[m].get(ts, 0.0) + v
-    return {
-        "name": PRIVATE_ROW, "environment": "",
-        "series": {m: [[ts, round(v, 6)] for ts, v in sorted(series.get(m, {}).items())] for m in SERIES},
-        "monthCost": round(sum(r["monthCost"] for r in rows), 4),
-    }
-
-
+# ---- What the page gets (learnfromdata.ai/monitoring/, public): everything but Railway's ids.
 def public_view(full: dict) -> dict:
-    apps = []
-    for a in full["apps"]:
-        shown = PUBLIC_SERVICES.get(a["slug"])
-        keep = [s for s in a["services"] if shown is None or s["name"] in shown]
-        hidden = [s for s in a["services"] if shown is not None and s["name"] not in shown]
-        services = [{k: v for k, v in s.items() if k != "id"} for s in keep]
-        if hidden:
-            services.append(_merge(hidden))
-        services.sort(key=lambda r: (-r["monthCost"], r["name"], r["environment"]))
-        apps.append({**a, "services": services})
-    return {
-        "generatedAt": full["generatedAt"],
-        "range": full["range"],
-        "step": full["step"],
-        "scope": "public",
-        "billing": {"periodStart": full["billing"]["periodStart"], "periodEnd": full["billing"]["periodEnd"]},
-        "apps": apps,
-        "errors": ["some projects could not be read"] if full["errors"] else [],
-    }
+    apps = [
+        {**a, "services": [{k: v for k, v in s.items() if k != "id"} for s in a["services"]]}
+        for a in full["apps"]
+    ]
+    return {**full, "apps": apps}

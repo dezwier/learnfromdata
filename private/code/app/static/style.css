@@ -132,18 +132,29 @@ dialog a { color: var(--gold); }
 dialog .actions { display: flex; justify-content: flex-end; gap: 8px; }
 .repo-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .repo-list:empty { display: none; }
-.repo-list li { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; font-size: 14px; }
-.repo-list li.off { opacity: 0.7; }
-.conn-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.conn-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-.conn-head .name { font-weight: 600; color: inherit; text-decoration: none; white-space: nowrap; }
-.conn-head a.name[href]:hover { text-decoration: underline; }
-.conn-head .gh { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.conn-meta { font-size: 12px; overflow-wrap: anywhere; }
-.conn-status.ok { color: #4d7a62; }
-.conn-status.error { color: var(--error); }
-.conn-status.reading, .conn-status.off { color: var(--muted); }
-.repo-list button { border: 0; background: none; padding: 2px 6px; white-space: nowrap; color: inherit; }
-.repo-list button.danger { color: var(--error); }
+.repo-list li { display: flex; align-items: center; gap: 10px; padding: 7px 4px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.repo-list li:last-child { border-bottom: 0; }
+.repo-list .spacer { flex: 1; }
+.repo-list li.off .name { color: var(--muted); }
+.repo-list .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--muted); }
+.repo-list .dot.ok { background: #4d7a62; }
+.repo-list .dot.error { background: var(--error); }
+.repo-list .dot.off { background: transparent; border: 1px solid var(--muted); }
+.repo-list .name { font-weight: 600; color: inherit; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.repo-list a.name[href]:hover { text-decoration: underline; }
+.repo-list .gh { font-size: 12px; color: var(--muted); text-decoration: none; white-space: nowrap; }
+.repo-list .gh:hover { color: var(--fg); }
+.repo-list .when { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.repo-list .when.error { color: var(--error); }
+.repo-list .act { border: 1px solid var(--line); background: none; border-radius: 7px; padding: 3px 9px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.repo-list .act:hover, .repo-list .act.sure { color: var(--error); border-color: var(--error); }
+.repo-list li.off .act:hover { color: var(--fg); border-color: var(--fg); }
+.dlg-head { display: flex; align-items: center; justify-content: space-between; }
+.dlg-head .x { border: 0; background: none; font-size: 22px; line-height: 1; color: var(--muted); padding: 0 4px; }
+.add-row { display: flex; gap: 8px; align-items: center; }
+.add-row input { flex: 1; min-width: 0; }
+.add-row a { font-size: 13px; white-space: nowrap; }
+details.private summary { font-size: 13px; color: var(--muted); cursor: pointer; }
+details.private[open] summary { margin-bottom: 8px; }
 #repo-msg { padding: 10px 14px; border-radius: 10px; font-size: 14px; background: var(--soft); }
 #repo-msg.bad { color: var(--error); }

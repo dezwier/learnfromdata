@@ -535,37 +535,33 @@ const repoMsg = (text, bad) => {
   m.hidden = !text;
 };
 
-// One row per connected repo: its name (opens it here), a link to GitHub, how it is read, how the
-// last read went, and Disconnect (the studio's apps: off until connected again; yours: removed).
+// One compact row per connected repo: status dot, name (opens it here), GitHub link, last read,
+// Disconnect (the studio's apps: off until connected again; yours: removed). Details on hover.
 function connectionRow(c) {
   const li = el("li", c.connected ? "" : "off");
-  const head = el("div", "conn-head");
+  const detail = { ok: "Up to date", reading: "Reading its history…", error: `Can't be read: ${c.detail || "unknown error"}`,
+                   off: "Disconnected: not read, not shown" }[c.status];
+  li.title = `${detail}\n${c.private ? "Private, " : ""}${c.via}`;
+  const dot = el("span", `dot ${c.status}`);
   const name = el("a", "name", c.name);
-  name.href = `#${c.slug}`;
-  if (c.connected) name.onclick = () => reposDlg.close();
-  else name.removeAttribute("href");
-  const gh = el("a", "gh", `${c.github} ↗`);
+  if (c.connected) {
+    name.href = `#${c.slug}`;
+    name.onclick = () => reposDlg.close();
+  }
+  const gh = el("a", "gh", "GitHub ↗");
   gh.href = c.url;
   gh.target = "_blank";
   gh.rel = "noopener";
-  head.append(name, gh);
-  const status = {
-    ok: `Up to date${c.readAt ? `, read ${ago(c.readAt)}` : ""}`,
-    reading: "Reading its history…",
-    error: `Couldn't be read${c.detail ? `: ${c.detail}` : ""}`,
-    off: "Disconnected: not read, not shown",
-  }[c.status];
-  const meta = el("div", "conn-meta");
-  meta.append(
-    el("span", `conn-status ${c.status}`, status),
-    el("span", "muted", ` · ${c.private ? "private, " : ""}${c.via}`),
-  );
-  const btn = el("button", c.connected ? "danger" : "", c.connected ? "Disconnect" : "Connect");
+  gh.title = c.github;
+  const when = el("span", `when ${c.status}`,
+    { ok: c.readAt ? ago(c.readAt) : "", reading: "reading…", error: "can't read", off: "off" }[c.status]);
+  const btn = el("button", "act", c.connected ? "Disconnect" : "Connect");
   btn.type = "button";
   btn.onclick = async () => {
     if (c.connected && btn.dataset.sure !== "1") {
       btn.dataset.sure = "1";
-      btn.textContent = c.kind === "yours" ? "Remove for good?" : "Disconnect for everyone?";
+      btn.textContent = "Sure?";
+      btn.classList.add("sure");
       return;
     }
     btn.disabled = true;
@@ -579,29 +575,23 @@ function connectionRow(c) {
           });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || `HTTP ${res.status}`);
       if (location.hash === `#${c.slug}`) location.hash = "";
+      repoMsg("");
       await refreshAll();
-      repoMsg(c.kind === "yours" ? `Removed ${c.github}, and deleted its token.`
-        : c.connected ? `Disconnected ${c.name}.` : `Connected ${c.name}: reading it now.`);
     } catch (err) {
       repoMsg(err.message, true);
       btn.disabled = false;
     }
   };
-  const body = el("div", "conn-body");
-  body.append(head, meta);
-  li.append(body, btn);
+  li.append(dot, name, gh, el("span", "spacer"), when, btn);
   return li;
 }
 
 function renderRepoList() {
-  const list = $("#repo-list");
-  list.replaceChildren(...(me.connections || []).map(connectionRow));
+  $("#repo-list").replaceChildren(...(me.connections || []).map(connectionRow));
   const full = me.repos.length >= me.maxRepos;
   $("#repo-fields").hidden = full;
-  $("#repo-add").hidden = full;
-  if (full) repoMsg(`Up to ${me.maxRepos} repos each: remove one to add another.`);
-  $("#repo-token").disabled = !me.canStoreTokens;
-  if (!me.canStoreTokens) $("#repo-token").placeholder = "Private repos are not available yet";
+  $("#repo-private").hidden = full || !me.canStoreTokens;
+  if (full) repoMsg(`Up to ${me.maxRepos} repos: disconnect one to add another.`);
 }
 
 function openRepos() {
@@ -624,7 +614,7 @@ $("#repos-form").onsubmit = async (ev) => {
   ev.preventDefault();
   const btn = $("#repo-add");
   btn.disabled = true;
-  repoMsg("Checking the repo on GitHub…");
+  repoMsg("Checking on GitHub…");
   try {
     const res = await fetch("api/repos", {
       method: "POST",
@@ -636,7 +626,7 @@ $("#repos-form").onsubmit = async (ev) => {
     $("#repos-form").reset();
     location.hash = body.slug;
     await refreshAll();
-    repoMsg(`Added ${body.github}. Reading its history now: big repos take a few minutes.`);
+    repoMsg(`Added ${body.github}: reading it now.`);
   } catch (err) {
     repoMsg(err.message, true);
   } finally {

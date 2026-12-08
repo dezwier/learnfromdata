@@ -192,7 +192,11 @@ def test_the_books_overrule_a_link_and_an_invoice_lists_its_payments(monkeypatch
     # The accountant links them in Yuki: the invoice is paid, and the link no longer shows.
     invoice.update(status="paid", open=0)
     assert "matched" not in client.get("/api/adm/invoices", params={"year": 2026}).json()["invoices"][0]
-    assert main.active_matches("adm") == {} and connections.payment_matches("me@example.com", "adm")
+    assert main.active_matches("adm") == {}
+    # The books won: the link is gone for good, also when the invoice shows as open again later.
+    assert connections.payment_matches("me@example.com", "adm") == {}
+    invoice.update(status="overdue", open=50.0)
+    assert "matched" not in client.get("/api/adm/invoices", params={"year": 2026}).json()["invoices"][0]
 
 
 def test_page_and_script_are_revalidated(monkeypatch):

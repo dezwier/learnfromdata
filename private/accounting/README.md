@@ -86,7 +86,7 @@ invoice does the same from the other side: **Paid how?** asks which bank payment
 it was paid privately, from the company cash or with the company credit card (one card each on
 Checks, with its own line in the mail; old open invoices on Checks ask the same). The links are kept per person
 on the server (every device sees them) until the books have the link themselves: once the invoice
-is paid or the bank line booked in Yuki, Yuki wins and the link no longer shows. Either way the app
+is paid or the bank line booked in Yuki, Yuki wins and the link is deleted. Either way the app
 remembers the match for you: the Bank page shows the line as "Matched by you" with the
 invoice, and Checks lists it under "matched by you, not booked yet" until the accountant books it.
 It assumes a Belgian chart of accounts (PCMN): Dutch charts (RGS) number accounts differently, so

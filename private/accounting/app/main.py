@@ -709,8 +709,8 @@ def matches_for(admin_id: str) -> dict[str, dict]:
 
 def active_matches(admin_id: str) -> dict[str, dict]:
     """The links the director made that the books don't have yet. Once the books link them (the
-    invoice is paid, or the bank line is booked or paid against an invoice), the books win and the
-    link is left out."""
+    invoice is paid, or the bank line is booked or paid against an invoice), the books win: the link
+    is deleted, so it never comes back if the books change again later."""
     matches = matches_for(admin_id)
     if not matches:
         return {}
@@ -732,14 +732,17 @@ def active_matches(admin_id: str) -> dict[str, dict]:
                 if k:
                     docs[k] = r
         lines.update({f"bank:{line['id']}": line for line in year_bank})
-    out = {}
+    out, overruled = {}, []
     for k, m in matches.items():
         doc, line = docs.get(m["doc"]) if m["doc"] else None, lines.get(k)
-        if doc and doc["status"] == "paid":
-            continue
-        if line and (line["status"] == "booked" or (line["status"] == "invoice" and line.get("invoice"))):
+        if (doc and doc["status"] == "paid") or (
+                line and (line["status"] == "booked" or (line["status"] == "invoice" and line.get("invoice")))):
+            overruled.append(k)
             continue
         out[k] = {**m, "status": doc["status"] if doc else None}
+    v = viewer()
+    for k in overruled:
+        connections.delete_payment_match(v.email, admin_id, k)
     return out
 
 

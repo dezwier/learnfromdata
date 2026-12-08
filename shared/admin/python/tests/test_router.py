@@ -353,3 +353,31 @@ def test_config_lists_changes_and_records_who():
 def test_config_is_a_404_without_settings():
     client, _ = client_for()
     assert client.get("/admin/lfd/config").status_code == 404
+
+
+def test_analytics_figures():
+    from datetime import date, datetime, timezone
+
+    from lfd_analytics import Analytics
+
+    engine = make_engine()
+    analytics = Analytics(engine, today=lambda: date(2026, 12, 9))
+    analytics.create()
+    with engine.begin() as conn:
+        conn.execute(analytics.table.insert(), [
+            {"who": "1", "name": "app_open", "at": datetime(2026, 12, 9, 10, tzinfo=timezone.utc)},
+            {"who": "i:x", "name": "lesson_done", "at": datetime(2026, 12, 8, 10, tzinfo=timezone.utc)},
+        ])
+    client, _ = client_for(engine=engine, analytics=analytics)
+    active = client.get("/admin/lfd/analytics/active", params={"days": 30}).json()
+    assert (active["dau"], active["wau"], len(active["buckets"])) == (1, 2, 30)
+    assert client.get("/admin/lfd/analytics/active", params={"days": 30, "signed_in": True}).json()["wau"] == 1
+    assert client.get("/admin/lfd/analytics/active", params={"days": 12}).status_code == 422
+    assert len(client.get("/admin/lfd/analytics/retention", params={"weeks": 4}).json()["cohorts"]) == 4
+    names = [i["name"] for i in client.get("/admin/lfd/analytics/events").json()["items"]]
+    assert sorted(names) == ["app_open", "lesson_done"]
+
+
+def test_analytics_is_a_404_without_it():
+    client, _ = client_for()
+    assert client.get("/admin/lfd/analytics/active").status_code == 404

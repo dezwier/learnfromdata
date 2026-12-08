@@ -2,7 +2,7 @@
 
 One admin for every studio app, at `private.learnfromdata.ai/admin/<app>/`, behind the site's
 Google login, for `PRIVATE_ADMINS` only (`private/README.md`). It is its own app (a card on the
-homepage, shown only to admins), apart from App Monitoring (usage and cost, `/usage/`). Every app gets the same **Users**, **Ops** and **Config** pages; an app
+homepage, shown only to admins), apart from App Monitoring (usage and cost, `/usage/`). Every app gets the same **Users**, **Ops**, **Config** and **Analytics** pages; an app
 can add its own pages next to them. The UI is [`private/admin`](../../private/admin/), the API
 side is [`lfd-admin`](python/) (Python), which each app's API mounts.
 
@@ -34,6 +34,13 @@ The app's settings ([`config/`](../config/SPEC.md)), by group: each with its cur
 change on the page; the latest changes underneath. Fields follow the setting's type (number,
 text, on/off, JSON); an app can give a setting its own editor. An app without settings says so.
 
+## Analytics
+
+How the app is used ([`analytics/`](../analytics/SPEC.md)): active people per day with today,
+the last 7 and 30 days and stickiness (optionally signed-in people only); weekly cohorts and the
+share that comes back each week after; each event of the last 7 or 30 days against the period
+before. An app that doesn't record events says so.
+
 ## In the app's API
 
 ```python
@@ -57,6 +64,7 @@ api_router.include_router(admin_router(AdminApp(
     cron_settings=SqlCronSettings(engine),   # lfd_jobs.settings, or the app's own overlay/put/delete
     ops_figures=lambda: [{"label": "DB pool", "value": "3/20", "hint": None}],  # optional
     config=config,                           # optional: its lfd_config.Config, for the Config page
+    analytics=analytics,                     # optional: its lfd_analytics.Analytics, for the Analytics page
 )), prefix="/admin/lfd")
 ```
 
@@ -81,6 +89,9 @@ With editable jobs, the scheduler loads them the same way, so a change applies a
 | `GET config` | `{items: [{key, label, type, group, description, value, default, custom, updated_at, updated_by, min, max}]}`; 404 when the app has no `config` |
 | `PATCH config` `{updates: {key: value \| null}}` | the items again; `null` resets one; 422 names a refused value, and nothing is saved |
 | `GET config/history?key&limit` | `{items: [{key, label, value, changed_at, changed_by}]}`, newest first |
+| `GET analytics/active?days=30\|90\|365&signed_in` | `{buckets: [{date, users}], dau, wau, mau, stickiness}`; 404 when the app has no `analytics` |
+| `GET analytics/retention?weeks=2..26` | `{cohorts: [{week, size, shares, complete}]}` |
+| `GET analytics/events?days=7\|30` | `{days, items: [{name, count, users, prev_count, prev_users}]}` |
 
 ## Adding an app
 

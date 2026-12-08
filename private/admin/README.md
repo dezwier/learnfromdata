@@ -4,7 +4,7 @@ One admin for every studio app, at `private.learnfromdata.ai/admin/<app>/` (spec
 [`shared/admin/SPEC.md`](../../shared/admin/SPEC.md)). React + TypeScript + Vite.
 
 - `src/apps.tsx`: the apps, each with the path of its `lfd-admin` router and its own pages.
-- `src/shared/`: the pages every app has: **Users** and **Ops** (they call `lfd-admin`).
+- `src/shared/`: the pages every app has: **Users**, **Ops**, **Config** and **Analytics** (they call `lfd-admin`).
 - `src/apps/<app>/`: an app's own pages (Talivo: Cards, Learn, Guides, Report, Config).
 - `src/lib/`: API calls, routing, theme, charts.
 

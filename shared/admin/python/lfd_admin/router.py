@@ -1,4 +1,4 @@
-"""The shared admin endpoints: Users, Ops and Config (see ../../SPEC.md).
+"""The shared admin endpoints: Users, Ops, Config and Analytics (see ../../SPEC.md).
 
 Only the admin gateway gets in: nginx on private.learnfromdata.ai adds the gateway key after the
 site's own login. The key is what lets a request in; the API acts as the user named by
@@ -54,6 +54,7 @@ class AdminApp:
     CronSettings): together they make the scheduled jobs editable in Ops; `scheduled` should
     then load the jobs with `overlay=cron_settings.overlay`.
     config: its lfd_config.Config, for the Config page.
+    analytics: its lfd_analytics.Analytics, for the Analytics page.
     """
 
     session: Callable[..., Any]
@@ -73,6 +74,7 @@ class AdminApp:
     cron_defaults: Optional[Callable[[], list[Any]]] = None
     cron_settings: Optional[CronSettings] = None
     config: Any = None
+    analytics: Any = None
 
 
 class UserItem(BaseModel):
@@ -349,6 +351,33 @@ def admin_router(app: AdminApp) -> APIRouter:
         _admin: Any = Depends(acting_admin),
     ) -> dict:
         return {"items": config().history(key=key, limit=limit)}
+
+    # ---- analytics (lfd_analytics.Analytics)
+
+    def analytics() -> Any:
+        if app.analytics is None:
+            raise HTTPException(status_code=404, detail="This app has no analytics")
+        return app.analytics
+
+    @router.get("/analytics/active")
+    def analytics_active(
+        days: int = Query(30),
+        signed_in: bool = False,
+        _admin: Any = Depends(acting_admin),
+    ) -> dict:
+        if days not in DAYS:
+            raise HTTPException(status_code=422, detail=f"days must be one of {DAYS}")
+        return analytics().active(days=days, signed_in_only=signed_in)
+
+    @router.get("/analytics/retention")
+    def analytics_retention(weeks: int = Query(8, ge=2, le=26), _admin: Any = Depends(acting_admin)) -> dict:
+        return analytics().retention(weeks=weeks)
+
+    @router.get("/analytics/events")
+    def analytics_events(days: int = Query(7), _admin: Any = Depends(acting_admin)) -> dict:
+        if days not in (7, 30):
+            raise HTTPException(status_code=422, detail="days must be 7 or 30")
+        return analytics().events(days=days)
 
     # ---- scheduled-job settings (cron_defaults + cron_settings)
 

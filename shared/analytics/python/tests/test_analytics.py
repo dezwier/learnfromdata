@@ -1,0 +1,125 @@
+from datetime import date, datetime, timedelta, timezone
+
+import pytest
+from fastapi import FastAPI, Header
+from fastapi.testclient import TestClient
+from lfd_analytics import Analytics, AnalyticsError, events_router
+from sqlalchemy import create_engine, func, select
+from sqlalchemy.pool import StaticPool
+
+TODAY = date(2026, 12, 9)  # a Wednesday
+
+
+def make():
+    engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+    a = Analytics(engine, today=lambda: TODAY)
+    a.create()
+    return a
+
+
+def at(day: date, hour: int = 12) -> datetime:
+    return datetime(day.year, day.month, day.day, hour, tzinfo=timezone.utc)
+
+
+def put(a, who, day, name="app_open"):
+    # Straight into the table: record() moves old timestamps to now.
+    with a.engine.begin() as conn:
+        conn.execute(a.table.insert(), {"who": who, "name": name, "at": at(day)})
+
+
+def count(a):
+    with a.engine.connect() as conn:
+        return conn.execute(select(func.count()).select_from(a.table)).scalar()
+
+
+def test_names_and_props_are_checked_and_a_bad_batch_saves_nothing():
+    a = make()
+    for name in ("App Open", "", "1st", "x" * 49, None):
+        with pytest.raises(AnalyticsError):
+            a.clean(name)
+    with pytest.raises(AnalyticsError):
+        a.clean("ok", {"nested": {"a": 1}})
+    with pytest.raises(AnalyticsError):
+        a.clean("ok", {"big": "x" * 2000})
+    assert a.clean("lesson_done", {"level": 3, "ok": True}) == ("lesson_done", '{"level":3,"ok":true}')
+    with pytest.raises(AnalyticsError):
+        a.record("1", [{"name": "good"}, {"name": "Bad"}])
+    assert count(a) == 0
+
+
+def test_timestamps_from_the_future_or_long_ago_become_now():
+    a = make()
+    now = datetime.now(timezone.utc)
+    a.record("1", [{"name": "a", "at": now + timedelta(days=2)}, {"name": "b", "at": now - timedelta(days=30)}])
+    with a.engine.connect() as conn:
+        for (stamp,) in conn.execute(select(a.table.c.at)):
+            stamp = stamp if stamp.tzinfo else stamp.replace(tzinfo=timezone.utc)
+            assert abs((stamp - now).total_seconds()) < 60
+
+
+def test_active_users_per_day_and_dau_wau_mau():
+    a = make()
+    for who, days_ago in [("1", 0), ("1", 0), ("2", 0), ("3", 3), ("4", 20), ("i:x", 0), ("5", 40)]:
+        put(a, who, TODAY - timedelta(days=days_ago))
+    out = a.active(days=30)
+    assert len(out["buckets"]) == 30 and out["buckets"][-1] == {"date": "2026-12-09", "users": 3}
+    assert (out["dau"], out["wau"], out["mau"]) == (3, 4, 5)
+    assert a.active(days=30, signed_in_only=True)["dau"] == 2
+
+
+def test_weekly_retention_cohorts():
+    a = make()
+    monday = date(2026, 12, 7)
+    two_ago, one_ago = monday - timedelta(weeks=2), monday - timedelta(weeks=1)
+    # Two people start two weeks ago; one comes back the next week, both this week.
+    put(a, "1", two_ago)
+    put(a, "2", two_ago + timedelta(days=1))
+    put(a, "1", one_ago + timedelta(days=2))
+    put(a, "1", monday)
+    put(a, "2", monday + timedelta(days=1))
+    # Someone new last week, not back.
+    put(a, "3", one_ago)
+    cohorts = a.retention(weeks=3)["cohorts"]
+    assert [c["week"] for c in cohorts] == ["2026-11-23", "2026-11-30", "2026-12-07"]
+    assert cohorts[0]["size"] == 2 and cohorts[0]["shares"] == [1.0, 0.5, 1.0]
+    assert cohorts[1]["size"] == 1 and cohorts[1]["shares"] == [1.0, 0.0]
+    assert cohorts[2]["size"] == 0 and cohorts[2]["shares"] == [None] and cohorts[2]["complete"] is False
+
+
+def test_events_compare_with_the_period_before():
+    a = make()
+    put(a, "1", TODAY, "lesson_done")
+    put(a, "1", TODAY, "lesson_done")
+    put(a, "2", TODAY - timedelta(days=2), "lesson_done")
+    put(a, "1", TODAY - timedelta(days=9), "lesson_done")
+    put(a, "3", TODAY - timedelta(days=10), "share")
+    items = {i["name"]: i for i in a.events(days=7)["items"]}
+    assert items["lesson_done"] == {"name": "lesson_done", "count": 3, "users": 2, "prev_count": 1, "prev_users": 1}
+    assert items["share"]["count"] == 0 and items["share"]["prev_count"] == 1
+
+
+def test_forget_and_prune():
+    a = make()
+    a.track(7, "purchase", {"product": "premium_year"})
+    put(a, "8", date(2024, 1, 1))
+    assert a.forget(7) == 1
+    assert a.prune(keep_days=400) == 1 and count(a) == 0
+
+
+def test_endpoint_uses_the_user_else_the_install():
+    a = make()
+
+    def user_id(authorization: str | None = Header(default=None)):
+        return authorization.removeprefix("Bearer ") if authorization else None
+
+    app = FastAPI()
+    app.include_router(events_router(a, user_id=user_id), prefix="/api/v1")
+    client = TestClient(app)
+    body = {"events": [{"name": "app_open"}], "install_id": "abc", "platform": "ios", "app_version": "1.2.0"}
+    assert client.post("/api/v1/analytics/events", json=body).json() == {"saved": 1}
+    assert client.post("/api/v1/analytics/events", json=body, headers={"Authorization": "Bearer 42"}).status_code == 200
+    with a.engine.connect() as conn:
+        assert sorted(w for (w,) in conn.execute(select(a.table.c.who))) == ["42", "i:abc"]
+    assert client.post("/api/v1/analytics/events", json={"events": [{"name": "x"}]}).status_code == 422
+    assert client.post("/api/v1/analytics/events", json={**body, "events": [{"name": "Bad Name"}]}).status_code == 422
+    assert client.post("/api/v1/analytics/events", json={**body, "events": [{"name": "a"}] * 51}).status_code == 422

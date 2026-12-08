@@ -1,0 +1,19 @@
+name: lfd_analytics
+description: Product analytics for the Learn from Data apps (events to the app's own API). See ../SPEC.md.
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  package_info_plus: ">=8.0.0 <10.0.0"
+  shared_preferences: ^2.2.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0

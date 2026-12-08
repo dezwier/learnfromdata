@@ -2831,3 +2831,9 @@ tr.lfd-total td { font-weight: 600; }
   .lfd-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lfd-users td, .lfd-users th { padding: 0.5rem 0.5rem; }
 }
+
+/* Analytics (shared/AnalyticsPage.tsx) */
+.lfd-cohorts td.lfd-heat { background: color-mix(in srgb, #4d7a62 calc(var(--share) * 70%), transparent); font-variant-numeric: tabular-nums; }
+.lfd-cohorts .lfd-badge { margin-left: 8px; }
+td.lfd-up { color: #3f8f5f; }
+td.lfd-down { color: #b35454; }

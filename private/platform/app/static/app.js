@@ -42,14 +42,25 @@ let data = null;
 let llm = null;
 const charts = {};
 
-// Until the first provider is in: pulsing blocks laid out as the tab's own sections (tiles, cost
-// bars, charts, table), each as tall as the real one, so the page does not jump when data comes.
-function skeleton() {
-  const shape = {
-    hosting: { tiles: 5, bars: 6, charts: 4 },
-    storage: { tiles: 4, bars: 0, charts: 3 },
-    ai: { tiles: 4, bars: 0, charts: 1 },
-  }[VIEW];
+// Until a provider's data is in: a pulsing placeholder just before its section, laid out like it
+// (tiles, cost bars, charts, table) and as tall as that section was last time (per tab and app),
+// so the page keeps its length while it loads and nothing jumps under a scrolling finger.
+const PH_KEY = `lfd-usage-h:${VIEW}:${ONLY || "all"}`;
+const phSizes = (() => {
+  try {
+    return JSON.parse(localStorage.getItem(PH_KEY)) || {};
+  } catch {
+    return {};
+  }
+})();
+const PH_SHAPE = {
+  railway: { tiles: ONLY ? 4 : 5, bars: 6, charts: 4 },
+  cloudflare: { tiles: 4, bars: 0, charts: 3 },
+  llm: { tiles: 4, bars: 0, charts: 1 },
+  google: { tiles: 4, bars: 0, charts: 1 },
+};
+function placeholder(id) {
+  const shape = PH_SHAPE[id];
   const text = (tag, width) => {
     const n = el(tag, "skel-text", "\u00a0");
     if (width) n.style.width = width;
@@ -70,12 +81,14 @@ function skeleton() {
     p.append(panelHead(), el("div", "chart"));
     return p;
   };
-  const parts = [];
+  const ph = el("section", "ph");
+  ph.id = `ph-${id}`;
+  ph.setAttribute("aria-hidden", "true");
   const head = el("div", "provider-head");
   head.append(text("h2", "120px"));
   const kpis = el("section", "kpis");
   kpis.append(...Array.from({ length: shape.tiles }, tile));
-  parts.push(head, kpis);
+  ph.append(head, kpis);
   if (shape.bars) {
     const costs = el("section", "panel");
     costs.append(panelHead());
@@ -84,7 +97,7 @@ function skeleton() {
       row.append(text("span"), el("div", "cost-track"), text("span"));
       costs.append(row);
     }
-    parts.push(costs);
+    ph.append(costs);
   }
   const grid = el("section", shape.charts > 1 ? "charts" : "");
   grid.append(...Array.from({ length: shape.charts }, chart));
@@ -100,20 +113,37 @@ function skeleton() {
   const wrap = el("div", "table-wrap");
   wrap.append(t);
   table.append(panelHead(), wrap);
-  parts.push(grid, table);
-  $("#skeleton").replaceChildren(...parts);
+  ph.append(grid, table);
+  if (phSizes[id]) {
+    ph.style.height = `${phSizes[id]}px`;
+    ph.style.overflow = "hidden";
+  }
+  $(`#${id}`).before(ph);
 }
-skeleton();
+// The tab's providers, except one that was not shown last time (an app without it).
+for (const id of { hosting: ["railway", "google"], storage: ["cloudflare"], ai: ["llm", "google"] }[VIEW]) {
+  if (phSizes[id] !== 0) placeholder(id);
+}
+// A provider is in (or failed): its placeholder goes, and its height is kept for next time.
+function settle(id) {
+  const ph = $(`#ph-${id}`);
+  if (!ph) return;
+  ph.remove();
+  const sec = $(`#${id}`);
+  phSizes[id] = sec.hidden ? 0 : sec.offsetHeight;
+  try {
+    localStorage.setItem(PH_KEY, JSON.stringify(phSizes));
+  } catch {
+    /* private mode: no memory */
+  }
+}
 
 // Several providers load at once: the page is "loading" until all are in.
 let pending = 0;
 const busy = (on) => {
   pending += on ? 1 : -1;
-  const skel = $("#skeleton");
-  const shown = [...document.querySelectorAll(".provider")].some((p) => !p.hidden);
-  if (skel && (shown || pending === 0)) skel.remove();
-  // Dimmed while a new range loads; not over the placeholders.
-  document.body.classList.toggle("loading", pending > 0 && !$("#skeleton"));
+  // Dimmed while a new range loads; not over the placeholders of the first load.
+  document.body.classList.toggle("loading", pending > 0 && !document.querySelector(".ph"));
   if (pending === 0) showEmpty();
 };
 
@@ -170,6 +200,7 @@ async function loadRailway() {
     $("#error").textContent = `Could not load Railway data: ${err.message}`;
     $("#error").hidden = false;
   } finally {
+    settle("railway");
     busy(false);
   }
 }
@@ -362,6 +393,7 @@ async function loadLlm() {
     $("#llm-error").textContent = `Could not load OpenAI usage: ${err.message}`;
     $("#llm-error").hidden = false;
   } finally {
+    settle("llm");
     busy(false);
   }
 }
@@ -384,6 +416,7 @@ async function loadCloudflare() {
     $("#cf-error").textContent = `Could not load Cloudflare: ${err.message}`;
     $("#cf-error").hidden = false;
   } finally {
+    settle("cloudflare");
     busy(false);
   }
 }
@@ -520,6 +553,7 @@ async function loadGoogle() {
     $("#g-error").textContent = `Could not load Google billing: ${err.message}`;
     $("#g-error").hidden = false;
   } finally {
+    settle("google");
     busy(false);
   }
 }

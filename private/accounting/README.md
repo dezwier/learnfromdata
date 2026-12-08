@@ -97,12 +97,13 @@ copy, a mistake), and your accountant removes it; once Yuki no longer has it, th
 On a bank line, the same window can also say it wasn't for the company (a private payment from the
 company's account): your accountant books it on your current account.
 
-All of this is what you added: kept per person, not in the books yet. On Results and Bank a switch
+All of this is what you added: kept per person, not in the books yet. On Results, Bank and Invoices a switch
 shows the numbers **with what you added** or **as booked**: Results counts the invoices you handled
 that are not booked yet and leaves out the booked ones you dropped (one expense category each, each at its total less the VAT: type the VAT, or let
 the AI read it, in the invoice's drawer; without it the whole total counts), the current account
 (RC) moves by the invoices you paid privately and the private payments from the company, and the
-bank lines you handled leave Unmatched. On Checks, "What you said" comes first, and its points lead
+bank lines you handled leave Unmatched, and the supplier invoices you linked or said how they were paid
+leave "Unpaid to suppliers" (the ones you dropped are not counted at all). On Checks, "What you said" comes first, and its points lead
 the mail to your accountant.
 It assumes a Belgian chart of accounts (PCMN): Dutch charts (RGS) number accounts differently, so
 categories and balance checks need a mapping before they make sense there (AI help proposes one).

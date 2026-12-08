@@ -221,7 +221,7 @@ function mineBar(sel, note) {
     b.onclick = () => {
       state.mineOn = b.dataset.v === "mine";
       storeSet("mine", state.mineOn ? "mine" : "booked");
-      if (state.tab === "pnl") renderPnl(); else { renderBank(); if (state.rcOpen && state.rc) loadRc(); }
+      RENDER[state.tab]?.();
     };
   });
   bar.querySelector(".mine-note").textContent = state.mineOn ? note : "What you added is left out.";
@@ -527,12 +527,32 @@ async function loadInvoices() {
     loading("#i-table-sales"); loading("#i-table-purchase");
     state.invoices = { year: state.year, ...(await api(`/api/${state.admin}/invoices?year=${state.year}`)) };
   }
+  await loadMine();
   renderInvoices();
 }
 
 function renderInvoices() {
   const d = state.invoices;
-  const s = d.sales, p = d.purchase;
+  const s = d.sales;
+  // With what you added: supplier invoices you linked to a payment or said how they were paid are no
+  // longer unpaid (or waiting), and the ones you dropped are not counted at all.
+  const said = d.invoices.filter((r) => r.kind === "purchase" && r.matched);
+  const unpaid = said.filter((r) => ["open", "partial", "overdue"].includes(r.status));
+  const waiting = said.filter((r) => r.status === "pending");
+  const dropped = said.filter((r) => r.matched.how === "drop");
+  const on = mineOn() && said.length;
+  const sum = (list, k) => list.reduce((t, r) => t + r[k], 0);
+  const p = !on ? d.purchase : {
+    ...d.purchase,
+    count: d.purchase.count - dropped.length, total: d.purchase.total - sum(dropped, "amount"),
+    unpaidCount: d.purchase.unpaidCount - unpaid.length, unpaidTotal: d.purchase.unpaidTotal - sum(unpaid, "open"),
+    pendingCount: d.purchase.pendingCount - waiting.length, pendingTotal: d.purchase.pendingTotal - sum(waiting, "amount"),
+  };
+  const paid = said.length - dropped.length;
+  mineBar("#i-mine", said.length
+    ? [paid ? `${plural(paid, "supplier invoice")} paid or linked by you, no longer unpaid` : "",
+       dropped.length ? `${plural(dropped.length, "invoice")} you dropped, not counted` : ""].filter(Boolean).join(" · ") + "."
+    : `Nothing you added changes the invoices of ${state.year}.`);
   $("#i-sales").textContent = money0(s.total);
   $("#i-sales-d").textContent = `${s.count} invoices`;
   const openNote = (x) => `${x.unpaidCount} invoices`

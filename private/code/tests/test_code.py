@@ -110,3 +110,12 @@ def test_api_code_and_webhook(monkeypatch):
     assert r.status_code == 202 and poked == [1]
     # Other routes stay read-only.
     assert client.post("/api/code").status_code == 405
+
+
+def test_git_never_detaches_its_housekeeping():
+    """A detached gc outlives the git that started it; orphans pile up until fork() fails."""
+    from app.code import _auth_args
+
+    for token in ("", "secret"):
+        args = _auth_args(token)
+        assert "gc.autoDetach=false" in args and "maintenance.autoDetach=false" in args

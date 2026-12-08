@@ -165,11 +165,16 @@ class Repo:
         return os.getenv("GITHUB_TOKEN", "").strip() if self.token is None else self.token
 
 
+# Git's housekeeping after a fetch (gc, maintenance) runs in the foreground: detached, it would
+# outlive the git that started it and leave orphaned processes behind.
+_GIT_CONFIG = ["-c", "gc.autoDetach=false", "-c", "maintenance.autoDetach=false"]
+
+
 def _auth_args(token: str) -> list[str]:
     if not token:
-        return []
+        return list(_GIT_CONFIG)
     basic = base64.b64encode(f"x-access-token:{token}".encode()).decode()
-    return ["-c", f"http.https://github.com/.extraheader=Authorization: Basic {basic}"]
+    return [*_GIT_CONFIG, "-c", f"http.https://github.com/.extraheader=Authorization: Basic {basic}"]
 
 
 def _git(repo: Repo | None, *args: str, timeout: int = 600, git_dir: bool = True) -> str:

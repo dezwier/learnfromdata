@@ -188,6 +188,15 @@ class _Books:
             unpaid(doc, dup_date, dup_date + timedelta(days=30), "Druk & Zo", 214.75, "Visitekaartjes", "DZ 2026/118")
             self.docs[-1]["reference"] = "DZ 2026/118" if _ == 0 else "DZ2026118"
         document("purchase", today - timedelta(days=3), "Koffie Corner", 38.6, "Klantenlunch")  # not booked yet
+        # Social contributions invoiced to the company, then reversed by a credit note (rebooked as
+        # the director's benefit in kind) that nobody linked to the invoice: both still look open.
+        for d, contact, amount, subject in ((today - timedelta(days=120), "Sociaal Fonds Midden vzw", 1265.4,
+                                             "Sociale bijdragen kwartaal"),
+                                            (today - timedelta(days=6), "Sociaal Fonds Ondernemingsloket", -1265.4,
+                                             "Creditnota sociale bijdragen · voordeel van alle aard")):
+            doc = document("purchase", d, contact, amount, subject)
+            book(d, subject, [("640000", amount), ("440000", -amount)], contact, doc)
+            unpaid(doc, d, d + timedelta(days=30), contact, amount, subject, self.docs[-1]["reference"])
         # Two bookings on an account that looks odd, for the AI review on Checks to find: a laptop as a
         # phone cost, and a toy paid privately as a company cost.
         laptop = today - timedelta(days=40)

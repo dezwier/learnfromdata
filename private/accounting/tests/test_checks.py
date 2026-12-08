@@ -193,3 +193,26 @@ def test_vat_checks_quiet_when_all_settled_or_not_due():
         _q(2, 310.0, due="2026-10-20"),  # refund: not late yet
     ]
     assert checks.vat_checks(quarters, today) == []
+
+
+def test_credit_note_that_cancels_an_invoice_is_one_point():
+    inv_a = inv("Xerius Sociaal Verzekeringsfonds", 1785.86, "2026-04-27")
+    inv_b = inv("Xerius Sociaal Verzekeringsfonds", 1188.30, "2026-08-03")
+    cn_a = inv("Xerius Ondernemingsloket", -1785.86, "2026-12-02", status="open")
+    cn_b = inv("Xerius Ondernemingsloket", -1188.30, "2026-12-02", status="open")
+    other = inv("Telenet", 74.49, "2026-01-12")  # old and open, no credit note
+    stray = inv("Xerox Belgium", -1188.30, "2026-12-01", status="open")  # same amount, other supplier
+    for i, r in enumerate((inv_a, inv_b, cn_a, cn_b, other, stray)):
+        r["id"], r["reference"], r["file"] = f"doc-{i}", f"R{i}", f"f{i}"
+    rows = [inv_a, inv_b, cn_a, cn_b, other, stray]
+    pairs = checks.credit_note_pairs(rows)
+    assert [(i["id"], c["id"]) for i, c in pairs] == [("doc-0", "doc-2"), ("doc-1", "doc-3")]
+    found = {c["id"]: c for c in checks.run_all([], rows, [], date(2026, 12, 8))}
+    paired = found["invoice-credit-pairs"]
+    assert paired["owner"] == "accountant" and paired["amount"] == 2974.16 and len(paired["items"]) == 2
+    assert paired["items"][0]["mail"] == ("credit note Xerius Ondernemingsloket R2 (2/12/26, -€ 1.785,86) cancels "
+                                          "invoice Xerius Sociaal Verzekeringsfonds R0 (27/4/26, € 1.785,86)")
+    # Both documents open in the drawer, one after the other (not as copies to compare).
+    assert [d["file"] for d in paired["items"][0]["docs"]] == ["f0", "f2"] and "compare" not in paired["items"][0]
+    assert [i["text"] for i in found["invoice-old-open"]["items"]] == ["Telenet · R4"]
+    assert [i["amount"] for i in found["invoice-credit-notes"]["items"]] == [-1188.30]  # only the stray one

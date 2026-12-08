@@ -303,6 +303,68 @@ def duplicate_invoices(invoice_rows: list[dict]) -> list[dict]:
                    mail_line="In twice, could you remove one copy:", ai="duplicates")]
 
 
+def _first_word(name: str | None) -> str:
+    words = re.findall(r"[a-z0-9]+", (name or "").lower())
+    return words[0] if words and len(words[0]) >= 4 else ""
+
+
+def _same_supplier(a: str | None, b: str | None) -> bool:
+    """The same name, or names that share their first word ("Xerius Sociaal Verzekeringsfonds" and
+    "Xerius Ondernemingsloket"): one company often invoices under several names."""
+    if (a or "").strip().lower() == (b or "").strip().lower() != "":
+        return True
+    return _first_word(a) != "" and _first_word(a) == _first_word(b)
+
+
+def credit_note_pairs(invoice_rows: list[dict]) -> list[tuple[dict, dict]]:
+    """Open purchase invoices with an open credit note of the same supplier for the same amount:
+    the credit note cancels the invoice, but nobody linked them, so both still look open.
+
+    Each document is used once. The same name goes before a shared first word, then the credit
+    note dated closest to the invoice.
+    """
+    invoices = [r for r in invoice_rows if r["kind"] == "purchase" and r["status"] in ("open", "overdue", "partial")
+                and r["open"] > 0]
+    credits = [r for r in invoice_rows if r["kind"] == "purchase" and r["status"] != "paid" and r["open"] < 0]
+    pairs, used = [], set()
+    for inv in sorted(invoices, key=lambda r: r["date"]):
+        fits = [c for c in credits if id(c) not in used and abs(c["open"] + inv["open"]) < 0.005
+                and _same_supplier(inv["contact"], c["contact"])]
+        if not fits:
+            continue
+        same_name = (inv["contact"] or "").strip().lower()
+        best = min(fits, key=lambda c: ((c["contact"] or "").strip().lower() != same_name,
+                                        abs((date.fromisoformat(c["date"]) - date.fromisoformat(inv["date"])).days)
+                                        if c["date"] and inv["date"] else 0))
+        used.add(id(best))
+        pairs.append((inv, best))
+    return pairs
+
+
+def paired_credit_notes(pairs: list[tuple[dict, dict]]) -> list[dict]:
+    if not pairs:
+        return []
+    n = len(pairs)
+    items = [
+        _item(key("credit-pair", _doc_key("i", inv), _doc_key("c", cn)), cn["date"],
+              f"{cn['contact'] or 'Credit note'} {cn.get('reference') or ''} ({day(cn['date'])}) cancels "
+              f"{inv['contact'] or 'invoice'} {inv.get('reference') or ''} ({day(inv['date'])})".replace("  ", " "),
+              inv["open"], [inv, cn], mail=f"credit note {_ref({**cn, 'amount': cn['open']})} cancels invoice {_ref({**inv, 'amount': inv['open']})}")
+        for inv, cn in pairs
+    ]
+    return [_check(
+        "invoice-credit-pairs",
+        "accountant",
+        f"{n} credit note{'s' * (n > 1)} cancel{'s' * (n == 1)} an open invoice",
+        "A credit note of the same supplier for the same amount cancels each of these invoices, but they "
+        "aren't linked, so the invoice looks unpaid and the credit note not offset. Ask your accountant to "
+        "link them: both then close.",
+        sum(inv["open"] for inv, _ in pairs),
+        items,
+        mail_line="Credit notes that cancel an invoice, could you link them to each other:",
+    )]
+
+
 def old_unpaid_invoices(invoice_rows: list[dict], today: date) -> list[dict]:
     """Purchase invoices still open long after their date: usually paid but not linked."""
     cutoff = (today - timedelta(days=OLD_AFTER_DAYS)).isoformat()
@@ -518,6 +580,10 @@ def run_all(
     vat_quarters: list[dict] = (),
 ) -> list[dict]:
     unmatched = unmatched_bank_lines(bank_rows, invoice_rows)
+    # An invoice cancelled by a credit note is one point, not an old invoice plus an open credit note.
+    pairs = credit_note_pairs(invoice_rows)
+    paired = {id(r) for pair in pairs for r in pair}
+    unpaired = [r for r in invoice_rows if id(r) not in paired]
     balances_found = balance_checks(balances, on)
     if unmatched:
         # The "unknown account" balance usually is just these bank lines again.
@@ -529,9 +595,10 @@ def run_all(
         missing_standing_orders(bank_rows)
         + unmatched
         + duplicate_invoices(invoice_rows)
-        + old_unpaid_invoices(invoice_rows, today)
+        + paired_credit_notes(pairs)
+        + old_unpaid_invoices(unpaired, today)
         + balances_found
-        + open_credit_notes(invoice_rows)
+        + open_credit_notes(unpaired)
         + pending_documents(invoice_rows, today)
         + vat_checks(list(vat_quarters), today)
     )

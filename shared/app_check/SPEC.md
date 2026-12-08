@@ -69,7 +69,7 @@ Until this is done, tokens are missing or invalid; in report mode that only show
 | --- | --- | --- |
 | Talivo | AI generation (lemmas, audio, images, grammar, conversations), PDF export, profile photo | `api/app/core/app_check.py` |
 | Mesozoica | the assistant, profile photo, site generation (`/sites/field/ensure`, also playable signed out: check the valid share first) | `backend/app/core/app_factory.py` |
-| Encyclopia | nothing: its web version calls the same paths without a token. Candidates in a comment, for when web goes or gets reCAPTCHA | `backend/app/main.py` |
+| Encyclopia | AI generation (topic maps, packs and quizzes, images), image uploads, profile photo | `backend/app/main.py` |
 | Cycle Travels | photo and GPX uploads, route preview (GraphHopper) | `backend/app/main.py` |
 
 Exempt everywhere: the web admin, internal endpoints with their own key, and media loaded by URL (players and image widgets can't send headers).

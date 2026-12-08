@@ -8,6 +8,9 @@ const fromHash = () => {
 };
 let ONLY = fromHash();
 const SERVICE_COLORS = ["#c9962f", "#d0574b", "#5f9e6e", "#6f95c4", "#a77bc2", "#c27b4f", "#4fa3a5", "#9a8f5a", "#b5667f", "#7c8a99"];
+// app.js runs before Chart.js (index.html): placeholders and data requests need not wait for it,
+// drawing the charts does.
+const chartReady = new Promise((r) => (document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", r) : r()));
 const $ = (s) => document.querySelector(s);
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
@@ -80,6 +83,7 @@ async function loadCode() {
   } finally {
     document.body.classList.remove("loading");
   }
+  await chartReady;
   renderCode();
   document.body.classList.remove("wait-code");
 }

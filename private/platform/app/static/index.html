@@ -5,7 +5,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>App Monitoring</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@380;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@380;500;600&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="static/style.css">
 <script>
 // Inside learnfromdata.ai the page sits in an iframe under the site's top bar (?embed=1):
@@ -117,7 +117,8 @@
 
   <p class="note" id="fx-note" hidden></p>
 </main>
-<script src="static/chart.umd.min.js"></script>
+<!-- app.js first: it draws the placeholders and starts the data requests while Chart.js downloads. -->
 <script src="static/app.js"></script>
+<script src="static/chart.umd.min.js"></script>
 </body>
 </html>

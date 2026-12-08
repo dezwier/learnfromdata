@@ -9,6 +9,9 @@ const VIEW = { ai: "ai", openai: "ai", storage: "storage", cloudflare: "storage"
 const VIEW_LABEL = { ai: "AI models", storage: "Storage" }[VIEW] || "Hosting";
 const SERIES = ["CPU_USAGE", "MEMORY_USAGE_GB", "DISK_USAGE_GB", "NETWORK_TX_GB"];
 const SERVICE_COLORS = ["#c9962f", "#d0574b", "#5f9e6e", "#6f95c4", "#a77bc2", "#c27b4f", "#4fa3a5", "#9a8f5a", "#b5667f", "#7c8a99"];
+// app.js runs before Chart.js (index.html): placeholders and data requests need not wait for it,
+// drawing the charts does.
+const chartReady = new Promise((r) => (document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", r) : r()));
 const $ = (s) => document.querySelector(s);
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
@@ -195,6 +198,7 @@ async function loadRailway() {
     takeFx(body);
     learnName(body.apps);
     $("#railway").hidden = false;
+    await chartReady;
     render();
   } catch (err) {
     $("#error").textContent = `Could not load Railway data: ${err.message}`;
@@ -386,6 +390,7 @@ async function loadLlm() {
     llm = await res.json();
     takeFx(llm);
     learnName(llm.apps);
+    await chartReady;
     renderLlm();
   } catch (err) {
     llm = null;
@@ -409,6 +414,7 @@ async function loadCloudflare() {
     cf = await res.json();
     takeFx(cf);
     learnName(cf.apps);
+    await chartReady;
     renderCloudflare();
   } catch (err) {
     cf = null;
@@ -546,6 +552,7 @@ async function loadGoogle() {
     gcp = await res.json();
     takeFx(gcp);
     learnName(gcp.apps);
+    await chartReady;
     renderGoogle();
   } catch (err) {
     gcp = null;

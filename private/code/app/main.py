@@ -135,7 +135,14 @@ async def require_gate(request: Request, call_next):
         response = await call_next(request)
     finally:
         _viewer.reset(token)
-    response.headers["Cache-Control"] = "no-store"
+    path = request.url.path
+    # Chart.js is a fixed vendored file: kept a week, not downloaded again for every tab and visit.
+    # The page's own files are checked again each time (ETag); everything else is never stored.
+    response.headers["Cache-Control"] = (
+        "private, max-age=604800" if path.endswith("/chart.umd.min.js")
+        else "no-cache" if path.startswith("/static/")
+        else "no-store"
+    )
     return response
 
 

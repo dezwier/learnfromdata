@@ -346,8 +346,8 @@ function renderBank() {
       clipCell(l.bookedTo.map((x) => x.name || x.code).join(", "), "contact"),
       h("td", { class: "desc clip", "data-tip": desc }, l.summary),
       amountCell(l.amount),
-      l.matched ? matchedCell(l) : l.status !== "booked" && l.status !== "invoice" && l.amount < 0 && me.canUpload
-        ? h("td", { class: "acts" }, h("button", { class: "ghost small", onclick: () => openUpload({ line: `bank:${l.id}`, date: l.date, amount: l.amount, text: l.summary }) }, "Upload invoice"))
+      l.matched ? matchedCell(l) : l.status !== "booked" && l.status !== "invoice" && l.amount < 0 && me.signedIn
+        ? bankActs({ line: `bank:${l.id}`, date: l.date, amount: l.amount, text: l.summary })
         : docCell(l.invoice ? [l.invoice] : null));
     const s = ai && l.status === "unmatched" ? ai.byId[l.id] : null;
     return s ? [row, aiSuggestionRow(s)] : row;
@@ -355,6 +355,11 @@ function renderBank() {
   $("#b-table").replaceChildren(h("table", { class: "fit" }, h("thead", {}, head), body));
 }
 chipGroup("#b-filter", "bankFilter", renderBank);
+function bankActs(pay) {
+  return h("td", { class: "acts" },
+    h("button", { class: "ghost small", onclick: () => openLink(pay) }, "Link invoice"),
+    me.canUpload ? h("button", { class: "ghost small", onclick: () => openUpload(pay) }, "Upload") : null);
+}
 // A bank line the director uploaded the invoice for: the invoice, waiting for the accountant.
 function matchedCell(l) {
   const m = l.matched;
@@ -686,8 +691,13 @@ function itemRows(card, group) {
         } }, a.label));
       }
     }
-    if (it.upload && me.canUpload && !card.answer) {
-      actions.unshift(h("button", { class: "ghost small", onclick: () => openUpload({ line: it.line, date: it.date, amount: it.amount, text: it.text }) }, "Upload invoice"));
+    if (it.line && !it.matched && !card.answer) {
+      const pay = { line: it.line, date: it.date, amount: it.amount, text: it.text.replace(/^Probably .*? · /, "") };
+      const found = [];
+      if (it.suggested && me.signedIn) found.push(h("button", { class: "ghost small", onclick: () => linkDoc(pay, it.docs[0].file) }, "That's the one"));
+      if (it.upload && me.signedIn) found.push(h("button", { class: "ghost small", onclick: () => openLink(pay) }, it.suggested ? "Another invoice" : "Link invoice"));
+      if (it.upload && me.canUpload) found.push(h("button", { class: "ghost small", onclick: () => openUpload(pay) }, "Upload invoice"));
+      actions.unshift(...found);
     }
     if (it.matched && me.signedIn) actions.push(h("button", { class: "ghost small", onclick: () => undoMatch(it.line) }, "Not this one"));
     if (card.answer) actions.push(h("button", { class: "ghost small", onclick: () => setItemState([it.key], { answer: null, note: null }) }, "Undo answer"));
@@ -742,6 +752,59 @@ async function undoMatch(line) {
     await loaders[state.tab]();
   });
 }
+
+// Which invoice in the books a payment is for: documents not booked yet and booked invoices still
+// open, closest first. Picking one only records the match here (the books are not changed).
+const linkDlg = $("#link");
+let linkFor = null;
+async function openLink(pay) {
+  linkFor = pay;
+  $("#link-for").replaceChildren("The payment: ", h("b", {}, `${fmtDate(pay.date)} · ${pay.text} · ${money(Math.abs(pay.amount))}`));
+  $("#link-msg").hidden = true;
+  $("#link-upload").hidden = !me.canUpload;
+  loading("#link-list");
+  linkDlg.showModal();
+  try {
+    const { candidates } = await api(`/api/${state.admin}/match-candidates?day=${pay.date}&amount=${pay.amount}`);
+    if (!candidates.length) {
+      $("#link-list").replaceChildren(h("div", { class: "empty" }, "No open or unbooked supplier invoices in your books. Upload it instead."));
+      return;
+    }
+    const STATUS = { pending: ["not booked yet", "warn"], open: ["open", ""], overdue: ["open", ""], partial: ["partly paid", ""] };
+    $("#link-list").replaceChildren(h("table", { class: "fit" }, h("tbody", {}, candidates.map((c) => {
+      const [label, cls] = STATUS[c.status] || ["", ""];
+      return h("tr", {},
+        h("td", { class: "date" }, fmtDate(c.date)),
+        h("td", { class: "desc clip", "data-tip": `${c.contact || ""} ${c.reference || ""}` },
+          h("span", { class: `pill ${cls}` }, label), c.same ? h("span", { class: "pill good" }, "same amount") : null,
+          [c.contact || "Unknown supplier", c.reference].filter(Boolean).join(" · ")),
+        amountCell(c.status === "pending" ? c.amount : c.open),
+        docCell(c.file ? [c] : null),
+        h("td", { class: "acts" }, h("button", { class: c.same ? "primary small" : "ghost small", onclick: () => linkDoc(pay, c.file || c.id) }, "Link")));
+    }))));
+  } catch (e) {
+    $("#link-list").replaceChildren();
+    $("#link-msg").hidden = false;
+    $("#link-msg").className = "bad";
+    $("#link-msg").textContent = e.message;
+  }
+}
+async function linkDoc(pay, doc) {
+  try {
+    await api(`/api/${state.admin}/matches`, jsonBody("POST", { line: pay.line, doc, day: pay.date }));
+  } catch (e) {
+    if (!linkDlg.open) { showError(e); return; }
+    $("#link-msg").hidden = false;
+    $("#link-msg").className = "bad";
+    $("#link-msg").textContent = e.message;
+    return;
+  }
+  if (linkDlg.open) linkDlg.close();
+  state.checks = state.bank = null;
+  await guarded(() => loaders[state.tab]());
+}
+$("#link-close").onclick = () => linkDlg.close();
+$("#link-upload").onclick = () => { linkDlg.close(); openUpload(linkFor); };
 
 const SHOW_ITEMS = 6;
 const expanded = new Set(); // cards showing all their items

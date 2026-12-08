@@ -566,6 +566,70 @@ def delete_match(admin_id: str, line: str) -> dict:
     return {"ok": True}
 
 
+MATCH_STATUSES = ("pending", "open", "overdue", "partial")
+MAX_CANDIDATES = 12
+
+
+def _purchase_documents(admin_id: str, day: date) -> list[dict]:
+    """Purchase documents a payment of `day` can be for that nobody linked a payment to yet: not booked
+    yet, or booked and still open. From the payment's year and the year before."""
+    rows = []
+    for year in (day.year, day.year - 1):
+        try:
+            rows += invoice_rows(admin_id, year)
+        except LedgerError:
+            pass  # a year before the books start
+    seen, out = set(), []
+    for r in rows:
+        if (r["kind"] == "purchase" and r["status"] in MATCH_STATUSES and r["amount"] > 0  # no credit notes
+                and r.get("id") and r["id"] not in seen):
+            seen.add(r["id"])
+            out.append(r)
+    return out
+
+
+def _doc_label(r: dict) -> str:
+    return " · ".join(x for x in (r.get("contact") or "Not booked yet", r.get("reference")) if x)
+
+
+@app.get("/api/{admin_id}/match-candidates")
+def match_candidates(admin_id: str, day: date, amount: float) -> dict:
+    """What a payment may be for, closest first: same amount, then the nearest date."""
+    taken = {m["doc"] for m in matches_for(admin_id).values() if m["doc"]}
+    rows = [r for r in _purchase_documents(admin_id, day) if r["id"] not in taken]
+    paid = abs(amount)
+
+    def score(r: dict) -> tuple:
+        owed = r["open"] if r["status"] != "pending" else r["amount"]
+        return (round(abs(abs(owed) - paid), 2), abs((date.fromisoformat(r["date"]) - day).days))
+
+    rows.sort(key=score)
+    return chartmap.unmap({"candidates": [
+        {**{k: r.get(k) for k in ("id", "file", "kind", "contact", "reference", "date", "amount", "open", "status")},
+         "same": score(r)[0] < 0.005}
+        for r in rows[:MAX_CANDIDATES]
+    ]})
+
+
+@app.post("/api/{admin_id}/matches")
+def link_match(admin_id: str, payload: dict = Body(...)) -> dict:
+    """Says which document in the books a payment is for (nothing is written to the books)."""
+    v = _signed_in()
+    line, doc, day = payload.get("line"), payload.get("doc"), payload.get("day")
+    if not (isinstance(line, str) and _MATCH_LINE.fullmatch(line)):
+        raise HTTPException(400, "Unknown payment")
+    try:
+        when = date.fromisoformat(str(day))
+    except ValueError as exc:
+        raise HTTPException(400, "Unknown payment date") from exc
+    r = next((r for r in _purchase_documents(admin_id, when) if doc and doc in (r["id"], r.get("file"))), None)
+    if not r:
+        raise HTTPException(404, "That document is booked and paid already, or not in your books")
+    connections.save_payment_match(v.email, admin_id, line, _doc_label(r), r.get("file") or "", r["amount"],
+                                   "document" if r["status"] == "pending" else "invoice")
+    return {"ok": True}
+
+
 def matches_for(admin_id: str) -> dict[str, dict]:
     v = viewer()
     return connections.payment_matches(v.email, admin_id) if v.email else {}

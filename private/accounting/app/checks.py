@@ -214,6 +214,8 @@ def unmatched_bank_lines(bank_rows: list[dict], invoice_rows: list[dict] | None 
                          f"Probably {label} (document of {doc['date']}) · {r['summary']}", r["amount"], [doc])
             if r.get("id"):
                 item["line"] = f"bank:{r['id']}"
+                item["upload"] = r["amount"] < 0
+                item["suggested"] = True  # "That's the one" confirms its document
             found.append(item)
         else:
             accounts |= {f"{a['code']} {a['name']}".strip() for a in r.get("bookedTo") or []}
@@ -940,17 +942,21 @@ def _standing_month(r: dict, standing: list[dict]) -> bool:
 # -- payments the director matched -----------------------------------------
 def _recount(title: str, old: int, new: int) -> str:
     """ "2 bank lines nobody knows" -> "1 bank line nobody knows", for the checks a match can shrink."""
-    for noun in ("bank line", "supplier", "booking", "document"):
+    for noun in ("bank line", "supplier invoice", "supplier", "booking", "document"):
         was = f"{old} {noun}{'s' * (old != 1)}"
         if title.startswith(was):
             return f"{new} {noun}{'s' * (new != 1)}{title[len(was):]}"
     return title
 
 
+# Checks about one document that a match explains: it leaves them for the matched point.
+DOCUMENT_CHECKS = ("documents-pending", "documents-pending-old", "invoice-old-open", "purchase-paid-not-linked")
+
+
 def apply_matches(found: list[dict], matches: dict[str, dict]) -> list[dict]:
-    """Payments the director uploaded an invoice for leave their check for one "matched by you" check,
-    until the accountant books the invoice (then the payment's own check no longer has it either).
-    The uploaded document leaves the "not booked yet" checks: the matched point shows it."""
+    """Payments the director matched to their invoice leave their check for one "matched by you"
+    check, until the accountant books and links it (then the payment's own check no longer has it
+    either). The invoice uploaded here or picked from the books leaves the checks about it alone."""
     if not matches:
         return found
     taken, docs = [], {m["doc"] for m in matches.values() if m.get("doc")}
@@ -961,7 +967,7 @@ def apply_matches(found: list[dict], matches: dict[str, dict]) -> list[dict]:
             m = matches.get(i.get("line"))
             if m:
                 taken.append((i, m))
-            elif not (c["id"].startswith("documents-pending") and any(d.get("file") in docs for d in i.get("docs") or [])):
+            elif not (c["id"] in DOCUMENT_CHECKS and any(d.get("file") in docs for d in i.get("docs") or [])):
                 keep.append(i)
         if len(keep) == len(c.get("items") or []):
             out.append(c)
@@ -973,20 +979,26 @@ def apply_matches(found: list[dict], matches: dict[str, dict]) -> list[dict]:
     items = []
     for i, m in sorted(taken, key=lambda im: im[0]["date"], reverse=True):
         statement = i["text"].split(" · ", 1)[-1] if i["text"].startswith("Probably ") else i["text"]
-        doc = [{"file": m["doc"], "kind": "purchase", "contact": m["fileName"],
-                "reference": f"uploaded by you for the payment of {short_day(i['date'])} {eur(abs(i['amount'] or 0))} {statement}",
+        how = m.get("how") or "upload"
+        paid = f"the payment of {short_day(i['date'])} {eur(abs(i['amount'] or 0))} {statement}"
+        whose = {"upload": f"uploaded by you for {paid}", "document": f"picked by you for {paid}",
+                 "invoice": f"booked, paid by {paid}"}[how]
+        doc = [{"file": m["doc"], "kind": "purchase", "contact": m["fileName"], "reference": whose,
                 "date": m["date"], "amount": m["amount"]}] if m.get("doc") else []
         payment = i.get("mail") or f"{short_day(i['date'])} {eur(i['amount'] or 0)} {statement}"
+        says = {"upload": f"{m['fileName']} (uploaded {short_day(m['date'])})",
+                "document": f"{m['fileName']} (in the books, not booked yet)",
+                "invoice": f"pays the open invoice {m['fileName']}, could you link them"}[how]
         items.append({**_item(key("matched", i["line"]), i["date"], f"{statement} → {m['fileName']}", i["amount"], doc,
-                              mail=f"{payment}: {m['fileName']} (uploaded {short_day(m['date'])})"),
+                              mail=f"{payment}: {says}"),
                       "line": i["line"], "matched": m})
     out.append(_check(
         "matched-by-you", "accountant",
         f"{plural(len(items), 'payment')} matched by you, not booked yet",
-        "You uploaded the invoice for these payments. Your accountant still has to book it and link it to the "
-        "payment; then the point goes away.",
+        "You said which invoice each payment is for. Your accountant still has to book the invoice and link it "
+        "to the payment; then the point goes away.",
         sum(i["amount"] or 0 for i in items), items,
-        mail_line="I uploaded the invoices for these payments (in the Yuki inbox), could you book and link them:",
+        mail_line="These payments are for these invoices (uploaded or already in the books), could you book and link them:",
     ))
     return sorted(out, key=lambda c: OWNERS.index(c["owner"]))
 

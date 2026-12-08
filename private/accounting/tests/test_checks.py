@@ -335,3 +335,26 @@ def test_a_match_for_a_payment_already_booked_shows_nothing():
     found = checks.unmatched_bank_lines(rows)
     stale = {"bank:dddddddddddd": {"fileName": "old.pdf", "doc": "", "amount": 9.0, "date": "2026-10-01"}}
     assert checks.apply_matches(found, stale) == found
+
+
+def test_a_payment_linked_to_an_open_invoice_asks_to_link_them():
+    rows = [dict(bank("2026-11-18", -95.19, "Overschrijving · TESLA", status="unmatched"), id="aaaaaaaaaaaa")]
+    old = inv("TESLA POLAND", 95.19, "2026-01-02", status="overdue")
+    old["file"] = old["id"] = "doc-7"
+    found = checks.unmatched_bank_lines(rows) + checks.old_unpaid_invoices([old], date(2026, 12, 8))
+    matches = {"bank:aaaaaaaaaaaa": {"fileName": "TESLA POLAND · r", "doc": "doc-7", "amount": 95.19,
+                                     "date": "2026-12-08", "how": "invoice"}}
+    after = {c["id"]: c for c in checks.apply_matches(found, matches)}
+    assert set(after) == {"matched-by-you"}  # the open invoice is the matched point now
+    (item,) = after["matched-by-you"]["items"]
+    assert item["mail"].endswith("pays the open invoice TESLA POLAND · r, could you link them")
+    assert item["docs"][0]["reference"].startswith("booked, paid by the payment of 18/11/26")
+
+
+def test_suggested_document_can_be_confirmed():
+    rows = [dict(bank("2026-12-01", -658.68, "Betaling met debetkaart", status="unmatched"), id="aaaaaaaaaaaa")]
+    doc = inv("BANDENCONCURRENT bv", 658.68, "2026-12-01", status="pending")
+    doc["file"] = doc["id"] = "doc-3"
+    (c,) = checks.unmatched_bank_lines(rows, [doc])
+    (item,) = c["items"]
+    assert item["suggested"] and item["line"] == "bank:aaaaaaaaaaaa" and item["docs"][0]["file"] == "doc-3"

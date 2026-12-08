@@ -241,6 +241,10 @@ dialog h2:focus { outline: none; }
 #c-mail { flex-shrink: 0; white-space: nowrap; }
 #c-mail[hidden] { display: none; }
 dialog#mail { width: min(600px, calc(100vw - 24px)); }
+dialog#link { width: min(720px, calc(100vw - 24px)); }
+#link-list table { width: 100%; }
+#link-list td.acts { white-space: nowrap; text-align: right; }
+#link-list .pill { margin-right: 6px; }
 /* Every dialog fits the screen: the form scrolls, the mail text takes the room that is left. */
 dialog { max-height: calc(100dvh - 24px); overflow: hidden; }
 dialog[open] { display: flex; flex-direction: column; }

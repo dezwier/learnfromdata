@@ -131,3 +131,34 @@ def test_upload_for_a_payment_remembers_the_match(monkeypatch, tmp_path):
     assert connections.payment_matches("me@example.com", "other") == {}
     assert client.delete("/api/adm/matches/bank:aaaaaaaaaaaa").status_code == 200
     assert connections.payment_matches("me@example.com", "adm") == {}
+
+
+def test_link_a_payment_to_a_document_in_the_books(monkeypatch, tmp_path):
+    from app import connections
+
+    monkeypatch.setenv("ACCOUNTING_DB", str(tmp_path / "a.db"))
+    fake, client = setup(monkeypatch)
+    docs = [
+        {"kind": "purchase", "id": "d1", "file": "d1", "contact": "Far", "reference": "1", "date": "2026-03-01",
+         "amount": 68.4, "open": 68.4, "status": "overdue"},
+        {"kind": "purchase", "id": "d2", "file": "d2", "contact": "", "reference": "", "date": "2026-11-20",
+         "amount": 68.4, "open": 68.4, "status": "pending"},
+        {"kind": "purchase", "id": "d3", "file": "d3", "contact": "Paid", "reference": "", "date": "2026-11-18",
+         "amount": 68.4, "open": 0, "status": "paid"},
+        {"kind": "purchase", "id": "d4", "file": "d4", "contact": "Other", "reference": "", "date": "2026-11-18",
+         "amount": 10.0, "open": 10.0, "status": "open"},
+        {"kind": "purchase", "id": "d5", "file": "d5", "contact": "Credit", "reference": "", "date": "2026-11-18",
+         "amount": -68.4, "open": -68.4, "status": "open"},
+    ]
+    monkeypatch.setattr(main, "invoice_rows", lambda admin, year: docs if year == 2026 else [])
+    got = client.get("/api/adm/match-candidates", params={"day": "2026-11-18", "amount": "-68.4"}).json()["candidates"]
+    assert [c["id"] for c in got] == ["d2", "d1", "d4"]  # same amount and nearest first; paid ones left out
+    assert got[0]["same"] and not got[2]["same"]
+    assert client.post("/api/adm/matches", json={"line": "bank:aaaaaaaaaaaa", "doc": "d3", "day": "2026-11-18"}).status_code == 404
+    res = client.post("/api/adm/matches", json={"line": "bank:aaaaaaaaaaaa", "doc": "d1", "day": "2026-11-18"})
+    assert res.status_code == 200, res.text
+    m = connections.payment_matches("me@example.com", "adm")["bank:aaaaaaaaaaaa"]
+    assert (m["fileName"], m["doc"], m["how"]) == ("Far · 1", "d1", "invoice")
+    # a document matched once is not offered for another payment
+    got = client.get("/api/adm/match-candidates", params={"day": "2026-11-18", "amount": "-68.4"}).json()["candidates"]
+    assert "d1" not in [c["id"] for c in got]

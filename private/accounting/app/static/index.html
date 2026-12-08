@@ -131,6 +131,21 @@
   </form>
 </dialog>
 
+<dialog id="link">
+  <form method="dialog">
+    <h2 tabindex="-1" autofocus>Which invoice is it?</h2>
+    <p class="up-for" id="link-for"></p>
+    <p class="muted">Invoices in your books that no payment is linked to yet, the closest first. Nothing changes in your books: your accountant links them.</p>
+    <div id="link-list" class="table"></div>
+    <div id="link-msg" hidden></div>
+    <div class="actions">
+      <button type="button" class="ghost" id="link-upload" hidden>Not here: upload it</button>
+      <span class="spacer"></span>
+      <button type="button" class="ghost" id="link-close">Close</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="mail">
   <form method="dialog">
     <h2 tabindex="-1" autofocus>Mail to your accountant</h2>

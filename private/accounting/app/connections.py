@@ -89,6 +89,10 @@ def _connect() -> sqlite3.Connection:
         " doc TEXT NOT NULL, amount REAL NOT NULL, created TEXT NOT NULL,"
         " PRIMARY KEY (email, company, line))"
     )
+    # how: "upload" (uploaded for it here), "document" (a document in the books not booked yet) or
+    # "invoice" (a booked invoice still open: only the link is missing).
+    if "how" not in {row[1] for row in db.execute("PRAGMA table_info(payment_matches)")}:
+        db.execute("ALTER TABLE payment_matches ADD COLUMN how TEXT NOT NULL DEFAULT 'upload'")
     return db
 
 
@@ -211,21 +215,24 @@ def save_check_review(email: str, company: str, year: int, result: dict) -> str:
 
 
 def payment_matches(email: str, company: str) -> dict[str, dict]:
-    """line -> {fileName, doc, amount, date}, for one company."""
+    """line -> {fileName, doc, amount, date, how}, for one company. `fileName` names the document:
+    the uploaded file, or the supplier and number of a document picked from the books."""
     with _lock, _connect() as db:
-        rows = db.execute("SELECT line, file_name, doc, amount, created FROM payment_matches"
+        rows = db.execute("SELECT line, file_name, doc, amount, created, how FROM payment_matches"
                           " WHERE email = ? AND company = ?", (email.lower(), company)).fetchall()
-    return {line: {"fileName": f, "doc": d, "amount": a, "date": c[:10]} for line, f, d, a, c in rows}
+    return {line: {"fileName": f, "doc": d, "amount": a, "date": c[:10], "how": h} for line, f, d, a, c, h in rows}
 
 
-def save_payment_match(email: str, company: str, line: str, file_name: str, doc: str, amount: float) -> None:
+def save_payment_match(email: str, company: str, line: str, file_name: str, doc: str, amount: float,
+                       how: str = "upload") -> None:
     now = datetime.now(timezone.utc).isoformat()
     with _lock, _connect() as db:
         db.execute(
-            "INSERT INTO payment_matches (email, company, line, file_name, doc, amount, created)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(email, company, line) DO UPDATE SET"
-            " file_name = excluded.file_name, doc = excluded.doc, amount = excluded.amount, created = excluded.created",
-            (email.lower(), company, line, file_name, doc, amount, now),
+            "INSERT INTO payment_matches (email, company, line, file_name, doc, amount, created, how)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(email, company, line) DO UPDATE SET"
+            " file_name = excluded.file_name, doc = excluded.doc, amount = excluded.amount,"
+            " created = excluded.created, how = excluded.how",
+            (email.lower(), company, line, file_name, doc, amount, now, how),
         )
 
 

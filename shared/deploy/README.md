@@ -60,6 +60,18 @@ Railway's production environment deploys each app's **`production`** branch, not
 
 `production` is never committed to: it only moves to commits already on `main`. Pass a commit to promote an older one than the tip (`deploy promote <sha>`). To go back, `make rollback SHA=<commit>` force-moves `production` to an earlier commit it held; Railway's "Redeploy" on an earlier deployment is quicker still. Then fix it on `main` and promote again.
 
+### Staging
+
+An app can have a Railway **`staging`** environment that deploys `main`, so a change runs against a real backend before it is promoted. It is a duplicate of production (Railway: new environment, duplicate from production) with these changes, all made in staging only:
+
+- every app service's source branch set to `main` (as a staged change scoped to staging: a live branch change applies to every environment);
+- its own Postgres, which `${{Postgres.DATABASE_URL}}` resolves to on its own; check no variable hardcodes a production URL;
+- no shared storage that writes: object storage switched off (`AWS_S3_BUCKET` empty) so media lands on the service's own disk, and the asset URLs on the staging API's domain;
+- `SENTRY_ENVIRONMENT=staging`, and the API on Serverless (it sleeps when idle; workers that poll the database don't);
+- the app's API URL a build define with production as the default, so release builds never reach staging, and `make run-app` passing the staging URL.
+
+Talivo has one (its AGENTS.md).
+
 Backend and app ship separately. Promote first, then `make release`: the new app finds its API live, and the apps already on phones keep working because a promoted change only adds (new endpoints, new optional fields; removing something waits until the minimum version in `app_update` is past the apps that used it).
 
 ## In each app

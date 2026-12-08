@@ -98,6 +98,30 @@ def _connect() -> sqlite3.Connection:
     return db
 
 
+def _connect_studio() -> sqlite3.Connection:
+    db = _connect()
+    db.execute("CREATE TABLE IF NOT EXISTS studio_off (slug TEXT PRIMARY KEY, since TEXT NOT NULL)")
+    return db
+
+
+def studio_off() -> set[str]:
+    """The studio's apps the owner disconnected: not read, not shown, until connected again."""
+    try:
+        with _lock, _connect_studio() as db:
+            return {slug for (slug,) in db.execute("SELECT slug FROM studio_off")}
+    except sqlite3.Error:
+        return set()
+
+
+def set_studio(slug: str, on: bool) -> None:
+    with _lock, _connect_studio() as db:
+        if on:
+            db.execute("DELETE FROM studio_off WHERE slug = ?", (slug,))
+        else:
+            db.execute("INSERT OR IGNORE INTO studio_off (slug, since) VALUES (?, ?)",
+                       (slug, datetime.now(timezone.utc).isoformat()))
+
+
 def list_for(email: str) -> list[UserRepo]:
     if not email:
         return []

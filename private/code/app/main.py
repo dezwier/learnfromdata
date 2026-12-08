@@ -35,6 +35,9 @@ from .code import CODE_RANGES, IDLE_SECONDS, USER_POLL_SECONDS, CodeStore, Repo,
 from .code import store as code_store
 from .code import summarize as code_summary
 
+# The owner can disconnect a studio app (the Your repos panel): it is then neither read nor shown.
+code_store.off = user_repos.studio_off
+
 ROOT = Path(__file__).resolve().parent
 GATE_SECRET = os.getenv("PRIVATE_GATE_SECRET", "")
 PRIVATE_ORIGIN = os.getenv("PRIVATE_ORIGIN", "https://private.learnfromdata.ai")
@@ -170,7 +173,60 @@ def me() -> dict:
         "canStoreTokens": user_repos.can_store_tokens(),
         "maxRepos": user_repos.MAX_REPOS,
         "repos": [{"id": r.id, "slug": f"r{r.id}", "github": r.github, "private": r.private} for r in mine],
+        "connections": connections(v, mine),
     }
+
+
+def _status(repo: Repo | None) -> dict:
+    if repo is None:
+        return {"status": "reading", "detail": None, "readAt": None}
+    if repo.error:
+        return {"status": "error", "detail": repo.error, "readAt": repo.updated or None}
+    if repo.head is None:
+        return {"status": "reading", "detail": None, "readAt": None}
+    return {"status": "ok", "detail": None, "readAt": repo.updated or None}
+
+
+def connections(v: Viewer, mine: list) -> list[dict]:
+    """Every repo connected for this viewer, how, and how its last read went: the owner sees the
+    studio's apps (and can disconnect them), everyone their own repos."""
+    out = []
+    if v.mode in ("owner", "local"):
+        off = user_repos.studio_off()
+        for a in APPS:
+            repo = code_store.repos.get(a.slug)
+            on = a.slug not in off
+            out.append({
+                "kind": "studio", "slug": a.slug, "name": a.name, "github": a.github,
+                "url": f"https://github.com/{a.github}", "private": None, "connected": on,
+                "via": "the studio's GitHub token, read on every push",
+                **(_status(repo) if on else {"status": "off", "detail": None, "readAt": None}),
+            })
+    store_repos = v.store.repos if v.mode in ("owner", "connected") and v.store is not code_store else {}
+    for r in mine:
+        repo = store_repos.get(f"r{r.id}")
+        out.append({
+            "kind": "yours", "id": r.id, "slug": f"r{r.id}", "name": r.github.split("/")[-1], "github": r.github,
+            "url": f"https://github.com/{r.github}", "private": r.private, "connected": True,
+            "via": "your token, read every 15 minutes while you look" if r.private else "public, read every 15 minutes while you look",
+            **_status(repo),
+        })
+    return out
+
+
+@app.post("/api/studio/{slug}")
+def connect_studio_app(slug: str, payload: dict = Body(...)) -> dict:
+    """The owner connects or disconnects one of the studio's apps (for everyone: it is the demo too)."""
+    v = viewer()
+    if v.mode not in ("owner", "local"):
+        raise HTTPException(403, "Only the owner manages the studio's apps")
+    if slug not in code_store.repos:
+        raise HTTPException(404, "No such app")
+    user_repos.set_studio(slug, bool(payload.get("on")))
+    code_store.changed()
+    with _lock:
+        _cache.clear()
+    return {"ok": True}
 
 
 @app.post("/api/repos")

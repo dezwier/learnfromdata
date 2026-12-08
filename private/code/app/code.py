@@ -23,6 +23,7 @@ import subprocess
 import threading
 import time
 from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -230,7 +231,7 @@ class CodeStore:
     """
 
     def __init__(self, apps=APPS, repos: list[Repo] | None = None, poll: int = POLL_SECONDS, idle: int | None = None,
-                 shown_with: "CodeStore | None" = None):
+                 shown_with: "CodeStore | None" = None, off: Callable[[], set[str]] | None = None):
         self.repos = ({r.slug: r for r in repos} if repos is not None
                       else {a.slug: Repo(a.slug, a.name, a.color, a.github) for a in apps if a.github})
         self.lock = threading.Lock()
@@ -243,6 +244,7 @@ class CodeStore:
         self.poll = poll
         self.idle = idle  # None: never stops
         self.seen = time.time()
+        self.off = off or set  # slugs of repos disconnected for now: neither read nor shown
 
     @property
     def version(self) -> int:
@@ -250,7 +252,17 @@ class CodeStore:
 
     def shown(self) -> list[Repo]:
         """The repos on the page: the studio's apps first when shown with them, then this store's own."""
-        return (self.shown_with.shown() if self.shown_with else []) + list(self.repos.values())
+        return (self.shown_with.shown() if self.shown_with else []) + self.connected()
+
+    def connected(self) -> list[Repo]:
+        off = self.off()
+        return [r for r in self.repos.values() if r.slug not in off]
+
+    def changed(self) -> None:
+        """Something about the repos shown changed (one connected or disconnected)."""
+        with self.lock:
+            self._version += 1
+        self.poke()
 
     def start(self) -> None:
         if self.shown_with:
@@ -280,7 +292,7 @@ class CodeStore:
                 return
 
     def sync_all(self) -> None:
-        for repo in list(self.repos.values()):
+        for repo in self.connected():
             if self.stopped:
                 return
             try:

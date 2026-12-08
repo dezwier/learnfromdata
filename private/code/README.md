@@ -21,6 +21,11 @@ public domain, `X-Private-Gate`), with `X-User-Email` from the login, like Accou
   `CODE_SECRET`, SQLite at `CODE_DB`) and never sent back. Each user's repos are cloned under
   `CODE_DIR/users/<user>/`, read every `CODE_USER_POLL_SECONDS` (15 min) while they visit, and
   removing a repo deletes its token and clone. Until a user adds a repo, they see the demo.
+- **Your repos** lists every repo connected for the viewer: a link to it on GitHub, how it is read
+  (the studio's token on every push, or the user's own), and how its last read went (up to date,
+  reading, or the error). The owner sees the studio's apps there and can disconnect one for
+  everyone (not read, not shown; `studio_off` in `CODE_DB`) and connect it again; a user removes
+  their own repo, token and clone.
 - **Billing**: `lfd-billing` ([`shared/billing/`](../../shared/billing/SPEC.md)) is built in but
   off, so everything is free.
 

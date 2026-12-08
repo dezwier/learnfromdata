@@ -535,33 +535,67 @@ const repoMsg = (text, bad) => {
   m.hidden = !text;
 };
 
+// One row per connected repo: its name (opens it here), a link to GitHub, how it is read, how the
+// last read went, and Disconnect (the studio's apps: off until connected again; yours: removed).
+function connectionRow(c) {
+  const li = el("li", c.connected ? "" : "off");
+  const head = el("div", "conn-head");
+  const name = el("a", "name", c.name);
+  name.href = `#${c.slug}`;
+  if (c.connected) name.onclick = () => reposDlg.close();
+  else name.removeAttribute("href");
+  const gh = el("a", "gh", `${c.github} ↗`);
+  gh.href = c.url;
+  gh.target = "_blank";
+  gh.rel = "noopener";
+  head.append(name, gh);
+  const status = {
+    ok: `Up to date${c.readAt ? `, read ${ago(c.readAt)}` : ""}`,
+    reading: "Reading its history…",
+    error: `Couldn't be read${c.detail ? `: ${c.detail}` : ""}`,
+    off: "Disconnected: not read, not shown",
+  }[c.status];
+  const meta = el("div", "conn-meta");
+  meta.append(
+    el("span", `conn-status ${c.status}`, status),
+    el("span", "muted", ` · ${c.private ? "private, " : ""}${c.via}`),
+  );
+  const btn = el("button", c.connected ? "danger" : "", c.connected ? "Disconnect" : "Connect");
+  btn.type = "button";
+  btn.onclick = async () => {
+    if (c.connected && btn.dataset.sure !== "1") {
+      btn.dataset.sure = "1";
+      btn.textContent = c.kind === "yours" ? "Remove for good?" : "Disconnect for everyone?";
+      return;
+    }
+    btn.disabled = true;
+    try {
+      const res = c.kind === "yours"
+        ? await fetch(`api/repos/${c.id}`, { method: "DELETE" })
+        : await fetch(`api/studio/${c.slug}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ on: !c.connected }),
+          });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || `HTTP ${res.status}`);
+      if (location.hash === `#${c.slug}`) location.hash = "";
+      await refreshAll();
+      repoMsg(c.kind === "yours" ? `Removed ${c.github}, and deleted its token.`
+        : c.connected ? `Disconnected ${c.name}.` : `Connected ${c.name}: reading it now.`);
+    } catch (err) {
+      repoMsg(err.message, true);
+      btn.disabled = false;
+    }
+  };
+  const body = el("div", "conn-body");
+  body.append(head, meta);
+  li.append(body, btn);
+  return li;
+}
+
 function renderRepoList() {
   const list = $("#repo-list");
-  list.replaceChildren();
-  for (const r of me.repos) {
-    const li = el("li");
-    const remove = el("button", "", "Remove");
-    remove.type = "button";
-    remove.onclick = async () => {
-      if (remove.dataset.sure !== "1") {
-        remove.dataset.sure = "1";
-        remove.textContent = "Remove for good?";
-        return;
-      }
-      remove.disabled = true;
-      try {
-        const res = await fetch(`api/repos/${r.id}`, { method: "DELETE" });
-        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || `HTTP ${res.status}`);
-        await refreshAll();
-        repoMsg(`Removed ${r.github}, and deleted its token.`);
-      } catch (err) {
-        repoMsg(err.message, true);
-        remove.disabled = false;
-      }
-    };
-    li.append(el("span", "name", r.github), ...(r.private ? [el("span", "lock", "private")] : []), remove);
-    list.append(li);
-  }
+  list.replaceChildren(...(me.connections || []).map(connectionRow));
   const full = me.repos.length >= me.maxRepos;
   $("#repo-fields").hidden = full;
   $("#repo-add").hidden = full;

@@ -133,3 +133,36 @@ def test_billing_is_off(client):
 def test_stripe_webhook_skips_the_origin_check(client):
     # No Origin (it comes from Stripe): not refused by the gate, but 404 while billing is off.
     assert client.post("/api/billing/webhook", content=b"{}", headers=h()).status_code == 404
+
+
+def test_connections_with_links_and_status(client):
+    code.store.repos["talivo"].head, code.store.repos["talivo"].updated = "abc", 1_700_000_000
+    code.store.repos["mesozoica"].error = "remote helper 'https' aborted session"
+    try:
+        client.post("/api/repos", json={"repo": "owner/side"}, headers={**h("owner@x.com"), **ORIGIN})
+        conns = {c["slug"]: c for c in client.get("/api/me", headers=h("owner@x.com")).json()["connections"]}
+        assert conns["talivo"]["url"] == "https://github.com/dezwier/talivo"
+        assert (conns["talivo"]["kind"], conns["talivo"]["status"], conns["talivo"]["connected"]) == ("studio", "ok", True)
+        assert conns["mesozoica"]["status"] == "error" and "aborted" in conns["mesozoica"]["detail"]
+        side = next(c for c in conns.values() if c["kind"] == "yours")
+        assert side["github"] == "owner/side" and side["url"] == "https://github.com/owner/side"
+        # Others see only their own repos, never the studio's connections.
+        client.post("/api/repos", json={"repo": "ann/pub"}, headers={**h("ann@x.com"), **ORIGIN})
+        ann = client.get("/api/me", headers=h("ann@x.com")).json()["connections"]
+        assert [c["github"] for c in ann] == ["ann/pub"]
+    finally:
+        code.store.repos["talivo"].head = None
+        code.store.repos["mesozoica"].error = None
+
+
+def test_owner_disconnects_and_reconnects_a_studio_app(client):
+    owner = {**h("owner@x.com"), **ORIGIN}
+    assert client.post("/api/studio/talivo", json={"on": False}, headers={**h("ann@x.com"), **ORIGIN}).status_code == 403
+    assert client.post("/api/studio/nope", json={"on": False}, headers=owner).status_code == 404
+    assert client.post("/api/studio/talivo", json={"on": False}, headers=owner).status_code == 200
+    conns = {c["slug"]: c for c in client.get("/api/me", headers=h("owner@x.com")).json()["connections"]}
+    assert (conns["talivo"]["connected"], conns["talivo"]["status"]) == (False, "off")
+    assert "talivo" not in [a["slug"] for a in client.get("/api/code", headers=h()).json()["apps"]]
+    assert "talivo" not in [r.slug for r in code.store.connected()]  # not read either
+    client.post("/api/studio/talivo", json={"on": True}, headers=owner)
+    assert "talivo" in [a["slug"] for a in client.get("/api/code", headers=h()).json()["apps"]]

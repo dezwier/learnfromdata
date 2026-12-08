@@ -91,8 +91,13 @@ def _connect() -> sqlite3.Connection:
     )
     # how: "upload" (uploaded for it here), "document" (a document in the books not booked yet) or
     # "invoice" (a booked invoice still open: only the link is missing).
-    if "how" not in {row[1] for row in db.execute("PRAGMA table_info(payment_matches)")}:
+    columns = {row[1] for row in db.execute("PRAGMA table_info(payment_matches)")}
+    if "how" not in columns:
         db.execute("ALTER TABLE payment_matches ADD COLUMN how TEXT NOT NULL DEFAULT 'upload'")
+    # The payment itself (day, amount, bank text), to show the link where the payment isn't listed.
+    for column, kind in (("pay_date", "TEXT"), ("pay_amount", "REAL"), ("pay_text", "TEXT")):
+        if column not in columns:
+            db.execute(f"ALTER TABLE payment_matches ADD COLUMN {column} {kind}")
     return db
 
 
@@ -215,24 +220,31 @@ def save_check_review(email: str, company: str, year: int, result: dict) -> str:
 
 
 def payment_matches(email: str, company: str) -> dict[str, dict]:
-    """line -> {fileName, doc, amount, date, how}, for one company. `fileName` names the document:
-    the uploaded file, or the supplier and number of a document picked from the books."""
+    """line -> {fileName, doc, amount, date, how, payment}, for one company. `fileName` names the
+    document: the uploaded file, or the supplier and number of a document picked from the books;
+    `payment` is {date, amount, text}, or None for links made before it was kept."""
     with _lock, _connect() as db:
-        rows = db.execute("SELECT line, file_name, doc, amount, created, how FROM payment_matches"
-                          " WHERE email = ? AND company = ?", (email.lower(), company)).fetchall()
-    return {line: {"fileName": f, "doc": d, "amount": a, "date": c[:10], "how": h} for line, f, d, a, c, h in rows}
+        rows = db.execute("SELECT line, file_name, doc, amount, created, how, pay_date, pay_amount, pay_text"
+                          " FROM payment_matches WHERE email = ? AND company = ?", (email.lower(), company)).fetchall()
+    return {line: {"fileName": f, "doc": d, "amount": a, "date": c[:10], "how": h,
+                   "payment": {"date": pd, "amount": pa, "text": pt or ""} if pd and pa is not None else None}
+            for line, f, d, a, c, h, pd, pa, pt in rows}
 
 
 def save_payment_match(email: str, company: str, line: str, file_name: str, doc: str, amount: float,
-                       how: str = "upload") -> None:
+                       how: str = "upload", payment: dict | None = None) -> None:
     now = datetime.now(timezone.utc).isoformat()
+    pay = payment or {}
     with _lock, _connect() as db:
         db.execute(
-            "INSERT INTO payment_matches (email, company, line, file_name, doc, amount, created, how)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(email, company, line) DO UPDATE SET"
+            "INSERT INTO payment_matches (email, company, line, file_name, doc, amount, created, how,"
+            " pay_date, pay_amount, pay_text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+            " ON CONFLICT(email, company, line) DO UPDATE SET"
             " file_name = excluded.file_name, doc = excluded.doc, amount = excluded.amount,"
-            " created = excluded.created, how = excluded.how",
-            (email.lower(), company, line, file_name, doc, amount, now, how),
+            " created = excluded.created, how = excluded.how, pay_date = excluded.pay_date,"
+            " pay_amount = excluded.pay_amount, pay_text = excluded.pay_text",
+            (email.lower(), company, line, file_name, doc, amount, now, how,
+             pay.get("date"), pay.get("amount"), pay.get("text")),
         )
 
 

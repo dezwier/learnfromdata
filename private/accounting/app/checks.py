@@ -974,31 +974,42 @@ def apply_matches(found: list[dict], matches: dict[str, dict]) -> list[dict]:
         elif keep:
             amount = round(sum(i["amount"] or 0 for i in keep), 2) if c.get("amount") is not None else None
             out.append({**c, "items": keep, "amount": amount, "title": _recount(c["title"], len(c["items"]), len(keep))})
-    if not taken:
+    # Every link: the payment as a check listed it, else as kept with the link (made from the Invoices
+    # page, or for a payment no check lists).
+    by_line = {i["line"]: i for i, _ in taken}
+    rows = []
+    for line, m in matches.items():
+        i = by_line.get(line)
+        if i:
+            text = i["text"].split(" · ", 1)[-1] if i["text"].startswith("Probably ") else i["text"]
+            rows.append((line, m, i["date"], i["amount"], text, i.get("mail")))
+        elif m.get("payment"):
+            p = m["payment"]
+            rows.append((line, m, p["date"], p["amount"], p["text"] or "Payment", None))
+    if not rows:
         return out
     items = []
-    for i, m in sorted(taken, key=lambda im: im[0]["date"], reverse=True):
-        statement = i["text"].split(" · ", 1)[-1] if i["text"].startswith("Probably ") else i["text"]
+    for line, m, d, amount, statement, mail in sorted(rows, key=lambda r: r[2], reverse=True):
         how = m.get("how") or "upload"
-        paid = f"the payment of {short_day(i['date'])} {eur(abs(i['amount'] or 0))} {statement}"
-        whose = {"upload": f"uploaded by you for {paid}", "document": f"picked by you for {paid}",
-                 "invoice": f"booked, paid by {paid}"}[how]
+        paid = f"the payment of {short_day(d)} {eur(abs(amount or 0))} {statement}"
+        whose = {"upload": f"uploaded by you for {paid}", "document": f"linked by you to {paid}",
+                 "invoice": f"linked by you to {paid}"}[how]
         doc = [{"file": m["doc"], "kind": "purchase", "contact": m["fileName"], "reference": whose,
                 "date": m["date"], "amount": m["amount"]}] if m.get("doc") else []
-        payment = i.get("mail") or f"{short_day(i['date'])} {eur(i['amount'] or 0)} {statement}"
+        payment = mail or f"{short_day(d)} {eur(amount or 0)} {statement}"
         says = {"upload": f"{m['fileName']} (uploaded {short_day(m['date'])})",
-                "document": f"{m['fileName']} (in the books, not booked yet)",
-                "invoice": f"pays the open invoice {m['fileName']}, could you link them"}[how]
-        items.append({**_item(key("matched", i["line"]), i["date"], f"{statement} → {m['fileName']}", i["amount"], doc,
+                "document": f"{m['fileName']} (in Yuki, not booked yet)",
+                "invoice": f"the open invoice {m['fileName']}"}[how]
+        items.append({**_item(key("matched", line), d, f"{statement} → {m['fileName']}", amount, doc,
                               mail=f"{payment}: {says}"),
-                      "line": i["line"], "matched": m})
+                      "line": line, "matched": m})
     out.append(_check(
         "matched-by-you", "accountant",
-        f"{plural(len(items), 'payment')} matched by you, not booked yet",
-        "You said which invoice each payment is for. Your accountant still has to book the invoice and link it "
-        "to the payment; then the point goes away.",
+        f"{plural(len(items), 'payment')} you linked to an invoice",
+        "You said which invoice each payment is for. Your accountant still has to book and link them in Yuki; "
+        "once Yuki has the link, this point goes away.",
         sum(i["amount"] or 0 for i in items), items,
-        mail_line="These payments are for these invoices (uploaded or already in the books), could you book and link them:",
+        mail_line="These payments are for these invoices, could you book and link them:",
     ))
     return sorted(out, key=lambda c: OWNERS.index(c["owner"]))
 

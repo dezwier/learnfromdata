@@ -322,6 +322,7 @@ def test_uploaded_invoice_moves_its_payment_to_matched_by_you():
     assert checks.apply_matches(found, one)[0]["title"] == "1 bank line nobody knows"
     assert "documents-pending" not in after  # the upload is shown with its payment instead
     matched = after["matched-by-you"]
+    assert matched["title"] == "1 payment you linked to an invoice"
     assert matched["owner"] == "accountant"
     (item,) = matched["items"]
     assert item["text"] == "Betaling Bancontact · TANKSTATION E40 → tank.jpg"
@@ -347,8 +348,22 @@ def test_a_payment_linked_to_an_open_invoice_asks_to_link_them():
     after = {c["id"]: c for c in checks.apply_matches(found, matches)}
     assert set(after) == {"matched-by-you"}  # the open invoice is the matched point now
     (item,) = after["matched-by-you"]["items"]
-    assert item["mail"].endswith("pays the open invoice TESLA POLAND · r, could you link them")
-    assert item["docs"][0]["reference"].startswith("booked, paid by the payment of 18/11/26")
+    assert item["mail"] == "18/11/26 -€ 95,19 TESLA: the open invoice TESLA POLAND · r"
+    assert item["docs"][0]["reference"].startswith("linked by you to the payment of 18/11/26 € 95,19")
+
+
+def test_a_link_made_from_the_invoice_shows_its_kept_payment():
+    old = inv("Apidura", 3551.64, "2026-03-01", status="overdue")
+    old["file"] = old["id"] = "doc-8"
+    found = checks.old_unpaid_invoices([old], date(2026, 12, 8))
+    matches = {"bank:eeeeeeeeeeee": {"fileName": "Apidura · r", "doc": "doc-8", "amount": 3551.64, "date": "2026-12-08",
+                                     "how": "invoice", "payment": {"date": "2026-03-05", "amount": -3551.64,
+                                                                   "text": "Enkelvoudige overschrijving · APIDURA"}}}
+    after = {c["id"]: c for c in checks.apply_matches(found, matches)}
+    assert set(after) == {"matched-by-you"}
+    assert after["matched-by-you"]["title"] == "1 payment you linked to an invoice"
+    (item,) = after["matched-by-you"]["items"]
+    assert item["text"] == "Enkelvoudige overschrijving · APIDURA → Apidura · r" and item["date"] == "2026-03-05"
 
 
 def test_suggested_document_can_be_confirmed():

@@ -66,9 +66,14 @@ async def require_gate(request: Request, call_next):
         return PlainTextResponse("Forbidden", status_code=403)
     token = _viewer.set(resolve_viewer(request))
     try:
-        return await call_next(request)
+        response = await call_next(request)
     finally:
         _viewer.reset(token)
+    # The page and its script and styles change together on each deploy: a browser asks again each
+    # time (a quick "not modified" when nothing changed), so it never mixes an old page and a new script.
+    if request.url.path == "/" or request.url.path.startswith("/static/"):
+        response.headers.setdefault("Cache-Control", "no-cache")
+    return response
 
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
@@ -455,11 +460,11 @@ def bank(admin_id: str, year: int) -> dict:
     lines = reports.bank_lines(year_lines(admin_id, year), account_names(admin_id))
     # Payments of last year's invoices too.
     reports.link_invoices(lines, invoice_rows(admin_id, year - 1) + invoice_rows(admin_id, year))
-    matches = matches_for(admin_id)
+    matches = active_matches(admin_id)
     for line in lines:
         m = matches.get(f"bank:{line['id']}")
-        if m and line["status"] in ("unmatched", "unknown"):
-            line["matched"] = m  # an invoice the director uploaded for it, not booked yet
+        if m:
+            line["matched"] = m  # the invoice the director linked it to, not linked in the books yet
     unmatched = [line for line in lines if line["status"] == "unmatched"]
     return chartmap.unmap({
         "asOf": year_end(year).isoformat(),
@@ -522,6 +527,9 @@ async def upload(
     paymentMethod: int = Form(PRIVATE_PAYMENT),
     remarks: str = Form(""),
     match: str = Form(""),
+    matchDay: str = Form(""),
+    matchAmount: float = Form(0),
+    matchText: str = Form(""),
 ) -> dict:
     """Uploads a purchase document (Yuki only). This is the only write the app does.
 
@@ -549,11 +557,22 @@ async def upload(
     clear_cache()
     if match and v.email:
         doc = result if isinstance(result, str) and _FILE_ID.fullmatch(result) else ""
-        connections.save_payment_match(v.email, admin_id, match, name, doc, round(amount, 2))
+        connections.save_payment_match(v.email, admin_id, match, name, doc, round(amount, 2),
+                                       payment=_payment(matchDay, matchAmount, matchText))
     return {"ok": True, "fileName": name, "result": result}
 
 
 _MATCH_LINE = re.compile(r"(bank:)?[0-9a-f]{12}")
+
+
+def _payment(day, amount, text) -> dict | None:
+    """The payment a link is for, as the page sent it: kept to show the link where it isn't listed."""
+    try:
+        when = date.fromisoformat(str(day)).isoformat()
+        value = round(float(amount), 2)
+    except (TypeError, ValueError):
+        return None
+    return {"date": when, "amount": value, "text": str(text or "").strip()[:200]} if value else None
 
 
 @app.delete("/api/{admin_id}/matches/{line}")
@@ -616,6 +635,7 @@ def link_match(admin_id: str, payload: dict = Body(...)) -> dict:
     """Says which document in the books a payment is for (nothing is written to the books)."""
     v = _signed_in()
     line, doc, day = payload.get("line"), payload.get("doc"), payload.get("day")
+    payment = _payment(day, payload.get("amount"), payload.get("text"))
     if not (isinstance(line, str) and _MATCH_LINE.fullmatch(line)):
         raise HTTPException(400, "Unknown payment")
     try:
@@ -626,13 +646,77 @@ def link_match(admin_id: str, payload: dict = Body(...)) -> dict:
     if not r:
         raise HTTPException(404, "That document is booked and paid already, or not in your books")
     connections.save_payment_match(v.email, admin_id, line, _doc_label(r), r.get("file") or "", r["amount"],
-                                   "document" if r["status"] == "pending" else "invoice")
+                                   "document" if r["status"] == "pending" else "invoice", payment=payment)
     return {"ok": True}
+
+
+@app.get("/api/{admin_id}/payment-candidates")
+def payment_candidates(admin_id: str, day: date, amount: float) -> dict:
+    """The payments an invoice of `day` may have been paid with, closest first: bank lines going out
+    that nobody booked or linked to an invoice yet, from the invoice's year and the year after."""
+    taken = set(matches_for(admin_id))
+    rows = []
+    for year in (day.year, day.year + 1):
+        if year > date.today().year:
+            break
+        try:
+            lines = reports.bank_lines(year_lines(admin_id, year), account_names(admin_id))
+            reports.link_invoices(lines, invoice_rows(admin_id, year - 1) + invoice_rows(admin_id, year))
+        except LedgerError:
+            continue
+        rows += [line for line in lines if line["amount"] < 0 and f"bank:{line['id']}" not in taken
+                 and (line["status"] in ("unmatched", "unknown") or (line["status"] == "invoice" and not line.get("invoice")))]
+
+    def score(line: dict) -> tuple:
+        return (round(abs(abs(line["amount"]) - abs(amount)), 2), abs((date.fromisoformat(line["date"]) - day).days))
+
+    rows.sort(key=score)
+    return chartmap.unmap({"candidates": [
+        {"line": f"bank:{line['id']}", "date": line["date"], "amount": line["amount"], "text": line["summary"],
+         "contact": line["contact"], "status": line["status"], "same": score(line)[0] < 0.005}
+        for line in rows[:MAX_CANDIDATES]
+    ]})
 
 
 def matches_for(admin_id: str) -> dict[str, dict]:
     v = viewer()
     return connections.payment_matches(v.email, admin_id) if v.email else {}
+
+
+def active_matches(admin_id: str) -> dict[str, dict]:
+    """The links the director made that the books don't have yet. Once the books link them (the
+    invoice is paid, or the bank line is booked or paid against an invoice), the books win and the
+    link is left out."""
+    matches = matches_for(admin_id)
+    if not matches:
+        return {}
+    years = set()
+    for m in matches.values():
+        for d in (m["date"], (m.get("payment") or {}).get("date")):
+            if d:
+                years |= {int(d[:4]), int(d[:4]) - 1}
+    docs, lines = {}, {}
+    for year in sorted(y for y in years if y <= date.today().year):
+        try:
+            rows = invoice_rows(admin_id, year)
+            year_bank = reports.bank_lines(year_lines(admin_id, year), account_names(admin_id))
+            reports.link_invoices(year_bank, invoice_rows(admin_id, year - 1) + rows)
+        except LedgerError:
+            continue  # a year before the books start
+        for r in rows:
+            for k in (r.get("id"), r.get("file")):
+                if k:
+                    docs[k] = r
+        lines.update({f"bank:{line['id']}": line for line in year_bank})
+    out = {}
+    for k, m in matches.items():
+        doc, line = docs.get(m["doc"]) if m["doc"] else None, lines.get(k)
+        if doc and doc["status"] == "paid":
+            continue
+        if line and (line["status"] == "booked" or (line["status"] == "invoice" and line.get("invoice"))):
+            continue
+        out[k] = {**m, "status": doc["status"] if doc else None}
+    return out
 
 
 def invoice_rows(admin_id: str, year: int) -> list[dict]:
@@ -723,7 +807,7 @@ def run_checks(admin_id: str, year: int) -> dict:
     reloads, since there is nobody to keep them for.
     """
     v = viewer()
-    found = checks.apply_matches(computed_checks(admin_id, year), matches_for(admin_id))
+    found = checks.apply_matches(computed_checks(admin_id, year), active_matches(admin_id))
     saved = bool(v.email)
     review = connections.check_review(v.email, admin_id, year) if saved else None
     if review:
@@ -780,6 +864,8 @@ def invoices(admin_id: str, year: int) -> dict:
             "pendingTotal": round(sum(r["amount"] for r in pending), 2),
         }
 
+    linked = {m["doc"]: {"line": k, **m} for k, m in active_matches(admin_id).items() if m["doc"]}
+    rows = [{**r, "matched": linked[r["file"]]} if r.get("file") in linked else r for r in rows]
     return {"sales": summary("sales"), "purchase": summary("purchase"), "invoices": rows}
 
 

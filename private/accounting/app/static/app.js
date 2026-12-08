@@ -8,7 +8,7 @@ if (window.top === window && /\/accounting\/app\/$/.test(location.pathname)) loc
 // A button with a shorter label for phones ("Upload invoice" -> "Upload").
 const SHORT = { "Upload invoice": "Upload", "Link invoice": "Link", "Say what it is": "Explain", "I don't know either": "Don't know",
   "I don't know": "Don't know", "That's the one": "That's it", "Another invoice": "Other", "Ask to book as a debt": "Book as debt",
-  "Not this one": "Undo", "Undo answer": "Undo" };
+  "Not this one": "Undo", "Undo answer": "Undo", "Link payment": "Link" };
 const act = (label, onclick, cls = "ghost small") => h("button", { class: cls, onclick },
   SHORT[label] ? [h("span", { class: "long" }, label), h("span", { class: "short" }, SHORT[label])] : label);
 
@@ -542,19 +542,28 @@ function invoiceTable(rows, kind) {
     ["Date", "Status", kind === "sales" ? "Customer" : "Supplier", "Description", "Reference", "Due"].map((c) => h("th", {}, c)),
     h("th", { class: "num" }, "Amount"), h("th", { class: "num" }, "Open"), h("th", {}, ""));
   const body = h("tbody", {}, rows.map((r) => {
-    const [label, cls] = INV_STATUS[r.status];
+    const [label, cls] = r.matched ? ["Linked by you", "good"] : INV_STATUS[r.status];
+    const p = r.matched && r.matched.payment;
+    const linkedTip = r.matched ? `${p ? `Paid ${fmtDate(p.date)} · ${p.text} · ${money(Math.abs(p.amount))}. ` : ""}`
+      + `${INV_STATUS[r.status][0]} in Yuki: your accountant still has to link it there.` : null;
     return h("tr", {},
       h("td", {}, fmtDate(r.date)),
-      h("td", {}, h("span", { class: `pill ${cls}` }, label)),
+      h("td", { "data-tip": linkedTip }, h("span", { class: `pill ${cls}` }, label)),
       r.contact ? clipCell(r.contact, "contact") : h("td", {}, h("span", { class: "muted" }, "unknown")),
       clipCell(r.description, "desc"),
       clipCell(r.reference, "ref"),
       h("td", {}, fmtDate(r.dueDate)),
       amountCell(r.amount),
       h("td", { class: "num" }, r.open ? money(r.open) : "–"),
-      h("td", {}, r.file ? docLink(r) : ""));
+      h("td", { class: "acts" }, r.file ? docLink(r) : "", kind === "purchase" ? invoiceLinkButton(r) : null));
   }));
   return h("table", { class: "fit" }, h("thead", {}, head), body);
+}
+// A purchase invoice the books don't link to a payment: link one, or show the one you linked.
+function invoiceLinkButton(r) {
+  if (r.matched) return h("button", { class: "ghost small", title: "Not this payment", onclick: () => undoMatch(r.matched.line) }, "Undo");
+  const linkable = ["open", "overdue", "partial", "pending"].includes(r.status) && r.amount > 0 && me.signedIn;
+  return linkable ? h("button", { class: "ghost small", title: "Which payment paid it", onclick: () => openPayLink(r) }, "Link") : null;
 }
 chipGroup("#i-status", "invStatus", renderInvoices);
 $("#i-search").oninput = renderInvoices;
@@ -759,7 +768,7 @@ function itemRows(card, group) {
 async function undoMatch(line) {
   await guarded(async () => {
     await api(`/api/${state.admin}/matches/${line}`, { method: "DELETE" });
-    state.checks = state.bank = null;
+    state.checks = state.bank = state.invoices = null;
     await loaders[state.tab]();
   });
 }
@@ -770,6 +779,8 @@ const linkDlg = $("#link");
 let linkFor = null;
 async function openLink(pay) {
   linkFor = pay;
+  $("#link-title").textContent = "Which invoice is it?";
+  $("#link-intro").textContent = "Invoices in your books that no payment is linked to yet, the closest first. Nothing changes in your books: your accountant links them.";
   $("#link-for").replaceChildren("The payment: ", h("b", {}, `${fmtDate(pay.date)} · ${pay.text} · ${money(Math.abs(pay.amount))}`));
   $("#link-msg").hidden = true;
   $("#link-upload").hidden = !me.canUpload;
@@ -803,7 +814,7 @@ async function openLink(pay) {
 }
 async function linkDoc(pay, doc) {
   try {
-    await api(`/api/${state.admin}/matches`, jsonBody("POST", { line: pay.line, doc, day: pay.date }));
+    await api(`/api/${state.admin}/matches`, jsonBody("POST", { line: pay.line, doc, day: pay.date, amount: pay.amount, text: pay.text }));
   } catch (e) {
     if (!linkDlg.open) { showError(e); return; }
     $("#link-msg").hidden = false;
@@ -812,8 +823,44 @@ async function linkDoc(pay, doc) {
     return;
   }
   if (linkDlg.open) linkDlg.close();
-  state.checks = state.bank = null;
+  state.checks = state.bank = state.invoices = null;
   await guarded(() => loaders[state.tab]());
+}
+
+// From an invoice: which payment paid it. Bank lines going out that nobody booked or linked yet.
+async function openPayLink(r) {
+  const label = [r.contact || "Not booked yet", r.reference].filter(Boolean).join(" · ");
+  $("#link-title").textContent = "Which payment is it?";
+  $("#link-intro").textContent = "Payments nobody linked to an invoice yet, the closest first. Nothing changes in your books: your accountant links them.";
+  $("#link-for").replaceChildren("The invoice: ", h("b", {}, `${fmtDate(r.date)} · ${label} · ${money(r.status === "pending" ? r.amount : r.open)}`));
+  $("#link-msg").hidden = true;
+  $("#link-upload").hidden = true;
+  loading("#link-list");
+  linkDlg.showModal();
+  try {
+    const owed = r.status === "pending" ? r.amount : r.open;
+    const { candidates } = await api(`/api/${state.admin}/payment-candidates?day=${r.date}&amount=${owed}`);
+    if (!candidates.length) {
+      $("#link-list").replaceChildren(h("div", { class: "empty" }, "No payments in your books that are still unlinked."));
+      return;
+    }
+    $("#link-list").replaceChildren(h("table", { class: "fit" }, h("tbody", {}, candidates.map((c) => {
+      const name = c.contact || c.text;
+      return h("tr", {},
+        h("td", { class: "desc clip", "data-tip": c.text },
+          h("b", {}, name),
+          h("small", {}, fmtDate(c.date), c.contact ? ` · ${c.text}` : "",
+            c.same ? h("span", { class: "pill good" }, "same amount") : null)),
+        amountCell(c.amount),
+        h("td", { class: "acts" }, h("button", { class: c.same ? "primary small" : "ghost small",
+          onclick: () => linkDoc({ line: c.line, date: c.date, amount: c.amount, text: c.text }, r.file || r.id) }, "Link")));
+    }))));
+  } catch (e) {
+    $("#link-list").replaceChildren();
+    $("#link-msg").hidden = false;
+    $("#link-msg").className = "bad";
+    $("#link-msg").textContent = e.message;
+  }
 }
 $("#link-close").onclick = () => linkDlg.close();
 $("#link-upload").onclick = () => { linkDlg.close(); openUpload(linkFor); };
@@ -1129,6 +1176,7 @@ function addFiles(files) {
     row.remarksEl = h("input", { type: "text", maxlength: 250, placeholder: "Note for your accountant (optional)", "aria-label": `Note for ${file.name}` });
     if (uploadFor) {
       row.match = uploadFor.line;
+      row.pay = uploadFor;
       row.amountEl.value = showAmount(Math.abs(uploadFor.amount));
       row.remarksEl.value = `Paid ${fmtDate(uploadFor.date)} · ${uploadFor.text}`.slice(0, 250);
     }
@@ -1285,7 +1333,12 @@ $("#upload-form").onsubmit = async (ev) => {
     body.append("amount", parseAmount(row.amountEl.value).toFixed(2));
     body.append("paymentMethod", $("#upload-method").value);
     body.append("remarks", row.remarksEl.value);
-    if (row.match) body.append("match", row.match);
+    if (row.match) {
+      body.append("match", row.match);
+      body.append("matchDay", row.pay.date);
+      body.append("matchAmount", row.pay.amount);
+      body.append("matchText", row.pay.text);
+    }
     try {
       const res = await api(`/api/${state.admin}/upload`, { method: "POST", body });
       uploaded = true;

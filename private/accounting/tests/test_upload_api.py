@@ -162,3 +162,40 @@ def test_link_a_payment_to_a_document_in_the_books(monkeypatch, tmp_path):
     # a document matched once is not offered for another payment
     got = client.get("/api/adm/match-candidates", params={"day": "2026-11-18", "amount": "-68.4"}).json()["candidates"]
     assert "d1" not in [c["id"] for c in got]
+
+
+def test_the_books_overrule_a_link_and_an_invoice_lists_its_payments(monkeypatch, tmp_path):
+    from app import connections, reports
+
+    monkeypatch.setenv("ACCOUNTING_DB", str(tmp_path / "a.db"))
+    fake, client = setup(monkeypatch)
+    invoice = {"kind": "purchase", "id": "d1", "file": "d1", "contact": "Apidura", "reference": "7", "date": "2026-03-01",
+               "amount": 50.0, "open": 50.0, "status": "overdue"}
+    lines = [
+        {"id": "aaaaaaaaaaaa", "date": "2026-03-05", "amount": -50.0, "summary": "APIDURA", "contact": "", "status": "unmatched"},
+        {"id": "bbbbbbbbbbbb", "date": "2026-02-01", "amount": -50.0, "summary": "Older", "contact": "", "status": "unknown"},
+        {"id": "cccccccccccc", "date": "2026-03-05", "amount": -50.0, "summary": "Booked", "contact": "", "status": "booked"},
+        {"id": "dddddddddddd", "date": "2026-03-05", "amount": 50.0, "summary": "Money in", "contact": "", "status": "unmatched"},
+    ]
+    monkeypatch.setattr(main, "invoice_rows", lambda admin, year: [invoice] if year == 2026 else [])
+    monkeypatch.setattr(main, "account_names", lambda admin: {})
+    monkeypatch.setattr(reports, "bank_lines", lambda l, n: [dict(x) for x in lines] if l else [])
+    monkeypatch.setattr(reports, "link_invoices", lambda l, rows: None)
+    monkeypatch.setattr(main, "year_lines", lambda admin, year: ["2026"] if year == 2026 else [])
+    got = client.get("/api/adm/payment-candidates", params={"day": "2026-03-01", "amount": "50"}).json()["candidates"]
+    assert [c["line"] for c in got] == ["bank:aaaaaaaaaaaa", "bank:bbbbbbbbbbbb"]  # nearest first; booked and money in left out
+    res = client.post("/api/adm/matches", json={"line": "bank:aaaaaaaaaaaa", "doc": "d1", "day": "2026-03-05",
+                                                "amount": -50, "text": "APIDURA"})
+    assert res.status_code == 200, res.text
+    inv = client.get("/api/adm/invoices", params={"year": 2026}).json()["invoices"][0]
+    assert inv["matched"]["payment"] == {"date": "2026-03-05", "amount": -50.0, "text": "APIDURA"}
+    # The accountant links them in Yuki: the invoice is paid, and the link no longer shows.
+    invoice.update(status="paid", open=0)
+    assert "matched" not in client.get("/api/adm/invoices", params={"year": 2026}).json()["invoices"][0]
+    assert main.active_matches("adm") == {} and connections.payment_matches("me@example.com", "adm")
+
+
+def test_page_and_script_are_revalidated(monkeypatch):
+    c = TestClient(main.app)
+    assert c.get("/").headers["cache-control"] == "no-cache"
+    assert c.get("/static/app.js").headers["cache-control"] == "no-cache"

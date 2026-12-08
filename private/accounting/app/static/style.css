@@ -576,3 +576,15 @@ dialog#upload { width: min(620px, calc(100vw - 32px)); }
   table.pnl th:first-child, table.pnl td.label { width: auto; white-space: nowrap; }
   table.pnl .num.sel { width: 112px; }
 }
+
+/* What you added (links, ways of paying, private payments): a switch between the books as they are
+   and the books with what you added, on Results and Bank. */
+.mine-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.mine-bar .chips { flex-wrap: nowrap; }
+.mine-note { font-size: 13px; }
+.mine-tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px;
+  font-size: 11px; background: var(--accent-soft); color: var(--fg); vertical-align: 1px; }
+tr.mine.sub { cursor: pointer; }
+.doc-vat { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 20px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.doc-vat input { width: 110px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
+.doc-vat .msg { flex-basis: 100%; font-size: 13px; }

@@ -393,3 +393,21 @@ def test_invoices_paid_another_way_get_a_card_each():
     assert after["paid-private"]["title"] == "1 invoice you paid privately"
     assert after["paid-private"]["mailLine"].startswith("I paid these invoices privately")
     assert after["paid-cash"]["items"][0]["mail"] == "Bol.com · r (1/6/26, € 25,00)"
+
+
+def test_a_private_bank_line_is_its_own_point_first_in_the_mail():
+    rows = [dict(bank("2026-11-18", -40.0, "Betaling · ZARA", status="unmatched"), id="aaaaaaaaaaaa"),
+            dict(bank("2026-11-09", -312.0, "Overschrijving · ONBEKEND 2291", status="unmatched"), id="bbbbbbbbbbbb")]
+    old = inv("TESLA POLAND", 95.19, "2026-01-02", status="overdue")
+    found = checks.unmatched_bank_lines(rows) + checks.old_unpaid_invoices([old], date(2026, 12, 8))
+    found.append(checks._check("vat-late", "accountant", "VAT", "t", 1.0, []))
+    matches = {"bank:aaaaaaaaaaaa": {"fileName": "Not for the company", "doc": "", "amount": -40.0, "date": "2026-12-08",
+                                     "how": "nobusiness", "payment": {"date": "2026-11-18", "amount": -40.0, "text": "ZARA"}}}
+    after = checks.apply_matches(found, matches)
+    ids = [c["id"] for c in after]
+    assert ids.index("not-business") < ids.index("vat-late")  # what you said leads the accountant's points
+    card = next(c for c in after if c["id"] == "not-business")
+    assert card["title"] == "1 bank payment that wasn't for the company"
+    (item,) = card["items"]
+    assert item["line"] == "bank:aaaaaaaaaaaa" and not item.get("docs")
+    assert [i["text"] for c in after if c["id"] == "bank-unmatched" for i in c["items"]] == ["Overschrijving · ONBEKEND 2291"]

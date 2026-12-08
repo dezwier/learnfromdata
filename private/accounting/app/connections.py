@@ -90,7 +90,9 @@ def _connect() -> sqlite3.Connection:
         " PRIMARY KEY (email, company, line))"
     )
     # how: "upload" (uploaded for it here), "document" (a document in the books not booked yet) or
-    # "invoice" (a booked invoice still open: only the link is missing).
+    # "invoice" (a booked invoice still open: only the link is missing); for an invoice paid without
+    # the company's bank: "private", "cash" or "card"; for a bank line that wasn't for the company:
+    # "nobusiness" (no document).
     columns = {row[1] for row in db.execute("PRAGMA table_info(payment_matches)")}
     if "how" not in columns:
         db.execute("ALTER TABLE payment_matches ADD COLUMN how TEXT NOT NULL DEFAULT 'upload'")
@@ -98,6 +100,13 @@ def _connect() -> sqlite3.Connection:
     for column, kind in (("pay_date", "TEXT"), ("pay_amount", "REAL"), ("pay_text", "TEXT")):
         if column not in columns:
             db.execute(f"ALTER TABLE payment_matches ADD COLUMN {column} {kind}")
+    # The VAT on a document the books don't have booked yet, as the director typed it or the AI read
+    # it: what the invoice costs the company (its total less the VAT) counts in the director's numbers.
+    db.execute(
+        "CREATE TABLE IF NOT EXISTS document_vat ("
+        " email TEXT NOT NULL, company TEXT NOT NULL, doc TEXT NOT NULL, vat REAL NOT NULL,"
+        " source TEXT NOT NULL, updated TEXT NOT NULL, PRIMARY KEY (email, company, doc))"
+    )
     return db
 
 
@@ -257,6 +266,29 @@ def delete_payment_match(email: str, company: str, line: str) -> None:
                    (email.lower(), company, line))
 
 
+def document_vats(email: str, company: str) -> dict[str, dict]:
+    """doc -> {vat, source}: source "you" (typed) or "ai" (read from the document)."""
+    with _lock, _connect() as db:
+        rows = db.execute("SELECT doc, vat, source FROM document_vat WHERE email = ? AND company = ?",
+                          (email.lower(), company)).fetchall()
+    return {d: {"vat": v, "source": src} for d, v, src in rows}
+
+
+def save_document_vat(email: str, company: str, doc: str, vat: float | None, source: str = "you") -> None:
+    """`vat` None forgets it (the invoice then counts in full)."""
+    with _lock, _connect() as db:
+        if vat is None:
+            db.execute("DELETE FROM document_vat WHERE email = ? AND company = ? AND doc = ?",
+                       (email.lower(), company, doc))
+            return
+        db.execute(
+            "INSERT INTO document_vat (email, company, doc, vat, source, updated) VALUES (?, ?, ?, ?, ?, ?)"
+            " ON CONFLICT(email, company, doc) DO UPDATE SET vat = excluded.vat, source = excluded.source,"
+            " updated = excluded.updated",
+            (email.lower(), company, doc, vat, source, datetime.now(timezone.utc).isoformat()),
+        )
+
+
 def delete(email: str) -> None:
     """Disconnect: the stored secret and everything kept for this user's books go."""
     with _lock, _connect() as db:
@@ -265,3 +297,4 @@ def delete(email: str) -> None:
         db.execute("DELETE FROM check_state WHERE email = ?", (email.lower(),))
         db.execute("DELETE FROM check_reviews WHERE email = ?", (email.lower(),))
         db.execute("DELETE FROM payment_matches WHERE email = ?", (email.lower(),))
+        db.execute("DELETE FROM document_vat WHERE email = ?", (email.lower(),))

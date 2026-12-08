@@ -24,6 +24,7 @@ const state = {
   year: new Date().getFullYear(),
   years: [],
   pnl: null, bank: null, invoices: null, vat: null, rc: null, checks: null, rcOpen: false,
+  mine: null, mineOn: storeGet("mine") !== "booked", // what you added (/user-layer), and whether the numbers include it
   bankFilter: "", invStatus: "",
 };
 
@@ -167,7 +168,7 @@ function chipGroup(sel, key, onChange) {
 $("#conn-refresh").onclick = () => guarded(async () => {
   $("#conn").close();
   await api("/api/refresh", { method: "POST" });
-  state.pnl = state.bank = state.invoices = state.vat = state.rc = state.checks = state.bankAi = state.checkAi = null;
+  state.pnl = state.bank = state.invoices = state.vat = state.rc = state.checks = state.bankAi = state.checkAi = state.mine = null;
   showTab(state.tab);
 });
 
@@ -179,6 +180,7 @@ async function loadPnl() {
     loading("#p-table");
     state.pnl = await api(`/api/${state.admin}/income-expenses`);
   }
+  await loadMine();
   renderPnl();
   // VAT is extra on Results: if it cannot be read, the card stays away and the rest shows.
   try {
@@ -195,9 +197,60 @@ function delta(cur, prev) {
   return `${arrow} ${Math.abs(pct).toFixed(0)}% vs ${state.year - 1}`;
 }
 
+// ---- what you added ---------------------------------------------------------
+// Links, ways of paying and private payments you made here, that the books don't have yet. On Results
+// and Bank a switch shows the numbers as booked or with them (the switch is kept on this device).
+async function loadMine() {
+  if (!me.signedIn) { state.mine = null; return; }
+  if (!state.mine) {
+    try { state.mine = await api(`/api/${state.admin}/user-layer`); } catch { state.mine = null; }
+  }
+}
+const mineYear = (list, yr) => (list || []).filter((e) => e.date.startsWith(`${yr}-`));
+const mineRcUpTo = (yr) => (state.mine?.rc || []).filter((e) => e.date <= `${yr}-12-31`);
+const hasMine = () => !!state.mine && !!(state.mine.expenses.length || state.mine.rc.length || state.mine.lines.length);
+const mineOn = () => state.mineOn && hasMine();
+// The switch above Results or Bank, and one line on what it adds for the year picked.
+function mineBar(sel, note) {
+  const bar = $(sel);
+  bar.hidden = !hasMine();
+  if (bar.hidden) return;
+  $$(`${sel} .mine-switch button`).forEach((b) => {
+    b.classList.toggle("active", (b.dataset.v === "mine") === state.mineOn);
+    b.onclick = () => {
+      state.mineOn = b.dataset.v === "mine";
+      storeSet("mine", state.mineOn ? "mine" : "booked");
+      if (state.tab === "pnl") renderPnl(); else { renderBank(); if (state.rcOpen && state.rc) loadRc(); }
+    };
+  });
+  bar.querySelector(".mine-note").textContent = state.mineOn ? note : "What you added is left out.";
+}
+// Results with the invoices you handled that are not booked yet: one expense category, an invoice a row.
+function pnlWithMine(p) {
+  const years = p.years.map(String);
+  const byYear = (v) => Object.fromEntries(years.map((yr) => [yr, v(yr)]));
+  const list = state.mine.expenses.filter((e) => years.includes(e.date.slice(0, 4)));
+  if (!list.length) return p;
+  const add = byYear((yr) => mineYear(list, yr).reduce((t, e) => t + e.net, 0));
+  const cat = {
+    category: "Added by you, not booked yet", mine: true, years: add,
+    accounts: list.map((e) => ({ code: fmtDay(e.date), name: `${e.name}${e.vat == null ? " (incl. VAT)" : ""}`, mine: e,
+      years: byYear((yr) => (e.date.startsWith(`${yr}-`) ? e.net : 0)) })),
+  };
+  const t = p.totals, plus = (a, sign) => byYear((yr) => (a[yr] || 0) + sign * add[yr]);
+  return { ...p, expenses: [...p.expenses, cat],
+    totals: { ...t, expenses: plus(t.expenses, 1), beforeTax: plus(t.beforeTax, -1), result: plus(t.result, -1) } };
+}
+
 function renderPnl() {
-  const p = state.pnl;
+  const p = mineOn() ? pnlWithMine(state.pnl) : state.pnl;
   const y = String(state.year), prev = String(state.year - 1);
+  const mineNow = mineYear(state.mine?.expenses, state.year);
+  const noVat = mineNow.filter((e) => e.vat == null).length;
+  mineBar("#p-mine", mineNow.length
+    ? `Includes ${plural(mineNow.length, "invoice")} you handled, not booked yet: ${money0(mineNow.reduce((t, e) => t + e.net, 0))} in expenses`
+      + (noVat ? ` (${noVat} without VAT: tap one under Expenses to set it).` : ".")
+    : `Nothing you added changes the results of ${state.year}.`);
   const t = p.totals;
   $("#p-income").textContent = money0(t.income[y]);
   $("#p-expenses").textContent = money0(t.expenses[y]);
@@ -237,8 +290,9 @@ function renderPnl() {
   // A category row that expands into its accounts; a single-account category is a plain row.
   const addGroup = (c) => {
     if (c.accounts.length === 1 && c.category === "Revenue") { body.append(row("", c.category, c.years)); return; }
-    const subs = c.accounts.map((a) => row("sub", `${a.code} ${a.name}`, a.years, { hidden: true }));
-    const group = row("group", c.category, c.years, {
+    const subs = c.accounts.map((a) => row(a.mine ? "sub mine" : "sub", `${a.code} ${a.name}`, a.years, { hidden: true,
+      ...(a.mine ? { onclick: () => openDocs([{ file: a.mine.doc, kind: "purchase", contact: a.mine.name, date: a.mine.date, amount: a.mine.amount }]) } : {}) }));
+    const group = row(c.mine ? "group mine" : "group", c.category, c.years, {
       onclick: () => { group.classList.toggle("open"); subs.forEach((s) => (s.hidden = !s.hidden)); },
     });
     body.append(group, ...subs);
@@ -280,6 +334,7 @@ async function loadBank() {
     loading("#b-table");
     state.bank = { year: state.year, ...(await api(`/api/${state.admin}/bank?year=${state.year}`)) };
   }
+  await loadMine();
   renderBank();
   if (state.rcOpen) await loadRc();
 }
@@ -298,7 +353,15 @@ async function loadRc() {
     loading("#rc-table");
     state.rc = { year: state.year, ...(await api(`/api/${state.admin}/rekening-courant?year=${state.year}`)) };
   }
-  const r = state.rc;
+  const r0 = state.rc;
+  // With what you added: your private payments of this year as rows, the balances moved by them.
+  const before = mineOn() ? mineRcUpTo(state.year - 1).reduce((t, e) => t + e.amount, 0) : 0;
+  const now = mineOn() ? mineYear(state.mine.rc, state.year) : [];
+  const r = !before && !now.length ? r0 : {
+    ...r0, opening: r0.opening + before, closing: r0.closing + before + now.reduce((t, e) => t + e.amount, 0),
+    lines: [...r0.lines, ...now.map((e) => ({ date: e.date, amount: e.amount, description: e.text, mine: true }))]
+      .sort((a, b) => a.date.localeCompare(b.date)),
+  };
   $("#rc-title").textContent = `${state.year} · ${r.accounts.map((a) => a.name).join(", ")}`;
   const owed = (v) => h("td", { class: `num ${v < 0 ? "neg" : ""}` }, money(v));
   const signed = (v) => h("td", { class: "num" }, `${v > 0 ? "+" : v < 0 ? "−" : ""}${money(Math.abs(v))}`);
@@ -308,7 +371,8 @@ async function loadRc() {
     h("tr", { class: "total" }, h("td", {}, fmtDate(`${state.year - 1}-12-31`)), h("td", {}, `Opening balance · ${balanceLabel(r.opening)}`), owed(r.opening)),
     r.lines.map((l) => h("tr", {},
       h("td", {}, fmtDate(l.date)),
-      h("td", { class: "desc", "data-tip": l.description }, l.description || (l.direction === "to_company" ? "You → company" : "Company → you")),
+      h("td", { class: "desc", "data-tip": l.description }, l.description || (l.direction === "to_company" ? "You → company" : "Company → you"),
+        l.mine ? h("span", { class: "mine-tag", title: "You said so; not booked yet" }, "you") : null),
       signed(l.amount))),
     r.lines.length ? null : h("tr", {}, h("td", {}, ""), h("td", { class: "muted" }, "No bookings this year"), h("td", {}, "")),
     h("tr", { class: "result" }, h("td", {}, fmtDate(r.asOf)), h("td", {}, `Balance · ${balanceLabel(r.closing)}`), owed(r.closing)));
@@ -328,16 +392,30 @@ function renderBank() {
   const bal = b.bank.reduce((t, x) => t + x.amount, 0);
   $("#b-balance").textContent = money(bal);
   $("#b-balance-d").textContent = `on ${fmtDate(b.asOf)}`;
-  const rc = b.rekeningCourant.reduce((t, x) => t + x.amount, 0);
+  // What you added: private payments on your current account, bank lines you handled out of "unmatched".
+  const on = mineOn();
+  const rcMine = on ? mineRcUpTo(state.year).reduce((t, e) => t + e.amount, 0) : 0;
+  const rc = b.rekeningCourant.reduce((t, x) => t + x.amount, 0) - rcMine; // books: negative = the company owes you
   $("#b-rc").textContent = money(Math.abs(rc));
   // Credit (negative) balance on the RC account: the company owes the director.
   $("#b-rc-d").textContent = !b.rekeningCourant.length ? "no RC account found"
     : rc < 0 ? "the company owes you" : rc > 0 ? "you owe the company" : "settled";
-  $("#b-unmatched").textContent = b.unmatched.count;
-  $("#b-unmatched").classList.toggle("neg", b.unmatched.count > 0);
-  const mine = b.lines.filter((l) => l.matched).length;
-  $("#b-unmatched-d").textContent = b.unmatched.count
-    ? `${money(b.unmatched.total)} still to book${mine ? ` · ${mine} matched by you` : ""}` : "everything is booked";
+  const handled = b.lines.filter((l) => l.matched && l.status === "unmatched");
+  const left = on ? b.unmatched.count - handled.length : b.unmatched.count;
+  const leftTotal = on ? b.unmatched.total - handled.reduce((t, l) => t + l.amount, 0) : b.unmatched.total;
+  $("#b-unmatched").textContent = left;
+  $("#b-unmatched").classList.toggle("neg", left > 0);
+  $("#b-unmatched-d").textContent = left
+    ? `${money(leftTotal)} still to book${handled.length ? ` · ${handled.length} handled by you${on ? ", left out" : ""}` : ""}`
+    : handled.length ? `${handled.length} handled by you, not booked yet` : "everything is booked";
+  const rcNow = mineYear(state.mine?.rc, state.year);
+  const rcPaid = rcNow.filter((e) => e.line.startsWith("paid:")), rcOut = rcNow.filter((e) => e.line.startsWith("bank:"));
+  mineBar("#b-mine", handled.length || rcNow.length
+    ? [handled.length ? `${plural(handled.length, "unmatched line")} you handled left out of Unmatched` : "",
+       rcPaid.length ? `${plural(rcPaid.length, "invoice")} you paid privately` : "",
+       rcOut.length ? `${plural(rcOut.length, "private payment")} from the company` : ""].filter(Boolean).join(" · ")
+      + (rcNow.length ? " on your current account." : ".")
+    : `Nothing you added changes the bank of ${state.year}.`);
 
   $("#b-ai").hidden = !me.ai || !b.unmatched.count;
   const ai = state.bankAi && state.bankAi.year === state.year ? state.bankAi : null;
@@ -355,7 +433,8 @@ function renderBank() {
   if (!rows.length) { $("#b-table").replaceChildren(h("div", { class: "empty" }, "Nothing here.")); return; }
   const head = h("tr", {}, ["Date", "Status", "Counterparty", "Booked to", "Description"].map((c) => h("th", {}, c)), h("th", { class: "num" }, "Amount"), h("th", {}, ""));
   const body = h("tbody", {}, rows.map((l) => {
-    const [label, cls] = l.matched ? ["Matched by you", "good"] : BANK_STATUS[l.status];
+    const [label, cls] = l.matched?.how === "nobusiness" ? ["Not for the company", "good"]
+      : l.matched ? ["Matched by you", "good"] : BANK_STATUS[l.status];
     const desc = l.description.replace(/\s+/g, " ");
     const pay = { line: `bank:${l.id}`, date: l.date, amount: l.amount, text: l.summary };
     const linkable = !l.matched && l.status !== "booked" && l.status !== "invoice" && l.amount < 0 && me.signedIn;
@@ -368,7 +447,7 @@ function renderBank() {
       clipCell(l.bookedTo.map((x) => x.name || x.code).join(", "), "contact"),
       h("td", { class: "desc clip", "data-tip": desc }, l.summary),
       amountCell(l.amount),
-      l.matched ? matchedCell(l) : docCell(l.invoice ? [l.invoice] : null));
+      l.matched?.how === "nobusiness" ? h("td", {}, "") : l.matched ? matchedCell(l) : docCell(l.invoice ? [l.invoice] : null));
     const s = ai && l.status === "unmatched" ? ai.byId[l.id] : null;
     return s ? [row, aiSuggestionRow(s)] : row;
   }));
@@ -527,6 +606,7 @@ async function openDocs(docs, compare = false) {
     : compare ? "Side by side" : `${money(docs.reduce((t, d) => t + (d.amount || 0), 0))} in all`;
   $("#doc-open").hidden = !one;
   $("#doc-open").href = docUrl(r.file);
+  docVat(one ? r.file : null);
   const body = $("#doc-body");
   body.replaceChildren(h("div", { class: "empty" }, one ? "Loading the invoice…" : "Loading the invoices…"));
   body.scrollTop = 0;
@@ -542,6 +622,36 @@ async function openDocs(docs, compare = false) {
     show(results[i])))));
 }
 $("#doc-close").onclick = () => docDlg.close();
+
+// In the drawer, for an invoice you handled that is not booked yet: its VAT, typed or read by the AI,
+// so your numbers count what it costs the company (the total less the VAT).
+function docVat(file, msg = "", bad = false) {
+  const box = $("#doc-vat");
+  const e = file && state.mine?.expenses.find((x) => x.doc === file);
+  box.hidden = !e || !me.signedIn;
+  if (box.hidden) return;
+  const input = h("input", { type: "text", inputmode: "decimal", value: e.vat == null ? "" : e.vat.toFixed(2).replace(".", ","),
+    placeholder: "e.g. 12,50", "aria-label": "VAT on this invoice" });
+  const save = async (body) => {
+    try {
+      const res = await api(`/api/${state.admin}/documents/${encodeURIComponent(file)}/vat`, jsonBody("POST", body));
+      e.vat = res.vat; e.vatSource = res.source; e.net = Math.round((e.amount - (res.vat || 0)) * 100) / 100;
+      docVat(file, res.vat == null ? "VAT left out: the whole amount counts." : res.source === "ai" ? "Read by the AI: check it against the invoice." : "Saved.");
+      if (state.tab === "pnl" && state.pnl) renderPnl();
+    } catch (err) { docVat(file, err.message, true); }
+  };
+  const ai = h("button", { type: "button", class: "ghost small" }, "Read with AI");
+  ai.onclick = () => { ai.disabled = true; ai.textContent = "Reading…"; save({ ai: true }); };
+  const parse = () => { const v = input.value.trim().replace(/\./g, "").replace(",", "."); return v === "" ? null : Number(v); };
+  input.addEventListener("keydown", (ev) => { if (ev.key === "Enter") save({ vat: parse() }); });
+  box.replaceChildren(
+    h("span", {}, "VAT"), input,
+    h("button", { type: "button", class: "ghost small", onclick: () => save({ vat: parse() }) }, "Save"),
+    me.ai ? ai : null,
+    h("span", { class: "muted" }, e.vat == null ? `Counts as ${money(e.amount)} (VAT included)`
+      : `Counts as ${money(e.net)}${e.vatSource === "ai" ? " · VAT read by AI" : ""}`),
+    msg ? h("span", { class: `msg ${bad ? "bad-text" : "muted"}` }, msg) : null);
+}
 // A click on the backdrop (outside the drawer) closes it.
 docDlg.addEventListener("click", (ev) => { if (ev.target === docDlg) docDlg.close(); });
 docDlg.addEventListener("close", () => { docShown = null; $("#doc-body").replaceChildren(); });
@@ -683,8 +793,12 @@ function checkCards() {
       groups[c.owner].push({ c, items, mailLine: c.mailLine });
     }
   }
+  // What you said leads (and so leads the mail): your links and ways of paying, then your answers.
+  const rank = (card) => (MINE_CARDS.test(card.c.id) ? 0 : card.answer ? 1 : 2);
+  groups.accountant.sort((a, b) => rank(a) - rank(b));
   return { groups };
 }
+const MINE_CARDS = /^(matched-by-you|paid-\w+|not-business)$/;
 
 function mailPoints() {
   if (!state.checks) return [];
@@ -788,16 +902,18 @@ async function undoMatch(line) {
 
 // A link made or undone: the rows on screen change at once, then the data behind them is fetched
 // again without "Loading…", so the page keeps its place. Other tabs fetch theirs when opened.
-const RENDER = { bank: () => renderBank(), invoices: () => renderInvoices(), checks: () => renderChecks() };
+const RENDER = { pnl: () => renderPnl(), bank: () => { renderBank(); if (state.rcOpen && state.rc) loadRc(); },
+  invoices: () => renderInvoices(), checks: () => renderChecks() };
 const FETCH = { bank: "bank", invoices: "invoices", checks: "checks" };
 async function linksChanged(patch) {
   const tab = state.tab, year = state.year;
-  if (state[tab]) { patch(); RENDER[tab]?.(); }
+  if (state[tab]) { patch?.(); RENDER[tab]?.(); }
   for (const t of Object.keys(FETCH)) if (t !== tab) state[t] = null;
-  if (FETCH[tab]) {
-    const data = await api(`/api/${state.admin}/${FETCH[tab]}?year=${year}`);
-    if (state.tab === tab && state.year === year) { state[tab] = { year, ...data }; RENDER[tab](); }
-  }
+  state.mine = null;
+  const [data] = await Promise.all([FETCH[tab] ? api(`/api/${state.admin}/${FETCH[tab]}?year=${year}`) : null, loadMine()]);
+  if (state.tab !== tab || state.year !== year) return;
+  if (data) state[tab] = { year, ...data };
+  if (state[tab]) RENDER[tab]?.();
   if (tab !== "checks") loadChecksBadge();
 }
 
@@ -807,21 +923,28 @@ const linkDlg = $("#link");
 let linkFor = null;
 async function openLink(pay) {
   linkFor = pay;
-  $("#link-title").textContent = "Which invoice is it?";
-  $("#link-intro").textContent = "Invoices in your books that no payment is linked to yet, the closest first. Nothing changes in your books: your accountant links them.";
+  $("#link-title").textContent = pay.line.startsWith("bank:") ? "What is it?" : "Which invoice is it?";
+  $("#link-intro").textContent = pay.line.startsWith("bank:")
+    ? "Something private, or an invoice in your books that no payment is linked to yet. Nothing changes in your books: your accountant books it the way you say."
+    : "Invoices in your books that no payment is linked to yet, the closest first. Nothing changes in your books: your accountant links them.";
   $("#link-for").replaceChildren("The payment: ", h("b", {}, `${fmtDate(pay.date)} · ${pay.text} · ${money(Math.abs(pay.amount))}`));
   $("#link-msg").hidden = true;
   $("#link-upload").hidden = !me.canUpload;
-  loading("#link-list");
+  // A bank line can also be something private, paid from the company's account.
+  const head = (text) => h("p", { class: "label-row" }, h("b", {}, text));
+  const pre = pay.line.startsWith("bank:") ? [head("Not for the company"),
+    h("div", { class: "pay-ways" }, h("button", { type: "button", class: "ghost", onclick: () => setNotBusiness(pay) },
+      "Private: I owe it to the company")), head("An invoice in your books, the closest first")] : [];
+  $("#link-list").replaceChildren(...pre, h("div", { class: "empty" }, "Loading…"));
   linkDlg.showModal();
   try {
     const { candidates } = await api(`/api/${state.admin}/match-candidates?day=${pay.date}&amount=${pay.amount}`);
     if (!candidates.length) {
-      $("#link-list").replaceChildren(h("div", { class: "empty" }, "No open or unbooked supplier invoices in your books. Upload it instead."));
+      $("#link-list").replaceChildren(...pre, h("div", { class: "empty" }, "No open or unbooked supplier invoices in your books. Upload it instead."));
       return;
     }
     const STATUS = { pending: ["not booked yet", "warn"], open: ["open", ""], overdue: ["open", ""], partial: ["partly paid", ""] };
-    $("#link-list").replaceChildren(h("table", { class: "fit" }, h("tbody", {}, candidates.map((c) => {
+    $("#link-list").replaceChildren(...pre, h("table", { class: "fit" }, h("tbody", {}, candidates.map((c) => {
       const [label, cls] = STATUS[c.status] || ["", ""];
       const name = [c.contact || "Not booked yet", c.reference].filter(Boolean).join(" · ");
       return h("tr", {},
@@ -839,6 +962,11 @@ async function openLink(pay) {
     $("#link-msg").className = "bad";
     $("#link-msg").textContent = e.message;
   }
+}
+async function setNotBusiness(pay) {
+  await saveLink(`/api/${state.admin}/not-business`, { line: pay.line, day: pay.date, amount: pay.amount, text: pay.text }, () => {
+    for (const l of state.bank?.lines || []) if (`bank:${l.id}` === pay.line) l.matched = { how: "nobusiness", doc: "", fileName: "Not for the company", date: pay.date };
+  });
 }
 async function setPaidWay(r, how) {
   const doc = r.file || r.id;
@@ -993,14 +1121,20 @@ const GROUPS = {
   you: ["For you", "Only you can do these: pay, decide or say what something is. An answer goes to your accountant."],
   accountant: ["For your accountant", "Bookings to fix. Tick what goes in the mail; once mailed, a point is marked and unticked, and it disappears when the books are fixed."],
   info: ["Good to know", "Nothing to do."],
+  mine: ["What you said", "Your links, ways of paying and answers, not in the books yet. They lead the mail to your accountant, and go away once the books have them."],
 };
 
 function renderChecks() {
   updateMailButton();
   const { groups } = checkCards();
-  const sections = [];
+  // What you said comes first: its own section, and the first points of the mail (checkCards ranks them first).
+  const said = groups.accountant.filter((card) => MINE_CARDS.test(card.c.id) || card.answer);
+  const sections = said.length ? [h("section", { class: "check-group accountant mine" },
+    h("div", { class: "group-head" }, h("h2", {}, GROUPS.mine[0], h("b", { class: "count" }, said.length))),
+    h("p", { class: "muted group-help" }, GROUPS.mine[1]),
+    said.map((card) => checkCard(card, "accountant")))] : [];
   for (const g of ["you", "accountant"]) {
-    const cards = groups[g];
+    const cards = g === "accountant" ? groups.accountant.filter((card) => !said.includes(card)) : groups[g];
     const [title, help] = GROUPS[g];
     const extra = [];
     if (g === "accountant") {
@@ -1402,7 +1536,7 @@ $("#upload-form").onsubmit = async (ev) => {
   btn.disabled = false;
   updateDrop();
   if (done) {
-    state.pnl = state.bank = state.invoices = state.vat = state.rc = state.checks = null;
+    state.pnl = state.bank = state.invoices = state.vat = state.rc = state.checks = state.mine = null;
     for (const y of Object.keys(knownDocs)) delete knownDocs[y];
   }
   const failed = todo.length - done;
@@ -1693,7 +1827,7 @@ $("#chart-propose").onclick = async () => {
   } catch (e) { chartMsg(e.message, "bad"); }
   finally { btn.disabled = false; }
 };
-const resetData = () => { state.pnl = state.bank = state.invoices = state.vat = state.rc = state.checks = state.bankAi = state.checkAi = null; };
+const resetData = () => { state.pnl = state.bank = state.invoices = state.vat = state.rc = state.checks = state.bankAi = state.checkAi = state.mine = null; };
 $("#chart-form").onsubmit = async (ev) => {
   ev.preventDefault();
   const mapping = Object.fromEntries($$("#chart-table select").filter((s) => s.value).map((s) => [s.dataset.code, s.value]));
@@ -1730,7 +1864,7 @@ async function start() {
       $("#company").textContent = a.name;
       const now = new Date().getFullYear();
       state.years = Array.from({ length: now - a.startYear + 1 }, (_, i) => now - i);
-      state.pnl = state.bank = state.invoices = state.vat = state.rc = state.checks = null;
+      state.pnl = state.bank = state.invoices = state.vat = state.rc = state.checks = state.mine = null;
       renderYears();
     };
     const sel = $("#admin");

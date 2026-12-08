@@ -53,6 +53,7 @@
     <a class="ghost" id="doc-open" target="_blank" rel="noopener">Open file</a>
     <button type="button" class="ghost drawer-x" id="doc-close" aria-label="Close">✕</button>
   </div>
+  <div class="doc-vat" id="doc-vat" hidden></div>
   <div class="drawer-body" id="doc-body"></div>
 </dialog>
 
@@ -204,6 +205,10 @@
 
   <!-- 1. Results -->
   <section id="pnl" class="tab">
+    <div class="mine-bar" id="p-mine" hidden>
+      <div class="chips mine-switch"><button data-v="mine">With what I added</button><button data-v="">As booked</button></div>
+      <small class="muted mine-note"></small>
+    </div>
     <div class="tiles">
       <div class="tile"><span>Income</span><strong id="p-income">–</strong><small id="p-income-d"></small></div>
       <div class="tile"><span>Expenses</span><strong id="p-expenses">–</strong><small id="p-expenses-d"></small></div>
@@ -230,6 +235,10 @@
 
   <!-- 2. Bank -->
   <section id="bank" class="tab" hidden>
+    <div class="mine-bar" id="b-mine" hidden>
+      <div class="chips mine-switch"><button data-v="mine">With what I added</button><button data-v="">As booked</button></div>
+      <small class="muted mine-note"></small>
+    </div>
     <div class="tiles">
       <div class="tile"><span>Bank balance</span><strong id="b-balance">–</strong><small id="b-balance-d"></small></div>
       <button class="tile clickable" id="b-rc-tile" aria-expanded="false">

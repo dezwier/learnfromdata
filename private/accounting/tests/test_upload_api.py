@@ -243,3 +243,63 @@ def test_a_link_on_a_payment_the_books_placed_is_deleted(monkeypatch, tmp_path):
     got = client.get("/api/adm/checks", params={"year": year}).json()
     assert [i["line"] for c in got["checks"] if c["id"] == "matched-by-you" for i in c["items"]] == ["aaaaaaaaaaaa"]
     assert set(connections.payment_matches("me@example.com", "adm")) == {"aaaaaaaaaaaa"}
+
+
+def test_what_you_added_changes_the_numbers(monkeypatch, tmp_path):
+    from app import connections, reports
+
+    monkeypatch.setenv("ACCOUNTING_DB", str(tmp_path / "a.db"))
+    fake, client = setup(monkeypatch)
+    docs = [
+        {"kind": "purchase", "id": "d1", "file": "d1", "contact": "Colruyt", "reference": "", "date": "2026-04-02",
+         "amount": 121.0, "open": 121.0, "status": "pending"},
+        {"kind": "purchase", "id": "d2", "file": "d2", "contact": "Coolblue", "reference": "9", "date": "2026-05-01",
+         "amount": 99.0, "open": 99.0, "status": "overdue"},
+    ]
+    lines = [{"id": "aaaaaaaaaaaa", "date": "2026-04-03", "amount": -121.0, "summary": "COLRUYT", "contact": "", "status": "unmatched"},
+             {"id": "bbbbbbbbbbbb", "date": "2026-06-10", "amount": -40.0, "summary": "ZARA", "contact": "", "status": "unmatched"}]
+    monkeypatch.setattr(main, "invoice_rows", lambda admin, year: docs if year == 2026 else [])
+    monkeypatch.setattr(main, "account_names", lambda admin: {})
+    monkeypatch.setattr(reports, "bank_lines", lambda l, n: [dict(x) for x in lines] if l else [])
+    monkeypatch.setattr(reports, "link_invoices", lambda l, rows: None)
+    monkeypatch.setattr(main, "year_lines", lambda admin, year: ["2026"] if year == 2026 else [])
+    assert client.get("/api/adm/user-layer").json() == {"expenses": [], "rc": [], "lines": []}
+    # A bank line linked to an invoice not booked yet, an open invoice paid privately, a private bank line.
+    assert client.post("/api/adm/matches", json={"line": "bank:aaaaaaaaaaaa", "doc": "d1", "day": "2026-04-03",
+                                                 "amount": -121, "text": "COLRUYT"}).status_code == 200
+    assert client.post("/api/adm/invoice-paid", json={"doc": "d2", "day": "2026-05-01", "how": "private"}).status_code == 200
+    assert client.post("/api/adm/not-business", json={"line": "paid:aaaaaaaaaaaa", "day": "2026-06-10", "amount": -40}).status_code == 400
+    assert client.post("/api/adm/not-business", json={"line": "bank:bbbbbbbbbbbb", "day": "2026-06-10",
+                                                      "amount": -40, "text": "ZARA"}).status_code == 200
+    got = client.get("/api/adm/user-layer").json()
+    # Only the invoice not booked yet costs extra (the open one is in the books already), in full while
+    # its VAT is unknown.
+    assert [(e["doc"], e["date"], e["net"], e["vat"]) for e in got["expenses"]] == [("d1", "2026-04-02", 121.0, None)]
+    # Your current account: the company owes you the invoice you paid, you owe it the private payment.
+    assert sorted((e["date"], e["amount"]) for e in got["rc"]) == [("2026-05-01", 99.0), ("2026-06-10", -40.0)]
+    assert sorted(got["lines"]) == ["bank:aaaaaaaaaaaa", "bank:bbbbbbbbbbbb"]
+    # The VAT, typed: the invoice then counts without it; null forgets it.
+    assert client.post("/api/adm/documents/d1/vat", json={"vat": "x"}).status_code == 400
+    assert client.post("/api/adm/documents/d1/vat", json={"vat": 21}).json() == {"ok": True, "vat": 21.0, "source": "you"}
+    assert client.get("/api/adm/user-layer").json()["expenses"][0]["net"] == 100.0
+    assert client.post("/api/adm/documents/d1/vat", json={"vat": None}).json()["vat"] is None
+    assert client.get("/api/adm/user-layer").json()["expenses"][0]["net"] == 121.0
+    # Booked in Yuki: the private bank line is gone from what you added.
+    lines[1]["status"] = "booked"
+    assert client.get("/api/adm/user-layer").json()["lines"] == ["bank:aaaaaaaaaaaa"]
+    assert "bank:bbbbbbbbbbbb" not in connections.payment_matches("me@example.com", "adm")
+
+
+def test_vat_read_by_the_ai(monkeypatch, tmp_path):
+    from app import ai
+
+    monkeypatch.setenv("ACCOUNTING_DB", str(tmp_path / "a.db"))
+    fake = FakeLedger()
+    fake.document_file = lambda admin, doc: {"name": "bon.pdf", "data": b"%PDF"}
+    monkeypatch.setattr(main, "resolve_viewer", lambda request: main.Viewer("me@example.com", fake, "connected", True, ai=True))
+    monkeypatch.setattr(main, "_ai_viewer", lambda: main.viewer())
+    monkeypatch.setattr(ai, "read_receipt", lambda name, data, user: {"vat": 1.33})
+    client = TestClient(main.app)
+    assert client.post("/api/adm/documents/d1/vat", json={"ai": True}).json() == {"ok": True, "vat": 1.33, "source": "ai"}
+    monkeypatch.setattr(ai, "read_receipt", lambda name, data, user: {"vat": None})
+    assert client.post("/api/adm/documents/d1/vat", json={"ai": True}).status_code == 422

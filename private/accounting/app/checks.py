@@ -1009,9 +1009,14 @@ def apply_matches(found: list[dict], matches: dict[str, dict]) -> list[dict]:
             rows.append((line, m, p["date"], p["amount"], p["text"] or "Payment", None))
     if not rows:
         return out
-    linked, paid = [], {way: [] for way in PAID_CARDS}
+    linked, paid, private = [], {way: [] for way in PAID_CARDS}, []
     for line, m, d, amount, statement, mail in sorted(rows, key=lambda r: r[2], reverse=True):
         how = m.get("how") or "upload"
+        if how == "nobusiness":  # a bank line that wasn't for the company: no invoice
+            private.append({**_item(key("private", line), d, statement, amount, [],
+                                    mail=mail or f"{short_day(d)} {eur(amount or 0)} {statement}"),
+                            "line": line, "matched": m})
+            continue
         if how in PAID_CARDS:  # no payment of the company's bank: the invoice itself is the point
             doc = [{"file": m["doc"], "kind": "purchase", "contact": m["fileName"], "reference": PAID_CARDS[how][0],
                     "date": d, "amount": m["amount"]}] if m.get("doc") else []
@@ -1030,8 +1035,10 @@ def apply_matches(found: list[dict], matches: dict[str, dict]) -> list[dict]:
         linked.append({**_item(key("matched", line), d, f"{statement} → {m['fileName']}", amount, doc,
                                mail=f"{payment}: {says}"),
                        "line": line, "matched": m})
+    # The director's own points lead their group (and so the mail): what they said comes first.
+    mine = []
     if linked:
-        out.append(_check(
+        mine.append(_check(
             "matched-by-you", "accountant",
             f"{plural(len(linked), 'payment')} you linked to an invoice",
             "You said which invoice each payment is for. Your accountant still has to book and link them in Yuki; "
@@ -1042,9 +1049,18 @@ def apply_matches(found: list[dict], matches: dict[str, dict]) -> list[dict]:
     for how, items in paid.items():
         if items:
             _, title, text, mail_line = PAID_CARDS[how]
-            out.append(_check(f"paid-{how}", "accountant", f"{plural(len(items), 'invoice')} {title}", text,
-                              sum(i["amount"] or 0 for i in items), items, mail_line=mail_line))
-    return sorted(out, key=lambda c: OWNERS.index(c["owner"]))
+            mine.append(_check(f"paid-{how}", "accountant", f"{plural(len(items), 'invoice')} {title}", text,
+                               sum(i["amount"] or 0 for i in items), items, mail_line=mail_line))
+    if private:
+        mine.append(_check(
+            "not-business", "accountant",
+            f"{plural(len(private), 'bank payment')} that {'wasn' if len(private) == 1 else 'weren'}'t for the company",
+            "You said these went out of the company's account for something private. Your accountant books them "
+            "on your current account (rekening-courant): you owe the company that money.",
+            sum(i["amount"] or 0 for i in private), private,
+            mail_line="These payments from the company account were private, could you book them on my current account:",
+        ))
+    return sorted(mine + out, key=lambda c: OWNERS.index(c["owner"]))
 
 
 def run_all(

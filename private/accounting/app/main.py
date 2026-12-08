@@ -674,6 +674,81 @@ def invoice_paid(admin_id: str, payload: dict = Body(...)) -> dict:
     return {"ok": True}
 
 
+@app.post("/api/{admin_id}/not-business")
+def not_business(admin_id: str, payload: dict = Body(...)) -> dict:
+    """Says a bank line wasn't for the company (a private payment from the company's account): the
+    accountant books it on the director's current account (nothing is written to the books)."""
+    v = _signed_in()
+    line = payload.get("line")
+    payment = _payment(payload.get("day"), payload.get("amount"), payload.get("text"))
+    if not (isinstance(line, str) and line.startswith("bank:") and _MATCH_LINE.fullmatch(line)) or not payment:
+        raise HTTPException(400, "Unknown bank line")
+    connections.save_payment_match(v.email, admin_id, line, "Not for the company", "", payment["amount"],
+                                   "nobusiness", payment=payment)
+    return {"ok": True}
+
+
+@app.post("/api/{admin_id}/documents/{doc}/vat")
+def document_vat(admin_id: str, doc: str, payload: dict = Body(...)) -> dict:
+    """The VAT on a document not booked yet: typed ({"vat": 12.5}, or null to forget it), or read by
+    the AI from the document ({"ai": true})."""
+    v = _signed_in()
+    if not _FILE_ID.fullmatch(doc):
+        raise HTTPException(404, "Unknown document")
+    if payload.get("ai"):
+        _ai_viewer()
+        found = ledger().document_file(admin_id, doc)
+        read = ai.read_receipt(Path(found["name"]).name or "invoice.pdf", found["data"], user=ai.user_ref(v.email))
+        if read.get("vat") is None:
+            raise HTTPException(422, "The AI could not find the VAT on this document: type it instead")
+        vat, source = round(abs(read["vat"]), 2), "ai"
+    else:
+        raw = payload.get("vat")
+        try:
+            vat = None if raw in (None, "") else round(abs(float(raw)), 2)
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(400, "Type the VAT as an amount") from exc
+        source = "you"
+    connections.save_document_vat(v.email, admin_id, doc, vat, source)
+    return {"ok": True, "vat": vat, "source": source if vat is not None else None}
+
+
+@app.get("/api/{admin_id}/user-layer")
+def user_layer(admin_id: str) -> dict:
+    """What the director added that the books don't have yet, as it changes the numbers:
+    - expenses: invoices not booked yet that they linked or said how they paid (total less the VAT,
+      the total when the VAT is not known), by invoice date;
+    - rc: their current account, from their side (positive: the company owes them): invoices they
+      paid privately, bank lines that weren't for the company;
+    - lines: the bank lines they handled (linked or not for the company)."""
+    v = viewer()
+    if not v.email:
+        return {"expenses": [], "rc": [], "lines": []}
+    matches = active_matches(admin_id)
+    vats = connections.document_vats(v.email, admin_id)
+    expenses, seen, rc = [], set(), []
+    for k, m in sorted(matches.items(), key=lambda km: km[1]["date"]):
+        how, pay = m.get("how") or "upload", m.get("payment") or {}
+        if m["doc"] and how != "nobusiness" and m.get("status") in ("pending", None) and m["doc"] not in seen:
+            seen.add(m["doc"])
+            vat = vats.get(m["doc"])
+            amount = round(m["amount"], 2)
+            expenses.append({
+                "doc": m["doc"], "line": k, "how": how, "name": m["fileName"],
+                "date": m.get("docDate") or pay.get("date") or m["date"], "amount": amount,
+                "vat": vat["vat"] if vat else None, "vatSource": vat["source"] if vat else None,
+                "net": round(amount - vat["vat"], 2) if vat else amount,
+            })
+        if how == "private" and pay:
+            rc.append({"line": k, "date": pay["date"], "amount": round(abs(pay["amount"]), 2),
+                       "text": f"{m['fileName']}: you paid it privately"})
+        elif how == "nobusiness" and pay:
+            rc.append({"line": k, "date": pay["date"], "amount": round(pay["amount"], 2),
+                       "text": f"{pay['text']}: not for the company"})
+    lines = [k for k in matches if k.startswith("bank:")]
+    return {"expenses": expenses, "rc": rc, "lines": lines}
+
+
 @app.get("/api/{admin_id}/payment-candidates")
 def payment_candidates(admin_id: str, day: date, amount: float) -> dict:
     """The payments an invoice of `day` may have been paid with, closest first: bank lines going out
@@ -739,7 +814,7 @@ def active_matches(admin_id: str) -> dict[str, dict]:
                 line and (line["status"] == "booked" or (line["status"] == "invoice" and line.get("invoice")))):
             overruled.append(k)
             continue
-        out[k] = {**m, "status": doc["status"] if doc else None}
+        out[k] = {**m, "status": doc["status"] if doc else None, "docDate": doc["date"] if doc else None}
     v = viewer()
     for k in overruled:
         connections.delete_payment_match(v.email, admin_id, k)

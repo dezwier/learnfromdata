@@ -46,6 +46,22 @@ const views = [
   ))}
 </div>
 
+<script is:inline>
+  // The shown tab's frame starts loading as soon as the page is parsed, not after the bundled
+  // script below: on a phone that is a second sooner something to scroll. Same choice as show().
+  (() => {
+    const old = { railway: "hosting", google: "hosting", openai: "ai", cloudflare: "storage" };
+    const asked = old[location.hash.slice(1)] ?? location.hash.slice(1);
+    const panes = [...document.querySelectorAll(".mon-pane")];
+    const pane = panes.find((p) => p.dataset.pane === asked) ?? panes[0];
+    const frame = pane?.querySelector("iframe[data-frame]");
+    if (!frame || frame.src) return;
+    pane.hidden = false;
+    const src = frame.dataset.src ?? "";
+    const theme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+    frame.src = `${src}${src.includes("?") ? "&" : "?"}theme=${theme}`;
+  })();
+</script>
 <script>
   import { fillUnderHeader, followTheme, loadFrame } from "../lib/frames";
 

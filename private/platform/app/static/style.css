@@ -81,4 +81,9 @@ td.num, th:nth-child(n+3) { text-align: right; font-variant-numeric: tabular-num
 .kpi.skel { background: var(--soft); border-color: transparent; }
 .skel-text { display: block; background: var(--soft); border-radius: 6px; color: transparent; }
 .chart.skel { background: var(--soft); border-radius: 10px; }
+/* App Monitoring's placeholder page: the cards stay, their grey blocks pulse. */
+#skeleton .kpi { background: var(--soft); border-color: transparent; }
+#skeleton .chart { background: var(--soft); border-radius: 10px; }
+#skeleton :is(.kpi, .chart, .skel-text, .cost-track) { animation: skel-pulse 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { #skeleton * { animation: none !important; } }
 @media (prefers-reduced-motion: reduce) { .skel { animation: none; } }

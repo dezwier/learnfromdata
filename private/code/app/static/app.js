@@ -38,6 +38,23 @@ function kpi(label, value, sub) {
   return box;
 }
 
+// Placeholder rows until a table's data is in: a header and `n` rows as tall as real ones.
+function skelTable(table, n) {
+  const row = (tag) => {
+    const tr = el("tr");
+    const c = el(tag);
+    c.colSpan = 6;
+    c.append(el("span", "skel-text", "\u00a0"));
+    tr.append(c);
+    return tr;
+  };
+  table.replaceChildren(el("thead", "skel"), el("tbody", "skel"));
+  table.tHead.append(row("th"));
+  table.tBodies[0].append(...Array.from({ length: n }, () => row("td")));
+}
+for (const id of ["code-table", "code-latest", "code-commits"]) skelTable($(`#${id}`), 10);
+for (const id of ["health-dead", "health-dup", "health-long"]) skelTable($(`#${id}`), 10);
+
 let code = null;
 let codeRange = stored("lfd-code-range") || "30d";
 let codeSplit = stored("lfd-code-split") || (ONLY ? "part" : "app");
@@ -57,7 +74,7 @@ async function loadCode() {
   } catch (err) {
     $("#code-error").textContent = `Could not load lines of code: ${err.message}`;
     $("#code-error").hidden = false;
-    if (!code) $("#code-kpis").replaceChildren();
+    if (!code) ["#code-kpis", "#code-table", "#code-latest", "#code-commits"].forEach((id) => $(id).replaceChildren());
     document.body.classList.remove("wait-code");
     return;
   } finally {
@@ -358,7 +375,7 @@ async function loadHealth() {
   } catch (err) {
     $("#health-error").textContent = `Could not load code health: ${err.message}`;
     $("#health-error").hidden = false;
-    $("#health-kpis").replaceChildren();
+    ["#health-kpis", "#health-dead", "#health-dup", "#health-long"].forEach((id) => $(id).replaceChildren());
     document.body.classList.remove("wait-health");
     return;
   }

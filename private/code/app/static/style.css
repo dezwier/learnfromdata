@@ -165,9 +165,7 @@ details.private[open] summary { margin-bottom: 8px; }
 .skel-text { display: block; background: var(--soft); border-radius: 6px; color: transparent; }
 .chart.skel { background: var(--soft); border-radius: 10px; }
 @media (prefers-reduced-motion: reduce) { .skel { animation: none; } }
-/* Before the first data: the empty charts and tables pulse, the same size as when filled. */
-body.wait-code #code .chart, body.wait-health #code .health-table:empty,
-body.wait-code #code .code-table:empty { background: var(--soft); border-radius: 10px; animation: skel-pulse 1.4s ease-in-out infinite; }
-body.wait-code #code .code-table:empty, body.wait-health #code .health-table:empty { display: block; height: 180px; }
-@media (prefers-reduced-motion: reduce) { body.wait-code #code .chart, body .code-table, body .health-table { animation: none !important; } }
+/* Before the first data: the empty charts pulse, the same size as when filled. */
+body.wait-code #code .chart { background: var(--soft); border-radius: 10px; animation: skel-pulse 1.4s ease-in-out infinite; }
 body.loading.wait-code main { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { body.wait-code #code .chart { animation: none; } }

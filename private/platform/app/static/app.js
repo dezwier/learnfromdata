@@ -42,33 +42,66 @@ let data = null;
 let llm = null;
 const charts = {};
 
-// Until the first provider is in: pulsing blocks the size of the tab's own tiles and charts.
+// Until the first provider is in: pulsing blocks laid out as the tab's own sections (tiles, cost
+// bars, charts, table), each as tall as the real one, so the page does not jump when data comes.
 function skeleton() {
-  const [tiles, charts] = { hosting: [5, 4], storage: [4, 3], ai: [4, 1] }[VIEW];
+  const shape = {
+    hosting: { tiles: 5, bars: 6, charts: 4 },
+    storage: { tiles: 4, bars: 0, charts: 3 },
+    ai: { tiles: 4, bars: 0, charts: 1 },
+  }[VIEW];
   const text = (tag, width) => {
     const n = el(tag, "skel-text", "\u00a0");
-    n.style.width = width;
+    if (width) n.style.width = width;
     return n;
   };
+  const panelHead = () => {
+    const h = el("div", "panel-head");
+    h.append(text("h2", "30%"));
+    return h;
+  };
   const tile = () => {
-    const k = el("div", "kpi skel");
+    const k = el("div", "kpi");
     k.append(el("p", "kpi-label", "\u00a0"), el("p", "kpi-value", "\u00a0"), el("p", "kpi-sub", "\u00a0"));
     return k;
   };
-  const panel = () => {
+  const chart = () => {
     const p = el("div", "panel");
-    const head = el("div", "panel-head skel");
-    head.append(text("h2", "30%"));
-    p.append(head, el("div", "chart skel"));
+    p.append(panelHead(), el("div", "chart"));
     return p;
   };
-  const head = el("div", "provider-head skel");
+  const parts = [];
+  const head = el("div", "provider-head");
   head.append(text("h2", "120px"));
   const kpis = el("section", "kpis");
-  kpis.append(...Array.from({ length: tiles }, tile));
-  const grid = el("section", charts > 1 ? "charts" : "");
-  grid.append(...Array.from({ length: charts }, panel));
-  $("#skeleton").replaceChildren(head, kpis, grid);
+  kpis.append(...Array.from({ length: shape.tiles }, tile));
+  parts.push(head, kpis);
+  if (shape.bars) {
+    const costs = el("section", "panel");
+    costs.append(panelHead());
+    for (let i = 0; i < shape.bars; i++) {
+      const row = el("div", "cost-row");
+      row.append(text("span"), el("div", "cost-track"), text("span"));
+      costs.append(row);
+    }
+    parts.push(costs);
+  }
+  const grid = el("section", shape.charts > 1 ? "charts" : "");
+  grid.append(...Array.from({ length: shape.charts }, chart));
+  const table = el("section", "panel");
+  const t = el("table");
+  for (let i = 0; i < 9; i++) {
+    const tr = el("tr");
+    const c = el(i ? "td" : "th");
+    c.append(text("span"));
+    tr.append(c);
+    t.append(tr);
+  }
+  const wrap = el("div", "table-wrap");
+  wrap.append(t);
+  table.append(panelHead(), wrap);
+  parts.push(grid, table);
+  $("#skeleton").replaceChildren(...parts);
 }
 skeleton();
 

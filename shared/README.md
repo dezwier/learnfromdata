@@ -31,7 +31,7 @@ A module has only the halves it needs. An app takes every package from one learn
 | [`config/`](config/SPEC.md) | Settings an admin changes without a deploy (limits, minimum app version, AI allowance), with defaults in code and env, and their history | `lfd-config` | all four |
 | [`admin/`](admin/SPEC.md) | One admin at `private.learnfromdata.ai/admin/<app>/`: Users, Ops (jobs), Config, plus the app's own pages | `lfd-admin`, [`private/admin`](../private/admin/) | all four |
 | [`jobs/`](jobs/SPEC.md) | Job queue in Postgres (no Redis), worker loop, scheduled jobs (`crons.yaml`, editable in the admin) | `lfd-jobs` | all four |
-| [`app_update/`](app_update/SPEC.md) | Force update: `GET /config/app-version` and the blocking screen | `lfd_app_update` | all four |
+| [`app_update/`](app_update/SPEC.md) | The installed version (`AppVersion`) and force update: `GET /config/app-version` and the blocking screen | `lfd_app_update` | all four |
 
 ### AI and media
 

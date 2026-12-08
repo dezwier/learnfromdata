@@ -21,7 +21,7 @@ Run these from the app repo's root. Each repo's Makefile `cd`s into its Flutter 
 - **`tool/prebuild.sh`** (optional, executable): app-specific steps that must run before every build, such as generated files or plugin patches.
 - The production API URL as the default value of its `API_BASE_URL`-style define, so a plain release build talks to production. Local development passes the localhost URL explicitly.
 
-The script also passes `APP_VERSION`, the `version:` from `pubspec.yaml` without the build number.
+The app reads its own version at run time, `AppVersion` in [`app_update/`](../app_update/SPEC.md); nothing is passed for it.
 
 ## Phone
 

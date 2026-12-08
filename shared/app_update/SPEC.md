@@ -1,6 +1,15 @@
-# Force update
+# App version and force update
 
-Every app can stop old versions from running, so a backend can retire endpoints that old versions still call.
+Every app shows its real installed version, and can stop old versions from running, so a backend can retire endpoints that old versions still call.
+
+## Installed version
+
+```dart
+await AppVersion.load();   // once, before runApp; never throws
+Text('Version ${AppVersion.label}');   // "1.4.6 (50)"
+```
+
+`AppVersion.version` ("1.4.6"), `.build` ("50") and `.label` come from the installed app itself (Info.plist, the Android manifest, the web's version.json), which the build fills from `version:` in `pubspec.yaml`. So every build is right, however it was made; nothing is passed at build time. Crash reports need nothing either: Sentry names the release `<package>@<version>+<build>` from the same place ([`errors/`](../errors/SPEC.md)).
 
 ## Backend
 

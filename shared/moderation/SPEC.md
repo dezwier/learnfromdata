@@ -17,9 +17,9 @@ Rules:
 
 - One open report per user and target: while it is `new` or `in_review`, a second one is refused (409).
 - A user cannot report themselves.
-- The reporter can withdraw a report while it is still `new`.
+- The reporter can withdraw a report while it is still `new`; its screenshot is deleted with it.
 - Statuses: `new`, `in_review`, `resolved`, `dismissed`. Admins also set a `priority`; the queue shows the highest priority first, then the oldest.
-- Account deletion removes reports by, about, or owned by the user (`reports.delete_for_user` in the deletion transaction).
+- Account deletion removes reports by, about, or owned by the user (`reports.delete_for_user` in the deletion transaction), and their screenshots once that transaction commits (a rollback keeps them). The store needs `delete(key)`; one without it keeps the files and logs a warning.
 
 ## Backend
 

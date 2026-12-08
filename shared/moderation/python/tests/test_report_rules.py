@@ -76,6 +76,9 @@ class MemoryStore:
             raise ValueError("not a key of this store")
         return self.objects.get(key)
 
+    def delete(self, key):
+        return self.objects.pop(key, None) is not None
+
 
 def card_owner(session, target_id, fields):
     card = session.get(Card, target_id)
@@ -724,3 +727,62 @@ def test_admin_filters_are_repeatable_and_checked(api):
     assert client.get("/admin/r/over-time", params={"from": "2026-01-02", "to": "2026-01-01"},
                       headers=admin).status_code == 400
     assert client.get("/admin/r", params={"from": "01/02/2026"}, headers=admin).status_code == 400
+
+
+# --- a report's screenshot goes with the report ------------------------------------------------
+
+
+def test_withdrawing_deletes_the_screenshot(env):
+    s, reports, store, _ = env
+    row = file(reports, s, screenshot=image())
+    assert list(store.objects) == [row.image_url]
+    assert reports.cancel(s, row.id, reporter_id=1)
+    assert store.objects == {}
+
+
+def test_account_deletion_deletes_screenshots_once_committed(env):
+    s, reports, store, _ = env
+    by = file(reports, s, screenshot=image())                                # by user 1
+    about = file(reports, s, reporter=3, target_type="user", target_id=1, screenshot=image())
+    other = file(reports, s, reporter=3, target_id=10, screenshot=image())  # neither by nor about 1
+    kept, gone = other.image_url, {by.image_url, about.image_url}
+    reports.delete_for_user(s, 1)
+    assert len(store.objects) == 3  # nothing gone before the deletion is committed
+    s.commit()
+    assert set(store.objects) == {kept}
+    assert not gone & set(store.objects)
+
+
+def test_rolled_back_account_deletion_keeps_the_screenshots(env):
+    s, reports, store, _ = env
+    file(reports, s, screenshot=image())
+    reports.delete_for_user(s, 1)
+    s.rollback()
+    s.commit()  # a later commit on the same session deletes nothing either
+    assert len(store.objects) == 1
+    assert count(s) == 1
+
+
+def test_a_store_without_delete_still_withdraws(env):
+    s, _, _, _ = env
+
+    class OldStore(MemoryStore):
+        delete = None
+
+    old = OldStore()
+    reports = Reports(Report, [user_target(User)], screenshots=Screenshots(old))
+    row = reports.create(s, reporter_id=1, target_type="user", target_id=2, reason_code="spam", screenshot=image())
+    assert reports.cancel(s, row.id, reporter_id=1)
+    assert count(s) == 0
+
+
+def test_a_failing_store_does_not_fail_the_withdrawal(env):
+    s, reports, store, _ = env
+    row = file(reports, s, screenshot=image())
+
+    def broken(key):
+        raise RuntimeError("R2 is down")
+
+    store.delete = broken
+    assert reports.cancel(s, row.id, reporter_id=1)
+    assert count(s) == 0

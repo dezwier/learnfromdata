@@ -14,7 +14,8 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable, Iterable, Optional, Sequence
 
-from sqlalchemy import delete, desc, func, or_, select
+from sqlalchemy import delete, desc, event, func, or_, select
+from sqlalchemy.orm import Session as OrmSession
 
 from lfd_moderation.screenshots import Screenshots
 
@@ -197,8 +198,11 @@ class Reports:
             return False
         if row.status != "new":
             raise ReportError("Only reports with status 'new' can be cancelled")
+        image_url = row.image_url
         session.delete(row)
         session.commit()
+        if image_url and self.screenshots is not None:
+            self.screenshots.delete([image_url])
         return True
 
     def screenshot(self, session, report_id: Any, *, reporter_id: Any = None) -> Optional[bytes]:
@@ -217,6 +221,10 @@ class Reports:
         match = [m.reported_by_user_id == user_id, m.owned_by_user_id == user_id]
         if about_user:
             match.append(m.target_type.in_(about_user) & (m.target_id == user_id))
+        if self.screenshots is not None:
+            refs = [r for r in session.execute(select(m.image_url).where(or_(*match))).scalars() if r]
+            if refs:
+                _after_commit(session, lambda: self.screenshots.delete(refs))
         session.execute(delete(m).where(or_(*match)))
 
     # -- admin ----------------------------------------------------------------------
@@ -302,3 +310,23 @@ class Reports:
         session.commit()
         session.refresh(row)
         return row
+
+
+# Files to delete once the session's transaction commits (a rollback keeps them): account
+# deletion runs in the app's transaction and commits later, or not at all.
+_PENDING = "lfd_moderation_after_commit"
+
+
+def _after_commit(session, action) -> None:
+    session.info.setdefault(_PENDING, []).append(action)
+
+
+@event.listens_for(OrmSession, "after_commit")
+def _run_after_commit(session) -> None:
+    for action in session.info.pop(_PENDING, []):
+        action()
+
+
+@event.listens_for(OrmSession, "after_rollback")
+def _drop_after_rollback(session) -> None:
+    session.info.pop(_PENDING, None)

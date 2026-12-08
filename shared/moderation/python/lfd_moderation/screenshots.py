@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import io
+import logging
 import uuid
 from typing import Any, Callable, Optional
+
+logger = logging.getLogger(__name__)
 
 MAX_SIDE = 8192
 
@@ -70,3 +73,16 @@ class Screenshots:
             return self.store.get(ref)
         except ValueError:
             return None
+
+    def delete(self, refs) -> None:
+        """Remove stored screenshots. Never raises: the report is already gone, and a file
+        left behind is better than a failed request. Stores without ``delete`` keep them."""
+        remove = getattr(self.store, "delete", None)
+        if remove is None:
+            logger.warning("report screenshots kept: the store has no delete (%d)", len(refs))
+            return
+        for ref in refs:
+            try:
+                remove(ref)
+            except Exception:  # noqa: BLE001
+                logger.exception("could not delete report screenshot %s", ref)

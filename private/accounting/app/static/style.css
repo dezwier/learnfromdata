@@ -143,6 +143,9 @@ section.tab { display: flex; flex-direction: column; gap: 20px; }
 .tile strong { font-size: 30px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .tile small { color: var(--muted); font-size: 13px; min-height: 1.2em; }
 .neg { color: var(--neg); }
+/* Results tiles: income green, expenses red, a profit green and a loss red. */
+#p-income, .tile strong.pos { color: var(--good); }
+#p-expenses { color: var(--neg); }
 button.tile { font: inherit; text-align: left; color: inherit; cursor: pointer; }
 button.tile:hover, button.tile[aria-expanded=true] { border-color: var(--accent); }
 .tile .more { font-style: normal; font-size: 12px; color: var(--accent-text); margin-left: 6px; }

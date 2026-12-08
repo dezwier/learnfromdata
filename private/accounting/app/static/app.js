@@ -200,9 +200,11 @@ function renderPnl() {
   $("#p-expenses").textContent = money0(t.expenses[y]);
   $("#p-before").textContent = money0(t.beforeTax[y]);
   $("#p-before").classList.toggle("neg", t.beforeTax[y] < 0);
+  $("#p-before").classList.toggle("pos", t.beforeTax[y] > 0);
   $("#p-tax").textContent = money0(t.tax[y]);
   $("#p-result").textContent = money0(t.result[y]);
   $("#p-result").classList.toggle("neg", t.result[y] < 0);
+  $("#p-result").classList.toggle("pos", t.result[y] > 0);
   // A running year is not comparable with a full previous year: show the previous total instead.
   const ytd = state.year === new Date().getFullYear();
   const sub = (cur, before) => (ytd ? `year to date · ${state.year - 1}: ${money0(before)}` : delta(cur, before));

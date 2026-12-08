@@ -21,9 +21,12 @@ it was mailed or answered (app/connections.py); a fixed problem simply stops sho
 from __future__ import annotations
 
 import hashlib
+import html
 import re
 from collections import Counter, defaultdict
 from datetime import date, timedelta
+
+from .reports import short_description
 
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 STANDING_ORDER = "doorlopende opdracht"
@@ -80,6 +83,10 @@ def day(d: str) -> str:
     except ValueError:
         return d
     return f"{x.day} {MONTH_ABBR[x.month - 1]} {x.year}"
+
+
+def plural(n: int, word: str) -> str:
+    return f"{n} {word}{'s' * (n != 1)}"
 
 
 def short_day(d: str) -> str:
@@ -365,8 +372,12 @@ def paired_credit_notes(pairs: list[tuple[dict, dict]]) -> list[dict]:
     )]
 
 
-def old_unpaid_invoices(invoice_rows: list[dict], today: date) -> list[dict]:
-    """Purchase invoices still open long after their date: usually paid but not linked."""
+def old_unpaid_invoices(invoice_rows: list[dict], today: date, searched: bool = False) -> list[dict]:
+    """Purchase invoices still open long after their date: usually paid but not linked.
+
+    With `searched`, the books were already searched for their payment (open_with_payment) and
+    none was found: then only the director knows how it was paid.
+    """
     cutoff = (today - timedelta(days=OLD_AFTER_DAYS)).isoformat()
     rows = [
         r
@@ -380,6 +391,22 @@ def old_unpaid_invoices(invoice_rows: list[dict], today: date) -> list[dict]:
               r["open"], [r], mail=_ref({**r, "amount": r["open"]}))
         for r in sorted(rows, key=lambda r: -r["open"])
     ]
+    total = sum(r["open"] for r in rows)
+    n = len(rows)
+    if searched:
+        return [_check(
+            "invoice-old-open",
+            "you",
+            f"{plural(n, 'supplier invoice')} open after {OLD_AFTER_DAYS} days, no payment in the books",
+            "No payment of these amounts shows up in the books. If you paid it privately or with another card, "
+            "say so: your accountant then books it. If it isn't paid yet, pay it.",
+            total,
+            items,
+            answers=[
+                answer("private", "Paid privately", "Invoices I paid privately, could you book them on my current account:"),
+                answer("ask", "I don't know", "Invoices I can't find a payment for, could you check:"),
+            ],
+        )]
     return [
         _check(
             "invoice-old-open",
@@ -479,7 +506,8 @@ BALANCE_RULES = [
 ]
 
 
-def balance_checks(balances: list[dict], on: date | None = None) -> list[dict]:
+def balance_checks(balances: list[dict], on: date | None = None, skip: tuple[str, ...] = ()) -> list[dict]:
+    """One point per unusual account total. `skip`: prefixes a line-by-line check explains instead."""
     totals: dict[str, float] = defaultdict(float)
     accounts: dict[str, list[str]] = defaultdict(list)
     prefixes = {rule[0] for rule in BALANCE_RULES}  # a prefix may have a rule per side
@@ -492,6 +520,8 @@ def balance_checks(balances: list[dict], on: date | None = None) -> list[dict]:
                     accounts[prefix].append(f"{code} {row['name']}".strip())
     out = []
     for prefix, sign, owner, title, text, answers in BALANCE_RULES:
+        if prefix in skip:
+            continue
         value = round(totals.get(prefix, 0.0), 2)
         flagged = abs(value) >= 0.01 if sign == "any" else (value >= 0.01 if sign == "debit" else value <= -0.01)
         if flagged:
@@ -505,6 +535,327 @@ def balance_checks(balances: list[dict], on: date | None = None) -> list[dict]:
                          mail=f"{where}: {eur(abs(value))} {side}{when}")
             out.append(_check(cid, owner, title, text, abs(value), [item], mail_line=f"{title}:", answers=answers))
     return out
+
+
+# -- the books, line by line -----------------------------------------------------------------
+# The balance rules above only see a total per account. With the bookings since the company's
+# start (`history`), the same problems become concrete: which supplier, which payment, which month.
+# A line with a document is an invoice, credit note or payslip; one without is a payment (or a
+# manual booking).
+PAYMENT_DAYS_BEFORE = 7  # a payment a few days before the invoice date still counts
+PAYMENT_DAYS_AFTER = 365
+MIN_AMOUNT = 0.5  # rounding left on an account is not worth a mail
+
+
+def _who(line: dict) -> str:
+    return html.unescape((line.get("contact") or "").strip()) or "Unknown"
+
+
+def _days_between(a: str, b: str) -> int:
+    return (date.fromisoformat(b[:10]) - date.fromisoformat(a[:10])).days
+
+
+def match_payments(lines: list[dict], invoice_rows: list[dict], kind: str) -> tuple[list[tuple[dict, dict]], set[int]]:
+    """Open invoices that a payment in the books pays, though nobody linked the two; and every
+    payment an invoice took (by `id`), so it isn't counted as a payment without an invoice.
+
+    `lines` are the booking lines on the supplier (44) or customer (40) accounts. Paid invoices take
+    their payment first (on or after their date, nearest first), so a monthly payment of the same
+    amount is not handed to an older open invoice. A payment of the same supplier name comes before
+    one under a name that only shares its first word.
+    """
+    sign = 1 if kind == "purchase" else -1  # suppliers are paid with debits, customers pay credits
+    payments = [l for l in lines if not l.get("document") and l["amount"] * sign > 0]
+    is_open = lambda r: r["status"] in ("open", "overdue", "partial")  # noqa: E731
+    # Paid invoices claim their payment first; open ones get what is left.
+    docs = sorted((r for r in invoice_rows if r["kind"] == kind and r["date"] and r["amount"] > 0),
+                  key=lambda r: (is_open(r), r["date"]))
+    used: set[int] = set()
+    out = []
+    for r in docs:
+        if r["status"] == "pending":
+            continue
+        owed = r["open"] if is_open(r) else r["amount"]
+        fits = [p for p in payments if id(p) not in used and abs(abs(p["amount"]) - owed) < 0.005
+                and -PAYMENT_DAYS_BEFORE <= _days_between(r["date"], p["date"]) <= PAYMENT_DAYS_AFTER
+                and _same_supplier(_who(p), r["contact"])]
+        if not fits:
+            continue
+        name = (r["contact"] or "").strip().lower()
+        best = min(fits, key=lambda p: (_who(p).lower() != name, abs(_days_between(r["date"], p["date"]))))
+        used.add(id(best))
+        if is_open(r) and r["open"] > 0:
+            out.append((r, best))
+    return out, used
+
+
+def _payment_text(p: dict) -> str:
+    return f"{short_day(p['date'])} {eur(abs(p['amount']))}"
+
+
+def _refunded(lines: list[dict]) -> set[int]:
+    """Payments that came back (the same amount from the same name, later): both cancel out."""
+    out: set[int] = set()
+    by_name: dict[str, list[dict]] = defaultdict(list)
+    for l in lines:
+        if not l.get("document"):
+            by_name[_who(l)].append(l)
+    for rows in by_name.values():
+        for a in rows:
+            if id(a) in out:
+                continue
+            b = next((b for b in rows if id(b) not in out and b is not a and abs(a["amount"] + b["amount"]) < 0.005
+                      and abs(_days_between(a["date"], b["date"])) <= 60), None)
+            if b:
+                out |= {id(a), id(b)}
+    return out
+
+
+def contact_checks(lines: list[dict], invoice_rows: list[dict], kind: str,
+                   matched: list[tuple[dict, dict]], pairs: list[tuple[dict, dict]] = (),
+                   taken: set[int] = frozenset()) -> tuple[list[dict], set[int]]:
+    """Suppliers (or customers) whose account is on the wrong side, explained one by one:
+
+    1. payments booked under another name of the same company than its invoices (Tesla Polska and
+       TESLA POLAND Sp. z o.o.): for the accountant, to link;
+    2. a payment for exactly an open invoice of another supplier (paid LRS Insurance, booked on
+       Apidura): for the accountant, to move;
+    3. what is left: payments with no invoice in the books: for you, to upload the invoice or say
+       what it was.
+
+    Also returns the open invoices these points cover (by `id`), for no other check to show.
+
+    Matched payments and credit-note pairs are already explained elsewhere and left out, and so are
+    payments an invoice took (`taken`), payments that came back, and payments whose document is
+    uploaded but not booked yet (the "documents not booked yet" check has those).
+    """
+    sign = 1 if kind == "purchase" else -1
+    party, parties = ("supplier", "suppliers") if kind == "purchase" else ("customer", "customers")
+    explained = {id(p) for _, p in matched} | set(taken) | _refunded(lines)
+    explained_docs: set[int] = set()  # open invoices a point here covers
+    waiting = [r for r in invoice_rows if r["kind"] == kind and r["status"] == "pending"]
+    balance: dict[str, float] = defaultdict(float)
+    for l in lines:
+        balance[_who(l)] += l["amount"] * sign  # > 0: paid more than invoiced
+    # What other checks already explain: a payment for an invoice of another name, a credit note
+    # that cancels an invoice of another name.
+    for r, p in matched:
+        if _who(p).lower() != (r["contact"] or "").strip().lower():
+            balance[_who(p)] -= abs(p["amount"])
+            balance[html.unescape(r["contact"] or "Unknown")] += r["open"]
+    for inv, cn in pairs:
+        if (cn["contact"] or "").strip().lower() != (inv["contact"] or "").strip().lower():
+            balance[html.unescape(cn["contact"] or "Unknown")] -= abs(cn["open"])
+            balance[html.unescape(inv["contact"] or "Unknown")] += inv["open"]
+    ahead = {k: v for k, v in balance.items() if v >= MIN_AMOUNT}
+    behind = {k: -v for k, v in balance.items() if v <= -MIN_AMOUNT}
+    open_docs = [r for r in invoice_rows if r["kind"] == kind and r["status"] in ("open", "overdue", "partial")
+                 and r["open"] > 0 and not any(r is m for m, _ in matched) and not any(r is i for i, _ in pairs)]
+
+    twins, moved, missing = [], [], []
+    twin_names: set[str] = set()
+    # One company under several names: the names its payments sit under, per name its invoices sit under.
+    for twin in sorted(behind, key=lambda k: -behind[k]):
+        names = [n for n in sorted(ahead, key=lambda k: -ahead[k])
+                 if n != twin and ahead[n] >= MIN_AMOUNT and _same_supplier(n, twin)]
+        if not names:
+            continue
+        paid = sum(ahead[n] for n in names)
+        named = ", ".join(f"“{n}” ({eur(ahead[n])})" for n in names)
+        twins.append(_item(key(f"twin-{kind}", twin.lower(), *sorted(n.lower() for n in names)), "",
+                           f"{twin}: {eur(behind[twin])} open · paid under {', '.join(names)}: {eur(paid)}",
+                           min(paid, behind[twin]),
+                           mail=f"open invoices under “{twin}” ({eur(behind[twin])}), payments under {named}: "
+                                f"one {party}, could you link them"))
+        for n in names:
+            ahead[n] = 0.0
+        twin_names.add(twin.lower())
+    for name in sorted(ahead, key=lambda k: -ahead[k]):
+        if ahead[name] < MIN_AMOUNT:
+            continue
+        # The payments that make up what is left, newest first.
+        pays = sorted((l for l in lines if _who(l) == name and not l.get("document") and l["amount"] * sign > 0
+                       and id(l) not in explained), key=lambda l: l["date"], reverse=True)
+        left, shown = ahead[name], []
+        for p in pays:
+            if left < MIN_AMOUNT:
+                break
+            other = next((r for r in open_docs if abs(r["open"] - abs(p["amount"])) < 0.005
+                          and -PAYMENT_DAYS_BEFORE <= _days_between(r["date"], p["date"]) <= PAYMENT_DAYS_AFTER), None)
+            if other:
+                open_docs.remove(other)
+                explained_docs.add(id(other))
+                moved.append(_item(_doc_key(f"moved-{kind}", other) + key("p", p["date"], p["amount"]), p["date"],
+                                   f"{_payment_text(p)} booked on {name} · pays {other['contact']} "
+                                   f"{other.get('reference') or ''} ({day(other['date'])})", abs(p["amount"]), [other],
+                                   mail=f"the payment of {_payment_text(p)} booked on “{name}” pays "
+                                        f"{_ref({**other, 'amount': other['open']})}: could you move it there"))
+            elif any(abs(r["amount"] - abs(p["amount"])) < 0.005 and _same_supplier(r["contact"], name) for r in waiting):
+                pass  # its document is uploaded, waiting to be booked
+            else:
+                shown.append(p)
+            left -= abs(p["amount"])
+        if shown:
+            total = sum(abs(p["amount"]) for p in shown)
+            listed = ", ".join(_payment_text(p) for p in shown[:4]) + (f" and {len(shown) - 4} more" if len(shown) > 4 else "")
+            missing.append(_item(key(f"no-invoice-{kind}", name.lower(), shown[0]["date"]), shown[0]["date"],
+                                 f"{name} · {plural(len(shown), 'payment')}: {listed}", total,
+                                 mail=f"{name}: {listed}"))
+
+    out = []
+    if twins:
+        out.append(_check(
+            f"{kind}-twins", "accountant",
+            f"{plural(len(twins), party)} with payments and invoices under two names",
+            f"Each row is one {party} known under two names: the payments sit under one, the invoices under the "
+            "other, so the invoices look unpaid and the payments look like money owed to you.",
+            sum(i["amount"] for i in twins), twins,
+            mail_line=f"These {parties} have payments and invoices under different names:",
+        ))
+    if moved:
+        out.append(_check(
+            f"{kind}-moved", "accountant",
+            f"{plural(len(moved), 'payment')} booked on the wrong {party}",
+            f"Each payment has exactly the amount of an open invoice of another {party}, but is booked on a "
+            f"{party} it doesn't fit.",
+            sum(i["amount"] for i in moved), moved,
+            mail_line=f"Payments booked on the wrong {party}:",
+        ))
+    if missing:
+        if kind == "purchase":
+            title = f"{plural(len(missing), 'supplier')} paid without an invoice in the books"
+            text = ("These payments to suppliers have no invoice or receipt in the books. Upload it, or say what "
+                    "it was: your answer goes to your accountant.")
+            line = "Payments to suppliers without an invoice, this is what they are:"
+            ask = "Payments to suppliers I can't find an invoice for, could you check:"
+        else:
+            title = f"{plural(len(missing), 'customer')} paid more than invoiced"
+            text = ("These customers paid without a sales invoice in the books for it. Say what it was: "
+                    "your answer goes to your accountant.")
+            line = "Customer payments without an invoice, this is what they are:"
+            ask = "Customer payments I can't find an invoice for, could you check:"
+        out.append(_check(
+            f"{kind}-no-invoice", "you", title, text, sum(i["amount"] for i in missing), missing,
+            answers=[answer("explain", "Say what it is", line, note=True), answer("ask", "I don't know either", ask)],
+        ))
+    # The open invoices these points cover: a payment moved to them, or their name's twin.
+    explained_docs |= {id(r) for r in invoice_rows if r["kind"] == kind
+                       and html.unescape(r["contact"] or "").strip().lower() in twin_names}
+    return out, explained_docs
+
+
+SALES_LINK_DAYS = 14  # a customer payment usually gets linked within days
+
+
+def open_with_payment(matched: list[tuple[dict, dict]], today: date, kind: str) -> list[dict]:
+    """Open invoices that a payment in the books pays: link them. Supplier invoices after 60 days
+    (the accountant may simply not have got to them), customer invoices after two weeks."""
+    cutoff = (today - timedelta(days=OLD_AFTER_DAYS if kind == "purchase" else SALES_LINK_DAYS)).isoformat()
+    rows = [(r, p) for r, p in matched if r["kind"] == kind and r["date"] < cutoff]
+    if not rows:
+        return []
+    items = []
+    for r, p in sorted(rows, key=lambda rp: -rp[0]["open"]):
+        under = "" if _who(p).lower() == (r["contact"] or "").strip().lower() else f", booked under {_who(p)}"
+        items.append(_item(_doc_key(f"paid-{kind}", r), r["date"],
+                           f"{r['contact']} · {r.get('reference') or ''} · paid {_payment_text(p)}{under}",
+                           r["open"], [r], mail=f"{_ref({**r, 'amount': r['open']})}: paid {_payment_text(p)}{under}"))
+    party = "supplier invoice" if kind == "purchase" else "customer invoice"
+    return [_check(
+        f"{kind}-paid-not-linked", "accountant",
+        f"{plural(len(items), party)} paid but not linked to the payment",
+        "Each invoice is still open, but a payment of exactly its amount is in the books. Ask your accountant to "
+        "link them.",
+        sum(r["open"] for r, _ in rows), items,
+        mail_line="Paid, but the payment isn't linked to the invoice:",
+    )]
+
+
+def unknown_account_lines(lines: list[dict], bank_rows: list[dict]) -> list[dict]:
+    """Bookings on the unknown account (499) not cleared yet, other than the bank lines that the bank
+    check shows already."""
+    groups: dict[tuple, dict] = {}
+    for l in lines:
+        if not l["account"].startswith("499"):
+            continue
+        k = ("entry", l["entry"]) if l.get("entry") else (l["date"], l["description"])
+        g = groups.setdefault(k, {"date": l["date"], "description": l["description"], "amount": 0.0, "account": l["account"]})
+        g["amount"] += l["amount"]
+    # Only what is left since the account was last at 0 (a year-end transfer clears it).
+    ordered = sorted(groups.values(), key=lambda g: g["date"])
+    running, since = 0.0, 0
+    for n, g in enumerate(ordered):
+        running += g["amount"]
+        if abs(running) < 0.005:
+            since = n + 1
+    shown_bank = {(b["date"], round(abs(b["amount"]), 2)) for b in bank_rows if b["status"] in ("unmatched", "unknown")}
+    left = [g for g in ordered[since:] if abs(g["amount"]) >= MIN_AMOUNT
+            and (g["date"], round(abs(g["amount"]), 2)) not in shown_bank]
+    if not left or abs(sum(g["amount"] for g in left)) < MIN_AMOUNT:
+        return []
+    items = [_item(key("unknown", g["date"], g["description"], round(g["amount"], 2)), g["date"],
+                   short_description(g["description"]) or "No description", g["amount"],
+                   mail=f"{short_day(g['date'])} {eur(g['amount'])} {short_description(g['description'])}".strip())
+             for g in sorted(left, key=lambda g: g["date"], reverse=True)]
+    return [_check(
+        "unknown-account", "accountant",
+        f"{plural(len(items), 'booking')} on the unknown account",
+        "Your accountant parked these on the unknown account (499) and hasn't placed them yet. They should end up at 0.",
+        sum(g["amount"] for g in left), items,
+        mail_line="Still on the unknown account, could you book them:",
+    )]
+
+
+def salary_months(lines: list[dict], year: int) -> list[dict]:
+    """Net salary per month of the year: what the payslips book on 455 against what was paid out."""
+    booked: dict[str, float] = defaultdict(float)
+    paid: dict[str, float] = defaultdict(float)
+    before = 0.0
+    for l in lines:
+        if not l["account"].startswith("4550"):
+            continue
+        month = l["date"][:7]
+        if l["date"][:4] < str(year):
+            before += l["amount"]
+        elif l.get("document"):
+            booked[month] -= l["amount"]  # payslips: credit, minus their reversals
+        else:
+            paid[month] += l["amount"]
+    out_more, out_less = [], []
+    for month in sorted(set(booked) | set(paid)):
+        b, p = round(booked[month], 2), round(paid[month], 2)
+        if abs(b - p) < MIN_AMOUNT:
+            continue
+        y, m = int(month[:4]), int(month[5:7])
+        label = f"{MONTHS[m - 1]} {y}"
+        item = _item(key("salary", month), f"{month}-01", f"{label}: payslip {eur(b)}, paid {eur(p)}", abs(p - b),
+                     mail=f"{label}: payslip {eur(b)} net, paid {eur(p)}")
+        (out_more if p > b else out_less).append(item)
+    if abs(before) >= MIN_AMOUNT:
+        item = _item(key("salary-before", year), f"{year}-01-01",
+                     f"Before {year}: {eur(abs(before))} {'paid more' if before > 0 else 'not paid out'}", abs(before),
+                     mail=f"before {year}: {eur(abs(before))} {'paid more than the payslips' if before > 0 else 'booked but not paid out'}")
+        (out_more if before > 0 else out_less).append(item)
+    found = []
+    if out_more:
+        found.append(_check(
+            "salary-paid-more", "accountant",
+            f"Net salary paid without a payslip in {plural(len(out_more), 'month')}",
+            "These months the company transferred more net salary than the payslips book. Ask your accountant to "
+            "add or correct the payslip, or to treat the difference as a repayment of your current account.",
+            sum(i["amount"] for i in out_more), out_more,
+            mail_line="Net salary paid that no payslip covers, could you add the payslip or book it on my current account:",
+        ))
+    if out_less:
+        found.append(_check(
+            "salary-not-paid", "you",
+            f"Net salary booked but not paid out in {plural(len(out_less), 'month')}",
+            "The payslips book this net salary, but it wasn't transferred to you. Pay it out, or if you don't "
+            "want this salary, ask your accountant to cancel the payslips.",
+            sum(i["amount"] for i in out_less), out_less,
+            answers=[answer("cancel", "Cancel the payslip", "Net salary I won't take, could you cancel the payslips:")],
+        ))
+    return found
 
 
 # -- all --------------------------------------------------------------------
@@ -571,6 +922,12 @@ def vat_checks(quarters: list[dict], today: date) -> list[dict]:
     return out
 
 
+def _standing_month(r: dict, standing: list[dict]) -> bool:
+    """An open invoice that is a month a standing order missed (the rent's invoice): that check has it."""
+    return any(r["date"][:7] == i["date"][:7] and abs(abs(i["amount"]) - r["open"]) < 0.005
+               for c in standing for i in c["items"])
+
+
 def run_all(
     bank_rows: list[dict],
     invoice_rows: list[dict],
@@ -578,12 +935,47 @@ def run_all(
     today: date,
     on: date | None = None,
     vat_quarters: list[dict] = (),
+    history: list[dict] | None = None,
 ) -> list[dict]:
+    """Every check. `history`: the booking lines since the company's start (up to `on`). With it,
+    the account totals become concrete points (which supplier, which payment, which month);
+    without it (a platform that can't give them), a total per account."""
     unmatched = unmatched_bank_lines(bank_rows, invoice_rows)
     # An invoice cancelled by a credit note is one point, not an old invoice plus an open credit note.
     pairs = credit_note_pairs(invoice_rows)
     paired = {id(r) for pair in pairs for r in pair}
     unpaired = [r for r in invoice_rows if id(r) not in paired]
+    if history is not None:
+        suppliers = [l for l in history if l["account"].startswith("44")]
+        customers = [l for l in history if l["account"].startswith("40")]
+        paid_p, taken_p = match_payments(suppliers, invoice_rows, "purchase")
+        paid_s, taken_s = match_payments(customers, invoice_rows, "sales")
+        linked = {id(r) for r, _ in paid_p}
+        supplier_points, covered = contact_checks(suppliers, invoice_rows, "purchase", paid_p, pairs, taken_p)
+        customer_points, _ = contact_checks(customers, invoice_rows, "sales", paid_s, taken=taken_s)
+        # Copies of a duplicate are that check's point.
+        copies = Counter((r["contact"], r["amount"], r["date"]) for r in invoice_rows if r["kind"] == "purchase")
+        duplicated = {id(r) for r in invoice_rows if r["kind"] == "purchase" and copies[(r["contact"], r["amount"], r["date"])] > 1}
+        standing = missing_standing_orders(bank_rows)
+        found = (
+            standing
+            + unmatched
+            + duplicate_invoices(invoice_rows)
+            + paired_credit_notes(pairs)
+            + open_with_payment(paid_p, today, "purchase")
+            + open_with_payment(paid_s, today, "sales")
+            + old_unpaid_invoices([r for r in unpaired if id(r) not in linked | covered | duplicated
+                                   and not _standing_month(r, standing)], today, searched=True)
+            + supplier_points
+            + customer_points
+            + unknown_account_lines(history, bank_rows)
+            + salary_months(history, (on or today).year)
+            + balance_checks(balances, on, skip=("4999", "4400", "4000", "4550"))
+            + open_credit_notes(unpaired)
+            + pending_documents(invoice_rows, today)
+            + vat_checks(list(vat_quarters), today)
+        )
+        return sorted(found, key=lambda c: OWNERS.index(c["owner"]))
     balances_found = balance_checks(balances, on)
     if unmatched:
         # The "unknown account" balance usually is just these bank lines again.

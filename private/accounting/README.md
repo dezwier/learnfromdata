@@ -36,6 +36,15 @@ Four views, each for a selectable year:
    - **For your accountant**: bookings to fix: duplicate purchase invoices, credit notes that cancel an open invoice of the same supplier (same amount; names may only share their first word, e.g. Xerius Sociaal Verzekeringsfonds and Xerius Ondernemingsloket) but aren't linked to it (one point per pair, left out of the next two), supplier invoices still open after 60 days, credit notes not offset, documents not booked after 21 days, VAT returns not booked, unusual balances (unknown account, suppliers in your favour, customers who paid too much, salary without a payslip), plus the AI's questions. Tick what goes in **Mail accountant**; copying or opening the mail marks those items as mailed (with the date) and unticks them.
    - **Good to know** (collapsed): documents waiting to be booked, a bank line with a matching document, tax and dividend still to pay, a late VAT refund, receipts that would lower the VAT.
 
+   **Every point is concrete**: a supplier, a document, a date and an amount, never only an account total. The checks read every booking line since the company's start (one call per year, cached), and a line without a document is a payment:
+   - an open invoice with a payment of exactly its amount (same supplier, or a name with the same first word; paid invoices claim their payment first) is **paid but not linked**: for the accountant, with the payment's date;
+   - an old open invoice with no such payment is for you: **Paid privately** or **I don't know**;
+   - a supplier account in your favour is explained supplier by supplier: payments under one name and invoices under another (Tesla Polska / TESLA POLAND Sp. z o.o.), a payment of exactly another supplier's open invoice (**booked on the wrong supplier**), and what is left: **paid without an invoice** (for you; payments that came back, or whose document waits to be booked, don't count). Customers the same way;
+   - the unknown account (499) lists its bookings since it was last at 0, other than the bank lines shown already;
+   - net salary is compared per month: payslip against what was paid out.
+
+   Each invoice shows up in one check only. A platform that can't give the booking lines gets a total per account instead.
+
    Every item has a key that stays the same while the problem lasts, so what was mailed or answered is remembered: on the server per user and company (`check_state` in `ACCOUNTING_DB`) for someone signed in, until the page reloads for a visitor. A fixed problem disappears by itself. The badge counts the cards for you plus the accountant's cards with points not mailed yet. Items about invoices open them in the drawer; duplicates side by side (**Compare**).
 
 ### AI help (opt-in)

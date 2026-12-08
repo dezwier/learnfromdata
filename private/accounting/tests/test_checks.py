@@ -216,3 +216,88 @@ def test_credit_note_that_cancels_an_invoice_is_one_point():
     assert [d["file"] for d in paired["items"][0]["docs"]] == ["f0", "f2"] and "compare" not in paired["items"][0]
     assert [i["text"] for i in found["invoice-old-open"]["items"]] == ["Telenet · R4"]
     assert [i["amount"] for i in found["invoice-credit-notes"]["items"]] == [-1188.30]  # only the stray one
+
+
+# -- line by line ---------------------------------------------------------------------------
+def line(account, day, amount, contact="", document="", description="", entry=""):
+    return {"account": account, "date": day, "amount": amount, "contact": contact, "document": document,
+            "description": description, "entry": entry}
+
+
+def doc(contact, amount, day, status="overdue", i=0, kind="purchase"):
+    r = inv(contact, amount, day, status=status, open_=0 if status == "paid" else amount, kind=kind)
+    r["id"] = r["file"] = f"d{i}"
+    r["reference"] = f"R{i}"
+    return r
+
+
+def test_paid_invoices_claim_their_payment_before_an_older_open_one():
+    oct_ = doc("Kantoren Zuid", 1437.5, "2026-10-02", i=1)
+    nov = doc("Kantoren Zuid", 1437.5, "2026-11-02", status="paid", i=2)
+    lines = [line("440000", "2026-11-04", 1437.5, "Kantoren Zuid")]
+    matched, taken = checks.match_payments(lines, [oct_, nov], "purchase")
+    assert matched == [] and len(taken) == 1  # October stays unpaid: November's payment is November's
+    tesla = doc("TESLA POLAND Sp. z o.o.", 95.19, "2026-01-02", i=3)
+    pay = line("440000", "2026-01-06", 95.19, "Tesla Polska")
+    (match,), _ = checks.match_payments([pay], [tesla], "purchase")
+    assert match == (tesla, pay)
+    old = line("440000", "2025-12-01", 95.19, "Tesla Polska")  # before the invoice: not its payment
+    assert checks.match_payments([old], [tesla], "purchase")[0] == []
+
+
+def test_supplier_accounts_are_explained_one_by_one():
+    rows = [doc("TESLA POLAND Sp. z o.o.", 300.0, "2026-01-02", i=1), doc("LRS Insurance", 112.17, "2026-10-02", i=2),
+            doc("XERIUS ONDERLINGE", 786.34, "2026-12-02", status="pending", i=3)]
+    lines = [
+        line("440000", "2026-01-02", -300.0, "TESLA POLAND Sp. z o.o.", "d1"),
+        line("440000", "2026-01-06", 40.0, "Tesla Polska"), line("440000", "2026-01-07", 20.0, "Tesla"),
+        line("440000", "2026-10-02", -112.17, "LRS Insurance", "d2"),
+        line("440000", "2026-12-01", 3551.64, "Apidura"), line("440000", "2026-12-01", 112.17, "Apidura"),
+        line("440000", "2026-09-30", 30.64, "KBC Verzekeringen"), line("440000", "2026-09-30", -30.64, "KBC Verzekeringen"),
+        line("440000", "2026-12-02", 786.34, "Xerius Sociaal"),
+    ]
+    found, covered = checks.contact_checks(lines, rows, "purchase", [])
+    by = {c["id"]: c for c in found}
+    (twin,) = by["purchase-twins"]["items"]
+    assert twin["text"] == "TESLA POLAND Sp. z o.o.: € 300,00 open · paid under Tesla Polska, Tesla: € 60,00"
+    (moved,) = by["purchase-moved"]["items"]
+    assert moved["mail"] == ("the payment of 1/12/26 € 112,17 booked on “Apidura” pays LRS Insurance R2 (2/10/26, € 112,17): "
+                             "could you move it there")
+    missing = by["purchase-no-invoice"]
+    assert missing["owner"] == "you"
+    # KBC's payment came back and Xerius' document waits to be booked: only Apidura is left.
+    assert [i["mail"] for i in missing["items"]] == ["Apidura: 1/12/26 € 3.551,64"]
+    assert covered == {id(rows[0]), id(rows[1])}
+
+
+def test_unknown_account_shows_only_what_is_left_since_it_was_last_cleared():
+    bank_rows = [{"date": "2026-12-03", "amount": -13.44, "status": "unmatched"}]
+    lines = [line("499900", "2022-03-15", 18.6, description="Kaarten : Betaling · SHOP"),
+             line("499900", "2022-12-31", -18.6, description="Saldo handmatig overgeboekt"),
+             line("499900", "2026-11-20", 42.0, description="Overschrijving · MYSTERY"),
+             line("499900", "2026-12-03", 13.44, description="Kaarten : Betaling · CAFE")]
+    (found,) = checks.unknown_account_lines(lines, bank_rows)
+    assert [i["date"] for i in found["items"]] == ["2026-11-20"]  # 2022 was cleared, the card payment is a bank line
+    assert checks.unknown_account_lines(lines[:2], []) == []
+
+
+def test_salary_per_month():
+    lines = [line("455000", "2026-01-01", 2200.0), line("455000", "2026-01-31", -2200.0, document="p1"),
+             line("455000", "2026-02-01", 2200.0), line("455000", "2026-02-28", -1500.0, document="p2"),
+             line("455000", "2026-03-31", -1500.0, document="p3"), line("455000", "2026-03-31", 1500.0, document="p3x"),
+             line("455000", "2026-04-01", 2200.0), line("455000", "2026-05-31", -900.0, document="p5"),
+             line("455000", "2025-12-31", -93.44, document="old")]
+    found = {c["id"]: c for c in checks.salary_months(lines, 2026)}
+    assert [i["text"] for i in found["salary-paid-more"]["items"]] == [
+        "Feb 2026: payslip € 1.500,00, paid € 2.200,00", "Apr 2026: payslip € 0,00, paid € 2.200,00"]
+    assert [i["text"] for i in found["salary-not-paid"]["items"]] == [
+        "May 2026: payslip € 900,00, paid € 0,00", "Before 2026: € 93,44 not paid out"]
+
+
+def test_with_the_books_each_invoice_is_in_one_check_only():
+    rows = [doc("LRS Insurance", 112.17, "2026-08-02", i=1), doc("Balan'z", 328.52, "2026-08-04", i=2),
+            doc("Monizze", 183.72, "2026-02-01", i=3), doc("Monizze", 183.72, "2026-02-01", i=4)]
+    history = [line("440000", "2026-12-01", 112.17, "Apidura")]
+    found = {c["id"]: c for c in checks.run_all([], rows, [], date(2026, 12, 8), history=history)}
+    assert [i["text"] for i in found["invoice-old-open"]["items"]] == ["Balan'z · R2"]
+    assert found["invoice-old-open"]["owner"] == "you" and "purchase-moved" in found and "invoice-duplicates" in found

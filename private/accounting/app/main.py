@@ -603,11 +603,20 @@ def document_preview(admin_id: str, file_id: str) -> dict:
     return preview.preview(mime, found["data"])
 
 
+def history_lines(admin_id: str, year: int) -> list[dict]:
+    """Every booking line from the company's start to the end of `year` (one call per year, cached):
+    what the checks need to say which supplier, payment or month an account total is made of."""
+    company = next((c for c in company_list() if c["id"] == admin_id), None)
+    first = company["startYear"] if company else year
+    return [line for y in range(min(first, year), year + 1) for line in year_lines(admin_id, y)]
+
+
 def computed_checks(admin_id: str, year: int) -> list[dict]:
     """What the rules find (app/checks.py), before anything the director did with it."""
     bank_rows = reports.bank_lines(year_lines(admin_id, year), account_names(admin_id))
     return checks.run_all(bank_rows, invoice_rows(admin_id, year), balances_at(admin_id, year_end(year)), date.today(),
-                          year_end(year), vat_quarters=vat_quarters(admin_id, year)["quarters"])
+                          year_end(year), vat_quarters=vat_quarters(admin_id, year)["quarters"],
+                          history=history_lines(admin_id, year))
 
 
 @app.get("/api/{admin_id}/checks")

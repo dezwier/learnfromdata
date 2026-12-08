@@ -367,9 +367,9 @@ const ZONES = [
   {id:"brain", q:"Is it allowed, and what next?", name:"The backend", cols:1,
    sub:"Your own code, and the only part trusted with keys and data. It applies the rules, answers fast, and hands slow work to the background.",
    items:["api","jobs","realtime"]},
-  {id:"memory", q:"What do we remember?", name:"Memory", cols:4,
-   sub:"The database is the truth. Files live in buckets; caches and search indexes are copies that can be rebuilt.",
-   items:["db","storage","cache","search"]},
+  {id:"memory", q:"What do we remember?", name:"Memory", cols:5,
+   sub:"The database is the truth, and backups let you undo a bad day. Files live in buckets; caches and search indexes are copies that can be rebuilt.",
+   items:["db","storage","cache","search","backup"]},
   {id:"ai", q:"Can a model do it?", name:"AI models", cols:3,
    sub:"Text, pictures and voices made on demand. Rented per call, so every call has a price and needs a cap.",
    items:["llm","imagegen","speech"]},
@@ -401,7 +401,7 @@ const ROLE = {
   mobile:"what people tap", web:"pages, search, laptops", admin:"the team's back office",
   dns:"your name, pointed home", cdn:"nearby copies of files", gateway:"sends each path on", auth:"proves who's asking",
   api:"applies the rules", jobs:"slow work, done later", realtime:"live updates",
-  db:"the source of truth", storage:"photos, audio, uploads", cache:"fast, forgettable", search:"by words or meaning",
+  db:"the source of truth", storage:"photos, audio, uploads", cache:"fast, forgettable", search:"by words or meaning", backup:"undo the worst day",
   llm:"text in, text out", imagegen:"pictures from prompts", speech:"voice in and out",
   push:"reach a closed app", email:"links, receipts, replies", payments:"money in", feedback:"people reach you", maps:"places and routes", i18n:"every language",
   dev:"where code is written", source:"code and its history", cicd:"test, build, release", secrets:"keys out of the code", hosting:"where it runs", stores:"review and install", update:"retire old versions",
@@ -651,6 +651,13 @@ C.push({id:"dev", i:"code", s:1, name:"Your editor & laptop",
  tips:["Run the whole backend locally with one command, so trying a change takes seconds.","Use a local or staging database, never production, while developing.","AI coding assistants write a lot of the routine code now: review what they write like a colleague's."],
  to:["source","crash","logs"],
  v:[["VS Code","","The most popular editor, with extensions for every language."],["Cursor","cursor","An editor built around AI assistance."],["Claude Code","claude","An AI that works in your repository and terminal."],["Xcode","xcode","Apple's tools: needed to build and sign iPhone apps."],["Android Studio","androidstudio","Google's tools for Android, with emulators."]]});
+C.push({id:"backup", i:"clock", s:2, name:"Backups & recovery",
+ short:"Copies of the database taken on a schedule, so a bad migration or a wrong delete can be undone.",
+ what:"A backup is a copy of the database (and ideally of the files) from a moment in time. Most managed databases take them on a schedule and restore one with a click; some keep a continuous log, so you can rewind to any minute (point-in-time recovery). A copy kept with a second provider also covers losing the first one.",
+ why:"The usual disaster isn't a fire in a data centre: it's your own migration, script or admin button deleting the wrong rows. A weekly snapshot covers most of it; a daily one, or point-in-time recovery, loses less when it happens.",
+ tips:["A backup you have never restored is a hope, not a backup: try a restore into a spare copy once.","Take a manual backup right before a risky migration or a big clean-up.","The database is not everything: files people uploaded need their own copy; generated ones can be made again.","Keep at least one copy somewhere else, for the day the account itself is the problem."],
+ to:["db","storage","hosting","jobs"],
+ v:[["Platform volume backups","railway","Daily, weekly or monthly snapshots of the database disk, restored with a click."],["Point-in-time recovery","postgresql","Rewind Postgres to any minute, from its write-ahead log."],["Neon","neon","Branches and restores of Postgres to any point in its history."],["Supabase","supabase","Daily backups, and point-in-time recovery on paid plans."],["pg_dump to a bucket","cloudflare","A nightly dump in a second provider's storage: the off-site copy."]]});
 const BY = Object.fromEntries(C.map((c) => [c.id, c]));
 for (const z of ZONES) for (const id of z.items) BY[id].L = z.id;
 const zoneOf = (c) => ZBY[c.L];
@@ -1028,7 +1035,7 @@ document.getElementById("billCols").innerHTML = BILL.map((b) => `<div class="bil
 const RULES = [
   ["brain","The backend is the only door","Phones and websites never talk to the database or hold a secret key. Everything goes through your backend, which checks who is asking."],
   ["brain","Answer fast, finish later","A request answers in milliseconds. Anything that takes seconds (AI, imports, emails) becomes a background job."],
-  ["memory","One source of truth","The database holds the facts. Files sit in buckets behind a CDN; caches and indexes are copies you could rebuild."],
+  ["memory","One source of truth, backed up","The database holds the facts, and a scheduled backup you have tried restoring keeps them. Files sit in buckets behind a CDN; caches and indexes are copies you could rebuild."],
   ["memory","Boring technology, for a long time","One good database can be your store, search, queue and vector index. Add a system when a measurement asks for it, not a blog post."],
   ["ai","Every paid call has a budget","Log the cost of each AI call, cap it per user and per day, and make once what everyone would get the same."],
   ["watch","You hear about errors first","Crash reporting from day one, tagged with the release, so you see a problem before the reviews do."],

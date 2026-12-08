@@ -263,7 +263,7 @@ def test_what_you_added_changes_the_numbers(monkeypatch, tmp_path):
     monkeypatch.setattr(reports, "bank_lines", lambda l, n: [dict(x) for x in lines] if l else [])
     monkeypatch.setattr(reports, "link_invoices", lambda l, rows: None)
     monkeypatch.setattr(main, "year_lines", lambda admin, year: ["2026"] if year == 2026 else [])
-    assert client.get("/api/adm/user-layer").json() == {"expenses": [], "rc": [], "lines": []}
+    assert client.get("/api/adm/user-layer").json() == {"expenses": [], "rc": [], "lines": [], "dropped": []}
     # A bank line linked to an invoice not booked yet, an open invoice paid privately, a private bank line.
     assert client.post("/api/adm/matches", json={"line": "bank:aaaaaaaaaaaa", "doc": "d1", "day": "2026-04-03",
                                                  "amount": -121, "text": "COLRUYT"}).status_code == 200
@@ -303,3 +303,26 @@ def test_vat_read_by_the_ai(monkeypatch, tmp_path):
     assert client.post("/api/adm/documents/d1/vat", json={"ai": True}).json() == {"ok": True, "vat": 1.33, "source": "ai"}
     monkeypatch.setattr(ai, "read_receipt", lambda name, data, user: {"vat": None})
     assert client.post("/api/adm/documents/d1/vat", json={"ai": True}).status_code == 422
+
+
+def test_drop_an_invoice(monkeypatch, tmp_path):
+    from app import connections
+
+    monkeypatch.setenv("ACCOUNTING_DB", str(tmp_path / "a.db"))
+    fake, client = setup(monkeypatch)
+    docs = [{"kind": "purchase", "id": "d1", "file": "d1", "contact": "Zara", "reference": "4", "date": "2026-06-02",
+             "amount": 60.5, "open": 60.5, "status": "open"}]
+    monkeypatch.setattr(main, "invoice_rows", lambda admin, year: docs if year == 2026 else [])
+    monkeypatch.setattr(main, "year_lines", lambda admin, year: [])
+    monkeypatch.setattr(main, "account_names", lambda admin: {})
+    assert client.post("/api/adm/invoice-paid", json={"doc": "d1", "day": "2026-06-02", "how": "private"}).status_code == 200
+    assert client.post("/api/adm/invoice-drop", json={"doc": "d1", "day": "2026-06-02"}).status_code == 200
+    (line, m), = connections.payment_matches("me@example.com", "adm").items()  # it replaced how it was paid
+    assert line.startswith("drop:") and m["how"] == "drop"
+    got = client.get("/api/adm/user-layer").json()
+    assert got["rc"] == [] and [(d["doc"], d["booked"], d["net"]) for d in got["dropped"]] == [("d1", True, 60.5)]
+    assert client.get("/api/adm/invoices", params={"year": 2026}).json()["invoices"][0]["matched"]["how"] == "drop"
+    # The accountant removed it from the books: the drop is done, and goes.
+    docs.clear()
+    assert client.get("/api/adm/user-layer").json()["dropped"] == []
+    assert connections.payment_matches("me@example.com", "adm") == {}

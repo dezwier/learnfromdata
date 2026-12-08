@@ -562,7 +562,7 @@ async def upload(
     return {"ok": True, "fileName": name, "result": result}
 
 
-_MATCH_LINE = re.compile(r"(bank:|paid:)?[0-9a-f]{12}")
+_MATCH_LINE = re.compile(r"(bank:|paid:|drop:)?[0-9a-f]{12}")
 # How an invoice was paid when no bank line shows it (said on the Invoices page or in Checks).
 PAID_WAYS = ("private", "cash", "card")
 
@@ -674,6 +674,25 @@ def invoice_paid(admin_id: str, payload: dict = Body(...)) -> dict:
     return {"ok": True}
 
 
+@app.post("/api/{admin_id}/invoice-drop")
+def invoice_drop(admin_id: str, payload: dict = Body(...)) -> dict:
+    """Says a supplier invoice doesn't belong in the books (not for the company, a copy, a mistake):
+    the accountant removes it (nothing is written to the books). It replaces how it was paid."""
+    v = _signed_in()
+    doc = payload.get("doc")
+    try:
+        when = date.fromisoformat(str(payload.get("day")))
+    except ValueError as exc:
+        raise HTTPException(400, "Unknown invoice date") from exc
+    r = next((r for r in _purchase_documents(admin_id, when) if doc and doc in (r["id"], r.get("file"))), None)
+    if not r:
+        raise HTTPException(404, "That invoice is paid already, or not in your books")
+    line = "drop:" + hashlib.sha1(r["id"].encode()).hexdigest()[:12]
+    connections.save_payment_match(v.email, admin_id, line, _doc_label(r), r.get("file") or r["id"], r["amount"], "drop",
+                                   payment={"date": r["date"], "amount": round(r["amount"], 2), "text": r["status"]})
+    return {"ok": True}
+
+
 @app.post("/api/{admin_id}/not-business")
 def not_business(admin_id: str, payload: dict = Body(...)) -> dict:
     """Says a bank line wasn't for the company (a private payment from the company's account): the
@@ -723,12 +742,22 @@ def user_layer(admin_id: str) -> dict:
     - lines: the bank lines they handled (linked or not for the company)."""
     v = viewer()
     if not v.email:
-        return {"expenses": [], "rc": [], "lines": []}
+        return {"expenses": [], "rc": [], "lines": [], "dropped": []}
     matches = active_matches(admin_id)
     vats = connections.document_vats(v.email, admin_id)
-    expenses, seen, rc = [], set(), []
+    expenses, seen, rc, dropped = [], set(), [], []
     for k, m in sorted(matches.items(), key=lambda km: km[1]["date"]):
         how, pay = m.get("how") or "upload", m.get("payment") or {}
+        if how == "drop":
+            vat = vats.get(m["doc"])
+            amount = round(m["amount"], 2)
+            dropped.append({
+                "doc": m["doc"], "line": k, "name": m["fileName"], "date": m.get("docDate") or pay.get("date") or m["date"],
+                "amount": amount, "booked": m.get("status") not in ("pending", None),
+                "vat": vat["vat"] if vat else None, "vatSource": vat["source"] if vat else None,
+                "net": round(amount - vat["vat"], 2) if vat else amount,
+            })
+            continue
         if m["doc"] and how != "nobusiness" and m.get("status") in ("pending", None) and m["doc"] not in seen:
             seen.add(m["doc"])
             vat = vats.get(m["doc"])
@@ -746,7 +775,7 @@ def user_layer(admin_id: str) -> dict:
             rc.append({"line": k, "date": pay["date"], "amount": round(pay["amount"], 2),
                        "text": f"{pay['text']}: not for the company"})
     lines = [k for k in matches if k.startswith("bank:")]
-    return {"expenses": expenses, "rc": rc, "lines": lines}
+    return {"expenses": expenses, "rc": rc, "lines": lines, "dropped": dropped}
 
 
 @app.get("/api/{admin_id}/payment-candidates")
@@ -794,7 +823,7 @@ def active_matches(admin_id: str) -> dict[str, dict]:
         for d in (m["date"], (m.get("payment") or {}).get("date")):
             if d:
                 years |= {int(d[:4]), int(d[:4]) - 1}
-    docs, lines = {}, {}
+    docs, lines, loaded = {}, {}, set()
     for year in sorted(y for y in years if y <= date.today().year):
         try:
             rows = invoice_rows(admin_id, year)
@@ -802,6 +831,7 @@ def active_matches(admin_id: str) -> dict[str, dict]:
             reports.link_invoices(year_bank, invoice_rows(admin_id, year - 1) + rows)
         except LedgerError:
             continue  # a year before the books start
+        loaded.add(str(year))
         for r in rows:
             for k in (r.get("id"), r.get("file")):
                 if k:
@@ -810,7 +840,8 @@ def active_matches(admin_id: str) -> dict[str, dict]:
     out, overruled = {}, []
     for k, m in matches.items():
         doc, line = docs.get(m["doc"]) if m["doc"] else None, lines.get(k)
-        if (doc and doc["status"] == "paid") or (
+        gone = m.get("how") == "drop" and m["doc"] and not doc and (m.get("payment") or {}).get("date", "")[:4] in loaded
+        if gone or (doc and doc["status"] == "paid") or (
                 line and (line["status"] == "booked" or (line["status"] == "invoice" and line.get("invoice")))):
             overruled.append(k)
             continue
@@ -915,7 +946,7 @@ def run_checks(admin_id: str, year: int) -> dict:
         # A payment without a bank line (a booking on a supplier or the unknown account) that no check
         # lists any more: the books placed it, so they win over the link (see active_matches).
         listed = {i.get("line") for c in found for i in c.get("items") or []}
-        for k in [k for k in matches if not k.startswith(("bank:", "paid:")) and k not in listed]:
+        for k in [k for k in matches if not k.startswith(("bank:", "paid:", "drop:")) and k not in listed]:
             connections.delete_payment_match(v.email, admin_id, k)
             del matches[k]
     found = checks.apply_matches(found, matches)

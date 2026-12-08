@@ -208,7 +208,8 @@ async function loadMine() {
 }
 const mineYear = (list, yr) => (list || []).filter((e) => e.date.startsWith(`${yr}-`));
 const mineRcUpTo = (yr) => (state.mine?.rc || []).filter((e) => e.date <= `${yr}-12-31`);
-const hasMine = () => !!state.mine && !!(state.mine.expenses.length || state.mine.rc.length || state.mine.lines.length);
+const hasMine = () => !!state.mine && !!(state.mine.expenses.length || state.mine.rc.length || state.mine.lines.length
+  || state.mine.dropped?.length);
 const mineOn = () => state.mineOn && hasMine();
 // The switch above Results or Bank, and one line on what it adds for the year picked.
 function mineBar(sel, note) {
@@ -225,30 +226,38 @@ function mineBar(sel, note) {
   });
   bar.querySelector(".mine-note").textContent = state.mineOn ? note : "What you added is left out.";
 }
-// Results with the invoices you handled that are not booked yet: one expense category, an invoice a row.
+// Results with what you said about invoices: the ones you handled that are not booked yet as one
+// expense category, the booked ones you dropped taken out (negative), an invoice a row.
+const droppedBooked = () => (state.mine?.dropped || []).filter((d) => d.booked);
 function pnlWithMine(p) {
   const years = p.years.map(String);
   const byYear = (v) => Object.fromEntries(years.map((yr) => [yr, v(yr)]));
-  const list = state.mine.expenses.filter((e) => years.includes(e.date.slice(0, 4)));
-  if (!list.length) return p;
-  const add = byYear((yr) => mineYear(list, yr).reduce((t, e) => t + e.net, 0));
-  const cat = {
-    category: "Added by you, not booked yet", mine: true, years: add,
+  const inYears = (list) => list.filter((e) => years.includes(e.date.slice(0, 4)));
+  const category = (name, list, sign) => ({
+    category: name, mine: true, years: byYear((yr) => sign * mineYear(list, yr).reduce((t, e) => t + e.net, 0)),
     accounts: list.map((e) => ({ code: fmtDay(e.date), name: `${e.name}${e.vat == null ? " (incl. VAT)" : ""}`, mine: e,
-      years: byYear((yr) => (e.date.startsWith(`${yr}-`) ? e.net : 0)) })),
-  };
+      years: byYear((yr) => (e.date.startsWith(`${yr}-`) ? sign * e.net : 0)) })),
+  });
+  const cats = [];
+  const added = inYears(state.mine.expenses), dropped = inYears(droppedBooked());
+  if (added.length) cats.push(category("Added by you, not booked yet", added, 1));
+  if (dropped.length) cats.push(category("Dropped by you, still in the books", dropped, -1));
+  if (!cats.length) return p;
+  const add = byYear((yr) => cats.reduce((t, c) => t + c.years[yr], 0));
   const t = p.totals, plus = (a, sign) => byYear((yr) => (a[yr] || 0) + sign * add[yr]);
-  return { ...p, expenses: [...p.expenses, cat],
+  return { ...p, expenses: [...p.expenses, ...cats],
     totals: { ...t, expenses: plus(t.expenses, 1), beforeTax: plus(t.beforeTax, -1), result: plus(t.result, -1) } };
 }
 
 function renderPnl() {
   const p = mineOn() ? pnlWithMine(state.pnl) : state.pnl;
   const y = String(state.year), prev = String(state.year - 1);
-  const mineNow = mineYear(state.mine?.expenses, state.year);
-  const noVat = mineNow.filter((e) => e.vat == null).length;
-  mineBar("#p-mine", mineNow.length
-    ? `Includes ${plural(mineNow.length, "invoice")} you handled, not booked yet: ${money0(mineNow.reduce((t, e) => t + e.net, 0))} in expenses`
+  const mineNow = mineYear(state.mine?.expenses, state.year), dropNow = mineYear(droppedBooked(), state.year);
+  const noVat = [...mineNow, ...dropNow].filter((e) => e.vat == null).length;
+  const sum = (list) => money0(list.reduce((t, e) => t + e.net, 0));
+  mineBar("#p-mine", mineNow.length || dropNow.length
+    ? [mineNow.length ? `${plural(mineNow.length, "invoice")} you handled, not booked yet: ${sum(mineNow)} more expenses` : "",
+       dropNow.length ? `${plural(dropNow.length, "booked invoice")} you dropped: ${sum(dropNow)} less` : ""].filter(Boolean).join(" · ")
       + (noVat ? ` (${noVat} without VAT: tap one under Expenses to set it).` : ".")
     : `Nothing you added changes the results of ${state.year}.`);
   const t = p.totals;
@@ -627,7 +636,7 @@ $("#doc-close").onclick = () => docDlg.close();
 // so your numbers count what it costs the company (the total less the VAT).
 function docVat(file, msg = "", bad = false) {
   const box = $("#doc-vat");
-  const e = file && state.mine?.expenses.find((x) => x.doc === file);
+  const e = file && [...(state.mine?.expenses || []), ...droppedBooked()].find((x) => x.doc === file);
   box.hidden = !e || !me.signedIn;
   if (box.hidden) return;
   const input = h("input", { type: "text", inputmode: "decimal", value: e.vat == null ? "" : e.vat.toFixed(2).replace(".", ","),
@@ -662,10 +671,11 @@ function invoiceTable(rows, kind) {
     ["Date", "Status", kind === "sales" ? "Customer" : "Supplier", "Description", "Reference", "Due"].map((c) => h("th", {}, c)),
     h("th", { class: "num" }, "Amount"), h("th", { class: "num" }, "Open"), h("th", {}, ""));
   const body = h("tbody", {}, rows.map((r) => {
-    const way = r.matched && PAID_WAYS[r.matched.how];
-    const [label, cls] = way ? [way, "good"] : r.matched ? ["Linked by you", "good"] : INV_STATUS[r.status];
+    const dropped = r.matched?.how === "drop";
+    const way = r.matched && (dropped ? "Dropped by you" : PAID_WAYS[r.matched.how]);
+    const [label, cls] = dropped ? [way, ""] : way ? [way, "good"] : r.matched ? ["Linked by you", "good"] : INV_STATUS[r.status];
     const p = r.matched && !way && r.matched.payment;
-    const linkedTip = r.matched ? `${way ? `${way}, you said. ` : p ? `Paid ${fmtDate(p.date)} · ${p.text} · ${money(Math.abs(p.amount))}. ` : ""}`
+    const linkedTip = r.matched ? `${dropped ? "It doesn't belong in the books, you said. " : way ? `${way}, you said. ` : p ? `Paid ${fmtDate(p.date)} · ${p.text} · ${money(Math.abs(p.amount))}. ` : ""}`
       + `${INV_STATUS[r.status][0]} in Yuki: your accountant still has to book it there.` : null;
     return h("tr", {},
       h("td", { class: "day" }, fmtDay(r.date)),
@@ -798,7 +808,7 @@ function checkCards() {
   groups.accountant.sort((a, b) => rank(a) - rank(b));
   return { groups };
 }
-const MINE_CARDS = /^(matched-by-you|paid-\w+|not-business)$/;
+const MINE_CARDS = /^(matched-by-you|paid-\w+|not-business|dropped)$/;
 
 function mailPoints() {
   if (!state.checks) return [];
@@ -968,6 +978,12 @@ async function setNotBusiness(pay) {
     for (const l of state.bank?.lines || []) if (`bank:${l.id}` === pay.line) l.matched = { how: "nobusiness", doc: "", fileName: "Not for the company", date: pay.date };
   });
 }
+async function dropInvoice(r) {
+  const doc = r.file || r.id;
+  await saveLink(`/api/${state.admin}/invoice-drop`, { doc, day: r.date }, () => {
+    for (const x of state.invoices?.invoices || []) if ((x.file || x.id) === doc) x.matched = { doc, how: "drop", line: null };
+  });
+}
 async function setPaidWay(r, how) {
   const doc = r.file || r.id;
   await saveLink(`/api/${state.admin}/invoice-paid`, { doc, day: r.date, how }, () => {
@@ -1008,11 +1024,14 @@ async function openPayLink(r) {
   const ways = h("div", { class: "pay-ways" }, Object.entries(PAID_WAYS).map(([how, text]) =>
     h("button", { type: "button", class: "ghost", onclick: () => setPaidWay(r, how) }, text)));
   const head = (text) => h("p", { class: "label-row" }, h("b", {}, text));
+  // Or it doesn't belong in the books at all: not for the company, a copy, a mistake.
+  const drop = [head("Not for the books"), h("div", { class: "pay-ways" },
+    h("button", { type: "button", class: "ghost", onclick: () => dropInvoice(r) }, "Drop it: not for the company, a copy or a mistake"))];
   $("#link-list").replaceChildren(head("Not from the company's bank account"), ways, head("A payment from the bank, the closest first"),
-    h("div", { class: "empty" }, "Loading…"));
+    h("div", { class: "empty" }, "Loading…"), ...drop);
   linkDlg.showModal();
   const fill = (...nodes) => $("#link-list").replaceChildren(head("Not from the company's bank account"), ways,
-    head("A payment from the bank, the closest first"), ...nodes);
+    head("A payment from the bank, the closest first"), ...nodes, ...drop);
   try {
     const owed = r.status === "pending" ? r.amount : r.open;
     const { candidates } = await api(`/api/${state.admin}/payment-candidates?day=${r.date}&amount=${owed}`);

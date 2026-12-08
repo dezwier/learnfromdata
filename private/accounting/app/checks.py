@@ -1009,9 +1009,17 @@ def apply_matches(found: list[dict], matches: dict[str, dict]) -> list[dict]:
             rows.append((line, m, p["date"], p["amount"], p["text"] or "Payment", None))
     if not rows:
         return out
-    linked, paid, private = [], {way: [] for way in PAID_CARDS}, []
+    linked, paid, private, drop = [], {way: [] for way in PAID_CARDS}, [], []
     for line, m, d, amount, statement, mail in sorted(rows, key=lambda r: r[2], reverse=True):
         how = m.get("how") or "upload"
+        if how == "drop":  # an invoice that doesn't belong in the books
+            doc = [{"file": m["doc"], "kind": "purchase", "contact": m["fileName"], "reference": "dropped by you",
+                    "date": d, "amount": m["amount"]}] if m.get("doc") else []
+            booked = "" if m.get("status", statement) in ("pending", None) else ", booked"
+            drop.append({**_item(key("drop", line), d, m["fileName"], m["amount"], doc,
+                                 mail=f"{m['fileName']} ({short_day(d)}, {eur(m['amount'] or 0)}{booked})"),
+                         "line": line, "matched": m})
+            continue
         if how == "nobusiness":  # a bank line that wasn't for the company: no invoice
             private.append({**_item(key("private", line), d, statement, amount, [],
                                     mail=mail or f"{short_day(d)} {eur(amount or 0)} {statement}"),
@@ -1051,6 +1059,14 @@ def apply_matches(found: list[dict], matches: dict[str, dict]) -> list[dict]:
             _, title, text, mail_line = PAID_CARDS[how]
             mine.append(_check(f"paid-{how}", "accountant", f"{plural(len(items), 'invoice')} {title}", text,
                                sum(i["amount"] or 0 for i in items), items, mail_line=mail_line))
+    if drop:
+        mine.append(_check(
+            "dropped", "accountant", f"{plural(len(drop), 'invoice')} to drop",
+            "You said these don't belong in the books: not for the company, a copy or a mistake. Your accountant "
+            "removes them (or reverses them, if booked already).",
+            sum(i["amount"] or 0 for i in drop), drop,
+            mail_line="These invoices don't belong in the books, could you remove them:",
+        ))
     if private:
         mine.append(_check(
             "not-business", "accountant",

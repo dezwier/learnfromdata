@@ -185,6 +185,9 @@ p.intro { margin: 0; font-size: 14px; }
 .group-help { margin: -6px 0 0; font-size: 13px; }
 details.check-group > summary { cursor: pointer; list-style-position: outside; margin-left: 16px; }
 details.check-group > summary h2 { display: inline-flex; }
+/* <details> doesn't lay out as flex in every browser, so its gap is spacing on the cards. */
+details.check-group { display: block; }
+details.check-group > .check { margin-top: 12px; }
 .check .ai-bar { margin-top: 10px; display: flex; gap: 8px; }
 .check td.pick { width: 28px; }
 .check td.date { width: 110px; white-space: nowrap; }

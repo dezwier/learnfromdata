@@ -1726,22 +1726,21 @@ async function start() {
   if (failed) showError(new Error("Connecting was cancelled or failed. Try again from Connect."));
 })();
 
-// ---- phones: the top bars step aside while you scroll down ----------------------
-// Scrolling down tucks the header away (and, inside learnfromdata.ai, asks the site to slide its
-// top bar away too); scrolling up, or reaching the top, brings both back.
+// ---- phones: the site's top bar steps aside while you scroll down ---------------
+// Inside learnfromdata.ai, scrolling down asks the site to slide its top bar away; scrolling up,
+// or reaching the top, brings it back. This app's own header stays.
 (() => {
+  if (!document.documentElement.classList.contains("lfd-embed")) return;
   const header = document.querySelector("body > header");
   const narrow = matchMedia("(max-width: 900px)");
-  const embedded = document.documentElement.classList.contains("lfd-embed");
   let tucked = false;
   let lastY = scrollY;
   let quietUntil = 0; // while the bars move, the frame resizes and scrollY jumps: ignore that
   const set = (on) => {
     if (on === tucked) return;
     tucked = on;
-    header.classList.toggle("tucked", on);
     quietUntil = performance.now() + 400;
-    if (embedded) window.parent.postMessage({ type: "lfd-chrome", hidden: on }, location.origin);
+    window.parent.postMessage({ type: "lfd-chrome", hidden: on }, location.origin);
   };
   addEventListener("scroll", () => {
     const y = scrollY;

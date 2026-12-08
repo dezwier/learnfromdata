@@ -53,11 +53,7 @@ header {
   position: sticky; top: 0; z-index: 5; background: var(--bg);
   display: flex; align-items: center; gap: 24px; flex-wrap: wrap;
   padding: 14px 32px; border-bottom: 1px solid var(--line);
-  transition: transform .25s ease;
 }
-/* Phones, scrolling down: the header slides away (app.js). */
-header.tucked { transform: translateY(-100%); }
-@media (prefers-reduced-motion: reduce) { header { transition: none; } }
 .brand { display: flex; align-items: center; gap: 12px; }
 h1 { font-size: 17px; margin: 0; letter-spacing: -.01em; }
 nav { display: flex; gap: 2px; background: var(--soft); padding: 3px; border-radius: 10px; }

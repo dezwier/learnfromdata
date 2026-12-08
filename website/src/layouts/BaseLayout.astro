@@ -87,9 +87,32 @@ const ogImageUrl = new URL(og.path, site).href;
       // Signed in (Google)? Asked early, from the private origin (the session cookie lives only
       // there); the top bar then offers "Log out", and pages can read the private apps from
       // window.lfdSession (the homepage adds them to the web apps; only PRIVATE_ADMINS get any).
+      //
+      // Every page is static, so that answer comes only after the first paint. To keep the top
+      // bar from flashing "Log in" on every page, the last answer is kept in a cookie on the
+      // parent domain (both origins read it, like the theme) and applied here, before the body
+      // is drawn, as <html data-auth="in|out">; CSS shows Log in or Log out from it. /session
+      // stays the truth: its answer replaces the hint. No hint yet (first visit): neither shows
+      // until it comes.
+      const auth = (() => {
+        const onSite = /(^|\.)learnfromdata\.ai$/.test(location.hostname);
+        const read = () => document.cookie.match(/(?:^|;\s*)lfd-auth=(in|out)/)?.[1];
+        const apply = (v) => { if (v) document.documentElement.dataset.auth = v; };
+        const save = (v) => {
+          apply(v);
+          document.cookie = `lfd-auth=${v}; path=/; max-age=31536000; SameSite=Lax`
+            + (onSite ? "; domain=learnfromdata.ai" : "") + (location.protocol === "https:" ? "; Secure" : "");
+        };
+        apply(read());
+        // Logged in or out in another tab, or a page restored from the back/forward cache.
+        window.addEventListener("pageshow", (e) => e.persisted && apply(read()));
+        return { save };
+      })();
       window.lfdSession = fetch(`${privateOrigin}/session`, { credentials: "include", cache: "no-store" })
         .then((r) => (r.ok ? r.json() : { signedIn: false, admin: false, apps: [] }))
-        .catch(() => ({ signedIn: false, admin: false, apps: [] }));
+        .catch(() => ({ signedIn: false, admin: false, apps: [], failed: true }));
+      // A failed request says nothing about the session: keep the hint rather than flip to "out".
+      window.lfdSession.then((s) => s.failed || auth.save(s.signedIn ? "in" : "out"));
       document.addEventListener("DOMContentLoaded", () => {
         const login = document.getElementById("nav-login");
         const logout = document.getElementById("nav-logout");
@@ -99,12 +122,10 @@ const ogImageUrl = new URL(og.path, site).href;
         // show their demo. Only the admin, which needs the login, goes back to the homepage.
         const next = logout?.querySelector("input[name=next]");
         if (next) next.value = leaveOnLogout ? siteHome : location.href;
+        // The page logging out shows "out" at once, and so does the page it lands on.
+        logout?.addEventListener("submit", () => auth.save("out"));
         window.lfdSession.then((session) => {
-          if (session.signedIn && login && logout) {
-            login.hidden = true;
-            logout.hidden = false;
-            if (session.email) logout.title = `Signed in as ${session.email}`;
-          }
+          if (session.signedIn && session.email && logout) logout.title = `Signed in as ${session.email}`;
         });
       });
     </script>
@@ -172,7 +193,7 @@ const ogImageUrl = new URL(og.path, site).href;
           <a class="nav-link nav-section" href={`${home}/#apps`}>Mobile Apps</a>
           <a class="nav-link nav-section" href={`${home}/#artifacts`}>Web Apps</a>
           <a class="nav-link nav-auth" href={`${PRIVATE_ORIGIN}/login`} id="nav-login">Log in</a>
-          <form action={`${PRIVATE_ORIGIN}/logout`} class="nav-logout" hidden id="nav-logout" method="post">
+          <form action={`${PRIVATE_ORIGIN}/logout`} class="nav-logout" id="nav-logout" method="post">
             <input name="next" type="hidden" value={`${site.origin}/`} />
             <button class="nav-link nav-auth" type="submit">Log out</button>
           </form>

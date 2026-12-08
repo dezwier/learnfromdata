@@ -1225,6 +1225,17 @@ a {
   display: none;
 }
 
+/* Log in or Log out, from <html data-auth> (set in <head>, before the first paint, from the last
+   known session; see BaseLayout). Not known yet: Log in keeps its place, unseen. */
+html:not([data-auth="in"]) #nav-logout,
+html[data-auth="in"] #nav-login {
+  display: none;
+}
+
+html:not([data-auth]) #nav-login {
+  visibility: hidden;
+}
+
 .nav-logout button {
   padding: 0;
   border: 0;

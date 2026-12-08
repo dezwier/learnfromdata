@@ -1727,7 +1727,7 @@ async function start() {
 })();
 
 // ---- phones: room for the site's top bar ---------------------------------------
-// Inside learnfromdata.ai the site slides its top bar away while you scroll down (its
+// Inside learnfromdata.ai the site's top bar moves away with the content while you scroll down (its
 // lib/topbar.ts watches this page's scrolling). Told that this app keeps its own bottom in sight
 // (the hello), the site keeps the frame the whole screen tall, so a scroll is never cut short by
 // a resize. While the bar shows, the frame's bottom --chrome pixels are under the screen's edge:
@@ -1737,12 +1737,12 @@ async function start() {
   if (!root.classList.contains("lfd-embed")) return;
   const narrow = matchMedia("(max-width: 900px)");
   let bar = 0;
-  let hidden = false;
-  const gap = () => root.style.setProperty("--chrome", `${narrow.matches && !hidden ? bar : 0}px`);
+  let visible = 0; // how much of the site's bar shows: that much of this frame's bottom is off screen
+  const gap = () => root.style.setProperty("--chrome", `${narrow.matches ? visible : 0}px`);
   addEventListener("message", (e) => {
     if (e.origin !== location.origin || !e.data || e.data.type !== "lfd-chrome-h") return;
     bar = e.data.height || 0;
-    hidden = !!e.data.hidden;
+    visible = Math.max(0, Math.min(bar, e.data.visible ?? bar));
     root.style.setProperty("--chrome-h", `${bar}px`);
     gap();
   });

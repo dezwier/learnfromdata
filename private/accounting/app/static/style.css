@@ -482,11 +482,10 @@ dialog#upload { width: min(620px, calc(100vw - 32px)); }
    in sight. */
 @media (max-width: 900px) {
   :root.lfd-embed body { padding-bottom: var(--chrome-h, 0px); }
-  :root.lfd-embed .fab { bottom: calc(max(20px, env(safe-area-inset-bottom)) + var(--chrome, 0px)); transition: bottom .25s ease; }
+  :root.lfd-embed .fab { bottom: calc(max(20px, env(safe-area-inset-bottom)) + var(--chrome, 0px)); }
   :root.lfd-embed dialog:modal { bottom: var(--chrome, 0px); }
   :root.lfd-embed dialog:modal:not(.drawer) { max-height: calc(100dvh - 24px - var(--chrome, 0px)); }
 }
 @media (max-width: 600px) {
   :root.lfd-embed dialog.drawer { height: calc(92dvh - var(--chrome, 0px)); max-height: calc(92dvh - var(--chrome, 0px)); }
 }
-@media (prefers-reduced-motion: reduce) { :root.lfd-embed .fab { transition: none; } }

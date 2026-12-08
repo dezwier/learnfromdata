@@ -1342,18 +1342,19 @@ html:not([data-auth]) #nav-login {
   height: calc(100dvh - var(--header-h, 4.3rem));
 }
 
-/* Phones: scrolled down, the top bar slides up out of sight; scrolled up, it comes back
-   (lib/topbar.ts). Only transforms move while a scroll runs, so it keeps its momentum. On a
-   full-screen page the app slides up with the bar; its frame is fitted to the room left once the
-   scroll is over (--bar-room), or, for an app that keeps its own bottom in sight (data-slides),
-   is the whole screen tall for good. */
+/* Phones: the top bar is attached to the content (lib/topbar.ts): it moves up out of sight as
+   the content scrolls down and comes back as it scrolls up, by --bar-y. Only transforms move while
+   a scroll runs, so it keeps its momentum. On a full-screen page the app's frame moves with the
+   bar; it is fitted to the room left once the scroll is over (--bar-room), or, for an app that
+   keeps its own bottom in sight (data-slides), is the whole screen tall for good. */
 @media (max-width: 900px) {
   .site-header,
   .fill-main {
-    transition: transform 0.25s ease;
+    transform: translateY(var(--bar-y, 0px));
   }
-  html.chrome-hidden .site-header {
-    transform: translateY(-100%);
+  html.bar-settle .site-header,
+  html.bar-settle .fill-main {
+    transition: transform 0.2s ease;
   }
   .fill-main {
     position: fixed;
@@ -1363,15 +1364,6 @@ html:not([data-auth]) #nav-login {
   }
   .fill-main[data-slides] {
     height: 100dvh;
-  }
-  html.chrome-hidden .fill-main {
-    transform: translateY(calc(-1 * var(--header-h, 4.3rem)));
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .site-header,
-  .fill-main {
-    transition: none !important;
   }
 }
 .artifact-app {

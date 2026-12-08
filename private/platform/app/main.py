@@ -18,9 +18,9 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from lfd_feedback import router as feedback_router
 
+from .cloudflare import collect_cloudflare
 from .data import RANGES, collect, public_view
 from .fx import eur_per_usd
-from .cloudflare import collect_cloudflare
 from .gcp import KINDS, collect_google
 from .llm import collect_llm
 from .railway import Railway, RailwayError

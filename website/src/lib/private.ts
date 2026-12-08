@@ -1,4 +1,5 @@
 import { BUILD } from "./artifacts";
+import studio from "./studio-apps.json";
 // Private apps live on their own origin (see website/nginx.conf), behind Sign in with Google.
 export const PRIVATE_ORIGIN = "https://private.learnfromdata.ai";
 
@@ -18,7 +19,7 @@ export const privateApps = [
 // - Admin (Users, Ops and the app's own pages, private/admin): only at PRIVATE_ORIGIN/admin/<slug>/,
 //   for the apps with `admin`. nginx shows its UI at /admin/<slug>/app/ and forwards its API calls
 //   (/admin/<slug>/api/...) to the app's API with a gateway key. To add an app: "Adding an app"
-//   in shared/admin/SPEC.md, then give it `admin` here.
+//   in shared/admin/SPEC.md, then give it `admin` in the repo's apps.json.
 export interface StudioApp {
   slug: string;
   name: string;
@@ -27,32 +28,12 @@ export interface StudioApp {
   admin?: string;
 }
 
-export const studioApps: StudioApp[] = [
-  { slug: "learnfromdata", name: "learnfromdata.ai", logo: `/work/logos/lfd-mark.png?v=${BUILD}` },
-  {
-    slug: "talivo",
-    name: "Talivo",
-    logo: `/work/logos/talivo-mark.png?v=${BUILD}`,
-    admin: "Cards, learning, guides, users, reports, config and ops.",
-  },
-  {
-    slug: "mesozoica",
-    name: "Mesozoica",
-    logo: `/work/logos/mesozoica-mark.png?v=${BUILD}`,
-    admin: "Users and ops (job queue, scheduled jobs).",
-  },
-  {
-    slug: "encyclopia",
-    name: "Encyclopia",
-    logo: `/work/logos/encyclopia-mark.png?v=${BUILD}`,
-    admin: "Users and ops (job queue, scheduled jobs).",
-  },
-  {
-    slug: "cycletravels",
-    name: "Cycle Travels",
-    logo: `/work/logos/cycletravels-mark.png?v=${BUILD}`,
-    admin: "Users and ops (job queue).",
-  },
-];
+// From the repo's apps.json (copied here as studio-apps.json by scripts/sync_apps.py).
+export const studioApps: StudioApp[] = studio.apps.map((a) => ({
+  slug: a.slug,
+  name: a.name,
+  logo: `/work/logos/${a.slug === "learnfromdata" ? "lfd" : a.slug}-mark.png?v=${BUILD}`,
+  ...(a.admin ? { admin: a.admin } : {}),
+}));
 
 export const adminApps = studioApps.filter((a) => a.admin);

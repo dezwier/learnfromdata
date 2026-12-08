@@ -65,7 +65,8 @@ The order that gives a working, shippable app with the least code of its own:
 3. **Admin**: `lfd-admin` mounted at `/admin/lfd` with `config=`, `jobs=`, `scheduled=`; the nginx route and `apps.tsx` entry ([admin SPEC](admin/SPEC.md#adding-an-app)).
 4. **AI and files**, when needed: `lfd-llm` (from env, with `LLM_DAILY_LIMIT_USD` and `LLM_USER_DAILY_LIMIT_USD`, `add_limit_handler(app)`), `lfd-media` (R2 bucket), `lfd-images`.
 5. **Phone** (Flutter): one `ApiClient` from `lfd_api` with `lfd_account`'s `AppSession` (token, renewal, session expired), its `SignInView` and `AccountSettingsSheet`; then `lfd_errors`, `lfd_app_update`, `lfd_settings`, `lfd_feedback`, `lfd_legal`.
-6. **Ship**: CI from `ci/` (`app-backend.yml`, `app-flutter.yml`), releases from `deploy/` (`make release`); legal texts on the website.
+6. **List it** in `apps.json` at the learnfromdata root, then `python3 scripts/sync_apps.py`: App Monitoring, Code Analysis, the admin, the site's app strip, staging media and the Shared latest check all read it.
+7. **Ship**: CI from `ci/` (`app-backend.yml`, `app-flutter.yml`), releases from `deploy/` (`make release`); legal texts on the website.
 
 ## Not shared
 

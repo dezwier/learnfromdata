@@ -14,13 +14,12 @@ import getpass
 import json
 import subprocess
 import sys
+from pathlib import Path
 
-PROJECTS = {
-    "talivo": "5c0c57fd-3d88-4614-976e-9081d3026e4a",
-    "mesozoica": "5d3b1c93-dc81-496e-96cb-dac829f0c673",
-    "encyclopia": "1e9dd5da-db31-413a-a5d6-6924ce1d04f7",
-    "cycletravels": "e6aae756-95ae-41c3-a72c-5f282b1c41b9",
-}
+# The apps' Railway projects, from the repo's apps.json (the studio itself has no staging media).
+PROJECTS = {a["slug"]: a["railway_project"]
+            for a in json.loads((Path(__file__).resolve().parents[2] / "apps.json").read_text())["apps"]
+            if a["kind"] == "app"}
 OLD_NAMES = {"MEDIA_BUCKET": "AWS_S3_BUCKET", "MEDIA_ENDPOINT_URL": "AWS_ENDPOINT_URL",
              "MEDIA_REGION": "AWS_REGION", "MEDIA_PUBLIC_URL": "ASSETS_BASE_URL"}
 STALE = ["AWS_S3_BUCKET", "AWS_ENDPOINT_URL", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_REGION",

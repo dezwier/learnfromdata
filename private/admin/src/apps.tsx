@@ -9,6 +9,7 @@ import { LearnTab } from './apps/talivo/learn/LearnTab'
 import { GuidesTab } from './apps/talivo/guides/GuidesTab'
 import { ReportTab } from './apps/talivo/report/ReportTab'
 import { talivoConfigEditors } from './apps/talivo/config/editors'
+import studio from './studio-apps.json'
 
 /**
  * Every app in the admin. The shared pages (Users, Ops, Config, Analytics) call the app's lfd-admin router at
@@ -34,11 +35,9 @@ export const SHARED_PAGES: Page[] = [
   { id: 'analytics', label: 'Analytics', component: AnalyticsPage },
 ]
 
-export const APPS: AdminApp[] = [
-  {
-    slug: 'talivo',
-    name: 'Talivo',
-    adminApi: '/api/v1/admin/lfd',
+/** The app's own pages and editors, after the shared ones; an app without an entry has only the shared pages. */
+const OWN: Record<string, Partial<Pick<AdminApp, 'pages' | 'configEditors'>>> = {
+  talivo: {
     pages: [
       { id: 'cards', label: 'Cards', component: AnalyticsTab },
       { id: 'learn', label: 'Learn', component: LearnTab },
@@ -47,11 +46,18 @@ export const APPS: AdminApp[] = [
     ],
     configEditors: talivoConfigEditors,
   },
-  // Only the shared pages for now (Users, Ops, Config, Analytics).
-  { slug: 'mesozoica', name: 'Mesozoica', adminApi: '/api/v1/admin/lfd', pages: [] },
-  { slug: 'encyclopia', name: 'Encyclopia', adminApi: '/api/v1/admin/lfd', pages: [] },
-  { slug: 'cycletravels', name: 'Cycle Travels', adminApi: '/api/v1/admin/lfd', pages: [] },
-]
+}
+
+/** The apps with an admin, from the repo's apps.json (copied here as studio-apps.json by scripts/sync_apps.py). */
+export const APPS: AdminApp[] = studio.apps
+  .filter((a) => a.admin)
+  .map((a) => ({
+    slug: a.slug,
+    name: a.name,
+    adminApi: '/api/v1/admin/lfd',
+    pages: OWN[a.slug]?.pages ?? [],
+    configEditors: OWN[a.slug]?.configEditors,
+  }))
 
 export function appFor(slug: string): AdminApp | undefined {
   return APPS.find((a) => a.slug === slug)

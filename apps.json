@@ -1,0 +1,95 @@
+{
+  "_about": "The studio's apps, in one place. Edit this file, then run: python3 scripts/sync_apps.py (it copies it to the services that build without the repo root; CI fails when a copy differs). learnfromdata is the studio itself, the rest are the apps. api: the public API base (learnfromdata: the private accounting service), also behind its admin; llm_usage: it serves /api/v1/internal/llm-usage (lfd-llm); gated: a private service, requests carry X-Private-Gate; admin: what its admin covers (null: none).",
+  "apps": [
+    {
+      "slug": "learnfromdata",
+      "name": "learnfromdata.ai",
+      "kind": "studio",
+      "color": "#c9962f",
+      "github": "dezwier/learnfromdata",
+      "railway_project": "45caa4b3-ef57-49a1-9ffa-fbcde5f6cb9d",
+      "api": "http://private-accounting.railway.internal:8080",
+      "llm_usage": true,
+      "gated": true,
+      "gcp_projects": [
+        "learnfromdata"
+      ],
+      "r2_bucket": null,
+      "admin": null,
+      "backend_dir": null,
+      "flutter_dir": null
+    },
+    {
+      "slug": "talivo",
+      "name": "Talivo",
+      "kind": "app",
+      "color": "#d0574b",
+      "github": "dezwier/talivo",
+      "railway_project": "5c0c57fd-3d88-4614-976e-9081d3026e4a",
+      "api": "https://archipelago-production.up.railway.app",
+      "llm_usage": true,
+      "gated": false,
+      "gcp_projects": [
+        "talivo-367f8"
+      ],
+      "r2_bucket": "talivo-media",
+      "admin": "Cards, learning, guides, users, reports, config and ops.",
+      "backend_dir": "api",
+      "flutter_dir": "app"
+    },
+    {
+      "slug": "mesozoica",
+      "name": "Mesozoica",
+      "kind": "app",
+      "color": "#5f9e6e",
+      "github": "dezwier/mesozoica",
+      "railway_project": "5d3b1c93-dc81-496e-96cb-dac829f0c673",
+      "api": "https://mesozoica-production.up.railway.app",
+      "llm_usage": true,
+      "gated": false,
+      "gcp_projects": [
+        "mesozoica-f7ea0"
+      ],
+      "r2_bucket": "mesozoica-media",
+      "admin": "Users and ops (job queue, scheduled jobs).",
+      "backend_dir": "backend",
+      "flutter_dir": "flutter"
+    },
+    {
+      "slug": "encyclopia",
+      "name": "Encyclopia",
+      "kind": "app",
+      "color": "#6f95c4",
+      "github": "dezwier/encyclopia",
+      "railway_project": "1e9dd5da-db31-413a-a5d6-6924ce1d04f7",
+      "api": "https://api-production-b1075.up.railway.app",
+      "llm_usage": true,
+      "gated": false,
+      "gcp_projects": [
+        "learnfromai"
+      ],
+      "r2_bucket": "encyclopia-media",
+      "admin": "Users and ops (job queue, scheduled jobs).",
+      "backend_dir": "backend",
+      "flutter_dir": "flutter"
+    },
+    {
+      "slug": "cycletravels",
+      "name": "Cycle Travels",
+      "kind": "app",
+      "color": "#a77bc2",
+      "github": "dezwier/cycletravels",
+      "railway_project": "e6aae756-95ae-41c3-a72c-5f282b1c41b9",
+      "api": "https://cycletravels-production.up.railway.app",
+      "llm_usage": false,
+      "gated": false,
+      "gcp_projects": [
+        "cycletravels-lfd"
+      ],
+      "r2_bucket": "cycletravels-media",
+      "admin": "Users and ops (job queue).",
+      "backend_dir": "backend",
+      "flutter_dir": "frontend"
+    }
+  ]
+}

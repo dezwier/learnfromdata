@@ -100,8 +100,9 @@ With editable jobs, the scheduler loads them the same way, so a change applies a
 2. `website/nginx.conf` and `website/start.sh`: its `/admin/<app>/api/` route with its API's
    upstream and gateway key (`<APP>_ADMIN_UPSTREAM`, `<APP>_ADMIN_GATEWAY_KEY` on
    `learnfromdata-web`), plus a client key if its API wants one (Talivo).
-3. `private/admin/src/apps.tsx`: its API prefix, any pages of its own and its own setting editors (`configEditors`); `live: true` in
-   `website/src/lib/private.ts`.
+3. `apps.json` at the repo root: the app with its `admin` line, then `python3 scripts/sync_apps.py`. The
+   admin and the site's strip read it from there; the Apps list check fails while step 2 is missing.
+   Pages and setting editors of its own (`configEditors`) go in `OWN` in `private/admin/src/apps.tsx`.
 
 | App | Status |
 | --- | --- |

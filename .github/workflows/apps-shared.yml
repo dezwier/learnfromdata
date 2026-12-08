@@ -16,6 +16,7 @@ on:
       - ".github/workflows/app-flutter.yml"
       - ".github/workflows/app-shared-resolve.yml"
       - ".github/workflows/apps-shared.yml"
+      - "apps.json"
   workflow_dispatch:
 
 jobs:
@@ -24,18 +25,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: apps.json
+          sparse-checkout-cone-mode: false
+
       - env:
           GH_TOKEN: ${{ secrets.APPS_DISPATCH_TOKEN }}
-          APPS: talivo mesozoica encyclopia cycletravels
         run: |
+          # The apps' repos (owner/name), from apps.json.
+          APPS="$(jq -r '.apps[] | select(.kind == "app") | .github' apps.json)"
           if [ -z "$GH_TOKEN" ]; then
             echo "::notice::No APPS_DISPATCH_TOKEN secret: the apps check this commit in their nightly Shared latest run."
             exit 0
           fi
           failed=0
           for app in $APPS; do
-            if gh workflow run shared-latest.yml -R "dezwier/$app" --ref main -f shared-ref="$GITHUB_SHA"; then
-              echo "- [$app](https://github.com/dezwier/$app/actions/workflows/shared-latest.yml)" >> "$GITHUB_STEP_SUMMARY"
+            if gh workflow run shared-latest.yml -R "$app" --ref main -f shared-ref="$GITHUB_SHA"; then
+              echo "- [$app](https://github.com/$app/actions/workflows/shared-latest.yml)" >> "$GITHUB_STEP_SUMMARY"
             else
               echo "::error::could not start $app's Shared latest"; failed=1
             fi

@@ -12,15 +12,14 @@ bucket, so the objects pass through this machine. Refuses when staging has no bu
 from __future__ import annotations
 
 import json
-from concurrent.futures import ThreadPoolExecutor
 import os
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import boto3
 from botocore.config import Config
-
 
 OLD_NAMES = {"MEDIA_BUCKET": "AWS_S3_BUCKET", "MEDIA_ENDPOINT_URL": "AWS_ENDPOINT_URL",
              "MEDIA_ACCESS_KEY_ID": "AWS_ACCESS_KEY_ID", "MEDIA_SECRET_ACCESS_KEY": "AWS_SECRET_ACCESS_KEY"}

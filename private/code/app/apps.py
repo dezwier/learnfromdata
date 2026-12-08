@@ -1,6 +1,9 @@
-"""The studio's apps and their GitHub repos, in the order the site lists them.
-Names and colours match private/platform/app/apps.py (Usage), so both read the same."""
+"""The studio's apps and their GitHub repos, in the order the site lists them: the repo's
+apps.json (copied next to this file as studio-apps.json by scripts/sync_apps.py), the same list
+App Monitoring reads."""
+import json
 from dataclasses import dataclass
+from pathlib import Path
 
 
 @dataclass(frozen=True)
@@ -11,10 +14,5 @@ class App:
     github: str  # owner/repo
 
 
-APPS = [
-    App("learnfromdata", "learnfromdata.ai", "#c9962f", "dezwier/learnfromdata"),
-    App("talivo", "Talivo", "#d0574b", "dezwier/talivo"),
-    App("mesozoica", "Mesozoica", "#5f9e6e", "dezwier/mesozoica"),
-    App("encyclopia", "Encyclopia", "#6f95c4", "dezwier/encyclopia"),
-    App("cycletravels", "Cycle Travels", "#a77bc2", "dezwier/cycletravels"),
-]
+APPS = [App(a["slug"], a["name"], a["color"], a["github"])
+        for a in json.loads(Path(__file__).with_name("studio-apps.json").read_text())["apps"]]

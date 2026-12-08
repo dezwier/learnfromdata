@@ -1,0 +1,32 @@
+# The studio's apps are listed once, in apps.json; the services that build without the repo root
+# read a copy (scripts/sync_apps.py). This fails when a copy differs or an app with an admin has
+# no route in the website's nginx.
+name: Apps list
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps.json"
+      - "**/studio-apps.json"
+      - "scripts/sync_apps.py"
+      - "website/nginx.conf"
+      - "website/start.sh"
+      - ".github/workflows/apps-list.yml"
+  pull_request:
+    paths:
+      - "apps.json"
+      - "**/studio-apps.json"
+      - "scripts/sync_apps.py"
+      - "website/nginx.conf"
+      - "website/start.sh"
+  workflow_dispatch:
+
+jobs:
+  check:
+    name: Copies in step
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 scripts/sync_apps.py --check

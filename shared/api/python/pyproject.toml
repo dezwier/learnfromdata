@@ -5,11 +5,13 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "lfd-api"
 version = "0.1.0"
-description = "The server side of how the Learn from Data apps talk to their API: request limits and the 429 they answer (see ../SPEC.md)"
+description = "The server side of the Learn from Data apps' API: request limits, the error shape, the database, health routes, request ids, migrations and test helpers (see ../SPEC.md)"
 requires-python = ">=3.10"
 dependencies = ["starlette>=0.27"]
 
 [project.optional-dependencies]
+# database, errors, server, ops, migrations, testing (every app has these already)
+server = ["fastapi>=0.100", "sqlalchemy>=2.0", "sqlmodel>=0.0.14"]
 dev = ["fastapi>=0.100", "httpx", "pytest"]
 
 [tool.setuptools]

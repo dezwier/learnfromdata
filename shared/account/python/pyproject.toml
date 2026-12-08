@@ -5,12 +5,14 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "lfd-account"
 version = "0.1.0"
-description = "Backend side of the Learn from Data account spec: Firebase sign-in and account deletion"
+description = "Backend side of the Learn from Data account spec: Firebase sign-in, the app's own JWT and signed-in user, the account and profile routes"
 requires-python = ">=3.10"
-dependencies = ["firebase-admin>=6.0", "sqlalchemy>=2.0"]
+dependencies = ["firebase-admin>=6.0", "pyjwt>=2.0", "sqlalchemy>=2.0"]
 
 [project.optional-dependencies]
 fastapi = ["fastapi>=0.100"]
+# profile_jpeg
+images = ["pillow>=10"]
 
 [tool.setuptools]
 packages = ["lfd_account"]

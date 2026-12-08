@@ -1,6 +1,6 @@
 # lfd-account (Python)
 
-The backend side of [../SPEC.md](../SPEC.md), shared by the apps' FastAPI backends: Firebase Admin (verify ID tokens, delete users) and the sign-in rules of `POST /auth/firebase`. No models, routes or session tokens; each app keeps those.
+The backend side of [../SPEC.md](../SPEC.md), shared by the apps' FastAPI backends: Firebase Admin (verify ID tokens, delete users), the sign-in rules of `POST /auth/firebase`, the app's own JWT (`AppTokens`) and signed-in user (`UserAuth`), and the account and profile routes (`account_router`, `username_router`, `profile_jpeg`). Each app keeps its models.
 
 ## Install
 
@@ -35,7 +35,22 @@ app.include_router(
 
 Errors: 401 bad token, 409 `EMAIL_IN_USE`, 503 Firebase not configured. An app with its own error format calls `sign_in_with_token(session, id_token, model=User, create=...)` and maps `InvalidToken`, `EmailInUse` and `FirebaseUnavailable` itself. Tests patch `lfd_account.firebase.verify_id_token`.
 
-Account deletion: `delete_user(firebase_uid)` before deleting the app rows.
+The session and the signed-in user:
+
+```python
+from lfd_account import AppTokens, UserAuth, account_router, username_router
+
+tokens = AppTokens(settings)                     # secret_key, algorithm, access_token_expire_minutes
+auth = UserAuth(tokens, User, get_session)       # 401 "Not authenticated" without a token; options for the app's own answers
+create_access_token, verify_token = tokens.create, tokens.verify
+get_current_user, get_current_user_optional, get_current_admin_user = auth.current_user, auth.optional_user, auth.admin_user
+
+app.include_router(account_router(current_user=get_current_user, get_session=get_session,
+                                  delete_data=delete_user_data, delete_account=delete_user_account), prefix="/api/v1")
+app.include_router(username_router(model=User, current_user=get_current_user, get_session=get_session), prefix="/api/v1")
+```
+
+Account deletion: `delete_user(firebase_uid)` before deleting the app rows. `profile_jpeg(content, square=150)` (or `max_edge=512`) shapes an uploaded photo; it needs Pillow (`[images]`).
 
 Install with `[fastapi]` for the router: `lfd-account[fastapi] @ ...`.
 

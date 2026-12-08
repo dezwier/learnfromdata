@@ -110,3 +110,14 @@ def test_router_with_view(env):
     assert c.patch("/api/v1/notifications/999/read").status_code == 404
     assert c.patch(f"/api/v1/notifications/{aid}/read").json() == {"ok": True}
     assert c.post("/api/v1/notifications/read-all").json() == {"ok": True, "marked": 1}
+
+
+def test_badge_count_is_the_apps_count_or_every_unread(env):
+    engine, inbox, _ = env
+    with Session(engine) as s:
+        inbox.add(s, 1, "topic_shared", topic_id=7)
+        inbox.add(s, 1, "cards_due")
+        s.commit()
+        assert inbox.badge_count(s, 1) == 2
+        hiding = Inbox(Note, User, badge=lambda session, user_id: 1)
+        assert hiding.badge_count(s, 1) == 1

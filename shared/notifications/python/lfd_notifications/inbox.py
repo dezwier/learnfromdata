@@ -63,6 +63,10 @@ class Inbox:
             session.execute(select(func.count(m.id)).where(m.user_id == user_id, m.read.is_(False))).scalar() or 0
         )
 
+    def badge_count(self, session, user_id: Any) -> int:
+        """The app icon badge: the app's ``badge`` count, else every unread row. For a push's ``badge``."""
+        return self.badge(session, user_id) if self.badge else self.unread(session, user_id)
+
     def payload(self, session, rows: list) -> list[dict]:
         """JSON for the app: id, type, actor_user_id, actor_username, read, created_at, plus ``describe``."""
         if not rows:
@@ -115,7 +119,7 @@ class Inbox:
             return
         try:
             if unread is None:
-                unread = self.badge(session, user_id) if self.badge else self.unread(session, user_id)
+                unread = self.badge_count(session, user_id)
             self.tokens.sync_badge(session, user_id, unread)
         except Exception:  # noqa: BLE001 - the badge is best effort
             pass

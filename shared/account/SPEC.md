@@ -144,6 +144,17 @@ Every backend implements these. New apps use these exact paths. Existing apps ma
 | `DELETE /account/data` | session | Deletes the user's app data and keeps the account. 204. |
 | `DELETE /account` | session | Deletes all app rows and files for the user, then the Firebase user through the Admin SDK. 204. |
 
+In `lfd-account` (Python):
+
+| | |
+| --- | --- |
+| `firebase_router(...)` | `POST /auth/firebase` for the app's user model |
+| `AppTokens(settings)` | the app session: `create(data)` signs a JWT with `secret_key`, `algorithm` and `access_token_expire_minutes` (`sub` is the user id), `verify(token)` gives the claims or None |
+| `UserAuth(tokens, User, get_session, ...)` | the dependencies `current_user`, `optional_user`, `admin_user` (`is_admin`). The answers are the app's: `missing` (401, or Mesozoica's 403), the details, `WWW-Authenticate`, and `gateway(request, session)` for a user acting through another key (Talivo's admin gateway) |
+| `account_router(current_user=, get_session=, delete_data=, delete_account=)` | `DELETE /account/data` and `DELETE /account`, 204; the app says what deleting means (`delete_user` first, then its rows and files) |
+| `username_router(model=, current_user=, get_session=)` | `GET /auth/check-username` |
+| `profile_jpeg(bytes, square= or max_edge=, quality=)` | the uploaded photo as a JPEG (`ValueError` "Invalid image file: …" otherwise); the app stores it |
+
 The Profile tab's calls, which `AccountApi` also makes (Talivo and Mesozoica have them): `GET /auth/check-username?username=` gives `{available}`; `PATCH /auth/update-profile` `{username?, full_name?, ...the app's own}` and `POST /auth/upload-profile-image` (multipart, `file`) give `{user}`.
 
 Rules for `POST /auth/firebase`:

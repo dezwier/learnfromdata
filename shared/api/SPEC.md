@@ -45,6 +45,43 @@ allowance, exports a week) is counted in the database, by [`llm/`](../llm/SPEC.m
 
 `too_many_requests(detail, retry_after, code=…)` gives the same 429 for an app's own limits.
 
+## The API's bootstrap (server)
+
+What every app's FastAPI backend wires the same way, in `lfd-api` (install as is; it needs FastAPI,
+SQLAlchemy and SQLModel, which every app has; the `server` extra names them):
+
+| Module | What |
+| --- | --- |
+| `lfd_api.database` | `Database(url, pool_recycle=, pool_timeout=, safe_close=)`: the engine (pre-ping, 10 + 20 overflow; SQLite plain), `get_session` (a FastAPI dependency; `safe_close` invalidates a session whose connection died instead of raising), `init_db`, `check_connection` (for `/ready`), `postgres://` taken as `postgresql://` |
+| `lfd_api.errors` | `AppError` and `ValidationError` 400, `NotFoundError` 404, `ConflictError` 409, `AuthenticationError` 401, `AuthorizationError` 403, `InfrastructureError` 500; `add_error_handlers(app, development=, internal_detail=, echo_validation_body=, database_errors=, report=lfd_errors.capture)` answers them as `{detail, type}`, 422 for invalid requests, 503 for a full pool or dropped connection (`database_errors`), 500 for the rest |
+| `lfd_api.server` | `add_health_routes(app, "Talivo API", check_connection=, health=)`: `GET /`, `/health` (`health()` adds fields), `/ready` (503 with the reason); `is_development(env)` |
+| `lfd_api.requests` | `RequestLog` middleware: `X-Request-ID` read or minted, echoed, bound for logs (`current_request_id()`) and crash reports (`tag=lfd_errors.tag`); `RequestMetrics(hot_paths)` counts JSON and `/assets` requests and keeps hot-path latency; slow and hot requests are logged. `configure_logging()`: text, or JSON lines with `LOG_FORMAT=json` |
+| `lfd_api.client_key` | `ClientKey` middleware: `X-API-Key` must equal the app's secret (off without one and in development); `exempt`, `exempt_prefixes`, `query_key_paths` (`?api_key=` for players that send no headers); 403 `InvalidOrMissingApiKey` |
+| `lfd_api.ops` | `ops_figures(engine, metrics=, connection_budget=)`: database connections, Postgres' `max_connections`, requests and hot-path p95 for the admin's Ops page; `pool_snapshot`, `pool_pressure`, `hint_figure` for the app's own hints |
+| `lfd_api.migrations` | Alembic's `env.py` in four lines: `load_env(path_to_.env)`, then `run_migrations(context, engine)` |
+| `lfd_api.testing` | `test_database_url("talivo")` (Postgres from `TEST_DATABASE_URL`, else a fresh SQLite file; test env defaults) and `reset_database(engine)` for `conftest.py` |
+
+```python
+# app/core/database.py
+database = Database(settings.database_url, pool_recycle=3600)
+engine, get_session, check_connection = database.engine, database.get_session, database.check_connection
+
+# app/core/app_factory.py
+add_error_handlers(app, development=is_development(settings.environment), report=lfd_errors.capture)
+add_health_routes(app, "Mesozoica API", check_connection=check_connection)
+
+# alembic/env.py
+load_env(Path(__file__).resolve().parent.parent / ".env")
+from alembic import context
+from app.core.database import engine
+import app.models.models  # every table
+run_migrations(context, engine)
+```
+
+The app's JWT and the signed-in user are the account's: `AppTokens` and `UserAuth` in
+[`lfd-account`](../account/SPEC.md#backend). Talivo and Mesozoica use all of this; Talivo also
+`RequestLog`, `ClientKey` and `ops_figures`.
+
 ## In the app (Flutter)
 
 One `ApiClient` per app, made at start-up; every request goes through it.

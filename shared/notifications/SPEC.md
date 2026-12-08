@@ -49,7 +49,7 @@ inbox.add(session, recipient_id, "friend_request_received", actor_user_id=me)  #
 | `PATCH /notifications/{id}/read` | `{ok: true}`; 404 missing, 403 someone else's |
 | `POST /notifications/read-all` | `{ok: true, marked}` |
 
-Reading updates the app icon badge with a silent push (`badge(session, user_id)`, default: every unread row). `view(session, user, rows)` hides rows (types the user turned off) and adds top-level fields. Account deletion: `inbox.delete_for_user` (notifications to the user and ones the user caused).
+Reading updates the app icon badge with a silent push (`badge(session, user_id)`, default: every unread row); `inbox.badge_count(session, user_id)` is the same count for a push's `badge=`. `view(session, user, rows)` hides rows (types the user turned off) and adds top-level fields. Account deletion: `inbox.delete_for_user` (notifications to the user and ones the user caused).
 
 In the app, `InboxController<T>` holds the list: the cached list at once (`hydrate`), then a refresh; unread counts for the app icon (`onUnread`) and for the bell (`unreadCountForBadge`, cleared when the panel opens); optimistic mark read, retried on the next refresh when offline; mark all read in one request. The app's item class implements `InboxEntry` (`id`, `read`).
 

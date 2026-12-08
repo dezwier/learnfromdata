@@ -34,7 +34,7 @@ jobs:
           fi
           failed=0
           for app in $APPS; do
-            if gh workflow run shared-latest.yml -R "dezwier/$app" -f shared-ref="$GITHUB_SHA"; then
+            if gh workflow run shared-latest.yml -R "dezwier/$app" --ref main -f shared-ref="$GITHUB_SHA"; then
               echo "- [$app](https://github.com/dezwier/$app/actions/workflows/shared-latest.yml)" >> "$GITHUB_STEP_SUMMARY"
             else
               echo "::error::could not start $app's Shared latest"; failed=1

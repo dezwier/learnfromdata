@@ -50,6 +50,31 @@ const tiles = europe.flatMap((row, y) =>
   [...row].map((v, x) => ({ x: 336 + x * 19, y: 92 + y * 19, v: Number(v) })).filter((t) => t.v > 0),
 );
 
+// ---------------------------------------------------------------- architecture
+// A miniature of the page's diagram: zones of building blocks, with arrows between them.
+const archZones = [
+  { k: "hands", x: 30, y: 40, w: 92, h: 150, cols: 1, n: 2 },
+  { k: "door", x: 152, y: 40, w: 112, h: 230, cols: 1, n: 4 },
+  { k: "brain", x: 294, y: 40, w: 112, h: 172, cols: 1, n: 3 },
+  { k: "ai", x: 436, y: 40, w: 176, h: 92, cols: 3, n: 3 },
+  { k: "reach", x: 436, y: 150, w: 176, h: 128, cols: 3, n: 6 },
+  { k: "memory", x: 152, y: 302, w: 460, h: 74, cols: 4, n: 4 },
+].map((z) => {
+  const pad = 10, top = 26, gap = 7, rows = Math.ceil(z.n / z.cols);
+  const tw = (z.w - pad * 2 - gap * (z.cols - 1)) / z.cols;
+  const th = Math.min(40, (z.h - top - pad - gap * (rows - 1)) / rows);
+  const tiles = Array.from({ length: z.n }, (_, i) => ({
+    x: z.x + pad + (i % z.cols) * (tw + gap), y: z.y + top + Math.floor(i / z.cols) * (th + gap), w: tw, h: th,
+  }));
+  return { ...z, tiles };
+});
+const archArrows = [
+  [124, 115, 150, 115], [266, 120, 292, 120], [408, 86, 434, 86], [408, 196, 434, 196], [350, 214, 350, 298], [208, 298, 208, 272],
+].map(([x1, y1, x2, y2]) => {
+  const a = Math.atan2(y2 - y1, x2 - x1), s = 7;
+  return { d: `M${x1} ${y1} L${x2} ${y2}`, head: `M${x2} ${y2} L${f(x2 - s * Math.cos(a - 0.5))} ${f(y2 - s * Math.sin(a - 0.5))} L${f(x2 - s * Math.cos(a + 0.5))} ${f(y2 - s * Math.sin(a + 0.5))}Z` };
+});
+
 // ---------------------------------------------------------------- neural net
 const layers = [2, 4, 3, 1].map((n, li) =>
   Array.from({ length: n }, (_, i) => ({ x: 70 + li * 120, y: 205 + (i - (n - 1) / 2) * 62 })),
@@ -295,6 +320,25 @@ const books = [0.62, 0.55, 0.42, 0.44, 0.33, 0.31, 0.36, 0.6, 0.71, 0.5, 0.52, 0
         </g>
       ))}
       <line x1="36" y1="262" x2="600" y2="262" class="axis" stroke-width="2"></line>
+    </g>
+  )}
+
+  {slug === "architecture" && (
+    <g>
+      {archArrows.map((a) => <g><path d={a.d} class="arch-arrow" stroke-width="2" fill="none"></path><path d={a.head} class="arch-head"></path></g>)}
+      {archZones.map((z) => (
+        <g class={`arch-${z.k}`}>
+          <rect x={z.x} y={z.y} width={z.w} height={z.h} rx="12" class="arch-zone" stroke-width="1.6"></rect>
+          <rect x={z.x + 10} y={z.y + 10} width="34" height="5" rx="2.5" class="arch-kick"></rect>
+          {z.tiles.map((t) => (
+            <g>
+              <rect x={f(t.x)} y={f(t.y)} width={f(t.w)} height={f(t.h)} rx="6" class="arch-tile"></rect>
+              <rect x={f(t.x + 6)} y={f(t.y + t.h / 2 - 6)} width="12" height="12" rx="3.5" class="arch-ico"></rect>
+              {t.w > 44 && <rect x={f(t.x + 23)} y={f(t.y + t.h / 2 - 3)} width={f(Math.min(t.w - 30, 52))} height="5" rx="2.5" class="arch-txt"></rect>}
+            </g>
+          ))}
+        </g>
+      ))}
     </g>
   )}
 
@@ -550,4 +594,19 @@ const books = [0.62, 0.55, 0.42, 0.44, 0.33, 0.31, 0.36, 0.6, 0.71, 0.5, 0.52, 0
   .total { fill: var(--a3); }
   .check { fill: var(--a3); }
   .check-mark { stroke: var(--surface-raised); }
+  /* architecture */
+  .viz-architecture { --accent: var(--a2); }
+  .arch-hands { --z: var(--a1); }
+  .arch-door { --z: var(--a5); }
+  .arch-brain { --z: var(--a2); }
+  .arch-memory { --z: var(--a6); }
+  .arch-ai { --z: var(--a4); }
+  .arch-reach { --z: color-mix(in srgb, var(--a1) 55%, var(--a5)); }
+  .arch-zone { fill: color-mix(in srgb, var(--z) 8%, var(--surface-mid)); stroke: color-mix(in srgb, var(--z) 45%, transparent); }
+  .arch-kick { fill: var(--z); }
+  .arch-tile { fill: var(--surface-raised); stroke: var(--softer); stroke-width: 1; }
+  .arch-ico { fill: color-mix(in srgb, var(--z) 70%, transparent); }
+  .arch-txt { fill: var(--soft); }
+  .arch-arrow { stroke: color-mix(in srgb, var(--ink) 35%, transparent); }
+  .arch-head { fill: color-mix(in srgb, var(--ink) 35%, transparent); }
 </style>

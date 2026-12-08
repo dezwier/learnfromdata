@@ -172,19 +172,39 @@ tr.sub td:first-child { padding-left: 40px; }
 p.intro { margin: 0; font-size: 14px; }
 .checks { display: flex; flex-direction: column; gap: 12px; }
 .check { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 12px; padding: 16px 20px; }
-.check.action { border-left-color: var(--neg); }
+.check.you { border-left-color: var(--neg); }
+.check.accountant { border-left-color: var(--warn); }
 .check.info { border-left-color: var(--muted); }
+.check-group { display: flex; flex-direction: column; gap: 12px; }
+.check-group + .check-group { margin-top: 20px; }
+.group-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.check-group h2 { margin: 0; font-size: 17px; display: inline-flex; align-items: center; gap: 8px; }
+.check-group h2 .count { font-size: 12px; font-weight: 600; background: var(--soft); color: var(--muted); border-radius: 999px; padding: 0 8px; line-height: 20px; }
+.check-group h2 .count:empty { display: none; }
+.check-group.you h2 .count { background: var(--neg-soft); color: var(--neg); }
+.group-help { margin: -6px 0 0; font-size: 13px; }
+details.check-group > summary { cursor: pointer; list-style-position: outside; margin-left: 16px; }
+details.check-group > summary h2 { display: inline-flex; }
+.check .ai-bar { margin-top: 10px; display: flex; gap: 8px; }
+.check td.pick { width: 28px; }
+.check td.date { width: 110px; white-space: nowrap; }
+.check td.desc .clip { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.check .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.check td.desc .pill { margin-right: 6px; }
+.check tr.note-row input { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+button.small { padding: 3px 8px; font-size: 13px; }
 .check.ok { border-left-color: var(--good); }
 .check header { all: unset; display: flex; gap: 12px; align-items: baseline; cursor: pointer; }
 .check header h3 { flex: 1; margin: 0; font-size: 15px; font-weight: 600; }
 .check header .num { font-weight: 600; white-space: nowrap; }
 .check p { margin: 6px 0 0; color: var(--muted); font-size: 14px; max-width: 80ch; }
 .check table { margin-top: 10px; table-layout: fixed; }
-.check td:first-child { width: 120px; }
 .check td.num { width: 140px; }
 .check td.desc { max-width: 680px; color: var(--fg); }
 .check td.doc-cell { width: 124px; }
 @media (max-width: 1100px) { .check td.doc-cell { width: 52px; } }
+/* A phone has no room for the date column: the description needs it more. */
+@media (max-width: 600px) { .check td.date { display: none; } .check td.num { width: 88px; } .check td.doc-cell { width: 44px; } .check { padding: 14px; } }
 .check .more { margin-top: 8px; }
 
 .tip { position: fixed; pointer-events: none; background: var(--fg); color: var(--bg); padding: 6px 10px; border-radius: 6px; font-size: 13px; z-index: 10; }

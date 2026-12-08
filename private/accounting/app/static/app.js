@@ -150,7 +150,7 @@ function chipGroup(sel, key, onChange) {
 
 $("#refresh").onclick = () => guarded(async () => {
   await api("/api/refresh", { method: "POST" });
-  state.pnl = state.bank = state.invoices = state.vat = state.rc = state.checks = state.bankAi = null;
+  state.pnl = state.bank = state.invoices = state.vat = state.rc = state.checks = state.bankAi = state.checkAi = null;
   showTab(state.tab);
 });
 
@@ -584,71 +584,295 @@ async function loadChecksBadge() {
   } catch { /* the badge is optional */ }
 }
 
+// Three groups by who acts (app/checks.py's `owner`): for you, for your accountant, good to know.
+// What the director did with an item (mailed, answered, hidden) is kept per item key on the
+// server for someone signed in; a visitor's lasts until the page reloads.
+const todayIso = () => new Date().toISOString().slice(0, 10);
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const itemState = (k) => (state.checks && state.checks.state[k]) || {};
+// Ticked for the mail: what the director changed, else everything not mailed yet (but no AI
+// questions: those only go when ticked).
+const ticks = new Map();
+const isTicked = (i) => (ticks.has(i.key) ? ticks.get(i.key) : !itemState(i.key).sent && !i.question);
+
+async function setItemState(keys, changes) {
+  if (!keys.length) return;
+  for (const k of keys) {
+    const s = { ...itemState(k) };
+    if ("sent" in changes) s.sent = changes.sent ? todayIso() : null;
+    for (const f of ["hidden", "answer", "note"]) if (f in changes) s[f] = changes[f];
+    state.checks.state[k] = s;
+  }
+  renderChecks();
+  if (state.checks.saved) {
+    await guarded(() => api(`/api/${state.admin}/checks/state`, jsonBody("PUT", { keys, ...changes })));
+  }
+}
+
+// The page's model: cards per group. An answered item of a check for you moves to the
+// accountant's group, under its answer's mail line.
+function checkCards() {
+  const groups = { you: [], accountant: [], info: [] };
+  const hidden = [];
+  for (const c of state.checks.checks) {
+    const shown = c.items.filter((i) => !itemState(i.key).hidden);
+    hidden.push(...c.items.filter((i) => itemState(i.key).hidden).map((i) => ({ c, i })));
+    if (c.owner === "you") {
+      const open = shown.filter((i) => !itemState(i.key).answer);
+      if (open.length || !c.items.length) groups.you.push({ c, items: open });
+      for (const a of c.answers) {
+        const answered = shown.filter((i) => itemState(i.key).answer === a.id);
+        if (!answered.length) continue;
+        groups.accountant.push({
+          c, answer: a, mailLine: a.line,
+          items: answered.map((i) => {
+            const note = itemState(i.key).note;
+            return note ? { ...i, text: `${i.text} → ${note}`, mail: `${i.mail}: ${note}` } : i;
+          }),
+        });
+      }
+    } else if (shown.length || !c.items.length) {
+      const items = c.kind === "question" ? shown.map((i) => ({ ...i, question: true })) : shown;
+      groups[c.owner].push({ c, items, mailLine: c.mailLine });
+    }
+  }
+  return { groups, hidden };
+}
+
+function mailPoints() {
+  if (!state.checks) return [];
+  return checkCards().groups.accountant
+    .map((card) => ({ line: card.mailLine, items: card.items.filter(isTicked), keys: card.items.filter(isTicked).map((i) => i.key) }))
+    .filter((p) => p.line && p.items.length)
+    .map((p) => ({ line: p.line, items: p.items.map((i) => i.mail), keys: p.keys }));
+}
+
 function updateChecksBadge() {
-  const n = state.checks ? state.checks.checks.filter((c) => c.level === "action").length : 0;
+  let n = 0;
+  if (state.checks) {
+    const { groups } = checkCards();
+    n = groups.you.filter((card) => card.items.length).length
+      + groups.accountant.filter((card) => card.c.kind === "fix" && card.items.some((i) => !itemState(i.key).sent)).length;
+  }
   $("#checks-count").textContent = n || "";
 }
 
-const CHECK_LEVEL = { action: ["To do", "bad"], info: ["Good to know", ""] };
+const CONF_PILL = { high: ["likely", "good"], medium: ["maybe", "warn"], low: ["unsure", ""] };
+let noteFor = null; // the item whose "Say what it is" box is open
+
+function itemRows(card, group) {
+  const { c } = card;
+  const rows = [];
+  for (const it of card.items) {
+    const s = itemState(it.key);
+    const actions = [];
+    if (group === "you") {
+      for (const a of c.answers) {
+        actions.push(h("button", { class: "ghost small", onclick: () => {
+          if (a.note) { noteFor = { key: it.key, answer: a.id, text: s.note || "" }; renderChecks(); return; }
+          setItemState([it.key], { answer: a.id });
+        } }, a.label));
+      }
+    }
+    if (card.answer) actions.push(h("button", { class: "ghost small", onclick: () => setItemState([it.key], { answer: null, note: null }) }, "Undo answer"));
+    if (group !== "info") actions.push(h("button", { class: "ghost small", title: "Hide: on purpose, or not a problem", onclick: () => setItemState([it.key], { hidden: true }) }, "Hide"));
+    const tags = [];
+    if (group === "accountant" && s.sent) tags.push(h("span", { class: "pill" }, `mailed ${fmtDate(s.sent)}`));
+    if (it.confidence) { const [w, cls] = CONF_PILL[it.confidence]; tags.push(h("span", { class: `pill ${cls}` }, `AI: ${w}`)); }
+    rows.push(h("tr", {},
+      group === "accountant"
+        ? h("td", { class: "pick" }, h("input", { type: "checkbox", "aria-label": "Put in the mail", ...(isTicked(it) ? { checked: "" } : {}),
+            onchange: (ev) => { ticks.set(it.key, ev.target.checked); updateMailButton(); } }))
+        : null,
+      h("td", { class: "date" }, fmtDate(it.date)),
+      h("td", { class: "desc" }, h("div", { class: "clip", "data-tip": it.text }, tags, it.text),
+        actions.length ? h("div", { class: "acts" }, actions) : null),
+      it.amount == null ? h("td") : amountCell(it.amount),
+      docCell(it.docs, it.compare)));
+    // What the AI says about this item.
+    const ai = state.checkAi && state.checkAi.year === state.year ? state.checkAi : null;
+    const bankHint = ai && it.bank && ai.bank[it.bank];
+    if (group === "you" && bankHint) {
+      const [w, cls] = CONF_PILL[bankHint.confidence] || CONF_PILL.low;
+      rows.push(h("tr", { class: "ai-suggest" }, h("td"),
+        h("td", { colspan: 3 }, h("span", { class: `pill ${cls}` }, `AI: ${w}`), `${bankHint.text} · ${bankHint.why}`,
+          bankHint.type !== "unknown" ? h("div", { class: "acts" },
+            h("button", { class: "ghost small", onclick: () => setItemState([it.key], { answer: "explain", note: bankHint.text }) }, "Use this")) : null)));
+    }
+    const verdict = ai && ai.dupes[it.key];
+    if (verdict) {
+      const [label, cls] = verdict.same === true ? ["AI: same document", "bad"] : verdict.same === false ? ["AI: different invoices", "good"] : ["AI: can't tell", ""];
+      rows.push(h("tr", { class: "ai-suggest" }, group === "accountant" ? h("td") : null, h("td"),
+        h("td", { colspan: 3 }, h("span", { class: `pill ${cls}` }, label), verdict.why)));
+    }
+    if (noteFor && noteFor.key === it.key) {
+      const input = h("input", { type: "text", value: noteFor.text, placeholder: "E.g. fuel for the company car, receipt lost", "aria-label": "What this bank line is" });
+      const save = () => { const text = input.value.trim(); noteFor = null; if (text) setItemState([it.key], { answer: "explain", note: text }); else renderChecks(); };
+      input.addEventListener("keydown", (ev) => { if (ev.key === "Enter") save(); if (ev.key === "Escape") { noteFor = null; renderChecks(); } });
+      rows.push(h("tr", { class: "note-row" }, h("td"), h("td", { colspan: 3 }, input,
+        h("div", { class: "acts" }, h("button", { class: "primary small", onclick: save }, "Save"),
+          h("button", { class: "ghost small", onclick: () => { noteFor = null; renderChecks(); } }, "Cancel")))));
+      setTimeout(() => input.focus());
+    }
+  }
+  return rows;
+}
+
 const SHOW_ITEMS = 6;
+const expanded = new Set(); // cards showing all their items
+
+function checkCard(card, group) {
+  const { c } = card;
+  const id = `${c.id}|${card.answer ? card.answer.id : ""}`;
+  const many = card.items.length > SHOW_ITEMS && !expanded.has(id);
+  const shown = itemRows(many ? { ...card, items: card.items.slice(0, SHOW_ITEMS) } : card, group);
+  const more = many ? h("button", { class: "ghost more", onclick: () => { expanded.add(id); renderChecks(); } }, `Show all ${card.items.length}`) : null;
+  const aiButtons = [];
+  if (me.ai && c.ai === "bank" && group === "you") aiButtons.push(aiButton("Suggest with AI", () => checkBankAi()));
+  if (me.ai && c.ai === "duplicates") aiButtons.push(aiButton("Check with AI", () => checkDupesAi()));
+  const pills = [];
+  if (card.answer) pills.push(h("span", { class: "pill good" }, "Your answer"));
+  if (c.kind === "question") pills.push(h("span", { class: "pill warn" }, "Question · AI"));
+  const amount = card.answer ? card.items.reduce((t, i) => t + (i.amount || 0), 0) : c.amount;
+  return h("article", { class: `check ${group}` },
+    h("header", {},
+      pills,
+      h("h3", {}, card.answer ? card.answer.line.replace(/:$/, "") : c.title),
+      amount == null ? null : h("span", { class: "num" }, money(Math.abs(amount)))),
+    card.answer ? null : h("p", {}, c.text),
+    aiButtons.length ? h("div", { class: "ai-bar" }, aiButtons) : null,
+    card.items.length ? h("div", { class: "table" }, h("table", {}, h("tbody", {}, shown)), more) : null);
+}
+
+function aiButton(label, run) {
+  const btn = h("button", { class: "ghost small" }, label);
+  btn.onclick = () => guarded(async () => {
+    btn.disabled = true;
+    btn.textContent = "Thinking…";
+    try { await run(); } finally { btn.disabled = false; btn.textContent = label; }
+  });
+  return btn;
+}
+
+function checkAiState() {
+  if (!state.checkAi || state.checkAi.year !== state.year) state.checkAi = { year: state.year, bank: {}, dupes: {} };
+  return state.checkAi;
+}
+
+async function checkBankAi() {
+  const res = await api(`/api/${state.admin}/ai/bank?year=${state.year}`, { method: "POST" });
+  const ai = checkAiState();
+  for (const s of res.suggestions) {
+    let text = "no good match";
+    if (s.type === "invoice") text = `payment of ${s.invoice.kind === "sales" ? "sales" : "purchase"} invoice ${s.invoice.reference || ""} of ${s.invoice.contact} (${money(s.invoice.amount)}, ${fmtDate(s.invoice.date)})`.replace("  ", " ");
+    else if (s.type === "account") text = `belongs on ${s.account.code} ${s.account.name}`;
+    ai.bank[s.id] = { ...s, text };
+  }
+  renderChecks();
+}
+
+async function checkDupesAi() {
+  const res = await api(`/api/${state.admin}/ai/duplicates?year=${state.year}`, { method: "POST" });
+  Object.assign(checkAiState().dupes, res.verdicts);
+  renderChecks();
+}
+
+async function reviewBookings() {
+  const res = await api(`/api/${state.admin}/ai/review?year=${state.year}`, { method: "POST" });
+  state.checks.checks = [...state.checks.checks.filter((c) => c.id !== "ai-review"), ...res.checks];
+  const order = ["you", "accountant", "info"];
+  state.checks.checks.sort((a, b) => order.indexOf(a.owner) - order.indexOf(b.owner));
+  state.checks.reviewedAt = res.reviewedAt;
+  state.checks.reviewNote = res.checks.length ? null : `Nothing odd in ${plural(res.reviewed, "group")} of bookings.`;
+  renderChecks();
+}
+
+function updateMailButton() {
+  const n = mailPoints().reduce((t, p) => t + p.items.length, 0);
+  $("#c-mail").hidden = !n;
+  $("#c-mail").textContent = `Mail accountant (${n})`;
+  updateChecksBadge();
+}
+
+const GROUPS = {
+  you: ["For you", "Only you can do these: pay, decide or say what something is. An answer goes to your accountant."],
+  accountant: ["For your accountant", "Bookings to fix. Tick what goes in the mail; once mailed, a point is marked and unticked, and it disappears when the books are fixed."],
+  info: ["Good to know", "Nothing to do."],
+};
 
 function renderChecks() {
-  updateChecksBadge();
-  $("#c-mail").hidden = !mailParts().length;
-  const list = state.checks.checks;
-  if (!list.length) {
-    $("#c-list").replaceChildren(h("div", { class: "check ok" },
-      h("header", {}, h("h3", {}, "Nothing to report ✓")), h("p", {}, "No issues found for this year.")));
-    return;
+  updateMailButton();
+  const { groups, hidden } = checkCards();
+  const sections = [];
+  for (const g of ["you", "accountant"]) {
+    const cards = groups[g];
+    const [title, help] = GROUPS[g];
+    const extra = [];
+    if (g === "accountant") {
+      const sent = Object.values(state.checks.state).map((s) => s.sent).filter(Boolean).sort().pop();
+      if (sent) extra.push(h("span", { class: "muted" }, `last mailed ${fmtDate(sent)}`));
+      if (me.ai) {
+        extra.push(aiButton("Review bookings with AI", reviewBookings));
+        const note = state.checks.reviewNote
+          || (state.checks.reviewedAt ? `reviewed ${fmtDate(state.checks.reviewedAt.slice(0, 10))}` : null);
+        if (note) extra.push(h("span", { class: "muted" }, note));
+      }
+    }
+    sections.push(h("section", { class: `check-group ${g}` },
+      h("div", { class: "group-head" }, h("h2", {}, title, h("b", { class: "count" }, cards.length || "")), extra),
+      h("p", { class: "muted group-help" }, help),
+      cards.length ? cards.map((card) => checkCard(card, g))
+        : h("div", { class: "check ok" }, h("p", {}, g === "you" ? "Nothing for you to do ✓" : "Nothing for your accountant ✓"))));
   }
-  $("#c-list").replaceChildren(...list.map((c) => {
-    const [label, cls] = CHECK_LEVEL[c.level];
-    const tbody = h("tbody");
-    const fill = (all) => tbody.replaceChildren(...(all ? c.items : c.items.slice(0, SHOW_ITEMS)).map((it) =>
-      h("tr", {},
-        h("td", {}, fmtDate(it.date)),
-        h("td", { class: "desc", "data-tip": it.text }, it.text),
-        it.amount == null ? h("td") : amountCell(it.amount),
-        docCell(it.docs, it.compare))));
-    fill(false);
-    const more = c.items.length > SHOW_ITEMS
-      ? h("button", { class: "ghost more", onclick: (ev) => { fill(true); ev.target.remove(); } }, `Show all ${c.items.length}`)
-      : null;
-    const details = c.items.length ? h("div", { class: "table" }, h("table", {}, tbody), more) : null;
-    return h("article", { class: `check ${c.level}` },
-      h("header", {},
-        h("span", { class: `pill ${cls}` }, label),
-        h("h3", {}, c.title),
-        c.amount == null ? null : h("span", { class: "num" }, money(Math.abs(c.amount)))),
-      h("p", {}, c.text),
-      details);
-  }));
+  if (groups.info.length) {
+    sections.push(h("details", { class: "check-group info" },
+      h("summary", {}, h("h2", {}, GROUPS.info[0], h("b", { class: "count" }, groups.info.length))),
+      groups.info.map((card) => checkCard(card, "info"))));
+  }
+  if (hidden.length) {
+    sections.push(h("details", { class: "check-group hidden-items" },
+      h("summary", {}, h("h2", {}, "Hidden", h("b", { class: "count" }, hidden.length))),
+      h("div", { class: "check" }, h("div", { class: "table" }, h("table", {}, h("tbody", {}, hidden.map(({ c, i }) =>
+        h("tr", {},
+          h("td", { class: "date" }, fmtDate(i.date)),
+          h("td", { class: "desc" }, h("div", { class: "clip", "data-tip": `${c.title} · ${i.text}` }, `${c.title} · ${i.text}`),
+            h("div", { class: "acts" }, h("button", { class: "ghost small", onclick: () => setItemState([i.key], { hidden: false }) }, "Show again"))),
+          i.amount == null ? h("td") : amountCell(i.amount)))))))));
+  }
+  $("#c-list").replaceChildren(...sections);
 }
 
 // ---- mail to the accountant ------------------------------------------------
-function mailParts() {
-  return (state.checks ? state.checks.checks : []).map((c) => c.mail).filter((m) => m && m.items.length);
-}
+let mailKeys = []; // the items in the mail being written: marked as mailed once it is copied or opened
 
-function accountantMail() {
-  const points = mailParts().map((m) => [`• ${m.line}`, ...m.items.map((i) => `   – ${i}`)].join("\n"));
+function accountantMail(points) {
+  const lines = points.map((m) => [`• ${m.line}`, ...m.items.map((i) => `   – ${i}`)].join("\n"));
   // Points go one after another, without blank lines in between: shorter to read.
   return [
     "Dear accountant,",
     "",
     `A few things in ${me.mode === "demo" ? "the books" : me.platformName} caught my attention. Would you be able to take a look at them?`,
     "",
-    points.join("\n"),
+    lines.join("\n"),
     "",
     "Kind regards,",
     "",
   ].join("\n");
 }
 
+async function markMailed() {
+  const keys = mailKeys;
+  mailKeys = [];
+  for (const k of keys) ticks.delete(k);
+  await setItemState(keys, { sent: true });
+}
+
 const mailDlg = $("#mail");
 const mailMsg = (text) => { $("#mail-msg").hidden = !text; $("#mail-msg").textContent = text || ""; };
 $("#c-mail").onclick = () => {
-  $("#mail-text").value = accountantMail();
+  const points = mailPoints();
+  mailKeys = points.flatMap((p) => p.keys);
+  $("#mail-text").value = accountantMail(points);
   mailMsg(null);
   $("#mail-copy").textContent = "Copy";
   $("#mail-ai-bar").hidden = !me.ai;
@@ -660,7 +884,8 @@ $("#mail-ai").onclick = async () => {
   btn.textContent = "Writing…";
   mailMsg(null);
   try {
-    const res = await api(`/api/${state.admin}/ai/mail?year=${state.year}`, jsonBody("POST", { language: $("#mail-lang").value }));
+    const points = mailPoints().map(({ line, items }) => ({ line, items }));
+    const res = await api(`/api/${state.admin}/ai/mail?year=${state.year}`, jsonBody("POST", { language: $("#mail-lang").value, points }));
     $("#mail-text").value = res.text;
     $("#mail-copy").textContent = "Copy";
   } catch (e) { mailMsg(e.message); }
@@ -679,11 +904,13 @@ $("#mail-copy").onclick = async () => {
     document.execCommand("copy");
   }
   $("#mail-copy").textContent = "Copied";
+  markMailed();
 };
 $("#mail-open").onclick = (ev) => {
   ev.preventDefault();
   const company = $("#company").textContent;
   const subject = `Questions about the books${company ? ` of ${company}` : ""}`;
+  markMailed();
   (window.top || window).location.href = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent($("#mail-text").value)}`;
 };
 
@@ -1223,7 +1450,7 @@ $("#chart-propose").onclick = async () => {
   } catch (e) { chartMsg(e.message, "bad"); }
   finally { btn.disabled = false; }
 };
-const resetData = () => { state.pnl = state.bank = state.invoices = state.vat = state.rc = state.checks = state.bankAi = null; };
+const resetData = () => { state.pnl = state.bank = state.invoices = state.vat = state.rc = state.checks = state.bankAi = state.checkAi = null; };
 $("#chart-form").onsubmit = async (ev) => {
   ev.preventDefault();
   const mapping = Object.fromEntries($$("#chart-table select").filter((s) => s.value).map((s) => [s.dataset.code, s.value]));

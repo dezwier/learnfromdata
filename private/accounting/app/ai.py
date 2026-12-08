@@ -3,7 +3,8 @@
 Every number the app shows still comes from the books and the code in reports.py and checks.py.
 The LLM (OpenAI through the shared lfd-llm) only reads receipts, suggests what an unmatched bank
 line is, writes the mail to the accountant, answers questions from numbers the code computed,
-and proposes a category per account for Dutch charts of accounts. Each call is recorded in
+proposes a category per account for Dutch charts of accounts, compares possible duplicate
+invoices, and flags cost bookings on an account that looks odd (as questions, never as facts). Each call is recorded in
 `lfd_llm_usage` (feature `accounting_*`), which the learnfromdata usage page charts.
 """
 
@@ -28,6 +29,8 @@ FEATURE_BANK = "accounting_bank_match"
 FEATURE_MAIL = "accounting_mail"
 FEATURE_QUESTION = "accounting_question"
 FEATURE_CHART = "accounting_chart_map"
+FEATURE_DUPLICATES = "accounting_duplicates"
+FEATURE_REVIEW = "accounting_review"
 
 MAX_BANK_LINES = 30
 MAX_CANDIDATE_INVOICES = 150
@@ -35,6 +38,8 @@ MAX_ACCOUNTS = 400
 CHART_BATCH = 120
 MAX_QUESTION = 1000
 MAX_HISTORY = 6
+MAX_DUPLICATE_GROUPS = 10
+MAX_REVIEW_FLAGS = 15
 XML_CHARS = 20_000
 PDF_PAGES = 2
 PDF_SCALE = 1.6  # ~115 dpi: small print on a receipt stays readable
@@ -301,3 +306,91 @@ def map_chart(accounts: dict[str, str], *, user: str) -> dict[str, str]:
     for code, _ in items:
         out.setdefault(code, "balance")
     return out
+
+
+# -- 6. possible duplicate invoices ----------------------------------------------------------
+DUPLICATE_PROMPT = """A small company's books hold two or more purchase documents from the same
+supplier, for the same amount, on the same date. Decide from the documents themselves whether
+they are the SAME invoice uploaded twice (same invoice number, same lines; a scan and a PDF of
+one invoice count as the same) or DIFFERENT invoices that happen to match (other number, other
+period, other goods). The documents follow in order: {labels}.
+Reply with JSON: {{"same": true | false | null if you cannot tell,
+ "why": one short sentence in English naming what decided it (e.g. the invoice numbers),
+ "confidence": "high" | "medium" | "low"}}"""
+
+
+def compare_duplicates(groups: list[dict], load, *, user: str) -> dict[str, dict]:
+    """item key -> {same, why, confidence}. `load(file)` gives a document's {name, data}; the first
+    page of each copy is enough to tell them apart."""
+    out: dict[str, dict] = {}
+    for group in groups[:MAX_DUPLICATE_GROUPS]:
+        docs = [d for d in group["docs"] if d.get("file")][:3]
+        if len(docs) < 2:
+            continue
+        images, texts, labels = [], [], []
+        for n, doc in enumerate(docs):
+            letter = "ABC"[n]
+            try:
+                found = load(doc["file"])
+                pages, text = _pages(found["name"], found["data"])
+            except Exception:  # noqa: BLE001 - one unreadable copy: no verdict for this group
+                images = []
+                break
+            if text:
+                texts.append(f"Document {letter} (XML e-invoice):\n{text[:XML_CHARS // 3]}")
+                labels.append(f"{letter} as text below")
+            else:
+                images += pages[:1]
+                labels.append(f"{letter} as image {len(images)}")
+        if len(labels) < 2:
+            continue
+        prompt = DUPLICATE_PROMPT.format(labels=", ".join(labels)) + ("\n\n" + "\n\n".join(texts) if texts else "")
+        raw = _json(prompt, feature=FEATURE_DUPLICATES, user=user, images=images, max_output_tokens=800)
+        same = raw.get("same")
+        out[group["key"]] = {
+            "same": same if isinstance(same, bool) else None,
+            "why": str(raw.get("why") or "")[:300],
+            "confidence": raw.get("confidence") if raw.get("confidence") in ("high", "medium", "low") else "low",
+        }
+    return out
+
+
+# -- 7. cost bookings to ask about ------------------------------------------------------------
+REVIEW_PROMPT = """You help the director of a small Belgian or Dutch company look over this year's
+cost and asset bookings before talking to their accountant. Each group is one supplier on one
+account, with the number of bookings, the total and example descriptions. Flag only the groups
+that are worth a question:
+- the supplier clearly does not fit the account (e.g. a restaurant on office supplies, fuel on rent),
+- it looks private rather than for the company (e.g. toys, groceries, holidays),
+- something durable worth more than about 1000 euro booked as a cost, or a small cost as a fixed asset.
+Most bookings are fine: flag at most {max} groups, and none when nothing stands out. Do not judge
+VAT or tax treatment. Only use group keys and account codes from the lists. Reply with JSON:
+{{"flags": [{{"key": the group key, "suggest": a better account code from the list or null,
+  "why": one short sentence in English, "confidence": "high" | "medium" | "low"}}]}}"""
+
+
+def review_bookings(groups: list[dict], accounts: dict[str, str], *, user: str) -> list[dict]:
+    """The AI's flags, kept only when they name a real group (and a real account, if any)."""
+    if not groups:
+        return []
+    data = {
+        "groups": [{"key": g["key"], "supplier": g["who"], "account": f"{g['code']} {g['name']}".strip(),
+                    "bookings": g["count"], "total": g["total"], "examples": g["examples"]} for g in groups],
+        "accounts": [{"code": c, "name": n} for c, n in sorted(accounts.items())[:MAX_ACCOUNTS]],
+    }
+    raw = _json(f"{REVIEW_PROMPT.format(max=MAX_REVIEW_FLAGS)}\n\nData:\n{json.dumps(data, ensure_ascii=False)}",
+                feature=FEATURE_REVIEW, user=user, max_output_tokens=4000)
+    keys = {g["key"]: g for g in groups}
+    out, seen = [], set()
+    for f in raw.get("flags") or []:
+        if not isinstance(f, dict) or f.get("key") not in keys or f["key"] in seen:
+            continue
+        seen.add(f["key"])
+        suggest = str(f.get("suggest") or "")
+        out.append({
+            "key": f["key"],
+            "suggest": suggest if suggest in accounts and suggest != keys[f["key"]]["code"] else None,
+            "why": str(f.get("why") or "").strip()[:300],
+            "confidence": f.get("confidence") if f.get("confidence") in ("high", "medium", "low") else "low",
+        })
+    return out[:MAX_REVIEW_FLAGS]

@@ -133,7 +133,7 @@
 <dialog id="mail">
   <form method="dialog">
     <h2 tabindex="-1" autofocus>Mail to your accountant</h2>
-    <p class="muted">Only the points your accountant can act on. Edit anything before you copy it.</p>
+    <p class="muted">The points you ticked under “For your accountant”. Edit anything before you copy it; copying or opening it marks them as mailed.</p>
     <div class="ai-bar" id="mail-ai-bar" hidden>
       <select id="mail-lang" aria-label="Language"><option value="nl">Nederlands</option><option value="fr">Français</option><option value="en">English</option></select>
       <button type="button" class="ghost" id="mail-ai">Write with AI</button>
@@ -274,8 +274,8 @@
   <!-- 4. Checks -->
   <section id="checks" class="tab" hidden>
     <div class="checks-head">
-      <p class="muted intro">Things that look wrong or still need action, found automatically in your books. Bank statements reach them a day or two late, so a payment made today may still show up here.</p>
-      <button id="c-mail" class="primary" hidden>Mail to accountant</button>
+      <p class="muted intro">Things that look wrong or still need action, found automatically in your books, grouped by who has to act. Bank statements reach them a day or two late, so a payment made today may still show up here.</p>
+      <button id="c-mail" class="primary" hidden>Mail accountant</button>
     </div>
     <div id="c-list" class="checks"></div>
   </section>

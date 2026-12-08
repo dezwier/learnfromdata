@@ -138,10 +138,67 @@ def test_bank_suggestions_keep_only_real_invoices_and_accounts(monkeypatch, tmp_
 def test_mail_is_written_from_the_checks(monkeypatch, tmp_path):
     fake = FakeLLM(text_value="Beste boekhouder, ...")
     c = client(monkeypatch, tmp_path, fake)
-    res = c.post("/api/demo/ai/mail?year=2026", headers=headers("ann@x.be", post=True), json={"language": "nl"})
+    points = [{"line": "In twice, could you remove one copy:", "items": ["Druk & Zo DZ 2026/118 (16/10/26, € 214,75)"]},
+              {"line": "Nothing ticked", "items": []}, "junk"]
+    res = c.post("/api/demo/ai/mail?year=2026", headers=headers("ann@x.be", post=True),
+                 json={"language": "nl", "points": points})
     assert res.status_code == 200 and res.json()["text"] == "Beste boekhouder, ..."
     prompt = fake.calls[0]["messages"][-1]["content"]
     assert "Dutch" in prompt and "Points:" in prompt and fake.calls[0]["feature"] == "accounting_mail"
+    assert "Druk & Zo DZ 2026/118" in prompt and "Nothing ticked" not in prompt
+    res = c.post("/api/demo/ai/mail?year=2026", headers=headers("ann@x.be", post=True), json={"points": []})
+    assert res.status_code == 400  # nothing ticked: nothing to write
+
+
+def test_check_state_is_kept_per_user_and_visitors_keep_nothing(monkeypatch, tmp_path):
+    c = client(monkeypatch, tmp_path)
+    visitor = c.get("/api/demo/checks?year=2026", headers=headers()).json()
+    assert visitor["saved"] is False and visitor["state"] == {}
+    found = c.get("/api/demo/checks?year=2026", headers=headers("ann@x.be")).json()
+    owners = [ch["owner"] for ch in found["checks"]]
+    assert owners == sorted(owners, key=["you", "accountant", "info"].index)
+    dup = next(ch for ch in found["checks"] if ch["id"] == "invoice-duplicates")
+    k = dup["items"][0]["key"]
+    put = lambda body, email="ann@x.be": c.put("/api/demo/checks/state", headers=headers(email, post=True), json=body)  # noqa: E731
+    assert put({"keys": [k], "sent": True}).status_code == 200
+    assert put({"keys": [k], "hidden": True}).json()["state"][k]["sent"] == date.today().isoformat()
+    assert put({"keys": ["not-a-key"], "sent": True}).status_code == 400
+    assert put({"keys": [k], "sent": True}, email="").status_code == 401
+    state = c.get("/api/demo/checks?year=2026", headers=headers("ann@x.be")).json()["state"]
+    assert state[k]["hidden"] is True and state[k]["sent"]
+    assert c.get("/api/demo/checks?year=2026", headers=headers("bob@x.be")).json()["state"] == {}
+    put({"keys": [k], "sent": False, "hidden": False})
+    assert c.get("/api/demo/checks?year=2026", headers=headers("ann@x.be")).json()["state"] == {}
+
+
+def test_duplicates_are_compared_on_the_documents(monkeypatch, tmp_path):
+    fake = FakeLLM({"same": True, "why": "Same number DZ 2026/118", "confidence": "high"})
+    c = client(monkeypatch, tmp_path, fake)
+    res = c.post("/api/demo/ai/duplicates?year=2026", headers=headers("ann@x.be", post=True)).json()
+    (k, verdict), = res["verdicts"].items()
+    assert verdict == {"same": True, "why": "Same number DZ 2026/118", "confidence": "high"}
+    assert len(fake.calls[0]["images"]) == 2 and fake.calls[0]["feature"] == "accounting_duplicates"
+
+
+def test_review_flags_odd_bookings_and_is_kept(monkeypatch, tmp_path):
+    fake = FakeLLM()
+    c = client(monkeypatch, tmp_path, fake)
+    groups = main.checks.booking_groups(main.year_lines("demo", date.today().year),
+                                        {k: reports.clean_name(v) for k, v in main.account_names("demo").items()})
+    laptop = next(g for g in groups if g["who"] == "Coolblue")
+    fake.json_value = {"flags": [
+        {"key": laptop["key"], "suggest": "616000", "why": "A laptop, not a phone cost", "confidence": "high"},
+        {"key": "made-up", "why": "x"},
+    ]}
+    year = date.today().year
+    res = c.post(f"/api/demo/ai/review?year={year}", headers=headers("ann@x.be", post=True)).json()
+    (check,) = res["checks"]
+    assert check["owner"] == "accountant" and check["kind"] == "question" and check["source"] == "ai"
+    (item,) = check["items"]
+    assert item["key"] == laptop["key"] and "should it be" not in item["mail"]  # same account is no suggestion
+    assert '"groups"' in fake.calls[0]["prompt"] and fake.calls[0]["feature"] == "accounting_review"
+    again = c.get(f"/api/demo/checks?year={year}", headers=headers("ann@x.be")).json()
+    assert "ai-review" in [ch["id"] for ch in again["checks"]] and again["reviewedAt"]
 
 
 def test_questions_are_answered_from_computed_figures(monkeypatch, tmp_path):

@@ -603,12 +603,61 @@ def document_preview(admin_id: str, file_id: str) -> dict:
     return preview.preview(mime, found["data"])
 
 
+def computed_checks(admin_id: str, year: int) -> list[dict]:
+    """What the rules find (app/checks.py), before anything the director did with it."""
+    bank_rows = reports.bank_lines(year_lines(admin_id, year), account_names(admin_id))
+    return checks.run_all(bank_rows, invoice_rows(admin_id, year), balances_at(admin_id, year_end(year)), date.today(),
+                          year_end(year), vat_quarters=vat_quarters(admin_id, year)["quarters"])
+
+
 @app.get("/api/{admin_id}/checks")
 def run_checks(admin_id: str, year: int) -> dict:
-    bank_rows = reports.bank_lines(year_lines(admin_id, year), account_names(admin_id))
-    found = checks.run_all(bank_rows, invoice_rows(admin_id, year), balances_at(admin_id, year_end(year)), date.today(),
-                           year_end(year), vat_quarters=vat_quarters(admin_id, year)["quarters"])
-    return chartmap.unmap({"asOf": year_end(year).isoformat(), "checks": found})
+    """The checks, the last AI review of the bookings, and what was done with each item.
+
+    Only for someone signed in (`saved`): a visitor's answers and hidden items last until the page
+    reloads, since there is nobody to keep them for.
+    """
+    v = viewer()
+    found = computed_checks(admin_id, year)
+    saved = bool(v.email)
+    review = connections.check_review(v.email, admin_id, year) if saved else None
+    if review:
+        found = sorted(found + review["checks"], key=lambda c: checks.OWNERS.index(c["owner"]))
+    return chartmap.unmap({
+        "asOf": year_end(year).isoformat(),
+        "checks": found,
+        "saved": saved,
+        "state": connections.check_state(v.email, admin_id) if saved else {},
+        "reviewedAt": review["at"] if review else None,
+    })
+
+
+MAX_STATE_KEYS = 500
+
+
+@app.put("/api/{admin_id}/checks/state")
+def save_check_state(admin_id: str, payload: dict = Body(...)) -> dict:
+    """Remembers what the director did with check items: `sent` (true: mailed today), `answer`
+    and `note` (a reply to a check for you), `hidden`. A field left out stays as it was."""
+    v = _signed_in()
+    keys = payload.get("keys")
+    if not isinstance(keys, list) or not keys or len(keys) > MAX_STATE_KEYS \
+            or not all(isinstance(k, str) and re.fullmatch(r"[0-9a-f]{12}", k) for k in keys):
+        raise HTTPException(400, "Unknown check items")
+    changes: dict = {}
+    if "sent" in payload:
+        changes["sent"] = date.today().isoformat() if payload["sent"] else None
+    if "hidden" in payload:
+        changes["hidden"] = bool(payload["hidden"])
+    for field, limit in (("answer", 30), ("note", 500)):
+        if field in payload:
+            value = payload[field]
+            if value is not None and not isinstance(value, str):
+                raise HTTPException(400, f"Invalid {field}")
+            changes[field] = (value or "").strip()[:limit] or None
+    if not changes:
+        raise HTTPException(400, "Nothing to change")
+    return {"state": connections.set_check_state(v.email, admin_id, keys, changes)}
 
 
 @app.get("/api/{admin_id}/invoices")
@@ -691,12 +740,30 @@ def ai_bank(admin_id: str, year: int) -> dict:
                            "unmatched": len(lines)})
 
 
+MAX_MAIL_POINTS = 40
+MAX_MAIL_ITEMS = 200
+
+
+def _mail_points(raw) -> list[dict]:
+    """The points the page put in the mail (ticked items and answers), within limits."""
+    points, items = [], 0
+    for p in raw if isinstance(raw, list) else []:
+        if not isinstance(p, dict) or not isinstance(p.get("line"), str) or not isinstance(p.get("items"), list):
+            continue
+        texts = [str(i)[:400] for i in p["items"] if isinstance(i, str) and i.strip()][:MAX_MAIL_ITEMS - items]
+        if texts:
+            points.append({"line": p["line"][:300], "items": texts})
+            items += len(texts)
+        if len(points) >= MAX_MAIL_POINTS or items >= MAX_MAIL_ITEMS:
+            break
+    return points
+
+
 @app.post("/api/{admin_id}/ai/mail")
 def ai_mail(admin_id: str, year: int, payload: dict = Body(...)) -> dict:
-    """The mail to the accountant, written from the checks' points."""
+    """The mail to the accountant, written from the points the director ticked on the Checks page."""
     v = _ai_viewer()
-    found = run_checks(admin_id, year)["checks"]
-    points = [c["mail"] for c in found if c.get("mail") and c["mail"].get("items")]
+    points = _mail_points(payload.get("points"))
     company = next((a["name"] for a in company_list() if a["id"] == admin_id), v.company)
     text = ai.accountant_mail(points, company=company, platform=PLATFORM_NAMES.get(v.ledger.platform, ""),
                               language=str(payload.get("language", "nl")), user=ai.user_ref(v.email))
@@ -722,6 +789,31 @@ def _facts(admin_id: str, year: int) -> dict:
         "checks": [{"title": c["title"], "text": c["text"], "amount": c.get("amount")}
                    for c in run_checks(admin_id, year)["checks"]],
     }
+
+
+@app.post("/api/{admin_id}/ai/duplicates")
+def ai_duplicates(admin_id: str, year: int) -> dict:
+    """For each possible duplicate: are the documents the same invoice, read side by side?"""
+    v = _ai_viewer()
+    found = next((c for c in computed_checks(admin_id, year) if c["id"] == "invoice-duplicates"), None)
+    groups = [{"key": i["key"], "docs": i.get("docs") or []} for i in (found or {}).get("items", [])]
+    verdicts = ai.compare_duplicates(groups, lambda file: ledger().document_file(admin_id, file),
+                                     user=ai.user_ref(v.email))
+    return {"verdicts": verdicts}
+
+
+@app.post("/api/{admin_id}/ai/review")
+def ai_review(admin_id: str, year: int) -> dict:
+    """Cost bookings on an account that looks odd: kept as this year's review until run again."""
+    v = _ai_viewer()
+    names = {code: reports.clean_name(name) for code, name in account_names(admin_id).items()}
+    groups = checks.booking_groups(year_lines(admin_id, year), names)
+    accounts = {code: name for code, name in names.items() if code.startswith(checks.REVIEW_PREFIXES)}
+    flags = ai.review_bookings(groups, accounts, user=ai.user_ref(v.email))
+    found = checks.review_check(flags, groups, names)
+    # Kept for someone signed in; locally on the demo company (no user) only shown.
+    at = connections.save_check_review(v.email, admin_id, year, {"checks": found}) if v.email else date.today().isoformat()
+    return chartmap.unmap({"checks": found, "reviewedAt": at, "reviewed": len(groups)})
 
 
 @app.post("/api/{admin_id}/ai/ask")

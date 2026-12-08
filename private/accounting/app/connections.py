@@ -66,6 +66,20 @@ def _connect() -> sqlite3.Connection:
         " email TEXT NOT NULL, company TEXT NOT NULL, code TEXT NOT NULL, role TEXT NOT NULL,"
         " PRIMARY KEY (email, company, code))"
     )
+    # What the director did with each item on the Checks page (app/checks.py's item keys): mailed
+    # to the accountant (`sent`, a date), answered ("paid", with an optional note), or hidden.
+    db.execute(
+        "CREATE TABLE IF NOT EXISTS check_state ("
+        " email TEXT NOT NULL, company TEXT NOT NULL, key TEXT NOT NULL, answer TEXT, note TEXT,"
+        " sent TEXT, hidden INTEGER NOT NULL DEFAULT 0, updated TEXT NOT NULL,"
+        " PRIMARY KEY (email, company, key))"
+    )
+    # The last AI review of the bookings per year, so it stays on the page until run again.
+    db.execute(
+        "CREATE TABLE IF NOT EXISTS check_reviews ("
+        " email TEXT NOT NULL, company TEXT NOT NULL, year INTEGER NOT NULL, result TEXT NOT NULL,"
+        " updated TEXT NOT NULL, PRIMARY KEY (email, company, year))"
+    )
     return db
 
 
@@ -140,8 +154,61 @@ def save_chart_mapping(email: str, company: str, mapping: dict[str, str]) -> Non
         )
 
 
+STATE_FIELDS = ("answer", "note", "sent", "hidden")
+
+
+def check_state(email: str, company: str) -> dict[str, dict]:
+    """item key -> {answer, note, sent, hidden}, for one company."""
+    with _lock, _connect() as db:
+        rows = db.execute("SELECT key, answer, note, sent, hidden FROM check_state WHERE email = ? AND company = ?",
+                          (email.lower(), company)).fetchall()
+    return {k: {"answer": a, "note": n, "sent": s, "hidden": bool(h)} for k, a, n, s, h in rows}
+
+
+def set_check_state(email: str, company: str, keys: list[str], changes: dict) -> dict[str, dict]:
+    """Changes the given fields for each key (None clears one); a key with nothing left is removed."""
+    now = datetime.now(timezone.utc).isoformat()
+    current = check_state(email, company)
+    out = {}
+    with _lock, _connect() as db:
+        for k in keys:
+            row = {**{"answer": None, "note": None, "sent": None, "hidden": False}, **current.get(k, {}), **changes}
+            if not (row["answer"] or row["note"] or row["sent"] or row["hidden"]):
+                db.execute("DELETE FROM check_state WHERE email = ? AND company = ? AND key = ?", (email.lower(), company, k))
+                continue
+            db.execute(
+                "INSERT INTO check_state (email, company, key, answer, note, sent, hidden, updated)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(email, company, key) DO UPDATE SET"
+                " answer = excluded.answer, note = excluded.note, sent = excluded.sent, hidden = excluded.hidden,"
+                " updated = excluded.updated",
+                (email.lower(), company, k, row["answer"], row["note"], row["sent"], int(bool(row["hidden"])), now),
+            )
+            out[k] = row
+    return out
+
+
+def check_review(email: str, company: str, year: int) -> dict | None:
+    with _lock, _connect() as db:
+        row = db.execute("SELECT result, updated FROM check_reviews WHERE email = ? AND company = ? AND year = ?",
+                         (email.lower(), company, year)).fetchone()
+    return {**json.loads(row[0]), "at": row[1]} if row else None
+
+
+def save_check_review(email: str, company: str, year: int, result: dict) -> str:
+    now = datetime.now(timezone.utc).isoformat()
+    with _lock, _connect() as db:
+        db.execute(
+            "INSERT INTO check_reviews (email, company, year, result, updated) VALUES (?, ?, ?, ?, ?)"
+            " ON CONFLICT(email, company, year) DO UPDATE SET result = excluded.result, updated = excluded.updated",
+            (email.lower(), company, year, json.dumps(result), now),
+        )
+    return now
+
+
 def delete(email: str) -> None:
     """Disconnect: the stored secret and everything kept for this user's books go."""
     with _lock, _connect() as db:
         db.execute("DELETE FROM connections WHERE email = ?", (email.lower(),))
         db.execute("DELETE FROM chart_mappings WHERE email = ?", (email.lower(),))
+        db.execute("DELETE FROM check_state WHERE email = ?", (email.lower(),))
+        db.execute("DELETE FROM check_reviews WHERE email = ?", (email.lower(),))

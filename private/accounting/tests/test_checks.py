@@ -45,7 +45,7 @@ def test_invoice_checks():
     dupes = checks.duplicate_invoices(rows)
     assert dupes[0]["amount"] == 183.72 and dupes[0]["items"][0]["text"].startswith("Monizze · 2×")
     old = checks.old_unpaid_invoices(rows, date(2026, 12, 2))
-    assert [i["text"] for i in old[0]["items"]] == ["Monizze · 2 invoices", "TESLA POLAND · 1 invoice"]
+    assert [i["text"] for i in old[0]["items"]] == ["Monizze · r", "Monizze · r", "TESLA POLAND · r"]
     assert checks.open_credit_notes(rows)[0]["amount"] == -1188.30
     assert checks.pending_documents(rows)[0]["amount"] == 88.0
 
@@ -60,14 +60,16 @@ def test_balance_checks_only_flag_the_unusual_side():
         bal("400000", 15246.0), bal("453500", 0), bal("470000", -20575),
     ])}
     assert set(found) == {"balance-4400-debit", "balance-4550-credit", "balance-4999", "balance-4700-credit"}
-    assert found["balance-4400-debit"]["level"] == "action" and found["balance-4400-debit"]["amount"] == 1475.49
+    assert found["balance-4400-debit"]["owner"] == "accountant" and found["balance-4400-debit"]["amount"] == 1475.49
+    assert found["balance-4550-credit"]["owner"] == "you" and found["balance-4550-credit"]["answers"][0]["id"] == "cancel"
+    assert found["balance-4700-credit"]["owner"] == "info"
     # Net salary account in the company's favour: salary paid without a payslip.
     overpaid = checks.balance_checks([bal("455000", 3506.56)])
-    assert [(c["id"], c["level"], c["amount"]) for c in overpaid] == [("balance-4550-debit", "action", 3506.56)]
+    assert [(c["id"], c["owner"], c["amount"]) for c in overpaid] == [("balance-4550-debit", "accountant", 3506.56)]
     assert checks.balance_checks([bal("440000", -7000)]) == []
 
 
-def test_run_all_puts_actions_first_and_dedupes_unknown_account():
+def test_run_all_groups_by_owner_and_dedupes_unknown_account():
     bank_rows = [bank("2026-12-01", -658.68, "card", status="unmatched")]
     found = checks.run_all(bank_rows, [inv("Woest", 88.0, "2026-11-13", status="pending")],
                            [bal("499900", 658.68)], date(2026, 12, 2))
@@ -84,7 +86,8 @@ def test_unmatched_bank_line_with_matching_document_is_only_info():
     found = {c["id"]: c for c in checks.unmatched_bank_lines(bank_rows, docs)}
     assert found["bank-unmatched"]["amount"] == -12.0  # the September document is too far away
     waiting = found["bank-unmatched-has-document"]
-    assert waiting["level"] == "info"
+    assert waiting["owner"] == "info"
+    assert found["bank-unmatched"]["owner"] == "you" and found["bank-unmatched"]["ai"] == "bank"
     assert waiting["items"][0]["text"].startswith("Probably BANDENCONCURRENT bv (document of 2026-12-01)")
 
 
@@ -112,19 +115,48 @@ def test_mail_lines_are_concrete():
     a = inv("Druk & Zo", 214.75, "2026-10-16", status="open")
     b = inv("Druk & Zo", 214.75, "2026-10-16", status="overdue")
     a["reference"], b["reference"] = "DZ 2026/118", "DZ2026118"
-    mail = checks.duplicate_invoices([a, b])[0]["mail"]
-    assert mail["items"] == ["Druk & Zo DZ 2026/118 / DZ2026118 (16/10/26, € 214,75)"]
+    found = checks.duplicate_invoices([a, b])[0]
+    assert found["mailLine"] == "In twice, could you remove one copy:"
+    assert [i["mail"] for i in found["items"]] == ["Druk & Zo DZ 2026/118 / DZ2026118 (16/10/26, € 214,75)"]
     assert checks.eur(-1234.5) == "-€ 1.234,50"
-    # Fresh unbooked documents are nothing to mail about yet.
-    pending = checks.pending_documents([inv("Woest", 88.0, "2026-11-30", status="pending")], date(2026, 12, 5))
-    assert pending[0]["mail"] is None
+    # Fresh unbooked documents are only good to know; after three weeks they are for the accountant.
+    rows = [inv("Woest", 88.0, "2026-11-30", status="pending"), inv("Old", 9.0, "2026-10-01", status="pending")]
+    pending = {c["id"]: c for c in checks.pending_documents(rows, date(2026, 12, 5))}
+    assert pending["documents-pending"]["owner"] == "info" and pending["documents-pending"]["mailLine"] is None
+    assert pending["documents-pending-old"]["owner"] == "accountant"
+    assert [i["text"] for i in pending["documents-pending-old"]["items"]] == ["Old"]
 
 
-def test_mail_shows_a_few_and_sums_the_rest():
+def test_old_open_invoices_are_one_point_each_largest_first():
     rows = [inv(f"Shop {i}", 10.0 * (i + 1), "2026-01-05") for i in range(6)]
-    mail = checks.old_unpaid_invoices(rows, date(2026, 12, 5))[0]["mail"]
-    assert len(mail["items"]) == 4 and mail["items"][0].startswith("Shop 5 r (5/1/26, € 60,00)")
-    assert mail["items"][-1] == "and 3 more (€ 60,00)"
+    found = checks.old_unpaid_invoices(rows, date(2026, 12, 5))[0]
+    assert len(found["items"]) == 6 and found["items"][0]["mail"] == "Shop 5 r (5/1/26, € 60,00)"
+
+
+def test_item_keys_stay_while_the_problem_lasts():
+    rows = [bank(f"2026-{m:02d}-01", -305.0, RENT) for m in (1, 2, 3, 5, 6)]
+    first = checks.missing_standing_orders(rows)[0]["items"][0]["key"]
+    rows.append(bank("2026-07-01", -305.0, RENT))  # a later month: April is still the same item
+    assert checks.missing_standing_orders(rows)[0]["items"][0]["key"] == first
+    a = checks.balance_checks([bal("499900", 10.0)], date(2026, 12, 1))[0]["items"][0]["key"]
+    b = checks.balance_checks([bal("499900", 99.0)], date(2026, 12, 7))[0]["items"][0]["key"]
+    assert a == b  # the amount moved, the problem is the same
+    assert checks.balance_checks([bal("499900", 10.0)], date(2025, 12, 31))[0]["items"][0]["key"] != a
+
+
+def test_booking_groups_and_review_check():
+    lines = [{"account": "616000", "date": "2026-10-30", "amount": 1569.42, "contact": "Coolblue", "description": "MacBook"},
+             {"account": "616000", "date": "2026-01-02", "amount": 75.0, "contact": "Telco One", "description": "Abo"},
+             {"account": "616000", "date": "2026-02-02", "amount": 75.0, "contact": "Telco One", "description": "Abo"},
+             {"account": "550000", "date": "2026-01-02", "amount": -75.0, "contact": "Telco One", "description": "Abo"}]
+    names = {"616000": "Telefoon", "240000": "Computers"}
+    groups = checks.booking_groups(lines, names)
+    assert [(g["who"], g["count"], g["total"]) for g in groups] == [("Coolblue", 1, 1569.42), ("Telco One", 2, 150.0)]
+    flags = [{"key": groups[0]["key"], "suggest": "240000", "why": "A laptop is equipment.", "confidence": "high"}]
+    (check,) = checks.review_check(flags, groups, names)
+    assert check["kind"] == "question" and check["items"][0]["confidence"] == "high"
+    assert check["items"][0]["mail"].startswith("Coolblue: 1 booking on 616000 Telefoon (€ 1.569,42), should it be 240000 Computers?")
+    assert checks.review_check([], groups, names) == []
 
 
 def _q(q, amount, *, status="filed", due="2026-04-20", settled=None, unbooked=(0, 0.0, 0.0)):
@@ -144,13 +176,13 @@ def test_vat_checks_unpaid_unfiled_refund_and_unbooked():
     ]
     found = {c["id"]: c for c in checks.vat_checks(quarters, today)}
     assert set(found) == {"vat-unpaid", "vat-unfiled", "vat-refund", "vat-unbooked"}
-    assert found["vat-unpaid"]["level"] == "action"
+    assert found["vat-unpaid"]["owner"] == "you" and found["vat-unpaid"]["answers"][0]["id"] == "paid"
     assert found["vat-unpaid"]["amount"] == 1240.0
     assert "Q3 2026" in found["vat-unpaid"]["title"]
-    assert found["vat-unfiled"]["level"] == "action"
+    assert found["vat-unfiled"]["owner"] == "accountant"
     assert found["vat-refund"]["amount"] == 310.0
     assert found["vat-unbooked"]["amount"] == 21.0
-    assert found["vat-unpaid"]["mail"]["items"]
+    assert found["vat-unpaid"]["items"][0]["mail"] == "VAT Q3 2026, due 20 Oct 2026 (€ 1.240,00)"
 
 
 def test_vat_checks_quiet_when_all_settled_or_not_due():

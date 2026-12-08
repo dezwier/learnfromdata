@@ -188,6 +188,14 @@ class _Books:
             unpaid(doc, dup_date, dup_date + timedelta(days=30), "Druk & Zo", 214.75, "Visitekaartjes", "DZ 2026/118")
             self.docs[-1]["reference"] = "DZ 2026/118" if _ == 0 else "DZ2026118"
         document("purchase", today - timedelta(days=3), "Koffie Corner", 38.6, "Klantenlunch")  # not booked yet
+        # Two bookings on an account that looks odd, for the AI review on Checks to find: a laptop as a
+        # phone cost, and a toy paid privately as a company cost.
+        laptop = today - timedelta(days=40)
+        net, vat = _split(1899.0)
+        book(laptop, "Bancontact · COOLBLUE · MacBook Pro 14", [("616000", net), ("494000", vat), ("550000", -1899.0)],
+             "Coolblue")
+        book(today - timedelta(days=33), "Onkostennota Jan Peeters · Bol.com LEGO Technic",
+             [("640000", 149.99), ("488000", -149.99)], "Bol.com")
 
         # VAT: a return at the end of each quarter that is over, paid on the 20th of the next month
         # (a refund comes about two months later). The running quarter stays open.

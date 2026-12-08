@@ -70,6 +70,12 @@ jobs:
           NO_PUB_GET=1 bash "$RUNNER_TEMP/deploy" shared "$SHARED_REF"
           git diff --stat
 
+      - name: File sizes (python; hotspot_allowlist.json, shared/ci/check_hotspots.py)
+        working-directory: ${{ github.workspace }}
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/dezwier/learnfromdata/main/shared/ci/check_hotspots.py" -o "$RUNNER_TEMP/check_hotspots.py"
+          python3 "$RUNNER_TEMP/check_hotspots.py" --only python
+
       - name: Lint (ruff, the shared baseline in learnfromdata shared/ci/ruff.toml)
         run: |
           curl -fsSL "https://raw.githubusercontent.com/dezwier/learnfromdata/main/shared/ci/ruff.toml" -o "$RUNNER_TEMP/ruff.toml"

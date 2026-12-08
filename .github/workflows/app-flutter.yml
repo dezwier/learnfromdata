@@ -55,6 +55,12 @@ jobs:
           NO_PUB_GET=1 bash "$RUNNER_TEMP/deploy" shared "$SHARED_REF"
           git diff --stat
 
+      - name: File sizes (dart; hotspot_allowlist.json, shared/ci/check_hotspots.py)
+        working-directory: ${{ github.workspace }}
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/dezwier/learnfromdata/main/shared/ci/check_hotspots.py" -o "$RUNNER_TEMP/check_hotspots.py"
+          python3 "$RUNNER_TEMP/check_hotspots.py" --only dart
+
       - uses: subosito/flutter-action@v2
         with:
           channel: stable

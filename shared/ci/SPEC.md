@@ -6,8 +6,8 @@ The same checks in every app, defined once here. Each app has two short workflow
 
 | Workflow | Steps |
 | --- | --- |
-| [`app-backend.yml`](../../.github/workflows/app-backend.yml) | ruff with [`ruff.toml`](ruff.toml), install, the app's own checks, pytest on Postgres 16 |
-| [`app-flutter.yml`](../../.github/workflows/app-flutter.yml) | `flutter pub get`, `flutter analyze --no-fatal-infos` (warnings fail), the app's own checks, the tests |
+| [`app-backend.yml`](../../.github/workflows/app-backend.yml) | file sizes (Python), ruff with [`ruff.toml`](ruff.toml), install, the app's own checks, pytest on Postgres 16 |
+| [`app-flutter.yml`](../../.github/workflows/app-flutter.yml) | file sizes (Dart), `flutter pub get`, `flutter analyze --no-fatal-infos` (warnings fail), the app's own checks, the tests |
 
 Both cancel a run when a newer push to the same branch starts one. With `shared-ref` set, they first move every learnfromdata pin to that commit (Shared latest, below). pip and pub caches are kept between runs.
 
@@ -42,7 +42,7 @@ jobs:
 
 | App | Backend | Flutter | Own checks |
 | --- | --- | --- | --- |
-| Talivo | `api`, coverage at least 46% | `app`, plus the integration smoke test | route contracts, file-size budget (hotspots), Flutter layering; the admin web has its own workflow |
+| Talivo | `api`, coverage at least 46% | `app`, plus the integration smoke test | route contracts, Flutter layering; the admin web has its own workflow |
 | Mesozoica | `backend`, with the RAG package | `flutter` (also when the game config changes) | architecture boundaries |
 | Encyclopia | `backend`, Python 3.12 | `flutter` | |
 | Cycle Travels | `backend` | `frontend` | |
@@ -76,6 +76,19 @@ jobs:
 | Mesozoica | [actions](https://github.com/dezwier/mesozoica/actions/workflows/shared-latest.yml) |
 | Encyclopia | [actions](https://github.com/dezwier/encyclopia/actions/workflows/shared-latest.yml) |
 | Cycle Travels | [actions](https://github.com/dezwier/cycletravels/actions/workflows/shared-latest.yml) |
+
+## File sizes
+
+Big files are where changes get slow and risky, so no file may grow past its cap: **Dart 800 lines** a file under the Flutter app's `lib/` (generated code exempt), **Python 600** under the backend's `app/`, and **1200** for a Dart `part` library (the host and its parts together). [`check_hotspots.py`](check_hotspots.py) finds the app's folders by their usual names and runs in both CI jobs (`--only python`, `--only dart`).
+
+Files already past their cap are listed in `hotspot_allowlist.json` at the app's root, at their current size. They may shrink, never grow; when one shrinks, `make hotspot-baseline` locks the new size in, and one back under its cap must leave the list. Each app's Makefile has `make hotspot-check` and `make hotspot-baseline` (learnfromdata next to the app, as for `deploy`).
+
+| App | Allowlisted when it started (files, part libraries) |
+| --- | --- |
+| Talivo | 7, 7 (its own check since 2026, now this one) |
+| Mesozoica | 12, 3 |
+| Encyclopia | 5, 1 |
+| Cycle Travels | 9, 0 |
 
 ## Database in tests
 

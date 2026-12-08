@@ -30,7 +30,7 @@ SHOTS = {
     "israel-palestine": (1000, ".landgrid"),
     "dino-tree": (1000, "#fan svg", "#view=fan"),
     "pregnancy": (1100, "#art", "#w24"),
-    "architecture": (1000, "#heroArt"),
+    "architecture": (1300, ".sys"),
 }
 # sticky bars that would cover the shot, and text that would peek in at its edges
 HIDE = ".nav,.tl-ctl,#sources,#land .wrap > p,.fanhint{visibility:hidden!important}"

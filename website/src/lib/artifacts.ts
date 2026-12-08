@@ -68,7 +68,7 @@ export const artifacts: Artifact[] = [
     topic: "Software",
     title: "Anatomy of an App",
     blurb:
-      "Every building block behind a modern app, from sign-in and the database to AI models, push and the app stores. What each does, who offers it, and how one tap travels through them.",
+      "The nine questions every app answers, on one diagram: what each building block does, what passes between them, and how a single tap travels through the whole system.",
     thumb: { light: "/work/artifacts/architecture-light.jpg", dark: "/work/artifacts/architecture-dark.jpg" },
   },
 ];

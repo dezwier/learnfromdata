@@ -31,7 +31,7 @@ A module has only the halves it needs. An app takes every package from one learn
 | [`config/`](config/SPEC.md) | Settings an admin changes without a deploy (limits, minimum app version, AI allowance), with defaults in code and env, and their history | `lfd-config` | all four |
 | [`admin/`](admin/SPEC.md) | One admin at `private.learnfromdata.ai/admin/<app>/`: Users, Ops (jobs), Config, Analytics, plus the app's own pages | `lfd-admin`, [`private/admin`](../private/admin/) | all four |
 | [`jobs/`](jobs/SPEC.md) | Job queue in Postgres (no Redis), worker loop, scheduled jobs (`crons.yaml`, editable in the admin) | `lfd-jobs` | all four |
-| [`analytics/`](analytics/SPEC.md) | Who opens the apps, who comes back, what they do: events in the app's own Postgres, sent from the phone, shown in the admin | `lfd-analytics`, `lfd_analytics` | none yet |
+| [`analytics/`](analytics/SPEC.md) | Who opens the apps, who comes back, what they do: events in the app's own Postgres, sent from the phone, shown in the admin | `lfd-analytics`, `lfd_analytics` | all four |
 | [`app_update/`](app_update/SPEC.md) | The installed version (`AppVersion`) and force update: `GET /config/app-version` and the blocking screen | `lfd_app_update` | all four |
 
 ### AI and media
@@ -50,7 +50,7 @@ A module has only the halves it needs. An app takes every package from one learn
 | [`ui/`](ui/SPEC.md) | Small widgets: draggable bottom sheet, loading pulse, turnable card | `lfd_ui` | all four |
 | [`feedback/`](feedback/SPEC.md) | "Send feedback" in every app, one endpoint at learnfromdata.ai | `lfd-feedback`, `lfd_feedback` | all four, the website |
 | [`legal/`](legal/SPEC.md) | Privacy, terms, community, account and data deletion; texts in `website/src/legal/<app>/` | `lfd_legal` | all four |
-| [`notifications/`](notifications/SPEC.md) | Push (tokens, sending, taps) and the in-app inbox | `lfd-notifications`, `lfd_notifications` | Talivo, Mesozoica |
+| [`notifications/`](notifications/SPEC.md) | Push (tokens, sending, taps), the in-app inbox and its bell | `lfd-notifications`, `lfd_notifications` | Talivo, Mesozoica |
 | [`social/`](social/SPEC.md) | Friend requests, friends, blocking | `lfd-social`, `lfd_social` | Talivo, Mesozoica |
 | [`moderation/`](moderation/SPEC.md) | Reports on content and users, the review queue | `lfd-moderation`, `lfd_moderation` | Talivo |
 | [`premium/`](premium/SPEC.md) | Store subscriptions, who has premium | `lfd-premium`, `lfd_premium` | Talivo |

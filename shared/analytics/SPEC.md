@@ -81,6 +81,11 @@ lfd_analytics:
 
 ## Status
 
-| App | |
+Every app sends `app_open` from the phone; its own events come from the API.
+
+| App | Its events |
 | --- | --- |
-| Talivo, Mesozoica, Encyclopia, Cycle Travels | not yet: the admin page says so until the app passes `analytics=` |
+| Talivo | `signed_up`, `lesson_done`, `card_created`, `topic_shared`, `subscription_registered`; `premium_viewed` from the phone |
+| Mesozoica | `signed_up`, `site_discovered`, `site_identified`, `tool_session_started`, `assistant_asked` |
+| Encyclopia | `signed_up`, `topic_opened`, `topic_expanded`, `content_requested`, `review_answered`, `quiz_rated` |
+| Cycle Travels | `signed_up`, `rides_uploaded`, `route_planned`, `route_uploaded`, `account_connected`, `story_created`; pruned by a weekly sweep in its activity-sync worker (it has no scheduled jobs) |

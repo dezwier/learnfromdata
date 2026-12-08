@@ -16,6 +16,7 @@ from concurrent.futures import ThreadPoolExecutor
 import os
 import subprocess
 import sys
+import time
 
 import boto3
 from botocore.config import Config
@@ -75,9 +76,16 @@ def main() -> None:
     gone = [k for k in have if k not in want]
     print(f"media: {src} -> {dst}: {len(want)} objects, {len(copy)} to copy, {len(gone)} to delete")
     def one(key: str) -> None:
-        obj = s3_src.get_object(Bucket=src, Key=key)
-        extra = {k: obj[v] for k, v in (("ContentType", "ContentType"), ("CacheControl", "CacheControl")) if obj.get(v)}
-        s3_dst.put_object(Bucket=dst, Key=key, Body=obj["Body"].read(), **extra)
+        for attempt in range(4):
+            try:
+                obj = s3_src.get_object(Bucket=src, Key=key)
+                extra = {k: obj[v] for k, v in (("ContentType", "ContentType"), ("CacheControl", "CacheControl")) if obj.get(v)}
+                s3_dst.put_object(Bucket=dst, Key=key, Body=obj["Body"].read(), **extra)
+                return
+            except Exception:  # noqa: BLE001 - a dropped read; the last try raises
+                if attempt == 3:
+                    raise
+                time.sleep(2 * (attempt + 1))
 
     with ThreadPoolExecutor(max_workers=16) as pool:
         for i, _ in enumerate(pool.map(one, copy), 1):

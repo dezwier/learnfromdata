@@ -387,6 +387,15 @@ def fake_r2(seen):
                        {"sum": {"requests": 5}, "dimensions": {"actionType": "DeleteObject"}}]
                 store = [{"max": {"objectCount": 20, "payloadSize": 13e9, "metadataSize": 1e6}}]
             acc[f"b{i}_ops"], acc[f"b{i}_store"] = ops, store
+            if name == "talivo-media":
+                acc[f"b{i}_hstore"] = [
+                    {"max": {"objectCount": 1, "payloadSize": 1e9, "metadataSize": 0}, "dimensions": {"datetime": "2026-11-28T13:00:00Z"}},
+                    {"max": {"objectCount": 2, "payloadSize": 2e9, "metadataSize": 0}, "dimensions": {"datetime": "2026-12-02T05:00:00Z"}},
+                ]
+                acc[f"b{i}_hops"] = [
+                    {"sum": {"requests": 7}, "dimensions": {"actionType": "PutObject", "datetime": "2026-12-04T01:00:00Z"}},
+                    {"sum": {"requests": 3}, "dimensions": {"actionType": "GetObject", "datetime": "2026-12-04T02:00:00Z"}},
+                ]
         return {"viewer": {"accounts": [acc]}}
     return post
 
@@ -394,7 +403,7 @@ def fake_r2(seen):
 def test_collect_cloudflare_per_app_bucket_and_free_tier():
     seen = []
     out = cloudflare.collect_cloudflare("7d", account="acc", token="t", post=fake_r2(seen), now=NOW)
-    assert len(seen) == 2 and seen[0][1]["account"] == "acc"
+    assert len(seen) == 3 and seen[0][1]["account"] == "acc"
     assert 'bucketName: "talivo-media"' in seen[0][0] and 'bucketName: "talivo-media-staging"' in seen[0][0]
     assert seen[1][1]["start"] == NOW.strftime("%Y-%m-01T00:00:00Z")  # the month so far
     talivo = next(a for a in out["apps"] if a["slug"] == "talivo")
@@ -428,3 +437,29 @@ def test_cloudflare_endpoint_hides_errors(monkeypatch):
     c = TestClient(main.app)
     assert c.get("/api/cloudflare?range=7d").json()["errors"] == ["Cloudflare could not be read"]
     assert c.get("/api/cloudflare?range=1y").status_code == 400
+
+
+def test_collect_cloudflare_history_every_step():
+    out = cloudflare.collect_cloudflare("7d", account="acc", token="t", post=fake_r2([]), now=NOW)
+    assert out["step"] == 6 * 3600
+    talivo = next(a for a in out["apps"] if a["slug"] == "talivo")
+    stored = talivo["buckets"][0]["series"]["storedGb"]
+    assert stored[0][1] is None  # before the first sample
+    assert stored[-1][1] == pytest.approx(2)  # carried forward to now
+    a = dict(talivo["series"]["classA"])
+    assert sum(a.values()) == 7 and a[int(datetime(2026, 12, 4, 0, tzinfo=timezone.utc).timestamp())] == 7
+    assert sum(dict(talivo["series"]["classB"]).values()) == 3
+    assert talivo["series"]["storedGb"][-1][1] == pytest.approx(2)  # staging has no samples
+
+
+def test_cloudflare_history_failing_keeps_the_figures():
+    calls = []
+
+    def post(q, v):
+        calls.append(1)
+        if "R2History" in q:
+            raise cloudflare.CloudflareError("too many rows")
+        return fake_r2([])(q, v)
+
+    out = cloudflare.collect_cloudflare("24h", account="acc", token="t", post=post, now=NOW)
+    assert out["errors"] == [] and out["apps"][0]["series"]["classA"] == []

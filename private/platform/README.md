@@ -3,7 +3,7 @@
 What every app uses and what it costs, shown in the **App Monitoring** app, public at
 `learnfromdata.ai/monitoring/<app>/` (and `/monitoring/all/`; page
 `website/src/components/MonitoringView.astro`), as two views by kind of cost, named generically, not by brand:
-**Hosting** (`?view=hosting`, the default: Railway, Cloudflare R2, and Google Cloud's non-AI services) and
+**Hosting** (`?view=hosting`, the default: Railway, and Google Cloud's non-AI services), **Storage** (`?view=storage`: Cloudflare R2) and
 **AI Models** (`?view=ai`: OpenAI, and Google's AI services: Gemini, Vertex AI, speech, vision,
 translation; see `AI_SERVICE` in `app/gcp.py`). Each view lists only the providers the app uses.
 
@@ -33,7 +33,7 @@ translation; see `AI_SERVICE` in `app/gcp.py`). Each view lists only the provide
   projects: `gcp_projects` in `app/apps.py`; other projects on the account are listed apart.
   The export itself is switched on in the Cloud console (Billing → Billing export → BigQuery export
   → Standard usage cost); Google has no API for that.
-- Cloudflare R2 per app (`GET /api/cloudflare`, Hosting): `app/cloudflare.py` reads Cloudflare's
+- Cloudflare R2 per app (`GET /api/cloudflare`, the Storage view, with charts over the range): `app/cloudflare.py` reads Cloudflare's
   GraphQL Analytics API (`r2StorageAdaptiveGroups`, `r2OperationsAdaptiveGroups`) for each app's
   media bucket and its `-staging` twin (`r2_bucket` in `app/apps.py`, see `shared/media/SPEC.md`):
   storage, objects, Class A and Class B requests, and the month's cost at R2's list prices, the

@@ -1,12 +1,12 @@
 // App Monitoring: usage and cost of all apps (default) or one (?app=<slug>), over 24 hours, 7 or 30 days.
-// ?view=hosting (default): Railway, Cloudflare R2, and Google Cloud's non-AI services. ?view=ai: AI models, OpenAI
+// ?view=hosting (default): Railway, and Google Cloud's non-AI services. ?view=storage: Cloudflare R2. ?view=ai: AI models, OpenAI
 // (each app's own record) and Google's AI services (Gemini, Vertex AI, speech, ...). A provider an
 // app does not use is left out. Every amount is in euros (dollars at the ECB's daily rate).
 const params = new URLSearchParams(location.search);
 const ONLY = params.get("app");
 // Old view names (railway, openai, google) still land on their tab.
-const VIEW = { ai: "ai", openai: "ai" }[params.get("view")] || "hosting";
-const VIEW_LABEL = VIEW === "ai" ? "AI models" : "Hosting";
+const VIEW = { ai: "ai", openai: "ai", storage: "storage", cloudflare: "storage" }[params.get("view")] || "hosting";
+const VIEW_LABEL = { ai: "AI models", storage: "Storage" }[VIEW] || "Hosting";
 const SERIES = ["CPU_USAGE", "MEMORY_USAGE_GB", "DISK_USAGE_GB", "NETWORK_TX_GB"];
 const SERVICE_COLORS = ["#c9962f", "#d0574b", "#5f9e6e", "#6f95c4", "#a77bc2", "#c27b4f", "#4fa3a5", "#9a8f5a", "#b5667f", "#7c8a99"];
 const $ = (s) => document.querySelector(s);
@@ -71,14 +71,15 @@ function showEmpty() {
   empty.hidden = any || $("#error").hidden === false;
   empty.textContent = VIEW === "ai"
     ? `${ONLY ? appName || "This app" : "No app"} uses no AI models${ONLY ? "" : " yet"} in this range.`
-    : "Nothing to show in this range.";
+    : VIEW === "storage"
+      ? `${ONLY ? appName || "This app" : "No app"} keeps no media on Cloudflare R2${ONLY ? "" : " yet"}.`
+      : "Nothing to show in this range.";
 }
 
 function load() {
-  if (VIEW === "hosting") {
-    loadRailway();
-    loadCloudflare();
-  } else loadLlm();
+  if (VIEW === "storage") return loadCloudflare();
+  if (VIEW === "hosting") loadRailway();
+  else loadLlm();
   loadGoogle();
 }
 
@@ -298,7 +299,7 @@ async function loadLlm() {
   }
 }
 
-// ---- Cloudflare R2: each app's media bucket (and its staging twin). Hosting only.
+// ---- Cloudflare R2: each app's media bucket (and its staging twin). The Storage view.
 let cf = null;
 
 async function loadCloudflare() {
@@ -366,8 +367,66 @@ function renderCloudflare() {
     }
     for (const b of a.buckets) row(el("td", "", b.bucket), b);
   }
-  if (!ONLY && cf.other) row(el("td", "muted", "Other buckets on the account"), cf.other, "app-row");
+  if (!ONLY && cf.other) {
+    const td = el("td", "muted", "Other buckets on the account");
+    const tr = el("tr", "app-row");
+    tr.append(td, el("td", "num muted", "–"), el("td", "num muted", "–"), el("td", "num", int(cf.other.classA)), el("td", "num", int(cf.other.classB)));
+    body.append(tr);
+  }
   table.append(body);
+  drawCloudflareCharts(apps);
+}
+
+// Lines: one per app (all apps), or one per bucket (one app). Requests per chart step.
+function drawCloudflareCharts(apps) {
+  const ink = css("--muted"), grid = css("--line");
+  const per = { 3600: "per hour", 21600: "per 6 hours", 86400: "per day" }[cf.step] || "";
+  $("#cf-a-unit").textContent = `Class A requests ${per}`;
+  $("#cf-b-unit").textContent = `Class B requests ${per}`;
+  const sets = ONLY && apps[0]
+    ? apps[0].buckets.map((b, i) => ({ label: b.bucket, color: SERVICE_COLORS[i % SERVICE_COLORS.length], series: b.series }))
+    : apps.map((a) => ({ label: a.name, color: a.color, series: a.series }));
+  for (const m of ["storedGb", "classA", "classB"]) {
+    const datasets = sets
+      .filter((s) => s.series && s.series[m] && s.series[m].length)
+      .map((s) => ({
+        label: s.label,
+        data: s.series[m].filter(([, y]) => y != null).map(([x, y]) => ({ x, y })),
+        borderColor: s.color,
+        backgroundColor: s.color,
+        borderWidth: 1.6,
+        pointRadius: 0,
+        tension: m === "storedGb" ? 0 : 0.25,
+        stepped: m === "storedGb" ? "before" : false,
+      }));
+    const xs = datasets.flatMap((d) => (d.data.length ? [d.data[0].x, d.data[d.data.length - 1].x] : []));
+    const key = `cf-${m}`;
+    charts[key]?.destroy();
+    charts[key] = new Chart(document.getElementById(`c-${key}`), {
+      type: "line",
+      data: { datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        interaction: { mode: "index", intersect: false },
+        parsing: false,
+        scales: {
+          x: { type: "linear", min: xs.length ? Math.min(...xs) : undefined, max: xs.length ? Math.max(...xs) : undefined, ticks: { color: ink, maxTicksLimit: 7, callback: tickLabel }, grid: { color: grid } },
+          y: { beginAtZero: true, ticks: { color: ink, precision: m === "storedGb" ? undefined : 0 }, grid: { color: grid } },
+        },
+        plugins: {
+          legend: { labels: { color: ink, boxWidth: 10, boxHeight: 10 } },
+          tooltip: {
+            callbacks: {
+              title: (items) => (items.length ? new Date(items[0].parsed.x * 1000).toLocaleString() : ""),
+              label: (item) => ` ${item.dataset.label}: ${m === "storedGb" ? `${num(item.parsed.y, 3)} GB` : int(item.parsed.y)}`,
+            },
+          },
+        },
+      },
+    });
+  }
 }
 
 // ---- Google: per app from the Cloud Billing export (each Cloud project mapped to an app). Under

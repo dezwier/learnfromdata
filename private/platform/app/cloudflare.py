@@ -21,6 +21,7 @@ from .apps import APPS
 
 ENDPOINT = "https://api.cloudflare.com/client/v4/graphql"
 HOURS = {"24h": 24, "7d": 7 * 24, "30d": 30 * 24}
+STEP = {"24h": 3600, "7d": 6 * 3600, "30d": 24 * 3600}  # seconds per chart point
 GB = 1e9  # R2 bills decimal GB
 
 PRICE_STORAGE = 0.015  # $ per GB-month (Standard)
@@ -130,6 +131,66 @@ def _read(post: Post, account: str, names: list[str], start: datetime, end: date
     return out
 
 
+def _history_query(names: list[str]) -> str:
+    """Per bucket over the range: every storage sample and requests by action and time."""
+    fields = ""
+    for i, n in enumerate(names):
+        f = f'filter: {{datetime_geq: $start, datetime_leq: $end, bucketName: "{n}"}}'
+        fields += f"""
+      b{i}_hops: r2OperationsAdaptiveGroups(limit: 10000, {f}) {{
+        sum {{ requests }}
+        dimensions {{ actionType datetime }}
+      }}
+      b{i}_hstore: r2StorageAdaptiveGroups(limit: 10000, {f}, orderBy: [datetime_ASC]) {{
+        max {{ objectCount payloadSize metadataSize }}
+        dimensions {{ datetime }}
+      }}"""
+    return ("query R2History($account: string!, $start: Time, $end: Time) {\n  viewer {\n"
+            "    accounts(filter: {accountTag: $account}) {" + fields + "\n    }\n  }\n}")
+
+
+def _ts(s: str) -> int:
+    return int(datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp())
+
+
+def _history(acc: dict, alias: str, start: int, end: int, step: int) -> dict:
+    """Points every `step` seconds from start: stored GB (the step's last sample, carried forward
+    over steps without one), and Class A / B requests in the step."""
+    first = start - start % step
+    steps = list(range(first, end + 1, step))
+    stored: dict[int, float] = {}
+    for g in sorted(acc.get(f"{alias}_hstore") or [], key=lambda g: g["dimensions"]["datetime"]):
+        t = _ts(g["dimensions"]["datetime"])
+        m = g["max"] or {}
+        stored[t - t % step] = (float(m.get("payloadSize") or 0) + float(m.get("metadataSize") or 0)) / GB
+    a: dict[int, int] = {}
+    b: dict[int, int] = {}
+    for g in acc.get(f"{alias}_hops") or []:
+        t = _ts(g["dimensions"]["datetime"])
+        k = t - t % step
+        n = int(g["sum"]["requests"] or 0)
+        if g["dimensions"]["actionType"] in CLASS_A:
+            a[k] = a.get(k, 0) + n
+        elif g["dimensions"]["actionType"] in CLASS_B:
+            b[k] = b.get(k, 0) + n
+    out_stored, last = [], None
+    for k in steps:
+        last = stored.get(k, last)
+        out_stored.append([k, round(last, 6) if last is not None else None])
+    return {"storedGb": out_stored, "classA": [[k, a.get(k, 0)] for k in steps],
+            "classB": [[k, b.get(k, 0)] for k in steps]}
+
+
+def _add_series(rows: list[dict]) -> dict:
+    """Sum the buckets' series point by point (storage: None where no bucket has a sample yet)."""
+    out = {}
+    for m in ("storedGb", "classA", "classB"):
+        pts = [r[m] for r in rows]
+        out[m] = [[p[0][0], None if all(x[1] is None for x in p) else round(sum(x[1] or 0 for x in p), 6)]
+                  for p in zip(*pts)] if pts else []
+    return out
+
+
 def _sum(rows: list[dict]) -> dict:
     return {k: sum(r[k] for r in rows) for k in ("storedGb", "objects", "classA", "classB")}
 
@@ -156,23 +217,36 @@ def collect_cloudflare(range_key: str, *, account: str | None = None, token: str
     month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     next_month = (month_start + timedelta(days=32)).replace(day=1)
     fraction = (now - month_start) / (next_month - month_start)
+    start = now - timedelta(hours=HOURS[range_key])
     try:
-        in_range = _read(post, account, names, now - timedelta(hours=HOURS[range_key]), now)
+        in_range = _read(post, account, names, start, now)
         in_month = _read(post, account, names, month_start, now)
     except CloudflareError as e:
         out["errors"].append(str(e))
         return out
+    # The charts: on their own, so the figures above still show if this one fails.
+    step = STEP[range_key]
+    out["step"] = step
+    iso = lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+    try:
+        data = post(_history_query(names), {"account": account, "start": iso(start), "end": iso(now)})
+        acc = ((data.get("viewer") or {}).get("accounts") or [{}])[0]
+    except CloudflareError as e:
+        print(f"WARNING Cloudflare history: {e}", flush=True)
+        acc = None
+    series = {n: _history(acc, f"b{i}", int(start.timestamp()), int(now.timestamp()), step) if acc is not None
+              else {"storedGb": [], "classA": [], "classB": []} for i, n in enumerate(names)}
 
     owner = buckets()
     for a in APPS:
         mine = [n for n in names if owner[n] == a.slug]
         if not mine:
             continue
-        rows = [{"bucket": n, **in_range[n]} for n in mine]
+        rows = [{"bucket": n, **in_range[n], "series": series[n]} for n in mine]
         month = _sum([in_month[n] for n in mine])
         out["apps"].append({
             "slug": a.slug, "name": a.name, "color": a.color,
-            **_sum(rows), "buckets": rows,
+            **_sum(rows), "buckets": rows, "series": _add_series([series[n] for n in mine]),
             "monthClassA": month["classA"], "monthClassB": month["classB"],
             "monthListCost": round(_list_cost(month, fraction), 6),
         })

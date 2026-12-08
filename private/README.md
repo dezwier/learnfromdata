@@ -21,9 +21,9 @@ list `studioApps` in `website/src/lib/private.ts`), but they are separate apps, 
 card on the homepage.
 
 **App Monitoring** (`website/src/components/MonitoringView.astro`): what each app uses and costs,
-from `platform/`. First **All apps**, then learnfromdata.ai itself and each app; two views by kind
+from `platform/`. First **All apps**, then learnfromdata.ai itself and each app; three views by kind
 of cost, each listing only the providers that app uses: **Hosting** (the default, `#hosting`:
-Railway, Cloudflare R2, and Google Cloud's non-AI services) and **AI Models** (`#ai`: OpenAI, and Google's AI
+Railway, and Google Cloud's non-AI services), **Storage** (`#storage`: Cloudflare R2, the apps' media) and **AI Models** (`#ai`: OpenAI, and Google's AI
 services such as Gemini and Vertex AI). Every amount is in euros. Old links (`#railway`,
 `#google`, `#openai`) land on the tab that holds them now.
 

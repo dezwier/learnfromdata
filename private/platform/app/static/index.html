@@ -76,6 +76,11 @@
     <div class="provider-head"><h2>Cloudflare</h2><span class="muted">media storage (R2)</span></div>
     <p class="error" id="cf-error" hidden></p>
     <section class="kpis" id="cf-kpis"></section>
+    <section class="charts">
+      <div class="panel"><div class="panel-head"><h2>Stored</h2><span class="muted">GB</span></div><div class="chart"><canvas id="c-cf-storedGb"></canvas></div></div>
+      <div class="panel"><div class="panel-head"><h2>Uploads and listings</h2><span class="muted" id="cf-a-unit">Class A requests</span></div><div class="chart"><canvas id="c-cf-classA"></canvas></div></div>
+      <div class="panel"><div class="panel-head"><h2>Downloads</h2><span class="muted" id="cf-b-unit">Class B requests</span></div><div class="chart"><canvas id="c-cf-classB"></canvas></div></div>
+    </section>
     <div class="panel"><div class="panel-head"><h2>By bucket</h2><span class="muted" id="cf-range"></span></div><div class="table-wrap"><table id="cf-table"></table></div></div>
     <p class="note">Storage is the latest figure; requests are counted over the range. Costs are R2's list prices in
       dollars ($0.015 per GB-month, $4.50 per million Class A requests such as uploads and listings, $0.36 per

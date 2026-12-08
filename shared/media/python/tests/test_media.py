@@ -10,10 +10,12 @@ from lfd_media.fastapi import media_router
 class FakeS3:
     def __init__(self):
         self.objects = {}
+        self.encodings = {}
         self.puts = []
 
     def put_object(self, Bucket, Key, Body, ContentType, **extra):
         self.objects[Key] = Body
+        self.encodings[Key] = extra.get("ContentEncoding")
         self.puts.append((Bucket, Key, ContentType, extra))
 
     def get_object(self, Bucket, Key):
@@ -21,7 +23,7 @@ class FakeS3:
             err = Exception("missing")
             err.response = {"Error": {"Code": "NoSuchKey"}}
             raise err
-        return {"Body": io.BytesIO(self.objects[Key])}
+        return {"Body": io.BytesIO(self.objects[Key]), "ContentEncoding": self.encodings.get(Key)}
 
     def head_object(self, Bucket, Key):
         self.get_object(Bucket, Key)

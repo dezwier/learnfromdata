@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import gzip
 import logging
 import os
 from dataclasses import dataclass
@@ -35,8 +36,26 @@ _CONTENT_TYPES = {
     "ogg": "audio/ogg",
     "gpx": "application/gpx+xml",
     "json": "application/json",
+    "geojson": "application/geo+json",
+    "xml": "application/xml",
+    "yaml": "application/yaml",
+    "yml": "application/yaml",
+    "csv": "text/csv",
+    "txt": "text/plain",
+    "mp4": "video/mp4",
+    "mov": "video/quicktime",
+    "heic": "image/heic",
     "pdf": "application/pdf",
 }
+
+
+# Text files are stored gzipped in the bucket (Content-Encoding: gzip): GPX, JSON and the
+# like shrink 5-10x. Browsers and app HTTP clients unpack them; ``get`` does too.
+GZIP_EXTENSIONS = {"gpx", "json", "geojson", "xml", "yaml", "yml", "csv", "txt", "svg"}
+
+
+def gzips(key: str) -> bool:
+    return (key.rsplit(".", 1)[-1].lower() if "." in key else "") in GZIP_EXTENSIONS
 
 
 def content_type_for(key: str) -> str:
@@ -152,10 +171,15 @@ class MediaStore:
         content_type: Optional[str] = None,
         cache_control: Optional[str] = CACHE_CONTROL,
     ) -> str:
-        """Store ``data`` at ``key`` (overwrites). Raises on failure. Returns the key."""
+        """Store ``data`` at ``key`` (overwrites). Raises on failure. Returns the key.
+
+        Text files (``GZIP_EXTENSIONS``) go into the bucket gzipped."""
         key = self.clean_key(key)
         if self.uses_bucket:
             extra = {"CacheControl": cache_control} if cache_control else {}
+            if gzips(key):
+                data = gzip.compress(data, mtime=0)
+                extra["ContentEncoding"] = "gzip"
             self._s3().put_object(
                 Bucket=self.config.bucket,
                 Key=key,
@@ -174,7 +198,9 @@ class MediaStore:
         key = self.clean_key(key)
         if self.uses_bucket:
             try:
-                return self._s3().get_object(Bucket=self.config.bucket, Key=key)["Body"].read()
+                resp = self._s3().get_object(Bucket=self.config.bucket, Key=key)
+                data = resp["Body"].read()
+                return gzip.decompress(data) if resp.get("ContentEncoding") == "gzip" else data
             except Exception as exc:  # noqa: BLE001 - missing and failing read alike
                 if _status(exc) != 404:
                     logger.warning("media get %s failed", key, exc_info=True)

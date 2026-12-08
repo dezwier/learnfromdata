@@ -39,6 +39,25 @@ media.signed_url(key)                     # private bucket: temporary link
 media.get(key), media.exists(key), media.delete(key), media.list(prefix)
 ```
 
+## Formats
+
+Every app stores the same formats, made by `lfd_media.optimize` (extra `lfd-media[images]`;
+videos need ffmpeg: `railpack.json` `{"deploy": {"aptPackages": ["ffmpeg"]}}`):
+
+| Kind | Stored as | Size | Made with |
+| --- | --- | --- | --- |
+| Image (photo, generated art, avatar) | WebP, quality 85, no EXIF, turned upright | as made, at most 2048 px on the long side | `image_webp(data)`, or `standard_image(name, data)` for uploads |
+| Thumbnail (lists, grids, albums) | WebP, quality 85 | at most 512 px, or a 512 px centre square | `thumbnail_webp(data, square=...)` |
+| Video | H.264/AAC MP4, no metadata | at most 720 px on the short side, 30 fps | `video_mp4(data)`, on a worker (seconds to a minute) |
+| Text file (GPX, JSON, YAML, XML, CSV, SVG) | gzipped, `Content-Encoding: gzip` | | `media.put` does it for these extensions; `media.get` unpacks |
+| Audio, GIF, PDF, other | as made | | |
+
+Quality 85 WebP looks the same as the PNG or JPEG it came from on a phone (36-42 dB PSNR on
+the apps' art), at a tenth (PNG) to a third (JPEG) of the bytes. A converted file keeps its
+name and takes the new extension (`abc.png` -> `abc.webp`, `webp_name`), so the app can map an
+old link to it. Uploads are converted as they arrive (videos in a queued job); what was stored
+before is converted once by the app's backfill, then staging is refreshed from production.
+
 ## Serving and caching
 
 Pick the policy by how a key's content can change, and pass the same one when writing and serving:

@@ -28,7 +28,10 @@ STALE = ["AWS_S3_BUCKET", "AWS_ENDPOINT_URL", "AWS_ACCESS_KEY_ID", "AWS_SECRET_A
 
 
 def railway(*args: str, stdin: str | None = None) -> str:
-    return subprocess.run(["railway", *args], input=stdin, capture_output=True, text=True, check=True).stdout
+    run = subprocess.run(["railway", *args], input=stdin, capture_output=True, text=True)
+    if run.returncode:
+        sys.exit(f"railway {' '.join(a for a in args if a != stdin)} failed: {(run.stderr or run.stdout).strip()}")
+    return run.stdout
 
 
 def services(project: str) -> list[str]:
@@ -54,7 +57,7 @@ def main() -> None:
             prod = variables(project, "production", service)
             if not prod.get("MEDIA_BUCKET"):
                 continue
-            staging = variables(project, "staging", service)
+            staging = json.loads(railway("variables", "--json", "-p", project, "-e", "staging", "-s", service))
             bucket = prod["MEDIA_BUCKET"] + "-staging"
             if key_id in (prod.get("MEDIA_ACCESS_KEY_ID"), prod.get("AWS_ACCESS_KEY_ID")):
                 sys.exit("that is production's token; create a token for the -staging buckets only")

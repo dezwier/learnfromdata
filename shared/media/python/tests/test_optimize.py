@@ -7,7 +7,6 @@ import pytest
 from lfd_media import MediaConfig, MediaStore
 from lfd_media.optimize import image_webp, mp4_name, standard_image, thumbnail_webp, video_mp4, webp_name
 from PIL import Image
-
 from test_media import BUCKET, FakeS3
 
 

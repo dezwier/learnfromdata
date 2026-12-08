@@ -1,0 +1,43 @@
+# After a change to shared code, every app's CI runs on it (each app's shared-latest.yml), before
+# `make shared` moves the app there. Spec: shared/ci/SPEC.md, "Shared latest".
+# Needs the secret APPS_DISPATCH_TOKEN (Actions: write on the app repos); without it the apps
+# still check every night.
+name: Apps on shared
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "shared/*/python/**"
+      - "shared/*/flutter/**"
+      - "shared/ci/ruff.toml"
+      - "shared/deploy/deploy"
+      - ".github/workflows/app-backend.yml"
+      - ".github/workflows/app-flutter.yml"
+      - ".github/workflows/app-shared-resolve.yml"
+      - ".github/workflows/apps-shared.yml"
+  workflow_dispatch:
+
+jobs:
+  dispatch:
+    name: Start each app's Shared latest
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.APPS_DISPATCH_TOKEN }}
+          APPS: talivo mesozoica encyclopia cycletravels
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::notice::No APPS_DISPATCH_TOKEN secret: the apps check this commit in their nightly Shared latest run."
+            exit 0
+          fi
+          failed=0
+          for app in $APPS; do
+            if gh workflow run shared-latest.yml -R "dezwier/$app" -f shared-ref="$GITHUB_SHA"; then
+              echo "- [$app](https://github.com/dezwier/$app/actions/workflows/shared-latest.yml)" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::error::could not start $app's Shared latest"; failed=1
+            fi
+          done
+          exit $failed

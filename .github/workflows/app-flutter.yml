@@ -21,6 +21,10 @@ on:
         description: How the tests run.
         type: string
         default: "flutter test"
+      shared-ref:
+        description: Run on this learnfromdata commit (full sha) instead of the app's pins (the Shared latest check).
+        type: string
+        default: ""
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -33,13 +37,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     concurrency:
-      group: ${{ github.workflow }}-${{ github.ref }}
+      group: ${{ github.workflow }}-${{ github.ref }}-flutter
       cancel-in-progress: true
     defaults:
       run:
         working-directory: ${{ inputs.directory }}
     steps:
       - uses: actions/checkout@v5
+
+      - name: Shared packages at ${{ inputs.shared-ref }}
+        if: inputs.shared-ref != ''
+        working-directory: ${{ github.workspace }}
+        env:
+          SHARED_REF: ${{ inputs.shared-ref }}
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/dezwier/learnfromdata/$SHARED_REF/shared/deploy/deploy" -o "$RUNNER_TEMP/deploy"
+          NO_PUB_GET=1 bash "$RUNNER_TEMP/deploy" shared "$SHARED_REF"
+          git diff --stat
 
       - uses: subosito/flutter-action@v2
         with:

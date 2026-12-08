@@ -161,6 +161,10 @@ p="$r/app/app/pubspec.yaml"
   && pass "shared pins Python and Flutter, leaves other git deps" || fail "shared pins Python and Flutter, leaves other git deps" "code $code: $out $(cat "$p")"
 out="$(cd "$r/app" && "$DEPLOY" shared status 2>&1)"; code=$?
 [ $code -eq 0 ] && [ "$(wc -l <<<"$out" | tr -d ' ')" = 1 ] && pass "shared status after: one commit" || fail "shared status after: one commit" "code $code: $out"
+sha2=fedcba9876543210fedcba9876543210fedcba98; rm -f "$r/flutter.log"
+out="$(cd "$r/app" && PATH="$r/bin:$PATH" NO_PUB_GET=1 "$DEPLOY" shared "$sha2" 2>&1)"; code=$?
+[ $code -eq 0 ] && [ "$(grep -c "ref: $sha2" "$p")" = 2 ] && [ ! -f "$r/flutter.log" ] \
+  && pass "shared with NO_PUB_GET=1 pins without pub get (CI)" || fail "shared with NO_PUB_GET=1 pins without pub get (CI)" "code $code: $out"
 out="$(cd "$r/app" && "$DEPLOY" shared abc123 2>&1)"; code=$?
 [ $code -ne 0 ] && grep -q "40-character" <<<"$out" && pass "shared refuses a short commit" || fail "shared refuses a short commit" "code $code: $out"
 

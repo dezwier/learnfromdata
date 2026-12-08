@@ -9,7 +9,7 @@ The same checks in every app, defined once here. Each app has two short workflow
 | [`app-backend.yml`](../../.github/workflows/app-backend.yml) | ruff with [`ruff.toml`](ruff.toml), install, the app's own checks, pytest on Postgres 16 |
 | [`app-flutter.yml`](../../.github/workflows/app-flutter.yml) | `flutter pub get`, `flutter analyze --no-fatal-infos` (warnings fail), the app's own checks, the tests |
 
-Both cancel a run when a newer push to the same branch starts one. pip and pub caches are kept between runs.
+Both cancel a run when a newer push to the same branch starts one. With `shared-ref` set, they first move every learnfromdata pin to that commit (Shared latest, below). pip and pub caches are kept between runs.
 
 ## In each app
 
@@ -46,6 +46,36 @@ jobs:
 | Mesozoica | `backend`, with the RAG package | `flutter` (also when the game config changes) | architecture boundaries |
 | Encyclopia | `backend`, Python 3.12 | `flutter` | |
 | Cycle Travels | `backend` | `frontend` | |
+
+## Shared latest: every app on a shared change, before it moves there
+
+An app takes every learnfromdata package from one commit, and `make shared` moves it to the newest. So a change to `shared/` would only meet an app's tests on that move. **Shared latest** runs them earlier:
+
+- [`apps-shared.yml`](../../.github/workflows/apps-shared.yml), here: on a push to main that changes a shared package (or these workflows), it starts `shared-latest.yml` in each app with that commit. It needs the secret `APPS_DISPATCH_TOKEN`: a fine-grained token with **Actions: read and write** on the four app repos ([create one](https://github.com/settings/personal-access-tokens/new), then [add it here](https://github.com/dezwier/learnfromdata/settings/secrets/actions/new)). Without it, the run says so and passes.
+- `shared-latest.yml`, in each app: [`app-shared-resolve.yml`](../../.github/workflows/app-shared-resolve.yml) picks the commit (the one given, else learnfromdata's main) and skips when the app is already on it; then the app's own `backend.yml` and `flutter.yml` run with `shared-ref`, which moves every pin to that commit first (`deploy shared <commit>` with `NO_PUB_GET=1`, nothing committed). It also runs every night, so a missing token only delays the news.
+
+A red Shared latest means: fix the shared change, or fix the app before `make shared`. Its summary links the commits in between. Each app's two workflow files carry `workflow_call` with the `shared-ref` input so that `shared-latest.yml` can call them:
+
+```yaml
+  workflow_call:
+    inputs:
+      shared-ref:
+        type: string
+        default: ""
+jobs:
+  backend:
+    uses: dezwier/learnfromdata/.github/workflows/app-backend.yml@main
+    with:
+      shared-ref: ${{ inputs.shared-ref }}
+      directory: backend
+```
+
+| App | Shared latest runs |
+| --- | --- |
+| Talivo | [actions](https://github.com/dezwier/talivo/actions/workflows/shared-latest.yml) |
+| Mesozoica | [actions](https://github.com/dezwier/mesozoica/actions/workflows/shared-latest.yml) |
+| Encyclopia | [actions](https://github.com/dezwier/encyclopia/actions/workflows/shared-latest.yml) |
+| Cycle Travels | [actions](https://github.com/dezwier/cycletravels/actions/workflows/shared-latest.yml) |
 
 ## Database in tests
 

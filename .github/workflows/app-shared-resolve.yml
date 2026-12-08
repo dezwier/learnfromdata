@@ -1,0 +1,47 @@
+# Which learnfromdata commit an app's Shared latest check runs on (spec: shared/ci/SPEC.md).
+# Output `sha` is empty when the app is already pinned there: its own CI covered that commit.
+name: Shared latest commit
+
+on:
+  workflow_call:
+    inputs:
+      shared-ref:
+        description: A full learnfromdata commit; empty means main on GitHub.
+        type: string
+        default: ""
+    outputs:
+      sha:
+        description: The commit to test the app on, or empty.
+        value: ${{ jobs.resolve.outputs.sha }}
+
+jobs:
+  resolve:
+    name: Latest shared commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.pick.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - id: pick
+        env:
+          SHARED_REF: ${{ inputs.shared-ref }}
+        run: |
+          repo=https://github.com/dezwier/learnfromdata
+          sha="$SHARED_REF"
+          [ -n "$sha" ] || sha="$(git ls-remote "$repo.git" refs/heads/main | cut -f1)"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::not a full learnfromdata commit: '$sha'"; exit 1; }
+          curl -fsSL "https://raw.githubusercontent.com/dezwier/learnfromdata/$sha/shared/deploy/deploy" -o "$RUNNER_TEMP/deploy"
+          pinned="$(bash "$RUNNER_TEMP/deploy" shared status 2>/dev/null || true)"
+          if [ "$(wc -l <<<"$pinned" | tr -d ' ')" = 1 ] && [ "${pinned%% *}" = "${sha:0:7}" ]; then
+            echo "Already on learnfromdata ${sha:0:7}: nothing to check." >> "$GITHUB_STEP_SUMMARY"
+            echo "sha=" >> "$GITHUB_OUTPUT"
+          else
+            {
+              echo "Testing on learnfromdata [${sha:0:7}]($repo/commit/$sha); the app is on:"
+              echo '```'; echo "$pinned"; echo '```'
+              echo "Changes since: $repo/compare/${pinned%% *}...$sha"
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          fi

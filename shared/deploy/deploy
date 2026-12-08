@@ -136,8 +136,8 @@ cmd_secrets() {
 
 # Every learnfromdata package the app uses at one commit: the Python pins (.../archive/<sha>.tar.gz)
 # in its tracked requirements and pyproject files, and a `ref:` on each Flutter git dependency, then
-# `flutter pub get`. Nothing is committed: run the tests, then commit. `status` lists the commits in
-# use and fails when there is more than one.
+# `flutter pub get` (not with NO_PUB_GET=1, as in CI). Nothing is committed: run the tests, then commit.
+# `status` lists the commits in use and fails when there is more than one.
 SHARED_REPO=https://github.com/dezwier/learnfromdata
 cmd_shared() {
   local root; root="$(git rev-parse --show-toplevel 2>/dev/null)" || die "not inside a git repo"
@@ -194,7 +194,8 @@ PY
   local f
   for f in "${files[@]}"; do
     case "$f" in
-      *pubspec.yaml) grep -q "ref: $sha" "$f" && { (cd "$(dirname "$f")" && flutter pub get >/dev/null) || die "flutter pub get failed in $(dirname "$f")"; } ;;
+      *pubspec.yaml) [ "${NO_PUB_GET:-}" = 1 ] && continue
+        grep -q "ref: $sha" "$f" && { (cd "$(dirname "$f")" && flutter pub get >/dev/null) || die "flutter pub get failed in $(dirname "$f")"; } ;;
     esac
   done
   echo "deploy: learnfromdata ${sha:0:7} for every shared package; run the tests, then commit"

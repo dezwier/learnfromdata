@@ -130,7 +130,7 @@ status:
 
 ## Shared packages at one commit
 
-An app takes every learnfromdata package from the same commit: the Python pins (`…/archive/<commit>.tar.gz`) and a `ref:` on each Flutter git dependency. `make shared` (it runs `deploy shared`) moves them all to learnfromdata's `main` on GitHub, so push a change to `shared/` first; `deploy shared <commit>` picks another. It runs `flutter pub get` but commits nothing: run the tests, then commit. `make shared status` lists the commits in use and fails when there is more than one.
+An app takes every learnfromdata package from the same commit: the Python pins (`…/archive/<commit>.tar.gz`) and a `ref:` on each Flutter git dependency. `make shared` (it runs `deploy shared`) moves them all to learnfromdata's `main` on GitHub, so push a change to `shared/` first; `deploy shared <commit>` picks another. It runs `flutter pub get` but commits nothing: run the tests, then commit. Each app's Shared latest check ([CI spec](../ci/SPEC.md#shared-latest-every-app-on-a-shared-change-before-it-moves-there)) has already run its CI on every shared change, so a green one there means the app's tests already passed on that commit. `make shared status` lists the commits in use and fails when there is more than one.
 
 ## One-time setup
 

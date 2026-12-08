@@ -12,6 +12,7 @@ bucket, so the objects pass through this machine. Refuses when staging has no bu
 from __future__ import annotations
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 import os
 import subprocess
 import sys
@@ -73,12 +74,15 @@ def main() -> None:
     copy = [k for k, meta in want.items() if have.get(k) != meta]
     gone = [k for k in have if k not in want]
     print(f"media: {src} -> {dst}: {len(want)} objects, {len(copy)} to copy, {len(gone)} to delete")
-    for i, key in enumerate(copy, 1):
+    def one(key: str) -> None:
         obj = s3_src.get_object(Bucket=src, Key=key)
         extra = {k: obj[v] for k, v in (("ContentType", "ContentType"), ("CacheControl", "CacheControl")) if obj.get(v)}
         s3_dst.put_object(Bucket=dst, Key=key, Body=obj["Body"].read(), **extra)
-        if i % 200 == 0:
-            print(f"media: {i}/{len(copy)}")
+
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        for i, _ in enumerate(pool.map(one, copy), 1):
+            if i % 500 == 0:
+                print(f"media: {i}/{len(copy)}", flush=True)
     for start in range(0, len(gone), 1000):
         s3_dst.delete_objects(Bucket=dst, Delete={"Objects": [{"Key": k} for k in gone[start:start + 1000]]})
     print("media: done")

@@ -559,7 +559,7 @@ function invoiceTable(rows, kind) {
       clipCell(r.reference, "ref"),
       h("td", {}, fmtDate(r.dueDate)),
       amountCell(r.amount),
-      h("td", { class: "num" }, r.open ? money(r.open) : "–"),
+      h("td", { class: r.open && Math.abs(r.open) < Math.abs(r.amount) - 0.005 ? "num part" : "num" }, r.open ? money(r.open) : "–"),
       h("td", { class: "acts" }, r.file ? docLink(r) : "", kind === "purchase" ? invoiceLinkButton(r) : null));
   }));
   return h("table", { class: "fit" }, h("thead", {}, head), body);

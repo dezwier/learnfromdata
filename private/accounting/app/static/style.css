@@ -47,6 +47,15 @@
   :root .tile span { font-size: 13px; }
   :root .tile strong { font-size: 22px; }
   :root .tile small { font-size: 12px; }
+  /* A label on one line, so the numbers of two tiles side by side line up; "details" is just the arrow. */
+  :root .tile span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  :root .tile .more { font-size: 0; margin-left: 4px; }
+  :root .tile .more::after { content: "▾"; font-size: 12px; }
+  :root .tile[aria-expanded=true] .more::after { content: "▴"; }
+  /* Filter chips on one row, scrolled sideways. */
+  :root .chips { flex-wrap: nowrap; overflow-x: auto; min-width: 0; max-width: 100%; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  :root .chips::-webkit-scrollbar { display: none; }
+  :root .chips > * { flex-shrink: 0; white-space: nowrap; }
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--fg); }

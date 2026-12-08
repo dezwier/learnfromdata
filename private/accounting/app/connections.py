@@ -236,6 +236,9 @@ def save_payment_match(email: str, company: str, line: str, file_name: str, doc:
     now = datetime.now(timezone.utc).isoformat()
     pay = payment or {}
     with _lock, _connect() as db:
+        if doc:  # one way of paying per invoice: a new one replaces the last
+            db.execute("DELETE FROM payment_matches WHERE email = ? AND company = ? AND doc = ? AND line != ?",
+                       (email.lower(), company, doc, line))
         db.execute(
             "INSERT INTO payment_matches (email, company, line, file_name, doc, amount, created, how,"
             " pay_date, pay_amount, pay_text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"

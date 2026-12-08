@@ -8,7 +8,7 @@ if (window.top === window && /\/accounting\/app\/$/.test(location.pathname)) loc
 // A button with a shorter label for phones ("Upload invoice" -> "Upload").
 const SHORT = { "Upload invoice": "Upload", "Link invoice": "Link", "Say what it is": "Explain", "I don't know either": "Don't know",
   "I don't know": "Don't know", "That's the one": "That's it", "Another invoice": "Other", "Ask to book as a debt": "Book as debt",
-  "Not this one": "Undo", "Undo answer": "Undo", "Link payment": "Link" };
+  "Not this one": "Undo", "Undo answer": "Undo", "Link payment": "Link", "How was it paid?": "Paid how?" };
 const act = (label, onclick, cls = "ghost small") => h("button", { class: cls, onclick },
   SHORT[label] ? [h("span", { class: "long" }, label), h("span", { class: "short" }, SHORT[label])] : label);
 
@@ -542,10 +542,11 @@ function invoiceTable(rows, kind) {
     ["Date", "Status", kind === "sales" ? "Customer" : "Supplier", "Description", "Reference", "Due"].map((c) => h("th", {}, c)),
     h("th", { class: "num" }, "Amount"), h("th", { class: "num" }, "Open"), h("th", {}, ""));
   const body = h("tbody", {}, rows.map((r) => {
-    const [label, cls] = r.matched ? ["Linked by you", "good"] : INV_STATUS[r.status];
-    const p = r.matched && r.matched.payment;
-    const linkedTip = r.matched ? `${p ? `Paid ${fmtDate(p.date)} · ${p.text} · ${money(Math.abs(p.amount))}. ` : ""}`
-      + `${INV_STATUS[r.status][0]} in Yuki: your accountant still has to link it there.` : null;
+    const way = r.matched && PAID_WAYS[r.matched.how];
+    const [label, cls] = way ? [way, "good"] : r.matched ? ["Linked by you", "good"] : INV_STATUS[r.status];
+    const p = r.matched && !way && r.matched.payment;
+    const linkedTip = r.matched ? `${way ? `${way}, you said. ` : p ? `Paid ${fmtDate(p.date)} · ${p.text} · ${money(Math.abs(p.amount))}. ` : ""}`
+      + `${INV_STATUS[r.status][0]} in Yuki: your accountant still has to book it there.` : null;
     return h("tr", {},
       h("td", {}, fmtDate(r.date)),
       h("td", { "data-tip": linkedTip }, h("span", { class: `pill ${cls}` }, label)),
@@ -563,7 +564,7 @@ function invoiceTable(rows, kind) {
 function invoiceLinkButton(r) {
   if (r.matched) return h("button", { class: "ghost small", title: "Not this payment", onclick: () => undoMatch(r.matched.line) }, "Undo");
   const linkable = ["open", "overdue", "partial", "pending"].includes(r.status) && r.amount > 0 && me.signedIn;
-  return linkable ? h("button", { class: "ghost small", title: "Which payment paid it", onclick: () => openPayLink(r) }, "Link") : null;
+  return linkable ? h("button", { class: "ghost small", title: "How was it paid", onclick: () => openPayLink(r) }, "Paid how?") : null;
 }
 chipGroup("#i-status", "invStatus", renderInvoices);
 $("#i-search").oninput = renderInvoices;
@@ -719,6 +720,7 @@ function itemRows(card, group) {
       if (it.upload && me.canUpload) found.push(act("Upload invoice", () => openUpload(pay)));
       actions.unshift(...found);
     }
+    if (it.invoice && me.signedIn && !card.answer) actions.unshift(act("How was it paid?", () => openPayLink(it.invoice)));
     if (it.matched && me.signedIn) actions.push(act("Not this one", () => undoMatch(it.line)));
     if (card.answer) actions.push(act("Undo answer", () => setItemState([it.key], { answer: null, note: null })));
     const tags = [];
@@ -812,9 +814,15 @@ async function openLink(pay) {
     $("#link-msg").textContent = e.message;
   }
 }
+async function setPaidWay(r, how) {
+  await saveLink(`/api/${state.admin}/invoice-paid`, { doc: r.file || r.id, day: r.date, how });
+}
 async function linkDoc(pay, doc) {
+  await saveLink(`/api/${state.admin}/matches`, { line: pay.line, doc, day: pay.date, amount: pay.amount, text: pay.text });
+}
+async function saveLink(path, data) {
   try {
-    await api(`/api/${state.admin}/matches`, jsonBody("POST", { line: pay.line, doc, day: pay.date, amount: pay.amount, text: pay.text }));
+    await api(path, jsonBody("POST", data));
   } catch (e) {
     if (!linkDlg.open) { showError(e); return; }
     $("#link-msg").hidden = false;
@@ -827,24 +835,32 @@ async function linkDoc(pay, doc) {
   await guarded(() => loaders[state.tab]());
 }
 
-// From an invoice: which payment paid it. Bank lines going out that nobody booked or linked yet.
+// From an invoice: how it was paid. Privately, from the company cash or credit card (no bank line of
+// the company), or one of the bank lines going out that nobody booked or linked yet.
+const PAID_WAYS = { private: "Paid privately", cash: "From the company cash", card: "Company credit card" };
 async function openPayLink(r) {
   const label = [r.contact || "Not booked yet", r.reference].filter(Boolean).join(" · ");
-  $("#link-title").textContent = "Which payment is it?";
-  $("#link-intro").textContent = "Payments nobody linked to an invoice yet, the closest first. Nothing changes in your books: your accountant links them.";
+  $("#link-title").textContent = "How was it paid?";
+  $("#link-intro").textContent = "Nothing changes in your books: your accountant books it the way you say.";
   $("#link-for").replaceChildren("The invoice: ", h("b", {}, `${fmtDate(r.date)} · ${label} · ${money(r.status === "pending" ? r.amount : r.open)}`));
   $("#link-msg").hidden = true;
   $("#link-upload").hidden = true;
-  loading("#link-list");
+  const ways = h("div", { class: "pay-ways" }, Object.entries(PAID_WAYS).map(([how, text]) =>
+    h("button", { type: "button", class: "ghost", onclick: () => setPaidWay(r, how) }, text)));
+  const head = (text) => h("p", { class: "label-row" }, h("b", {}, text));
+  $("#link-list").replaceChildren(head("Not from the company's bank account"), ways, head("A payment from the bank, the closest first"),
+    h("div", { class: "empty" }, "Loading…"));
   linkDlg.showModal();
+  const fill = (...nodes) => $("#link-list").replaceChildren(head("Not from the company's bank account"), ways,
+    head("A payment from the bank, the closest first"), ...nodes);
   try {
     const owed = r.status === "pending" ? r.amount : r.open;
     const { candidates } = await api(`/api/${state.admin}/payment-candidates?day=${r.date}&amount=${owed}`);
     if (!candidates.length) {
-      $("#link-list").replaceChildren(h("div", { class: "empty" }, "No payments in your books that are still unlinked."));
+      fill(h("div", { class: "empty" }, "No payments in your books that are still unlinked."));
       return;
     }
-    $("#link-list").replaceChildren(h("table", { class: "fit" }, h("tbody", {}, candidates.map((c) => {
+    fill(h("table", { class: "fit" }, h("tbody", {}, candidates.map((c) => {
       const name = c.contact || c.text;
       return h("tr", {},
         h("td", { class: "desc clip", "data-tip": c.text },

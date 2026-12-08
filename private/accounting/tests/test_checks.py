@@ -373,3 +373,23 @@ def test_suggested_document_can_be_confirmed():
     (c,) = checks.unmatched_bank_lines(rows, [doc])
     (item,) = c["items"]
     assert item["suggested"] and item["line"] == "bank:aaaaaaaaaaaa" and item["docs"][0]["file"] == "doc-3"
+
+
+def test_invoices_paid_another_way_get_a_card_each():
+    a, b = inv("Coolblue", 99.0, "2026-05-01"), inv("Bol.com", 25.0, "2026-06-01")
+    a["file"] = a["id"] = "doc-a"
+    b["file"] = b["id"] = "doc-b"
+    found = checks.old_unpaid_invoices([a, b], date(2026, 12, 8), searched=True)
+    assert found[0]["items"][0]["invoice"]["id"] == "doc-a"
+    assert [x["id"] for x in found[0]["answers"]] == ["ask"]  # how it was paid is asked per invoice
+    matches = {
+        "paid:aaaaaaaaaaaa": {"fileName": "Coolblue · r", "doc": "doc-a", "amount": 99.0, "date": "2026-12-08",
+                              "how": "private", "payment": {"date": "2026-05-01", "amount": 99.0, "text": ""}},
+        "paid:bbbbbbbbbbbb": {"fileName": "Bol.com · r", "doc": "doc-b", "amount": 25.0, "date": "2026-12-08",
+                              "how": "cash", "payment": {"date": "2026-06-01", "amount": 25.0, "text": ""}},
+    }
+    after = {c["id"]: c for c in checks.apply_matches(found, matches)}
+    assert set(after) == {"paid-private", "paid-cash"}
+    assert after["paid-private"]["title"] == "1 invoice you paid privately"
+    assert after["paid-private"]["mailLine"].startswith("I paid these invoices privately")
+    assert after["paid-cash"]["items"][0]["mail"] == "Bol.com · r (1/6/26, € 25,00)"

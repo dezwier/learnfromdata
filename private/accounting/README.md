@@ -82,7 +82,9 @@ booking on the unknown account) uploads the same way, with the payment's amount 
 **Link invoice** picks one already in the books instead (not booked yet, or booked and still open;
 same amount and nearest date first), and **That's the one** confirms a document the app suggests;
 these change nothing in the books. On the Invoices page, **Link** on an unpaid or unbooked supplier
-invoice does the same from the other side (which payment paid it). The links are kept per person
+invoice does the same from the other side: **Paid how?** asks which bank payment paid it, or whether
+it was paid privately, from the company cash or with the company credit card (one card each on
+Checks, with its own line in the mail; old open invoices on Checks ask the same). The links are kept per person
 on the server (every device sees them) until the books have the link themselves: once the invoice
 is paid or the bank line booked in Yuki, Yuki wins and the link no longer shows. Either way the app
 remembers the match for you: the Bank page shows the line as "Matched by you" with the

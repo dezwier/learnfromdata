@@ -562,7 +562,9 @@ async def upload(
     return {"ok": True, "fileName": name, "result": result}
 
 
-_MATCH_LINE = re.compile(r"(bank:)?[0-9a-f]{12}")
+_MATCH_LINE = re.compile(r"(bank:|paid:)?[0-9a-f]{12}")
+# How an invoice was paid when no bank line shows it (said on the Invoices page or in Checks).
+PAID_WAYS = ("private", "cash", "card")
 
 
 def _payment(day, amount, text) -> dict | None:
@@ -647,6 +649,28 @@ def link_match(admin_id: str, payload: dict = Body(...)) -> dict:
         raise HTTPException(404, "That document is booked and paid already, or not in your books")
     connections.save_payment_match(v.email, admin_id, line, _doc_label(r), r.get("file") or "", r["amount"],
                                    "document" if r["status"] == "pending" else "invoice", payment=payment)
+    return {"ok": True}
+
+
+@app.post("/api/{admin_id}/invoice-paid")
+def invoice_paid(admin_id: str, payload: dict = Body(...)) -> dict:
+    """Says how a supplier invoice was paid without a bank line of the company: privately, from the
+    company cash or with the company credit card (nothing is written to the books)."""
+    v = _signed_in()
+    doc, how = payload.get("doc"), payload.get("how")
+    if how not in PAID_WAYS:
+        raise HTTPException(400, "Unknown way of paying")
+    try:
+        when = date.fromisoformat(str(payload.get("day")))
+    except ValueError as exc:
+        raise HTTPException(400, "Unknown invoice date") from exc
+    r = next((r for r in _purchase_documents(admin_id, when) if doc and doc in (r["id"], r.get("file"))), None)
+    if not r:
+        raise HTTPException(404, "That invoice is paid already, or not in your books")
+    owed = r["open"] if r["status"] != "pending" else r["amount"]
+    line = "paid:" + hashlib.sha1(r["id"].encode()).hexdigest()[:12]
+    connections.save_payment_match(v.email, admin_id, line, _doc_label(r), r.get("file") or "", r["amount"], how,
+                                   payment={"date": r["date"], "amount": round(owed, 2), "text": ""})
     return {"ok": True}
 
 

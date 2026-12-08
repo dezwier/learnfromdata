@@ -246,6 +246,8 @@ dialog#mail { width: min(600px, calc(100vw - 24px)); }
 dialog#link { width: min(720px, calc(100vw - 24px)); }
 #link-list table { width: 100%; }
 #link-list td.acts { white-space: nowrap; text-align: right; }
+.pay-ways { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 14px; }
+#link-list .label-row { margin: 4px 0; }
 table.fit td.acts { white-space: nowrap; }
 table.fit td.acts .pill { margin-right: 4px; }
 table.fit td.acts > * + * { margin-left: 6px; }

@@ -121,6 +121,13 @@ def _item(k: str, d: str, text: str, amount: float | None, docs: list[dict] = ()
     return item
 
 
+def _payable(item: dict, r: dict) -> dict:
+    """An item about one supplier invoice that is still to pay: the page asks how it was paid."""
+    if r.get("id") and r["kind"] == "purchase" and r["amount"] > 0:
+        item["invoice"] = {k: r.get(k) for k in ("id", "file", "date", "amount", "open", "status", "contact", "reference")}
+    return item
+
+
 def _doc_key(cid: str, r: dict) -> str:
     return key(cid, r.get("id") or f"{r.get('contact')}|{r.get('reference')}|{r.get('date')}|{r.get('amount')}")
 
@@ -394,8 +401,8 @@ def old_unpaid_invoices(invoice_rows: list[dict], today: date, searched: bool = 
     if not rows:
         return []
     items = [
-        _item(_doc_key("old-open", r), r["date"], " · ".join(x for x in (r["contact"] or "Unknown supplier", r.get("reference")) if x),
-              r["open"], [r], mail=_ref({**r, "amount": r["open"]}))
+        _payable(_item(_doc_key("old-open", r), r["date"], " · ".join(x for x in (r["contact"] or "Unknown supplier", r.get("reference")) if x),
+                       r["open"], [r], mail=_ref({**r, "amount": r["open"]})), r)
         for r in sorted(rows, key=lambda r: -r["open"])
     ]
     total = sum(r["open"] for r in rows)
@@ -405,12 +412,11 @@ def old_unpaid_invoices(invoice_rows: list[dict], today: date, searched: bool = 
             "invoice-old-open",
             "you",
             f"{plural(n, 'supplier invoice')} open after {OLD_AFTER_DAYS} days, no payment in the books",
-            "No payment of these amounts shows up in the books. If you paid it privately or with another card, "
-            "say so: your accountant then books it. If it isn't paid yet, pay it.",
+            "No payment of these amounts shows up in the books. Say how you paid each one (a bank payment, "
+            "privately, the company cash or credit card): your accountant then books it. If it isn't paid yet, pay it.",
             total,
             items,
             answers=[
-                answer("private", "Paid privately", "Invoices I paid privately, could you book them on my current account:"),
                 answer("ask", "I don't know", "Invoices I can't find a payment for, could you check:"),
             ],
         )]
@@ -460,8 +466,8 @@ def pending_documents(invoice_rows: list[dict], today: date | None = None) -> li
     new = [r for r in rows if r not in old]
 
     def items(rs):
-        return [_item(_doc_key("pending", r), r["date"], r["contact"] or r["reference"] or "Unknown", r["amount"], [r],
-                      mail=_ref(r)) for r in rs]
+        return [_payable(_item(_doc_key("pending", r), r["date"], r["contact"] or r["reference"] or "Unknown", r["amount"], [r],
+                      mail=_ref(r)), r) for r in rs]
 
     out = []
     if old:
@@ -949,6 +955,21 @@ def _recount(title: str, old: int, new: int) -> str:
     return title
 
 
+# Invoices paid without a payment of the company's bank account, as the director said: per way, the
+# words in the invoice drawer, the card's title (after the count), its text and the mail's line.
+PAID_CARDS = {
+    "private": ("you paid it privately", "you paid privately",
+                "You paid these yourself. Your accountant books them on your current account (rekening-courant): "
+                "the company owes you that money.",
+                "I paid these invoices privately, could you book them on my current account:"),
+    "cash": ("paid from the company cash", "paid from the company cash",
+             "Paid in cash from the company's cash (kas). Your accountant books them on the cash account.",
+             "Paid from the company cash, could you book them on the cash account:"),
+    "card": ("paid with the company credit card", "paid with the company credit card",
+             "Paid with the company credit card. Your accountant links them to the card's monthly statement.",
+             "Paid with the company credit card, could you link them to the card statement:"),
+}
+
 # Checks about one document that a match explains: it leaves them for the matched point.
 DOCUMENT_CHECKS = ("documents-pending", "documents-pending-old", "invoice-old-open", "purchase-paid-not-linked")
 
@@ -988,29 +1009,41 @@ def apply_matches(found: list[dict], matches: dict[str, dict]) -> list[dict]:
             rows.append((line, m, p["date"], p["amount"], p["text"] or "Payment", None))
     if not rows:
         return out
-    items = []
+    linked, paid = [], {way: [] for way in PAID_CARDS}
     for line, m, d, amount, statement, mail in sorted(rows, key=lambda r: r[2], reverse=True):
         how = m.get("how") or "upload"
-        paid = f"the payment of {short_day(d)} {eur(abs(amount or 0))} {statement}"
-        whose = {"upload": f"uploaded by you for {paid}", "document": f"linked by you to {paid}",
-                 "invoice": f"linked by you to {paid}"}[how]
+        if how in PAID_CARDS:  # no payment of the company's bank: the invoice itself is the point
+            doc = [{"file": m["doc"], "kind": "purchase", "contact": m["fileName"], "reference": PAID_CARDS[how][0],
+                    "date": d, "amount": m["amount"]}] if m.get("doc") else []
+            paid[how].append({**_item(key("paid", line), d, m["fileName"], amount, doc,
+                                      mail=f"{m['fileName']} ({short_day(d)}, {eur(amount or 0)})"),
+                              "line": line, "matched": m})
+            continue
+        paid_by = f"the payment of {short_day(d)} {eur(abs(amount or 0))} {statement}"
+        whose = f"uploaded by you for {paid_by}" if how == "upload" else f"linked by you to {paid_by}"
         doc = [{"file": m["doc"], "kind": "purchase", "contact": m["fileName"], "reference": whose,
                 "date": m["date"], "amount": m["amount"]}] if m.get("doc") else []
         payment = mail or f"{short_day(d)} {eur(amount or 0)} {statement}"
         says = {"upload": f"{m['fileName']} (uploaded {short_day(m['date'])})",
                 "document": f"{m['fileName']} (in Yuki, not booked yet)",
-                "invoice": f"the open invoice {m['fileName']}"}[how]
-        items.append({**_item(key("matched", line), d, f"{statement} → {m['fileName']}", amount, doc,
-                              mail=f"{payment}: {says}"),
-                      "line": line, "matched": m})
-    out.append(_check(
-        "matched-by-you", "accountant",
-        f"{plural(len(items), 'payment')} you linked to an invoice",
-        "You said which invoice each payment is for. Your accountant still has to book and link them in Yuki; "
-        "once Yuki has the link, this point goes away.",
-        sum(i["amount"] or 0 for i in items), items,
-        mail_line="These payments are for these invoices, could you book and link them:",
-    ))
+                "invoice": f"the open invoice {m['fileName']}"}.get(how, m["fileName"])
+        linked.append({**_item(key("matched", line), d, f"{statement} → {m['fileName']}", amount, doc,
+                               mail=f"{payment}: {says}"),
+                       "line": line, "matched": m})
+    if linked:
+        out.append(_check(
+            "matched-by-you", "accountant",
+            f"{plural(len(linked), 'payment')} you linked to an invoice",
+            "You said which invoice each payment is for. Your accountant still has to book and link them in Yuki; "
+            "once Yuki has the link, this point goes away.",
+            sum(i["amount"] or 0 for i in linked), linked,
+            mail_line="These payments are for these invoices, could you book and link them:",
+        ))
+    for how, items in paid.items():
+        if items:
+            _, title, text, mail_line = PAID_CARDS[how]
+            out.append(_check(f"paid-{how}", "accountant", f"{plural(len(items), 'invoice')} {title}", text,
+                              sum(i["amount"] or 0 for i in items), items, mail_line=mail_line))
     return sorted(out, key=lambda c: OWNERS.index(c["owner"]))
 
 

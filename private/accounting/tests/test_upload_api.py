@@ -199,3 +199,21 @@ def test_page_and_script_are_revalidated(monkeypatch):
     c = TestClient(main.app)
     assert c.get("/").headers["cache-control"] == "no-cache"
     assert c.get("/static/app.js").headers["cache-control"] == "no-cache"
+
+
+def test_say_an_invoice_was_paid_privately(monkeypatch, tmp_path):
+    from app import connections
+
+    monkeypatch.setenv("ACCOUNTING_DB", str(tmp_path / "a.db"))
+    fake, client = setup(monkeypatch)
+    invoice = {"kind": "purchase", "id": "d1", "file": "d1", "contact": "Coolblue", "reference": "9", "date": "2026-05-01",
+               "amount": 99.0, "open": 99.0, "status": "overdue"}
+    monkeypatch.setattr(main, "invoice_rows", lambda admin, year: [invoice] if year == 2026 else [])
+    body = {"doc": "d1", "day": "2026-05-01", "how": "private"}
+    assert client.post("/api/adm/invoice-paid", json={**body, "how": "gift"}).status_code == 400
+    assert client.post("/api/adm/matches", json={"line": "bank:aaaaaaaaaaaa", "doc": "d1", "day": "2026-05-03",
+                                                 "amount": -99, "text": "x"}).status_code == 200
+    assert client.post("/api/adm/invoice-paid", json=body).status_code == 200
+    (line, m), = connections.payment_matches("me@example.com", "adm").items()  # it replaced the bank link
+    assert line.startswith("paid:") and m["how"] == "private" and m["payment"]["amount"] == 99.0
+    assert client.delete(f"/api/adm/matches/{line}").status_code == 200

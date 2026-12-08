@@ -123,3 +123,10 @@ def test_endpoint_uses_the_user_else_the_install():
     assert client.post("/api/v1/analytics/events", json={"events": [{"name": "x"}]}).status_code == 422
     assert client.post("/api/v1/analytics/events", json={**body, "events": [{"name": "Bad Name"}]}).status_code == 422
     assert client.post("/api/v1/analytics/events", json={**body, "events": [{"name": "a"}] * 51}).status_code == 422
+
+
+def test_track_never_breaks_the_caller(tmp_path):
+    a = Analytics(create_engine(f"sqlite:///{tmp_path}/none.db"))  # no table: the insert fails
+    a.track(7, "lesson_done")  # logged, not raised
+    with pytest.raises(AnalyticsError):
+        a.track(7, "Bad Name")

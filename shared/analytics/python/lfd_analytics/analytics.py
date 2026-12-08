@@ -10,6 +10,7 @@ The admin's figures (active users, weekly retention, top events) are computed he
 from __future__ import annotations
 
 import json
+import logging
 import re
 from collections import defaultdict
 from collections.abc import Callable, Iterable
@@ -33,6 +34,8 @@ from sqlalchemy import (
     select,
 )
 from sqlalchemy.engine import Engine
+
+log = logging.getLogger("lfd_analytics")
 
 TABLE = "lfd_events"
 NAME = re.compile(r"^[a-z][a-z0-9_]{0,47}$")
@@ -140,8 +143,16 @@ class Analytics:
         platform: str | None = None,
         app_version: str | None = None,
     ) -> None:
-        """Records one event from the server (a purchase verified, a job done for the user)."""
-        self.record(str(who), [{"name": name, "props": props, "at": at}], platform=platform, app_version=app_version)
+        """Records one event from the server (a lesson done, a purchase verified). A bad name or
+        props raise AnalyticsError (a mistake in the app); a database error is logged and
+        swallowed, so recording never breaks the request it is part of."""
+        self.clean(name, props)
+        try:
+            self.record(str(who), [{"name": name, "props": props, "at": at}], platform=platform, app_version=app_version)
+        except AnalyticsError:
+            raise
+        except Exception:
+            log.warning("lfd_analytics: %s not recorded", name, exc_info=True)
 
     def record(
         self,

@@ -14,7 +14,8 @@ One row per event in `lfd_events`: `who`, `name`, `at` (UTC), `props`, `platform
   the device. The two are not linked: someone who signs in on their first day counts once as an
   install and once as a user that day.
 - `name`: lower case, digits and `_`, at most 48 (`app_open`, `lesson_done`, `premium_viewed`).
-  `app_open` is sent by the package itself; each app adds **five to ten** of its own: the steps
+  `app_open` is sent by the package itself; each app adds **five to ten** of its own, best from
+  the server where the step already lands (`track`), else from the phone: the steps
   that matter (finished the first lesson, created a card, shared, opened premium), not every tap.
 - `props`: a few small values (strings, numbers, true/false), at most 1000 bytes. Never names,
   emails, free text or anything a person typed.
@@ -36,7 +37,7 @@ from lfd_analytics import Analytics, analytics_tables, events_router
 analytics = Analytics(engine)                       # tables: analytics_tables(SQLModel.metadata) for Alembic
 api_router.include_router(events_router(analytics, user_id=optional_user_id))
 
-analytics.track(user.id, "purchase_verified", {"product": "premium_year"})   # from the server
+analytics.track(user.id, "purchase_verified", {"product": "premium_year"})   # from the server; never raises on a database error
 analytics.forget(user.id)                           # in the app's account deletion
 analytics.prune(keep_days=400)                      # a weekly scheduled job
 AdminApp(..., analytics=analytics)                  # the Analytics page

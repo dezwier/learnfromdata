@@ -76,14 +76,21 @@ def buckets() -> dict[str, str]:
 
 
 def _fields(alias: str, bucket: str | None) -> str:
+    """Requests by action, and (for one bucket) its latest storage sample. Without a bucket, a
+    storage sample would be the largest bucket's, not the account's: the account's storage is the
+    sum of the buckets'."""
     b = f', bucketName: "{bucket}"' if bucket else ""
-    return f"""
+    ops = f"""
       {alias}_ops: r2OperationsAdaptiveGroups(limit: 1000, filter: {{datetime_geq: $start, datetime_leq: $end{b}}}) {{
         sum {{ requests }}
         dimensions {{ actionType }}
-      }}
+      }}"""
+    if not bucket:
+        return ops
+    return ops + f"""
       {alias}_store: r2StorageAdaptiveGroups(limit: 1, filter: {{datetime_geq: $start, datetime_leq: $end{b}}}, orderBy: [datetime_DESC]) {{
         max {{ objectCount payloadSize metadataSize }}
+        dimensions {{ datetime }}
       }}"""
 
 
@@ -115,9 +122,11 @@ def _read(post: Post, account: str, names: list[str], start: datetime, end: date
     if not accounts:
         raise CloudflareError("account not found (CLOUDFLARE_ACCOUNT_ID)")
     acc = accounts[0]
-    out = {"": _usage(acc, "total")}
-    for i, n in enumerate(names):
-        out[n] = _usage(acc, f"b{i}")
+    out = {n: _usage(acc, f"b{i}") for i, n in enumerate(names)}
+    total = _usage(acc, "total")
+    total["storedGb"] = round(sum(out[n]["storedGb"] for n in names), 6)
+    total["objects"] = sum(out[n]["objects"] for n in names)
+    out[""] = total
     return out
 
 
@@ -167,7 +176,8 @@ def collect_cloudflare(range_key: str, *, account: str | None = None, token: str
             "monthClassA": month["classA"], "monthClassB": month["classB"],
             "monthListCost": round(_list_cost(month, fraction), 6),
         })
-    # Buckets that are no app's: the account's total less the apps' (never below zero).
+    # Buckets that are no app's: the account's requests less the apps' (never below zero); their
+    # storage is not known (see _fields).
     total = in_range[""]
     other = {k: max(0, round(total[k] - sum(in_range[n][k] for n in names), 6)) for k in total}
     out["other"] = other if any(other.values()) else None

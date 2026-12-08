@@ -378,7 +378,6 @@ def fake_r2(seen):
         acc = {
             "total_ops": [{"sum": {"requests": 2_000_000}, "dimensions": {"actionType": "PutObject"}},
                           {"sum": {"requests": 50}, "dimensions": {"actionType": "GetObject"}}],
-            "total_store": [{"max": {"objectCount": 30, "payloadSize": 13e9, "metadataSize": 0}}],
         }
         for i, name in enumerate(sorted(cloudflare.buckets())):
             ops, store = [], []
@@ -386,7 +385,7 @@ def fake_r2(seen):
                 ops = [{"sum": {"requests": 10}, "dimensions": {"actionType": "PutObject"}},
                        {"sum": {"requests": 40}, "dimensions": {"actionType": "GetObject"}},
                        {"sum": {"requests": 5}, "dimensions": {"actionType": "DeleteObject"}}]
-                store = [{"max": {"objectCount": 20, "payloadSize": 2e9, "metadataSize": 1e6}}]
+                store = [{"max": {"objectCount": 20, "payloadSize": 13e9, "metadataSize": 1e6}}]
             acc[f"b{i}_ops"], acc[f"b{i}_store"] = ops, store
         return {"viewer": {"accounts": [acc]}}
     return post
@@ -399,11 +398,12 @@ def test_collect_cloudflare_per_app_bucket_and_free_tier():
     assert 'bucketName: "talivo-media"' in seen[0][0] and 'bucketName: "talivo-media-staging"' in seen[0][0]
     assert seen[1][1]["start"] == NOW.strftime("%Y-%m-01T00:00:00Z")  # the month so far
     talivo = next(a for a in out["apps"] if a["slug"] == "talivo")
-    assert talivo["storedGb"] == pytest.approx(2.001) and talivo["objects"] == 20
+    assert talivo["storedGb"] == pytest.approx(13.001) and talivo["objects"] == 20
+    assert "total_store" not in seen[0][0] and "dimensions { datetime }" in seen[0][0]
     assert (talivo["classA"], talivo["classB"]) == (10, 40)  # deletes are free
     assert [b["bucket"] for b in talivo["buckets"]] == ["talivo-media", "talivo-media-staging"]
     assert "learnfromdata" not in {a["slug"] for a in out["apps"]}  # no bucket
-    assert out["other"]["classA"] == 2_000_000 - 10 and out["other"]["objects"] == 10
+    assert out["other"]["classA"] == 2_000_000 - 10 and out["other"]["objects"] == 0
     # account: 13 GB (3 over the free 10), 2M Class A (1M over), 50 Class B (within)
     m = out["month"]
     assert m["cost"] > 4.5 and m["cost"] < m["listCost"]

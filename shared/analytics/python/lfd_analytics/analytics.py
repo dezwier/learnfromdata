@@ -200,13 +200,20 @@ class Analytics:
         """{who: days active} since `since` (UTC days), from distinct (who, day) pairs."""
         t = self.table
         start = datetime(since.year, since.month, since.day, tzinfo=timezone.utc)
-        day = func.date(t.c.at)
+        day = self._day_expr()
         q = select(t.c.who, day).where(t.c.at >= start).group_by(t.c.who, day)
         out: dict[str, set[date]] = defaultdict(set)
         with self.engine.connect() as conn:
             for who, d in conn.execute(q):
                 out[who].add(_day(d))
         return out
+
+    def _day_expr(self):
+        """The UTC day of `at`. Postgres' date(timestamptz) takes the session's time zone."""
+        at = self.table.c.at
+        if self.engine.dialect.name == "postgresql":
+            return func.date(func.timezone("UTC", at))
+        return func.date(at)
 
     def _first_seen(self, whos: Iterable[str] | None = None) -> dict[str, date]:
         t = self.table

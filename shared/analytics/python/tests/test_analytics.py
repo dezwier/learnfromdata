@@ -130,3 +130,33 @@ def test_track_never_breaks_the_caller(tmp_path):
     a.track(7, "lesson_done")  # logged, not raised
     with pytest.raises(AnalyticsError):
         a.track(7, "Bad Name")
+
+
+# --- days are UTC days, whatever the database session's time zone ------------------------------
+
+
+def test_days_are_grouped_in_utc_on_postgres_sql():
+    """date(timestamptz) uses the session's time zone on Postgres; the day must be the UTC one."""
+    from sqlalchemy import create_mock_engine
+
+    engine = create_mock_engine("postgresql://", executor=lambda *a, **k: None)
+    sql = str(Analytics(engine)._day_expr().compile(dialect=engine.dialect))
+    assert sql.startswith("date(timezone(") and sql.endswith("lfd_events.at))")
+
+
+@pytest.mark.skipif(not __import__("os").environ.get("TEST_DATABASE_URL"), reason="needs Postgres")
+def test_an_evening_event_counts_on_its_utc_day_with_a_non_utc_session():
+    import os
+
+    url = os.environ["TEST_DATABASE_URL"].replace("postgres://", "postgresql://", 1)
+    engine = create_engine(url, connect_args={"options": "-c timezone=Asia/Bangkok"})
+    a = Analytics(engine, today=lambda: TODAY)
+    a.table.drop(engine, checkfirst=True)
+    a.create()
+    try:
+        with engine.begin() as conn:  # 20:00 UTC is already the next day in Bangkok
+            conn.execute(a.table.insert(), {"who": "u:1", "name": "app_open", "at": at(TODAY, hour=20)})
+        assert a.active(days=7)["dau"] == 1
+    finally:
+        a.table.drop(engine)
+        engine.dispose()

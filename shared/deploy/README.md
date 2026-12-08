@@ -68,7 +68,7 @@ Each app has a Railway **`staging`** environment that deploys `main`, so a chang
 - every app service's source branch set to `main` (as a staged change scoped to staging: a live branch change applies to every environment);
 - its own Postgres, which `${{Postgres.DATABASE_URL}}` resolves to on its own; check no variable hardcodes a production URL;
 - its own `SECRET_KEY` (a copied key would let a token staging issues sign in to production as whoever has that user id there);
-- its own media bucket, `<app>-media-staging` (until it has one, object storage is off and media lands on the service's disk);
+- its own media bucket, `<app>-media-staging`: private (no `MEDIA_PUBLIC_URL`, the API serves the files), with one R2 token (Object Read & Write, the `-staging` buckets only, no IP filter: Railway's outgoing addresses change). `python3 staging_media_keys.py` asks for that token and sets it on every staging service whose production twin has a bucket;
 - `SENTRY_ENVIRONMENT=staging`, and the API on Serverless (it sleeps when idle; workers that poll the database don't);
 - the app's API URL a build define with production as the default, so release builds never reach staging, and `make run-app` (Mesozoica: `make run-flutter`) passing the staging URL.
 
@@ -76,7 +76,7 @@ Each app has a Railway **`staging`** environment that deploys `main`, so a chang
 
 1. `pg_dump` in production's Postgres container and `pg_restore` in staging's, through `railway ssh` (no public database port); the dump sits in a private temp folder on this Mac and is deleted after.
 2. The app's `scripts/staging_scrub.sql` runs on the copy before anything uses it: device tokens (no push to real phones), third-party OAuth tokens (Cycle Travels' Strava accounts) and queued `lfd_jobs` go. Users, emails and Firebase ids stay, so you sign in as yourself. A failing scrub stops the refresh and says so.
-3. The media bucket is mirrored into the staging bucket ([`staging_media.py`](staging_media.py), each bucket with its own token), and listed volume folders are copied (Mesozoica's `/data` images).
+3. The media bucket is mirrored into the staging bucket ([`staging_media.py`](staging_media.py), each environment with its own token), and listed volume folders are copied (Mesozoica's `/data` images).
 4. The API redeploys, so the migrations on `main` run on the copy: the migration is tested on production's data before it reaches production.
 
 New tables that hold anything reaching a person (tokens, webhooks, outgoing messages) belong in the app's scrub.

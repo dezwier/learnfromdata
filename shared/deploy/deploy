@@ -251,6 +251,7 @@ cmd_rollback() {
 #   STAGING_REDEPLOY       services redeployed afterwards, comma-separated, so their migrations run on the copy
 #   STAGING_MEDIA_SERVICE  optional: the service with the MEDIA_* variables (staging_media.py)
 #   STAGING_VOLUME         optional: service:path whose files are copied (e.g. mesozoica:/data)
+#   STAGING_WAKE           optional: a staging URL that wakes STAGING_VOLUME's service when it sleeps
 # Nothing passes through a public database port: railway ssh runs pg_dump in production's Postgres
 # container and pg_restore in staging's, with the dump on this machine in between.
 cmd_staging_refresh() {
@@ -266,6 +267,35 @@ cmd_staging_refresh() {
   fi
   export RAILWAY_CALLER=deploy:staging-refresh
   rssh() { local env="$1" svc="$2"; shift 2; railway ssh -p "$project" -e "$env" -s "$svc" -- "$@"; }
+  # One long ssh stream can break off (a 384 MB upload stopped at 81 MB), and a sleeping (Serverless)
+  # service drops its ssh session: upload in 32 MB chunks, wake the service before each, give each
+  # 5 minutes and 4 tries, keep chunks that already arrived (a rerun resumes), then check the whole
+  # file's sha256 in the container.
+  rupload() {
+    local env="$1" svc="$2" file="$3" dest="$4" part n=0 try sum have
+    rm -rf "$tmp/parts"; mkdir "$tmp/parts"; split -b 32m "$file" "$tmp/parts/p"
+    have="$(rssh "$env" "$svc" "cd \$(dirname '$dest') && sha256sum \$(basename '$dest').p* 2>/dev/null; true" 2>/dev/null)" || true
+    for part in "$tmp/parts"/p*; do
+      n=$((n + 1))
+      grep -q "^$(shasum -a 256 "$part" | cut -d' ' -f1)  $(basename "$dest").p$n\$" <<< "$have" && continue
+      for try in 1 2 3 4; do
+        [ -n "${STAGING_WAKE:-}" ] && curl -fsS -o /dev/null --max-time 60 "$STAGING_WAKE" || true
+        out="$(base64 < "$part" | timed 300 railway ssh -p "$project" -e "$env" -s "$svc" -- \
+          "base64 -d > '$dest.p$n' && echo LFD-PART \$(stat -c %s '$dest.p$n')" 2>/dev/null)" || true
+        [ "$(grep LFD-PART <<< "$out" | cut -d' ' -f2)" = "$(wc -c < "$part" | tr -d ' ')" ] && break
+        [ "$try" = 4 ] && die "upload of $(basename "$file") to staging's $svc failed (chunk $n); run again to resume"
+        sleep 3
+      done
+    done
+    sum="$(shasum -a 256 "$file" | cut -d' ' -f1)"
+    out="$(rssh "$env" "$svc" "for i in \$(seq 1 $n); do cat '$dest.p'\$i; done > '$dest' && rm -f '$dest'.p* && sha256sum '$dest'" 2>/dev/null)" || true
+    [ "$(grep -o '^[0-9a-f]\{64\}' <<< "$out")" = "$sum" ] || die "$(basename "$file") arrived damaged in staging's $svc"
+  }
+  # Run a command for at most $1 seconds, killing its whole process group (railway ssh leaves ssh behind).
+  timed() {
+    perl -e '$t = shift; $p = fork; if (!$p) { setpgrp; exec @ARGV } $SIG{ALRM} = sub { kill -9, $p; exit 124 };
+      alarm $t; waitpid $p, 0; exit $? >> 8' "$@"
+  }
   local tmp; tmp="$(mktemp -d)"; chmod 700 "$tmp"; trap 'rm -rf "$tmp"' RETURN
 
   echo "deploy: dumping production"
@@ -273,29 +303,34 @@ cmd_staging_refresh() {
     2>/dev/null | tail -n 1 | base64 -d > "$tmp/db.dump" || die "dump failed"
   [ -s "$tmp/db.dump" ] && [ "$(head -c 5 "$tmp/db.dump")" = PGDMP ] || die "dump is empty or not a pg_dump archive"
   echo "deploy: $(du -h "$tmp/db.dump" | cut -f1) dump; restoring into staging"
-  base64 < "$tmp/db.dump" | rssh staging Postgres 'base64 -d > /tmp/prod.dump' 2>/dev/null || die "upload failed"
-  local out
+  rupload staging Postgres "$tmp/db.dump" /tmp/prod.dump
   out="$(rssh staging Postgres 'set -e
     psql -U postgres -d railway -qAt -v ON_ERROR_STOP=1 \
       -c "select count(pg_terminate_backend(pid)) from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid()" \
       -c "drop schema public cascade" -c "create schema public" >/dev/null
-    pg_restore -U postgres -d railway --no-owner --no-acl --exit-on-error /tmp/prod.dump
-    rm -f /tmp/prod.dump' 2>&1)" || die "restore failed: $(echo "$out" | grep -v 'SSH key' | tail -n 5)"
+    pg_restore -U postgres -d railway --no-owner --no-acl --single-transaction /tmp/prod.dump
+    rm -f /tmp/prod.dump
+    echo LFD-RESTORED' 2>&1)" || die "restore failed: $(echo "$out" | grep -v 'SSH key' | tail -n 5)"
+  # railway ssh exits 0 with an account overview when it reaches no container: trust only the marker.
+  grep -q LFD-RESTORED <<< "$out" || die "restore did not run in staging's Postgres container"
   echo "deploy: scrubbing ($scrub)"
-  out="$(rssh staging Postgres 'psql -U postgres -d railway -v ON_ERROR_STOP=1 -q -f -' < "$scrub" 2>&1)" \
-    || die "scrub failed, staging holds an unscrubbed copy; fix $scrub and run again: $(echo "$out" | grep -v 'SSH key' | tail -n 5)"
+  out="$(rssh staging Postgres 'psql -U postgres -d railway -v ON_ERROR_STOP=1 -q -f - && echo LFD-SCRUBBED' < "$scrub" 2>&1)" \
+    && grep -q LFD-SCRUBBED <<< "$out" || die "scrub failed, staging holds an unscrubbed copy; fix $scrub and run again: $(echo "$out" | grep -v 'SSH key' | tail -n 5)"
 
   if [ -n "${STAGING_MEDIA_SERVICE:-}" ]; then
     python3 "$(dirname "$0")/staging_media.py" "$project" "$STAGING_MEDIA_SERVICE" || die "media copy failed"
   fi
   if [ -n "${STAGING_VOLUME:-}" ]; then
     local svc="${STAGING_VOLUME%%:*}" dir="${STAGING_VOLUME#*:}"
+    # A sleeping service (Serverless) has no container to ssh into: STAGING_WAKE is a URL that wakes it.
+    [ -n "${STAGING_WAKE:-}" ] && curl -fsS -o /dev/null -m 120 "$STAGING_WAKE" || true
     echo "deploy: copying $dir of $svc"
-    rssh production "$svc" "tar cf - -C '$dir' --exclude=lost+found . | base64 -w0; echo" 2>/dev/null | tail -n 1 > "$tmp/volume.b64"
-    [ -s "$tmp/volume.b64" ] || die "volume copy failed"
-    out="$(rssh staging "$svc" "base64 -d | tar xf - -C '$dir' && du -sh '$dir'" < "$tmp/volume.b64" 2>&1)" \
-      || die "volume restore failed: $(echo "$out" | grep -v 'SSH key' | tail -n 3)"
-    echo "deploy: staging $(echo "$out" | grep -v 'SSH key' | tail -n 1)"
+    rssh production "$svc" "tar cf - -C '$dir' --exclude=lost+found . | base64 -w0; echo" 2>/dev/null | tail -n 1 | base64 -d > "$tmp/volume.tar"
+    tar tf "$tmp/volume.tar" > /dev/null 2>&1 || die "volume copy from production failed (is $svc running?)"
+    rupload staging "$svc" "$tmp/volume.tar" /tmp/volume.tar
+    out="$(rssh staging "$svc" "tar xf /tmp/volume.tar -C '$dir' && rm -f /tmp/volume.tar && echo LFD-VOLUME \$(du -sh '$dir')" 2>&1)" || true
+    grep -q LFD-VOLUME <<< "$out" || die "volume restore did not run in staging's $svc container"
+    echo "deploy: staging $(grep LFD-VOLUME <<< "$out" | sed 's/LFD-VOLUME //')"
   fi
   local s services=()
   IFS=, read -r -a services <<< "${STAGING_REDEPLOY:-}"

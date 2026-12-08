@@ -357,27 +357,30 @@ function renderBank() {
   const body = h("tbody", {}, rows.map((l) => {
     const [label, cls] = l.matched ? ["Matched by you", "good"] : BANK_STATUS[l.status];
     const desc = l.description.replace(/\s+/g, " ");
+    const pay = { line: `bank:${l.id}`, date: l.date, amount: l.amount, text: l.summary };
+    const linkable = !l.matched && l.status !== "booked" && l.status !== "invoice" && l.amount < 0 && me.signedIn;
     const row = h("tr", {},
       h("td", { class: "day" }, fmtDay(l.date)),
-      h("td", {}, h("span", { class: `pill ${cls}` }, label)),
+      h("td", {}, l.matched && me.signedIn ? undoPill(label, cls, pay.line)
+        : linkable ? tapPill(label, cls, "Which invoice is it?", () => openLink(pay))
+        : h("span", { class: `pill ${cls}` }, label)),
       clipCell(l.contact, "contact"),
       clipCell(l.bookedTo.map((x) => x.name || x.code).join(", "), "contact"),
       h("td", { class: "desc clip", "data-tip": desc }, l.summary),
       amountCell(l.amount),
-      l.matched ? matchedCell(l) : l.status !== "booked" && l.status !== "invoice" && l.amount < 0 && me.signedIn
-        ? bankActs({ line: `bank:${l.id}`, date: l.date, amount: l.amount, text: l.summary })
-        : docCell(l.invoice ? [l.invoice] : null));
+      l.matched ? matchedCell(l) : docCell(l.invoice ? [l.invoice] : null));
     const s = ai && l.status === "unmatched" ? ai.byId[l.id] : null;
     return s ? [row, aiSuggestionRow(s)] : row;
   }));
   $("#b-table").replaceChildren(h("table", { class: "fit" }, h("thead", {}, head), body));
 }
 chipGroup("#b-filter", "bankFilter", renderBank);
-function bankActs(pay) {
-  return h("td", { class: "acts" },
-    act("Link invoice", () => openLink(pay)),
-    me.canUpload ? act("Upload invoice", () => openUpload(pay)) : null);
-}
+// A status you can tap: what to do about it, or (a link you made) undo it after asking.
+const tapPill = (label, cls, title, onclick) =>
+  h("button", { type: "button", class: `pill tap ${cls}`, title, onclick }, label);
+const undoPill = (label, cls, line) => tapPill(label, cls, "Tap to undo", () => {
+  if (line && confirm(`Undo "${label}"? It goes back to how your books show it. Nothing changes in your books.`)) undoMatch(line);
+});
 // A bank line the director uploaded the invoice for: the invoice, waiting for the accountant.
 function matchedCell(l) {
   const m = l.matched;
@@ -556,23 +559,22 @@ function invoiceTable(rows, kind) {
       + `${INV_STATUS[r.status][0]} in Yuki: your accountant still has to book it there.` : null;
     return h("tr", {},
       h("td", { class: "day" }, fmtDay(r.date)),
-      h("td", { "data-tip": linkedTip }, h("span", { class: `pill ${cls}` }, label)),
+      h("td", { "data-tip": linkedTip }, kind === "purchase" && r.matched && me.signedIn
+        ? undoPill(label, cls, r.matched.line)
+        : kind === "purchase" && payable(r) ? tapPill(label, cls, "How was it paid?", () => openPayLink(r))
+        : h("span", { class: `pill ${cls}` }, label)),
       r.contact ? clipCell(r.contact, "contact") : h("td", {}, h("span", { class: "muted" }, "unknown")),
       clipCell(r.description, "desc"),
       clipCell(r.reference, "ref"),
       h("td", { class: "day" }, fmtDay(r.dueDate)),
       amountCell(r.amount),
       h("td", { class: r.open && Math.abs(r.open) < Math.abs(r.amount) - 0.005 ? "num part" : "num" }, r.open ? money(r.open) : "–"),
-      h("td", { class: "acts" }, r.file ? docLink(r) : "", kind === "purchase" ? invoiceLinkButton(r) : null));
+      h("td", { class: "acts" }, r.file ? docLink(r) : ""));
   }));
   return h("table", { class: "fit" }, h("thead", {}, head), body);
 }
-// A purchase invoice the books don't link to a payment: link one, or show the one you linked.
-function invoiceLinkButton(r) {
-  if (r.matched) return h("button", { class: "ghost small", title: "Not this payment", onclick: () => undoMatch(r.matched.line) }, "Undo");
-  const linkable = ["open", "overdue", "partial", "pending"].includes(r.status) && r.amount > 0 && me.signedIn;
-  return linkable ? h("button", { class: "ghost small", title: "How was it paid", onclick: () => openPayLink(r) }, "Paid how?") : null;
-}
+// A purchase invoice the books don't link to a payment yet: you can say how it was paid.
+const payable = (r) => !r.matched && ["open", "overdue", "partial", "pending"].includes(r.status) && r.amount > 0 && me.signedIn;
 chipGroup("#i-status", "invStatus", renderInvoices);
 $("#i-search").oninput = renderInvoices;
 
@@ -777,9 +779,26 @@ function itemRows(card, group) {
 async function undoMatch(line) {
   await guarded(async () => {
     await api(`/api/${state.admin}/matches/${line}`, { method: "DELETE" });
-    state.checks = state.bank = state.invoices = null;
-    await loaders[state.tab]();
+    await linksChanged(() => {
+      for (const r of state.invoices?.invoices || []) if (r.matched?.line === line) delete r.matched;
+      for (const l of state.bank?.lines || []) if (`bank:${l.id}` === line) delete l.matched;
+    });
   });
+}
+
+// A link made or undone: the rows on screen change at once, then the data behind them is fetched
+// again without "Loading…", so the page keeps its place. Other tabs fetch theirs when opened.
+const RENDER = { bank: () => renderBank(), invoices: () => renderInvoices(), checks: () => renderChecks() };
+const FETCH = { bank: "bank", invoices: "invoices", checks: "checks" };
+async function linksChanged(patch) {
+  const tab = state.tab, year = state.year;
+  if (state[tab]) { patch(); RENDER[tab]?.(); }
+  for (const t of Object.keys(FETCH)) if (t !== tab) state[t] = null;
+  if (FETCH[tab]) {
+    const data = await api(`/api/${state.admin}/${FETCH[tab]}?year=${year}`);
+    if (state.tab === tab && state.year === year) { state[tab] = { year, ...data }; RENDER[tab](); }
+  }
+  if (tab !== "checks") loadChecksBadge();
 }
 
 // Which invoice in the books a payment is for: documents not booked yet and booked invoices still
@@ -822,12 +841,19 @@ async function openLink(pay) {
   }
 }
 async function setPaidWay(r, how) {
-  await saveLink(`/api/${state.admin}/invoice-paid`, { doc: r.file || r.id, day: r.date, how });
+  const doc = r.file || r.id;
+  await saveLink(`/api/${state.admin}/invoice-paid`, { doc, day: r.date, how }, () => {
+    for (const x of state.invoices?.invoices || []) if ((x.file || x.id) === doc) x.matched = { doc, how, line: null };
+  });
 }
 async function linkDoc(pay, doc) {
-  await saveLink(`/api/${state.admin}/matches`, { line: pay.line, doc, day: pay.date, amount: pay.amount, text: pay.text });
+  await saveLink(`/api/${state.admin}/matches`, { line: pay.line, doc, day: pay.date, amount: pay.amount, text: pay.text }, () => {
+    const payment = { date: pay.date, amount: pay.amount, text: pay.text };
+    for (const x of state.invoices?.invoices || []) if ((x.file || x.id) === doc) x.matched = { doc, how: "document", line: pay.line, payment };
+    for (const l of state.bank?.lines || []) if (`bank:${l.id}` === pay.line) l.matched = { doc, fileName: "", date: pay.date };
+  });
 }
-async function saveLink(path, data) {
+async function saveLink(path, data, patch) {
   try {
     await api(path, jsonBody("POST", data));
   } catch (e) {
@@ -838,8 +864,7 @@ async function saveLink(path, data) {
     return;
   }
   if (linkDlg.open) linkDlg.close();
-  state.checks = state.bank = state.invoices = null;
-  await guarded(() => loaders[state.tab]());
+  await guarded(() => linksChanged(patch));
 }
 
 // From an invoice: how it was paid. Privately, from the company cash or credit card (no bank line of

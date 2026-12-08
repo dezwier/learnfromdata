@@ -81,14 +81,17 @@ sends a purchase document to Yuki with a payment method such as "Privé betaald 
 booking on the unknown account) uploads the same way, with the payment's amount and a note on it.
 **Link invoice** picks one already in the books instead (not booked yet, or booked and still open;
 same amount and nearest date first), and **That's the one** confirms a document the app suggests;
-these change nothing in the books. On the Invoices page, **Link** on an unpaid or unbooked supplier
-invoice does the same from the other side: **Paid how?** asks which bank payment paid it, or whether
+these change nothing in the books. On the Bank page, tapping an "Unmatched" status opens the same
+choice (link one, or upload it). On the Invoices page, tapping the status of an unpaid or unbooked
+supplier invoice does the same from the other side: it asks which bank payment paid it, or whether
 it was paid privately, from the company cash or with the company credit card (one card each on
 Checks, with its own line in the mail; old open invoices on Checks ask the same). The links are kept per person
 on the server (every device sees them) until the books have the link themselves: once the invoice
 is paid or the bank line booked in Yuki, Yuki wins and the link is deleted. Either way the app
 remembers the match for you: the Bank page shows the line as "Matched by you" with the
 invoice, and Checks lists it under "matched by you, not booked yet" until the accountant books it.
+Tapping "Matched by you", "Linked by you" or a way of paying undoes it, after asking. Rows change in
+place: the page does not load again.
 It assumes a Belgian chart of accounts (PCMN): Dutch charts (RGS) number accounts differently, so
 categories and balance checks need a mapping before they make sense there (AI help proposes one).
 

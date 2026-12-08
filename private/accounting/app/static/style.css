@@ -182,6 +182,10 @@ tr.sub td:first-child { padding-left: 40px; }
 .pill.good { background: var(--good-soft); color: var(--good); }
 .pill.bad { background: var(--neg-soft); color: var(--neg); }
 .pill.warn { background: var(--warn-soft); color: var(--warn); }
+/* A status you can tap (what to do about it, or undo your link): a pill with an arrow. */
+button.pill { border: 0; font-family: inherit; line-height: inherit; cursor: pointer; }
+.pill.tap::after { content: "▾"; margin-left: 4px; font-size: 10px; opacity: .7; }
+.pill.tap:hover { filter: brightness(1.15); }
 
 /* checks */
 .badge { display: inline-block; min-width: 18px; padding: 0 6px; margin-left: 4px; border-radius: 999px; background: var(--neg); color: var(--card); font-size: 12px; font-weight: 600; line-height: 18px; text-align: center; }
@@ -515,7 +519,7 @@ dialog#upload { width: min(620px, calc(100vw - 32px)); }
 /* Phones: the bank and invoice tables as a list, each row on a few short lines on fixed columns, so
    rows line up: who, then the amount and the document on the right; under it the date, what it is,
    and the status on the right; under that what is left. One line per field, cut with an ellipsis.
-   Buttons get a line of their own. Only full rows: an added row (a suggestion) keeps its own layout. */
+   Only full rows: an added row (a suggestion) keeps its own layout. */
 @media (max-width: 600px) {
   #b-table thead, [id^=i-table-] thead { display: none; }
   #b-table table, #b-table tbody, [id^=i-table-] table, [id^=i-table-] tbody { display: block; width: 100%; min-width: 0; }
@@ -562,15 +566,6 @@ dialog#upload { width: min(620px, calc(100vw - 32px)); }
   [id^=i-table-] tr:has(> td:nth-child(9):last-child) > td:nth-child(8).part::after { content: " open"; color: var(--muted); }
   [id^=i-table-] tr:has(> td:nth-child(8).part) > td:nth-child(6) { display: none; }
 
-  /* A row you can act on: the document stays at the top right, the buttons get a line of their own,
-     on the right, whole. */
-  #b-table tr:has(> td:nth-child(7):last-child) > td.acts:has(button),
-  [id^=i-table-] tr:has(> td:nth-child(9):last-child) > td.acts:has(button) { display: contents; }
-  #b-table td.acts:has(button) > a, [id^=i-table-] td.acts:has(button) > a { grid-area: 1 / 4; justify-self: end; margin: 0; }
-  #b-table td.acts:has(button) > button, [id^=i-table-] td.acts:has(button) > button { grid-row: 4; grid-column: 1 / 5; justify-self: end; margin: 4px 0 0; }
-  /* two buttons: side by side, the last one under the amount */
-  #b-table td.acts > button:not(:last-child), [id^=i-table-] td.acts > button:not(:last-child) { grid-column: 2; }
-  #b-table td.acts > button:not(:last-child) ~ button, [id^=i-table-] td.acts > button:not(:last-child) ~ button { grid-column: 3 / 5; }
 }
 
 /* Phones: the year-by-year table shows only the year picked at the top (the others: a larger

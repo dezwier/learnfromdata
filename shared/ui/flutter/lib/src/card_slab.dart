@@ -33,7 +33,7 @@ class CardSlab extends StatelessWidget {
   });
 
   /// The edge's default width, in logical pixels.
-  static const double defaultThickness = 9;
+  static const double defaultThickness = 4.5;
 
   /// The perspective used for every turned card.
   static const double perspective = 0.0017;
@@ -210,18 +210,18 @@ class CardSlab extends StatelessWidget {
     // A light card's edge is a shade of its colour; a dark card's a little
     // lighter, so a dark page does not swallow it.
     final shadow = darkCard
-        ? Color.lerp(base, Colors.white, 0.12)!
-        : Color.lerp(base, Colors.black, 0.30)!;
+        ? Color.lerp(base, Colors.white, 0.04)!
+        : Color.lerp(base, Colors.black, 0.28)!;
     final lit = darkCard
-        ? Color.lerp(base, Colors.white, 0.40)!
-        : Color.lerp(base, Colors.black, 0.05)!;
+        ? Color.lerp(base, Colors.white, 0.22)!
+        : Color.lerp(base, Colors.black, 0.04)!;
     final k = shine <= 0 ? 0.5 : math.pow(lambert, 1.3).toDouble();
     var body = Color.lerp(shadow, lit, k.clamp(0.0, 1.0))!;
-    body = Color.lerp(body, Colors.white, (0.7 * glint * shine).clamp(0, 1))!;
+    body = Color.lerp(body, Colors.white, (0.55 * glint * shine).clamp(0, 1))!;
     final bevel = Color.lerp(
       body,
       Colors.white,
-      ((darkCard ? 0.45 : 0.6) + 0.3 * glint) * shine.clamp(0.0, 1.0),
+      ((darkCard ? 0.22 : 0.45) + 0.3 * glint) * shine.clamp(0.0, 1.0),
     )!;
     return (body: body, bevel: bevel);
   }
@@ -252,7 +252,7 @@ class _FaceLight {
     // A faint sheen at rest, brightest mid-turn, gone edge-on.
     final cos = math.cos(turn);
     final gloss =
-        (0.08 * cos * cos + 0.32 * math.pow(math.sin(2 * turn.abs()), 1.5)) *
+        (0.05 * cos * cos + 0.2 * math.pow(math.sin(2 * turn.abs()), 1.5)) *
             shine;
     // Across the middle at rest; it slides toward either side as the card
     // turns, staying on the face, the same way on screen for either face.
@@ -319,7 +319,7 @@ class _FaceLightPainter extends CustomPainter {
       // A soft diagonal band, brightest in its middle.
       const half = 0.3;
       final at = light.glossAt;
-      final a = light.gloss.clamp(0.0, 0.5);
+      final a = light.gloss.clamp(0.0, 0.4);
       Color white(double alpha) => Colors.white.withValues(alpha: alpha);
       canvas.drawRect(
         rect,

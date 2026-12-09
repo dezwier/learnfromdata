@@ -37,7 +37,7 @@ import { webAppGroups } from "../lib/artifacts";
             <h3 class="web-group-title">{group.title}</h3>
             <p class="web-group-note">{group.note}</p>
           </div>
-          <div class="card-grid">
+          <div class="card-grid" id={group.private ? "private-apps" : undefined}>
             {group.items.map((artifact) => <ArtifactCard artifact={artifact} />)}
             {i === webAppGroups.length - 1 && (
               <div class="ghost-card" id="web-apps-ghost">
@@ -56,7 +56,7 @@ import { webAppGroups } from "../lib/artifacts";
   <template id="visual-admin"><WebAppVisual slug="admin" /></template>
 
   <script is:inline>
-    // Private apps (signed in only) join the last group of web apps (Tools), before the "More on the way" card.
+    // Private apps (signed in only) join the web apps, at the end of the App building group.
     //
     // The list comes from the login service after the first paint (window.lfdSession), so the
     // last list is kept in localStorage and drawn right away, while this script runs (before the
@@ -65,8 +65,8 @@ import { webAppGroups } from "../lib/artifacts";
     // signed out; a failed request keeps them.
     (() => {
       const KEY = "lfd-private-apps";
-      const ghost = document.getElementById("web-apps-ghost");
-      if (!ghost) return;
+      const slot = document.getElementById("private-apps");
+      if (!slot) return;
       let shown = "[]";
       const render = (apps) => {
         const json = JSON.stringify(apps || []);
@@ -122,7 +122,7 @@ import { webAppGroups } from "../lib/artifacts";
           badge.innerHTML = lock;
           badge.append("Only you");
           card.append(badge, thumb, body);
-          ghost.before(card);
+          slot.append(card);
         }
       };
       const cache = {

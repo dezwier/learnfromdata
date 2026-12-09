@@ -106,12 +106,14 @@ export const sitePages: Artifact[] = [
 ];
 
 // The web apps on the homepage, in groups that belong together. Every artifact and site page
-// is in exactly one group (checked at build); private apps (signed in only) join the last one.
-const groups: { title: string; note: string; slugs: string[] }[] = [
-  { title: "How technology works", note: "AI and software, opened up", slugs: ["neural-net", "llm", "architecture"] },
+// is in exactly one group (checked at build). Private apps (signed in only, such as Admin) join
+// the group marked `private`.
+const groups: { title: string; note: string; slugs: string[]; private?: boolean }[] = [
+  { title: "AI", note: "How machines learn and write", slugs: ["neural-net", "llm"] },
   { title: "Society and history", note: "Money, borders and wars", slugs: ["budget", "israel-palestine"] },
   { title: "Life and nature", note: "From dinosaurs to a newborn", slugs: ["dino-tree", "pregnancy"] },
-  { title: "Tools", note: "For running a business and its apps", slugs: ["accounting", "usage", "code"] },
+  { title: "App building", note: "How apps are made, watched and kept in shape", slugs: ["architecture", "usage", "code"], private: true },
+  { title: "Business", note: "Your books, read and checked", slugs: ["accounting"] },
 ];
 
 const bySlug = new Map([...artifacts, ...sitePages].map((a) => [a.slug, a]));
@@ -122,6 +124,7 @@ if (ungrouped.length) throw new Error(`Web apps in no homepage group: ${ungroupe
 export const webAppGroups = groups.map((g) => ({
   title: g.title,
   note: g.note,
+  private: !!g.private,
   items: g.slugs.map((slug) => {
     const item = bySlug.get(slug);
     if (!item) throw new Error(`Homepage group "${g.title}" names an unknown web app: ${slug}`);

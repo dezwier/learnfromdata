@@ -7,6 +7,7 @@ Reads the app's `shots` from website/src/lib/apps.ts (already framed, with their
 headline) and fits each one, whole, to the store sizes, in the app repo next to this one:
 
     marketing/play-store/screenshots/   1080 x 1920 (9:16, Play's promotion minimum)
+    marketing/play-store/foldable-*/    1920 x 1920, 2048 x 1536, 1200 x 1920 (Play foldables)
     marketing/app-store/iphone-6.9/     1320 x 2868
     marketing/app-store/iphone-6.5/     1284 x 2778
 
@@ -30,6 +31,10 @@ APPS_JSON = ROOT / "apps.json"
 
 OUTPUTS = (
     ("play-store/screenshots", (1080, 1920)),
+    # Play's optional foldable set: unfolded 1:1 and 4:3, folded portrait 10:16.
+    ("play-store/foldable-1x1", (1920, 1920)),
+    ("play-store/foldable-4x3", (2048, 1536)),
+    ("play-store/foldable-10x16", (1200, 1920)),
     ("app-store/iphone-6.9", (1320, 2868)),
     ("app-store/iphone-6.5", (1284, 2778)),
 )

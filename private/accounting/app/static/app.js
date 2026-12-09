@@ -270,11 +270,18 @@ function renderPnl() {
   const p = mineOn() ? pnlWithMine(state.pnl) : state.pnl;
   const y = String(state.year), prev = String(state.year - 1);
   const mineNow = mineYear(state.mine?.expenses, state.year), dropNow = mineYear(droppedBooked(), state.year);
+  const fxNow = mineYear(state.mine?.currency, state.year);
   const noVat = [...mineNow, ...dropNow].filter((e) => e.vat == null).length;
-  const sum = (list) => money0(list.reduce((t, e) => t + e.net, 0));
-  mineBar("#p-mine", mineNow.length || dropNow.length
+  const total = (list) => list.reduce((t, e) => t + e.net, 0);
+  const sum = (list) => money0(total(list));
+  const net = total(mineNow) - total(dropNow) - total(fxNow);
+  const parts = [mineNow, dropNow, fxNow].filter((l) => l.length).length;
+  mineBar("#p-mine", parts
     ? [mineNow.length ? `${plural(mineNow.length, "invoice")} you handled, not booked yet: ${sum(mineNow)} more expenses` : "",
-       dropNow.length ? `${plural(dropNow.length, "booked invoice")} you dropped: ${sum(dropNow)} less` : ""].filter(Boolean).join(" · ")
+       dropNow.length ? `${plural(dropNow.length, "booked invoice")} you dropped: ${sum(dropNow)} less` : "",
+       fxNow.length ? `${plural(fxNow.length, "invoice")} in another currency, at the ECB rate: ${sum(fxNow)} less` : ""]
+      .filter(Boolean).join(" · ")
+      + (parts > 1 ? `. In all ${money0(Math.abs(net))} ${net >= 0 ? "more" : "less"} expenses` : "")
       + (noVat ? ` (${noVat} without VAT: tap one under Expenses to set it).` : ".")
     : `Nothing you added changes the results of ${state.year}.`);
   const t = p.totals;

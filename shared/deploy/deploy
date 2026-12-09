@@ -399,20 +399,20 @@ print(devices[0]["id"], devices[0]["targetPlatform"]) if devices else None')"
     if [ "$platform" = ios ]; then
       # flutter run's launch goes through the debugger and often fails over Wi-Fi;
       # devicectl installs and launches a release build without it.
-      flutter build ios --release "${args[@]}"
+      flutter build ios --release ${args[@]+"${args[@]}"}
       app=build/ios/iphoneos/Runner.app
       bundle="$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")"
       xcrun devicectl device install app --device "$device" "$app"
       xcrun devicectl device process launch --device "$device" "$bundle" \
         || echo "deploy: installed; unlock the phone and open the app"
     else
-      exec flutter run --release --no-resident -d "$device" "${args[@]}"
+      exec flutter run --release --no-resident -d "$device" ${args[@]+"${args[@]}"}
     fi
     ;;
   ios)
-    shift; exec flutter build ipa --release "${args[@]}" "$@"
+    shift; exec flutter build ipa --release ${args[@]+"${args[@]}"} "$@"
     ;;
   android)
-    shift; exec flutter build appbundle --release "${args[@]}" "$@"
+    shift; exec flutter build appbundle --release ${args[@]+"${args[@]}"} "$@"
     ;;
 esac

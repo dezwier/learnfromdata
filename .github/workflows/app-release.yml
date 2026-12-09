@@ -23,6 +23,10 @@ on:
         description: Commands in the Flutter folder before the build (files the build expects).
         type: string
         default: ""
+      staging-api:
+        description: The staging API URL; a beta (vX.Y.Z-beta) is built against it, a release against production.
+        type: string
+        default: ""
     secrets:
       DART_DEFINES: { required: false }
       ASC_KEY_ID: { required: false }
@@ -60,6 +64,7 @@ jobs:
       notes: ${{ steps.release.outputs.notes }}
       android: ${{ steps.release.outputs.android }}
       ios: ${{ steps.release.outputs.ios }}
+      api: ${{ steps.release.outputs.api }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -75,6 +80,7 @@ jobs:
           DIRECTORY: ${{ inputs.directory }}
           PACKAGE_NAME: ${{ inputs.package-name }}
           BUNDLE_ID: ${{ inputs.bundle-id }}
+          STAGING_API: ${{ inputs.staging-api }}
           HAS_PLAY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' && secrets.ANDROID_KEYSTORE_BASE64 != '' }}
           HAS_APPLE: ${{ secrets.ASC_KEY_P8 != '' && secrets.MATCH_PASSWORD != '' && secrets.MATCH_GIT_TOKEN != '' }}
         run: |
@@ -89,15 +95,21 @@ jobs:
           android=false; [ -n "$PACKAGE_NAME" ] && [ "$HAS_PLAY" = true ] && [ "$only" != ios ] && android=true
           ios=false; [ -n "$BUNDLE_ID" ] && [ "$HAS_APPLE" = true ] && [ "$only" != android ] && ios=true
           [ "$android$ios" != falsefalse ] || { echo "::error::no store set up: see learnfromdata shared/deploy/README.md for the secrets"; exit 1; }
+          # Testers use staging, everyone production (shared/deploy/README.md, "Which API a build talks to").
+          api=""
+          if [ "$track" = beta ]; then
+            [ -n "$STAGING_API" ] || { echo "::error::a beta is built against staging: pass staging-api in the app's release.yml"; exit 1; }
+            api="$STAGING_API"
+          fi
           notes="$(../learnfromdata/shared/deploy/deploy notes "$tag")"
           {
             echo "track=$track"; echo "version=$want"; echo "build=$build"
-            echo "android=$android"; echo "ios=$ios"
+            echo "android=$android"; echo "ios=$ios"; echo "api=$api"
             echo "notes<<NOTES_EOF"; echo "$notes"; echo "NOTES_EOF"
           } >> "$GITHUB_OUTPUT"
           {
             echo "### $tag: $track"
-            echo "Version $want ($build). Android: $android, iOS: $ios."
+            echo "Version $want ($build). Android: $android, iOS: $ios. API: ${api:-production}."
             echo; echo "$notes"
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -157,6 +169,8 @@ jobs:
             'org.gradle.workers.max=2' >> "${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
       - name: Build
         working-directory: ${{ env.APP_DIR }}
+        env:
+          API_BASE_URL: ${{ needs.check.outputs.api }}
         run: $GITHUB_WORKSPACE/learnfromdata/shared/deploy/deploy android
       - name: Upload
         working-directory: learnfromdata/shared/deploy
@@ -214,6 +228,7 @@ jobs:
         working-directory: learnfromdata/shared/deploy
         env:
           BUNDLE_ID: ${{ inputs.bundle-id }}
+          API_BASE_URL: ${{ needs.check.outputs.api }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}

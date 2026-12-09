@@ -13,7 +13,8 @@ make promote status     # what main has that production lacks
 make rollback SHA=abc123   # production branch back to an earlier commit
 make staging-refresh    # staging gets a scrubbed copy of production's data
 
-make phone              # release build, installed and started on the connected phone
+make phone              # release build against staging, installed and started on the connected phone
+make phone-prod         # the same against production
 make ios                # IPA for the App Store            -> build/ios/ipa/
 make android            # App Bundle for Google Play       -> build/app/outputs/bundle/release/
 ```
@@ -24,13 +25,24 @@ Run these from the app repo's root. Each repo's Makefile `cd`s into its Flutter 
 
 - **`.dart_defines.json`** (gitignored) in the Flutter folder: the app's build-time keys, read with `String.fromEnvironment`. Copy **`.dart_defines.json.example`** (committed) and fill it in. The script refuses to build while a key is empty, unless its example value is `""`, which marks it optional. An app with no keys needs neither file.
 - **`tool/prebuild.sh`** (optional, executable): app-specific steps that must run before every build, such as generated files or plugin patches.
-- The production API URL as the default value of its `API_BASE_URL`-style define, so a plain release build talks to production. Local development passes the localhost URL explicitly.
+- The production API URL as the default value of its `API_BASE_URL` define, so a plain release build talks to production, and its staging URL as `STAGING_API` in the Makefile.
 
 The app reads its own version at run time, `AppVersion` in [`app_update/`](../app_update/SPEC.md); nothing is passed for it.
 
+## Which API a build talks to
+
+`main` runs on Railway's staging environment, the `production` branch on production ([Backend](#backend)). The builds follow:
+
+| Build | API | For |
+| --- | --- | --- |
+| `make run-app` (debug), `make phone`, `make release beta` (TestFlight, Play internal testing) | staging | you and the testers: what is on `main` |
+| `make phone-prod`, `make release` (the stores), `make ios`, `make android` | production | everyone: what is promoted |
+
+The app's `API_BASE_URL` define picks it: production by default, staging when the build gets `API_BASE_URL` (the Makefile passes `STAGING_API` for `make phone`; the release workflow passes the app's `staging-api` input for a beta). A beta build never becomes the public release: `make release` builds again, against production. So in the consoles, never promote a TestFlight or internal-testing build to the store by hand.
+
 ## Phone
 
-`make phone` picks the first real iPhone or Android phone that `flutter devices` lists (USB, or Wi-Fi once paired), installs a release build, starts it and exits. iPhones get it through `xcrun devicectl`, because `flutter run` launches through the debugger, which often fails over Wi-Fi. A locked phone gets the app installed but not opened. iOS builds (`make phone` and `make ios`) first delete the app's `build/ios`: frameworks an earlier build left there make Xcode fail with "'FLTFirebaseAuthPlugin' has different definitions in different modules". Each build is then a full Xcode build. To choose a device, call the script from the Flutter folder: `../../learnfromdata/shared/deploy/deploy phone <device-id>`.
+`make phone` (staging) or `make phone-prod` (production) picks the first real iPhone or Android phone that `flutter devices` lists (USB, or Wi-Fi once paired), installs a release build, starts it and exits. iPhones get it through `xcrun devicectl`, because `flutter run` launches through the debugger, which often fails over Wi-Fi. A locked phone gets the app installed but not opened. iOS builds (`make phone` and `make ios`) first delete the app's `build/ios`: frameworks an earlier build left there make Xcode fail with "'FLTFirebaseAuthPlugin' has different definitions in different modules". Each build is then a full Xcode build. To choose a device, call the script from the Flutter folder: `../../learnfromdata/shared/deploy/deploy phone <device-id>`.
 
 A release build runs without a cable or a debugger and stays on the phone. Free-provisioning iOS builds expire after 7 days; with the paid team they do not.
 
@@ -40,7 +52,7 @@ A release build runs without a cable or a debugger and stays on the phone. Free-
 
 The tag starts the app's `release.yml`, which runs the shared workflow:
 
-1. **Check:** the tag matches `pubspec.yaml`; picks production or beta; reads the release notes.
+1. **Check:** the tag matches `pubspec.yaml`; picks production or beta (a beta is built against the app's `staging-api`, [Which API](#which-api-a-build-talks-to)); reads the release notes.
 2. **Google Play** (Linux): builds the App Bundle and uploads it to production at 100%, or to internal testing for a beta.
 3. **App Store** (macOS): signs with the certificates in the private `ios-certificates` repo (fastlane match creates them on the first run) and uploads to App Store Connect, where it shows up in TestFlight.
 4. **App Store review** (Linux, production only): waits until Apple has processed the build, then submits it for review with automatic release. A previous version still waiting for review (or rejected) is withdrawn and the new build takes its place; one Apple is reviewing at that moment stops the job, to re-run once the outcome is in.

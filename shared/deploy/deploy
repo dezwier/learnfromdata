@@ -20,11 +20,12 @@
 #                                     media bucket, volume files; staging services redeploy (migrations)
 #
 # phone, ios and android run from the app's Flutter folder (where pubspec.yaml is) or with APP_DIR set;
-# bump and notes run anywhere in the app repo.
+# bump and notes run anywhere in the app repo. With API_BASE_URL set, the build talks to that API
+# (the app's Makefile passes staging for make phone, CI for betas); without it, production.
 set -euo pipefail
 
 die() { echo "deploy: $*" >&2; exit 1; }
-usage() { sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
 DEFAULT_NOTES="Bug fixes and improvements."
 
@@ -373,6 +374,12 @@ if missing:
 PY
 fi
 [ -f .dart_defines.json ] && args+=(--dart-define-from-file=.dart_defines.json)
+# Staging for make phone and betas (README.md, "Which API a build talks to"); unset: the app's
+# default, production.
+if [ -n "${API_BASE_URL:-}" ]; then
+  args+=(--dart-define="API_BASE_URL=$API_BASE_URL")
+  echo "deploy: this build talks to $API_BASE_URL"
+fi
 
 version="$(sed -n 's/^version: *//p' pubspec.yaml | tr -d ' ')"
 

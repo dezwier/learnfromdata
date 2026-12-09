@@ -954,7 +954,7 @@ a {
   padding-top: 0.35rem;
 }
 
-/* App cards: the store badges on the left of the foot, "Details" on the right. */
+/* App cards: the store badges in the foot. */
 .app-card-foot {
   flex-wrap: wrap;
   justify-content: space-between;
@@ -962,12 +962,8 @@ a {
   gap: 0.6rem 0.75rem;
 }
 
-.app-card-foot .app-more {
-  margin-left: auto;
-}
-
 /* The two badges side by side across the whole card, each as wide as its badge's shape
-   (App Store 3:1, Google Play 3.4:1); "Details" on its own row under them. */
+   (App Store 3:1, Google Play 3.4:1). */
 .card-stores {
   display: grid;
   grid-template-columns: 3fr 3.375fr;
@@ -1601,13 +1597,9 @@ html:not([data-auth]) #nav-login {
     display: none;
   }
 
-  /* App cards keep their store badges, smaller, without "Details". */
+  /* App cards keep their store badges. */
   .app-card-foot {
     display: flex;
-  }
-
-  .app-card-foot .app-more {
-    display: none;
   }
 
   .card-stores {

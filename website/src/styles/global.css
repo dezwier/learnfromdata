@@ -966,12 +966,13 @@ a {
   margin-left: auto;
 }
 
-/* The two badges always side by side; "Details" moves under them when the card is narrow. */
+/* The two badges side by side across the whole card, each as wide as its badge's shape
+   (App Store 3:1, Google Play 3.4:1); "Details" on its own row under them. */
 .card-stores {
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 0.4rem;
-  min-width: 0;
+  display: grid;
+  grid-template-columns: 3fr 3.375fr;
+  gap: 0.5rem;
+  width: 100%;
 }
 
 /* Above the card's full-size link, so a published listing opens the store. */
@@ -983,8 +984,8 @@ a {
 
 .card-store img {
   display: block;
-  height: 1.7rem;
-  width: auto;
+  width: 100%;
+  height: auto;
 }
 
 /* No listing yet: shown, not a link; clicks go to the card (its detail page). */
@@ -1609,18 +1610,8 @@ html:not([data-auth]) #nav-login {
     display: none;
   }
 
-  /* Side by side across the card, each as wide as its badge's shape (App Store 3:1, Play 3.4:1). */
   .card-stores {
-    display: grid;
-    grid-template-columns: 3fr 3.375fr;
     gap: 0.3rem;
-    width: 100%;
-    max-width: 10rem;
-  }
-
-  .card-store img {
-    width: 100%;
-    height: auto;
   }
 
   .private-mark {

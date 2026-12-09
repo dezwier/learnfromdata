@@ -956,14 +956,20 @@ a {
 
 /* App cards: the store badges on the left of the foot, "Details" on the right. */
 .app-card-foot {
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.6rem 0.75rem;
 }
 
+.app-card-foot .app-more {
+  margin-left: auto;
+}
+
+/* The two badges always side by side; "Details" moves under them when the card is narrow. */
 .card-stores {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 0.4rem;
   min-width: 0;
 }
@@ -977,7 +983,7 @@ a {
 
 .card-store img {
   display: block;
-  height: 1.85rem;
+  height: 1.7rem;
   width: auto;
 }
 
@@ -1603,12 +1609,18 @@ html:not([data-auth]) #nav-login {
     display: none;
   }
 
+  /* Side by side across the card, each as wide as its badge's shape (App Store 3:1, Play 3.4:1). */
   .card-stores {
+    display: grid;
+    grid-template-columns: 3fr 3.375fr;
     gap: 0.3rem;
+    width: 100%;
+    max-width: 10rem;
   }
 
   .card-store img {
-    height: 1.35rem;
+    width: 100%;
+    height: auto;
   }
 
   .private-mark {

@@ -7,6 +7,11 @@ interface Props {
 
 const { app } = Astro.props;
 const [first, second] = app.shots;
+// The same two store badges as the detail page; only a published listing is a link.
+const stores = [
+  { url: app.appStoreUrl, badge: "/badges/app-store.svg", label: "Download on the App Store" },
+  { url: app.playStoreUrl, badge: "/badges/google-play.svg", label: "Get it on Google Play" },
+];
 ---
 
 <article class="app-card" style={`--tint:${app.tint}`}>
@@ -37,7 +42,20 @@ const [first, second] = app.shots;
       </h3>
     </div>
     <p class="app-tagline">{app.tagline}</p>
-    <div class="card-foot">
+    <div class="card-foot app-card-foot">
+      <div class="card-stores">
+        {stores.map((store) =>
+          store.url ? (
+            <a class="card-store" href={store.url} rel="noreferrer" target="_blank" aria-label={store.label}>
+              <img alt="" src={store.badge} />
+            </a>
+          ) : (
+            <span class="card-store card-store-soon" title="Coming soon">
+              <img alt={`${store.label}, coming soon`} src={store.badge} />
+            </span>
+          ),
+        )}
+      </div>
       <span aria-hidden="true" class="app-more">
         Details
         <svg fill="none" viewBox="0 0 16 16"><path d="M3.5 8h9M8.5 4l4 4-4 4" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"></path></svg>

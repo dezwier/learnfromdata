@@ -4,7 +4,7 @@ import AppCard from "../components/AppCard.astro";
 import ArtifactCard from "../components/ArtifactCard.astro";
 import WebAppVisual from "../components/WebAppVisual.astro";
 import { apps } from "../lib/apps";
-import { artifacts, sitePages } from "../lib/artifacts";
+import { webAppGroups } from "../lib/artifacts";
 ---
 
 <BaseLayout
@@ -30,21 +30,33 @@ import { artifacts, sitePages } from "../lib/artifacts";
         <h2 class="font-serif text-4xl tracking-tight md:text-5xl">Web Apps</h2>
       </div>
     </div>
-    <div class="card-grid">
-      {[...artifacts, ...sitePages].map((artifact) => <ArtifactCard artifact={artifact} />)}
-      <div class="ghost-card" id="web-apps-ghost">
-        <span class="ghost-mark" aria-hidden="true"></span>
-        <p class="ghost-title">More on the way</p>
-        <p class="ghost-body">New web apps appear here as they are published.</p>
-      </div>
-    </div>
+    {
+      webAppGroups.map((group, i) => (
+        <div class="web-group">
+          <div class="web-group-head">
+            <h3 class="web-group-title">{group.title}</h3>
+            <p class="web-group-note">{group.note}</p>
+          </div>
+          <div class="card-grid">
+            {group.items.map((artifact) => <ArtifactCard artifact={artifact} />)}
+            {i === webAppGroups.length - 1 && (
+              <div class="ghost-card" id="web-apps-ghost">
+                <span class="ghost-mark" aria-hidden="true"></span>
+                <p class="ghost-title">More on the way</p>
+                <p class="ghost-body">New web apps appear here as they are published.</p>
+              </div>
+            )}
+          </div>
+        </div>
+      ))
+    }
   </section>
 
   <!-- Card drawings of the private apps, used only when the login service lists them (admins). -->
   <template id="visual-admin"><WebAppVisual slug="admin" /></template>
 
   <script is:inline>
-    // Private apps (signed in only) join the web apps, before the "More on the way" card.
+    // Private apps (signed in only) join the last group of web apps (Tools), before the "More on the way" card.
     //
     // The list comes from the login service after the first paint (window.lfdSession), so the
     // last list is kept in localStorage and drawn right away, while this script runs (before the

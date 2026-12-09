@@ -104,3 +104,27 @@ export const sitePages: Artifact[] = [
     href: "https://private.learnfromdata.ai/code/",
   },
 ];
+
+// The web apps on the homepage, in groups that belong together. Every artifact and site page
+// is in exactly one group (checked at build); private apps (signed in only) join the last one.
+const groups: { title: string; note: string; slugs: string[] }[] = [
+  { title: "How technology works", note: "AI and software, opened up", slugs: ["neural-net", "llm", "architecture"] },
+  { title: "Society and history", note: "Money, borders and wars", slugs: ["budget", "israel-palestine"] },
+  { title: "Life and nature", note: "From dinosaurs to a newborn", slugs: ["dino-tree", "pregnancy"] },
+  { title: "Tools", note: "For running a business and its apps", slugs: ["accounting", "usage", "code"] },
+];
+
+const bySlug = new Map([...artifacts, ...sitePages].map((a) => [a.slug, a]));
+const grouped = groups.flatMap((g) => g.slugs);
+const ungrouped = [...bySlug.keys()].filter((slug) => !grouped.includes(slug));
+if (ungrouped.length) throw new Error(`Web apps in no homepage group: ${ungrouped.join(", ")}`);
+
+export const webAppGroups = groups.map((g) => ({
+  title: g.title,
+  note: g.note,
+  items: g.slugs.map((slug) => {
+    const item = bySlug.get(slug);
+    if (!item) throw new Error(`Homepage group "${g.title}" names an unknown web app: ${slug}`);
+    return item;
+  }),
+}));

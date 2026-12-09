@@ -901,6 +901,34 @@ a {
   font-size: 0.95rem;
 }
 
+/* Web apps: one titled group per kind of page. */
+.web-group + .web-group {
+  margin-top: 2.5rem;
+}
+
+.web-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.85rem;
+  margin-bottom: 1rem;
+}
+
+.web-group-title {
+  margin: 0;
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: 1.6rem;
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+
+.web-group-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
 .card-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
@@ -924,6 +952,40 @@ a {
   justify-content: flex-end;
   margin-top: auto;
   padding-top: 0.35rem;
+}
+
+/* App cards: the store badges on the left of the foot, "Details" on the right. */
+.app-card-foot {
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.card-stores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+/* Above the card's full-size link, so a published listing opens the store. */
+.card-store {
+  position: relative;
+  z-index: 3;
+  display: inline-flex;
+}
+
+.card-store img {
+  display: block;
+  height: 1.85rem;
+  width: auto;
+}
+
+/* No listing yet: shown, not a link; clicks go to the card (its detail page). */
+.card-store-soon {
+  z-index: auto;
+  opacity: 0.42;
+  filter: grayscale(1);
 }
 
 .app-more svg {
@@ -1530,6 +1592,23 @@ html:not([data-auth]) #nav-login {
 
   .card-foot {
     display: none;
+  }
+
+  /* App cards keep their store badges, smaller, without "Details". */
+  .app-card-foot {
+    display: flex;
+  }
+
+  .app-card-foot .app-more {
+    display: none;
+  }
+
+  .card-stores {
+    gap: 0.3rem;
+  }
+
+  .card-store img {
+    height: 1.35rem;
   }
 
   .private-mark {

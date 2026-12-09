@@ -110,7 +110,8 @@ class CardSlab extends StatelessWidget {
     final far = -near;
     final layers = math.max(2, (thickness / 0.75).ceil());
     final base = _edgeBase(context);
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    // A dark card gets a lit rim, which a dark page would otherwise swallow.
+    final dark = base.computeLuminance() < 0.2;
     return Stack(
       fit: StackFit.passthrough,
       clipBehavior: Clip.none,
@@ -124,9 +125,7 @@ class CardSlab extends StatelessWidget {
                   transform: _matrix(far + (near - far) * i / layers),
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      // Shaded toward the back, so the edge reads as depth;
-                      // on a dark card a lit rim, which a dark page would
-                      // otherwise swallow.
+                      // Shaded toward the back, so the edge reads as depth.
                       color: dark
                           ? Color.lerp(
                               base,

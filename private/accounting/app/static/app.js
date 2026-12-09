@@ -549,6 +549,8 @@ function renderInvoices() {
     pendingCount: d.purchase.pendingCount - waiting.length, pendingTotal: d.purchase.pendingTotal - sum(waiting, "amount"),
   };
   const paid = said.length - dropped.length;
+  $("#i-status-mine").hidden = !on;
+  if (!on && state.invStatus === "mine") $$("#i-status button")[0].click();
   mineBar("#i-mine", said.length
     ? [paid ? `${plural(paid, "supplier invoice")} paid or linked by you, no longer unpaid` : "",
        dropped.length ? `${plural(dropped.length, "invoice")} you dropped, not counted` : ""].filter(Boolean).join(" · ") + "."
@@ -566,8 +568,10 @@ function renderInvoices() {
   const q = $("#i-search").value.toLowerCase();
   const match = (r) => {
     const st = state.invStatus;
-    if (st === "unpaid" && !["open", "partial", "overdue"].includes(r.status)) return false;
-    if (st && st !== "unpaid" && r.status !== st) return false;
+    // With what you added, an invoice you said something about is under "By you", not under its status in the books.
+    const status = on && r.kind === "purchase" && r.matched ? "mine" : r.status;
+    if (st === "unpaid" && !["open", "partial", "overdue"].includes(status)) return false;
+    if (st && st !== "unpaid" && status !== st) return false;
     return !q || `${r.contact} ${r.description} ${r.reference}`.toLowerCase().includes(q);
   };
   for (const kind of ["sales", "purchase"]) {
@@ -935,7 +939,10 @@ async function undoMatch(line) {
 const RENDER = { pnl: () => renderPnl(), bank: () => { renderBank(); if (state.rcOpen && state.rc) loadRc(); },
   invoices: () => renderInvoices(), checks: () => renderChecks() };
 const FETCH = { bank: "bank", invoices: "invoices", checks: "checks" };
-async function linksChanged(patch) {
+const sync = "BroadcastChannel" in window ? new BroadcastChannel("lfd-accounting") : null;
+if (sync) sync.onmessage = (ev) => { if (ev.data?.admin === state.admin) linksChanged(null, false).catch(() => {}); };
+async function linksChanged(patch, tell = true) {
+  if (tell) sync?.postMessage({ admin: state.admin });
   const tab = state.tab, year = state.year;
   if (state[tab]) { patch?.(); RENDER[tab]?.(); }
   for (const t of Object.keys(FETCH)) if (t !== tab) state[t] = null;

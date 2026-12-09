@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Build and release a studio Flutter app. See README.md.
 #
-#   deploy phone [device-id]          release build, installed and started on the connected phone
+#   deploy phone [device-id]          release build of this checkout, installed and started on the connected phone
+#   deploy phone-prod [device-id]     the same from the production branch on GitHub, against production
 #   deploy ios [flutter args]         IPA for the App Store            -> build/ios/ipa/
 #   deploy android [flutter args]     App Bundle for Google Play       -> build/app/outputs/bundle/release/
 #   deploy bump [patch|minor|major] [ios|android] [beta]
@@ -25,7 +26,7 @@
 set -euo pipefail
 
 die() { echo "deploy: $*" >&2; exit 1; }
-usage() { sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
 DEFAULT_NOTES="Bug fixes and improvements."
 
@@ -204,6 +205,31 @@ PY
 
 # Backend deploys (README.md, "Backend"): Railway's production environment deploys the production
 # branch, never main. Promoting fast-forwards production to a commit of main whose checks passed.
+# What users have: the production branch (the promoted commit) built in a temporary checkout, against
+# production, so the app and the API on the phone match. Runs from the app's Flutter folder.
+cmd_phone_prod() {
+  local root sub tmp f self
+  self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
+  root="$(git rev-parse --show-toplevel 2>/dev/null)" || die "not inside a git repo"
+  sub="$(git rev-parse --show-prefix)"; sub="${sub%/}"
+  [ -f pubspec.yaml ] || die "run from the app's Flutter folder (where pubspec.yaml is)"
+  git fetch -q origin production || die "can't fetch the production branch from GitHub"
+  tmp="$(mktemp -d "${TMPDIR:-/tmp}/phone-prod.XXXXXX")"
+  # The paths go into the trap now: it runs at exit, after this function's locals are gone.
+  trap "git -C $(printf %q "$root") worktree remove --force $(printf %q "$tmp") >/dev/null 2>&1 || rm -rf $(printf %q "$tmp"); git -C $(printf %q "$root") worktree prune || true" EXIT
+  git -C "$root" worktree add -q --detach "$tmp" origin/production
+  echo "deploy: production branch at $(git -C "$tmp" log -1 --format='%h %s')"
+  # The gitignored files a build reads: keys, Android signing, iOS xcconfig secrets (as CI writes them).
+  while IFS= read -r f; do
+    case "$f" in
+      ios/Flutter/Generated.xcconfig) ;;
+      .dart_defines.json|android/key.properties|android/*.jks|ios/Flutter/*.xcconfig)
+        mkdir -p "$tmp/$sub/$(dirname "$f")"; cp "$f" "$tmp/$sub/$f" ;;
+    esac
+  done < <(git ls-files --others --ignored --exclude-standard)
+  (cd "$tmp/$sub" && API_BASE_URL='' "$self" phone "$@")
+}
+
 cmd_promote() {
   local root; root="$(git rev-parse --show-toplevel 2>/dev/null)" || die "not inside a git repo"
   cd "$root"
@@ -346,6 +372,7 @@ cmd_staging_refresh() {
 cmd="${1:-}"
 case "$cmd" in
   phone|ios|android) ;;
+  phone-prod) shift; cmd_phone_prod "$@"; exit ;;
   bump) shift; cmd_bump "$@"; exit ;;
   notes) shift; cmd_notes "$@"; exit ;;
   secrets) shift; cmd_secrets "$@"; exit ;;

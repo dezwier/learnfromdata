@@ -13,8 +13,8 @@ make promote status     # what main has that production lacks
 make rollback SHA=abc123   # production branch back to an earlier commit
 make staging-refresh    # staging gets a scrubbed copy of production's data
 
-make phone              # release build against staging, installed and started on the connected phone
-make phone-prod         # the same against production
+make phone              # this checkout (main) as a release build against staging, on the connected phone
+make phone-prod         # the production branch against production: what users have
 make ios                # IPA for the App Store            -> build/ios/ipa/
 make android            # App Bundle for Google Play       -> build/app/outputs/bundle/release/
 ```
@@ -36,13 +36,13 @@ The app reads its own version at run time, `AppVersion` in [`app_update/`](../ap
 | Build | API | For |
 | --- | --- | --- |
 | `make run-app` (debug), `make phone`, `make release beta` (TestFlight, Play internal testing) | staging | you and the testers: what is on `main` |
-| `make phone-prod`, `make release` (the stores), `make ios`, `make android` | production | everyone: what is promoted |
+| `make phone-prod` (built from the `production` branch), `make release` (the stores), `make ios`, `make android` | production | everyone: what is promoted |
 
 The app's `API_BASE_URL` define picks it: production by default, staging when the build gets `API_BASE_URL` (the Makefile passes `STAGING_API` for `make phone`; the release workflow passes the app's `staging-api` input for a beta). A beta build never becomes the public release: `make release` builds again, against production. So in the consoles, never promote a TestFlight or internal-testing build to the store by hand.
 
 ## Phone
 
-`make phone` (staging) or `make phone-prod` (production) picks the first real iPhone or Android phone that `flutter devices` lists (USB, or Wi-Fi once paired), installs a release build, starts it and exits. iPhones get it through `xcrun devicectl`, because `flutter run` launches through the debugger, which often fails over Wi-Fi. A locked phone gets the app installed but not opened. iOS builds (`make phone` and `make ios`) first delete the app's `build/ios`: frameworks an earlier build left there make Xcode fail with "'FLTFirebaseAuthPlugin' has different definitions in different modules". Each build is then a full Xcode build. To choose a device, call the script from the Flutter folder: `../../learnfromdata/shared/deploy/deploy phone <device-id>`.
+`make phone` builds this checkout against staging. `make phone-prod` builds the `production` branch from GitHub against production, in a temporary checkout (with this checkout's `.dart_defines.json`, Android signing and `ios/Flutter/*.xcconfig` secrets copied in) that is removed afterwards, so app and API match what users have. Either picks the first real iPhone or Android phone that `flutter devices` lists (USB, or Wi-Fi once paired), installs a release build, starts it and exits. iPhones get it through `xcrun devicectl`, because `flutter run` launches through the debugger, which often fails over Wi-Fi. A locked phone gets the app installed but not opened. iOS builds (`make phone` and `make ios`) first delete the app's `build/ios`: frameworks an earlier build left there make Xcode fail with "'FLTFirebaseAuthPlugin' has different definitions in different modules". Each build is then a full Xcode build. To choose a device, call the script from the Flutter folder: `../../learnfromdata/shared/deploy/deploy phone <device-id>`.
 
 A release build runs without a cable or a debugger and stays on the phone. Free-provisioning iOS builds expire after 7 days; with the paid team they do not.
 

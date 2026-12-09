@@ -1714,7 +1714,13 @@ function renderMe() {
   $("#conn-open").hidden = !me.signedIn;
   $("#upload-open").hidden = !me.canUpload;
   $("#ask-open").hidden = !me.ai;
-  $("#conn-open").textContent = me.mode === "connected" ? "Settings" : "Connect";
+  // Connected: a gear icon; not yet: the word, so it's clear what to do.
+  const gear = me.mode === "connected";
+  $("#conn-open").classList.toggle("icon", gear);
+  $("#conn-open").title = gear ? "Settings" : "Connect your books";
+  $("#conn-open").setAttribute("aria-label", gear ? "Settings" : "Connect");
+  if (gear) $("#conn-open").innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
+  else $("#conn-open").textContent = "Connect";
 }
 
 const ACCESS = { yuki: (w) => (w ? "Read and upload" : "Read only"), exact: () => "Read only" };

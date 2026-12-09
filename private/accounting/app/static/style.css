@@ -619,3 +619,7 @@ dialog#link.pay .link-scroll { flex: 1; min-height: 120px; overflow-y: auto; ove
 dialog#link.pay .label-row { margin: 2px 0; }
 dialog#link.pay .way-card .way-icon { font-size: 20px; margin-bottom: 2px; }
 dialog#link.pay #link-list > :not(.link-scroll), dialog#link.pay form > :not(#link-list) { flex-shrink: 0; }
+
+/* The Settings button, once connected: a gear only. */
+#conn-open.icon { display: inline-grid; place-items: center; padding: 6px 8px; }
+#conn-open.icon[hidden] { display: none; }

@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 
+import 'card_slab.dart';
+
 /// A card with two faces that turns around its vertical axis.
 ///
 /// Tap the left or right half to turn it that way; a horizontal drag turns it
@@ -25,6 +27,8 @@ class TurnableCard extends StatefulWidget {
     this.interactionEnabled = true,
     this.decoration,
     this.faceOverlay,
+    this.thickness = CardSlab.defaultThickness,
+    this.edgeColor,
   });
 
   final Widget front;
@@ -37,6 +41,7 @@ class TurnableCard extends StatefulWidget {
 
   /// When set, both faces use this tight height; skips dynamic height equalization.
   final double? fixedFaceHeight;
+
   /// Hide the keyboard when the back comes into view (a typed answer on the
   /// front, checked on the back).
   final bool dismissKeyboardOnInteraction;
@@ -62,6 +67,13 @@ class TurnableCard extends StatefulWidget {
   /// Drawn over each face (e.g. a moving gloss), filling it; [rotation] is the
   /// unbounded turn in radians, for effects that move with every turn.
   final Widget Function(BuildContext context, double rotation)? faceOverlay;
+
+  /// The card's depth: an edge of this width shows along the side while it
+  /// turns. 0 draws a flat card.
+  final double thickness;
+
+  /// The edge's colour; defaults to the [decoration]'s colour, shaded.
+  final Color? edgeColor;
 
   @override
   State<TurnableCard> createState() => _TurnableCardState();
@@ -119,8 +131,7 @@ class _TurnableCardState extends State<TurnableCard>
     }
   }
 
-  double get _restAngle =>
-      widget.initialBackFaceVisible ? _halfTurnRadians : 0;
+  double get _restAngle => widget.initialBackFaceVisible ? _halfTurnRadians : 0;
 
   @override
   void initState() {
@@ -163,10 +174,7 @@ class _TurnableCardState extends State<TurnableCard>
     super.dispose();
   }
 
-  void _springSnapTo(
-    double targetAngle, {
-    double initialAngularVelocity = 0,
-  }) {
+  void _springSnapTo(double targetAngle, {double initialAngularVelocity = 0}) {
     final simulation = SpringSimulation(
       _flipSpring,
       _rotationAngle,
@@ -209,10 +217,7 @@ class _TurnableCardState extends State<TurnableCard>
     const flingScale = 0.52;
     final initialAngularVelocity =
         -((vx / width) * _swipeSensitivity) * _halfTurnRadians * flingScale;
-    _springSnapTo(
-      target,
-      initialAngularVelocity: initialAngularVelocity,
-    );
+    _springSnapTo(target, initialAngularVelocity: initialAngularVelocity);
   }
 
   void _onHorizontalDragCancel() {
@@ -253,9 +258,8 @@ class _TurnableCardState extends State<TurnableCard>
     return BoxDecoration(
       color: Theme.of(context).colorScheme.surfaceContainerHigh,
       borderRadius: BorderRadius.circular(widget.borderRadius),
-      border: dark
-          ? Border.all(color: Colors.white.withValues(alpha: 0.07))
-          : null,
+      border:
+          dark ? Border.all(color: Colors.white.withValues(alpha: 0.07)) : null,
       boxShadow: _cardShadow(angle),
     );
   }
@@ -312,56 +316,39 @@ class _TurnableCardState extends State<TurnableCard>
               : withOverlay(widget.front);
         }
 
-        return Transform(
-          alignment: Alignment.center,
-          transform: Matrix4.identity()
-            ..setEntry(3, 2, 0.0017)
-            ..rotateY(angle)
-            ..rotateZ(sideTilt)
-            // ignore: deprecated_member_use
-            ..scale(_isDraggingHorizontally ? 0.992 : 1.0),
-          transformHitTests: false,
-          child: DecoratedBox(
-            decoration: (widget.decoration ?? _defaultDecoration)(
-              context,
-              angle,
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(r),
-              clipBehavior: Clip.antiAlias,
-              child: fixedH != null && fixedH > 0 && measurementWidth > 0
-                  ? SizedBox(
-                      width: measurementWidth,
-                      height: fixedH,
-                      child: faceLayer(),
-                    )
-                  : !widget.prelayoutFacesForHeight
-                      // Intrinsic height from the visible face (ListView-safe).
-                      ? faceLayer()
-                      : Stack(
-                          alignment: Alignment.topCenter,
-                          children: [
-                            ExcludeSemantics(
-                              child: IgnorePointer(
-                                child: Opacity(
-                                  opacity: 0,
-                                  child: widget.front,
-                                ),
-                              ),
-                            ),
-                            ExcludeSemantics(
-                              child: IgnorePointer(
-                                child: Opacity(
-                                  opacity: 0,
-                                  child: widget.back,
-                                ),
-                              ),
-                            ),
-                            Positioned.fill(child: faceLayer()),
-                          ],
+        return CardSlab(
+          angle: angle,
+          tilt: sideTilt,
+          scale: _isDraggingHorizontally ? 0.992 : 1.0,
+          thickness: widget.thickness,
+          edgeColor: widget.edgeColor,
+          borderRadius: r,
+          decoration: (widget.decoration ?? _defaultDecoration)(context, angle),
+          child: fixedH != null && fixedH > 0 && measurementWidth > 0
+              ? SizedBox(
+                  width: measurementWidth,
+                  height: fixedH,
+                  child: faceLayer(),
+                )
+              : !widget.prelayoutFacesForHeight
+                  // Intrinsic height from the visible face (ListView-safe).
+                  ? faceLayer()
+                  : Stack(
+                      alignment: Alignment.topCenter,
+                      children: [
+                        ExcludeSemantics(
+                          child: IgnorePointer(
+                            child: Opacity(opacity: 0, child: widget.front),
+                          ),
                         ),
-            ),
-          ),
+                        ExcludeSemantics(
+                          child: IgnorePointer(
+                            child: Opacity(opacity: 0, child: widget.back),
+                          ),
+                        ),
+                        Positioned.fill(child: faceLayer()),
+                      ],
+                    ),
         );
       },
     );

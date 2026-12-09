@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lfd_ui/lfd_ui.dart';
@@ -65,7 +67,9 @@ void main() {
               builder: (_) => DraggableSheetWrapper(
                 childBuilder: (controller) => ListView(
                   controller: controller,
-                  children: const [SizedBox(height: 2000, child: Text('sheet'))],
+                  children: const [
+                    SizedBox(height: 2000, child: Text('sheet'))
+                  ],
                 ),
               ),
             ),
@@ -128,6 +132,68 @@ void main() {
     testWidgets('draws the face overlay over each face', (tester) async {
       await tester.pumpWidget(card());
       expect(find.byKey(const Key('gloss')), findsWidgets);
+    });
+  });
+  group('CardSlab', () {
+    Widget slab(double angle, {double thickness = 6}) => _app(Center(
+          child: SizedBox(
+            width: 200,
+            height: 120,
+            child: CardSlab(
+              angle: angle,
+              thickness: thickness,
+              borderRadius: 16,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: const [BoxShadow(blurRadius: 8)],
+              ),
+              child: const Text('face'),
+            ),
+          ),
+        ));
+
+    Rect faceRect(WidgetTester tester) => tester.getRect(find.text('face'));
+
+    testWidgets('at rest it lies where a flat card would', (tester) async {
+      await tester.pumpWidget(slab(0, thickness: 0));
+      final flat = faceRect(tester);
+      await tester.pumpWidget(slab(0));
+      expect(faceRect(tester), flat);
+      expect(tester.getSize(find.byType(CardSlab)), const Size(200, 120));
+    });
+
+    testWidgets('the edge is drawn behind the face, the shadow on the back',
+        (tester) async {
+      await tester.pumpWidget(slab(0.6));
+      final boxes = tester
+          .widgetList<DecoratedBox>(find.descendant(
+            of: find.byType(CardSlab),
+            matching: find.byType(DecoratedBox),
+          ))
+          .map((b) => b.decoration as BoxDecoration)
+          .toList();
+      expect(boxes.length, greaterThan(2));
+      expect(boxes.first.boxShadow, isNotEmpty);
+      expect(boxes.skip(1).every((d) => d.boxShadow == null), isTrue);
+    });
+
+    testWidgets('a thickness of 0 is one flat card', (tester) async {
+      await tester.pumpWidget(slab(0.6, thickness: 0));
+      expect(
+        find.descendant(
+          of: find.byType(CardSlab),
+          matching: find.byType(DecoratedBox),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    test('knows which side faces the viewer', () {
+      expect(CardSlab.backVisible(0), isFalse);
+      expect(CardSlab.backVisible(math.pi), isTrue);
+      expect(CardSlab.backVisible(-math.pi), isTrue);
+      expect(CardSlab.backVisible(2 * math.pi + 0.1), isFalse);
     });
   });
 }

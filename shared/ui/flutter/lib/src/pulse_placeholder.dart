@@ -113,9 +113,8 @@ class _PulsePlaceholderState extends State<PulsePlaceholder>
     final theme = Theme.of(context);
     final pulse = theme.extension<PulseTheme>() ?? const PulseTheme();
     final scheme = theme.colorScheme;
-    final themeBase = widget._forMap
-        ? (pulse.mapColor ?? pulse.color)
-        : pulse.color;
+    final themeBase =
+        widget._forMap ? (pulse.mapColor ?? pulse.color) : pulse.color;
     final themeHighlight = widget._forMap
         ? (pulse.mapHighlight ?? pulse.highlight)
         : pulse.highlight;

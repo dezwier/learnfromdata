@@ -970,8 +970,7 @@ async function openLink(pay) {
   // A bank line can also be something private, paid from the company's account.
   const head = (text) => h("p", { class: "label-row" }, h("b", {}, text));
   const pre = pay.line.startsWith("bank:") ? [head("Not for the company"),
-    h("div", { class: "pay-ways" }, h("button", { type: "button", class: "ghost", onclick: () => setNotBusiness(pay) },
-      "Private: I owe it to the company")), head("An invoice in your books, the closest first")] : [];
+    h("div", { class: "way-cards" }, wayCard(["👤", "Private", "Not for the company: you owe it back"], () => setNotBusiness(pay))), head("An invoice in your books, the closest first")] : [];
   $("#link-list").replaceChildren(...pre, h("div", { class: "empty" }, "Loading…"));
   linkDlg.showModal();
   try {
@@ -1041,6 +1040,15 @@ async function saveLink(path, data, patch) {
 // From an invoice: how it was paid. Privately, from the company cash or credit card (no bank line of
 // the company), or one of the bank lines going out that nobody booked or linked yet.
 const PAID_WAYS = { private: "Paid privately", cash: "From the company cash", card: "Company credit card" };
+const WAY_CARDS = {
+  private: ["👤", "Paid privately", "From your own account: the company owes you"],
+  cash: ["💶", "Company cash", "Paid from the cash box"],
+  card: ["💳", "Company card", "The company's credit card"],
+};
+// A way of paying as a card in a row you scroll sideways.
+const wayCard = ([icon, title, sub], onclick, cls = "") =>
+  h("button", { type: "button", class: `way-card ${cls}`, onclick },
+    h("span", { class: "way-icon", "aria-hidden": "true" }, icon), h("b", {}, title), h("small", {}, sub));
 async function openPayLink(r) {
   const label = [r.contact || "Not booked yet", r.reference].filter(Boolean).join(" · ");
   $("#link-title").textContent = "How was it paid?";
@@ -1048,12 +1056,11 @@ async function openPayLink(r) {
   $("#link-for").replaceChildren("The invoice: ", h("b", {}, `${fmtDate(r.date)} · ${label} · ${money(r.status === "pending" ? r.amount : r.open)}`));
   $("#link-msg").hidden = true;
   $("#link-upload").hidden = true;
-  const ways = h("div", { class: "pay-ways" }, Object.entries(PAID_WAYS).map(([how, text]) =>
-    h("button", { type: "button", class: "ghost", onclick: () => setPaidWay(r, how) }, text)));
+  const ways = h("div", { class: "way-cards" }, Object.entries(WAY_CARDS).map(([how, card]) => wayCard(card, () => setPaidWay(r, how))));
   const head = (text) => h("p", { class: "label-row" }, h("b", {}, text));
   // Or it doesn't belong in the books at all: not for the company, a copy, a mistake.
-  const drop = [head("Not for the books"), h("div", { class: "pay-ways" },
-    h("button", { type: "button", class: "ghost", onclick: () => dropInvoice(r) }, "Drop it: not for the company, a copy or a mistake"))];
+  const drop = [head("Not for the books"), h("div", { class: "way-cards" },
+    wayCard(["🗑", "Drop it", "Not for the company, a copy or a mistake"], () => dropInvoice(r), "danger"))];
   $("#link-list").replaceChildren(head("Not from the company's bank account"), ways, head("A payment from the bank, the closest first"),
     h("div", { class: "empty" }, "Loading…"), ...drop);
   linkDlg.showModal();

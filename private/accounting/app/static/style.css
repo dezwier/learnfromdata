@@ -591,3 +591,18 @@ tr.mine.sub { cursor: pointer; }
 
 .warn-text { color: var(--warn); }
 .small-note { font-size: 13px; margin: 8px 0 0; }
+
+/* How was it paid?: ways of paying as cards in a row that scrolls sideways */
+.way-cards { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 6px -4px 14px; padding: 2px 4px 6px;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.way-cards::-webkit-scrollbar { display: none; }
+.way-card { flex: 0 0 148px; scroll-snap-align: start; display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+  text-align: left; padding: 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--soft);
+  color: inherit; font: inherit; cursor: pointer; white-space: normal; transition: border-color .15s, transform .1s; }
+.way-card:hover { border-color: var(--accent); }
+.way-card:active { transform: scale(.97); }
+.way-card .way-icon { font-size: 22px; line-height: 1; margin-bottom: 4px; }
+.way-card b { font-size: 14px; }
+.way-card small { font-size: 12px; color: var(--muted); line-height: 1.3; }
+.way-card.danger:hover { border-color: var(--neg); }
+.way-card.danger b { color: var(--neg); }

@@ -593,11 +593,11 @@ tr.mine.sub { cursor: pointer; }
 .small-note { font-size: 13px; margin: 8px 0 0; }
 
 /* How was it paid?: ways of paying as cards in a row that scrolls sideways */
-.way-cards { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 6px 0 14px; padding: 2px 0 6px;
+.way-cards { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 2px 0 10px; padding: 2px 0 4px;
   scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .way-cards::-webkit-scrollbar { display: none; }
-.way-card { flex: 0 0 148px; scroll-snap-align: start; display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
-  text-align: left; padding: 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--soft);
+.way-card { flex: 0 0 136px; scroll-snap-align: start; display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+  text-align: left; padding: 10px 11px; border-radius: 12px; border: 1px solid var(--line); background: var(--soft);
   color: inherit; font: inherit; cursor: pointer; white-space: normal; transition: border-color .15s, transform .1s; }
 .way-card:hover { border-color: var(--accent); }
 .way-card:active { transform: scale(.97); }
@@ -609,3 +609,11 @@ tr.mine.sub { cursor: pointer; }
 #link-list.table { overflow-x: hidden; }
 td.num.fx small { display: block; font-size: 11px; color: var(--muted); }
 td.two-pills .pill + .pill { margin-left: 4px; }
+/* How was it paid?: the dialog fits the screen; only the list of bank payments scrolls. */
+dialog#link.pay form { flex: 1; overflow: hidden; }
+dialog#link.pay #link-list { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+dialog#link.pay .link-scroll { flex: 1; min-height: 120px; overflow-y: auto; overscroll-behavior: contain;
+  border-top: 1px solid var(--line); margin: 0 -4px; padding: 0 4px; }
+dialog#link.pay .label-row { margin: 2px 0; }
+dialog#link.pay .way-card .way-icon { font-size: 20px; margin-bottom: 2px; }
+dialog#link.pay #link-list > :not(.link-scroll), dialog#link.pay form > :not(#link-list) { flex-shrink: 0; }

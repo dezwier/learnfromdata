@@ -986,6 +986,7 @@ async function linksChanged(patch, tell = true) {
 const linkDlg = $("#link");
 let linkFor = null;
 async function openLink(pay) {
+  linkDlg.classList.remove("pay");
   linkFor = pay;
   $("#link-title").textContent = pay.line.startsWith("bank:") ? "What is it?" : "Which invoice is it?";
   $("#link-intro").textContent = pay.line.startsWith("bank:")
@@ -1087,6 +1088,7 @@ const wayCard = ([icon, title, sub], onclick, cls = "") =>
     h("span", { class: "way-icon", "aria-hidden": "true" }, icon), h("b", {}, title), h("small", {}, sub));
 // A paid invoice: nothing to say about how it was paid, but it may be booked in the wrong currency.
 function openBookedFix(r) {
+  linkDlg.classList.remove("pay");
   const label = [r.contact, r.reference].filter(Boolean).join(" · ");
   $("#link-title").textContent = "Wrong in the books?";
   $("#link-intro").textContent = "Nothing changes in your books: your accountant books it again. Paid already, the difference goes on your current account.";
@@ -1112,11 +1114,12 @@ async function openPayLink(r) {
   const drop = [head("Wrong in the books"), h("div", { class: "way-cards" },
     booked ? wayCard(["💱", "Wrong currency", "In zloty, dollars…, but booked as euro"], () => setWrongCurrency(r)) : null,
     wayCard(["🗑", "Drop it", "Not for the company, a copy or a mistake"], () => dropInvoice(r), "danger"))];
-  $("#link-list").replaceChildren(head("Not from the company's bank account"), ways, head("A payment from the bank, the closest first"),
-    h("div", { class: "empty" }, "Loading…"), ...drop);
+  // Three rows: how it was paid, something wrong, and the bank payments (the only part that scrolls).
+  const fill = (...nodes) => $("#link-list").replaceChildren(head("Not from the company's bank account"), ways, ...drop,
+    head("A payment from the bank, the closest first"), h("div", { class: "link-scroll" }, ...nodes));
+  linkDlg.classList.add("pay");
+  fill(h("div", { class: "empty" }, "Loading…"));
   linkDlg.showModal();
-  const fill = (...nodes) => $("#link-list").replaceChildren(head("Not from the company's bank account"), ways,
-    head("A payment from the bank, the closest first"), ...nodes, ...drop);
   try {
     const owed = r.status === "pending" ? r.amount : r.open;
     const { candidates } = await api(`/api/${state.admin}/payment-candidates?day=${r.date}&amount=${owed}`);

@@ -10,6 +10,7 @@ headline) and fits each one, whole, to the store sizes, in the app repo next to 
     marketing/play-store/foldable-*/    1920 x 1920, 2048 x 1536, 1200 x 1920 (Play foldables)
     marketing/app-store/iphone-6.9/     1320 x 2868
     marketing/app-store/iphone-6.5/     1284 x 2778
+    marketing/app-store/ipad-13/        2064 x 2752 (apps that run on iPad)
 
 A blurred copy of the shot fills the edges. The website shots are 800 px wide, so the
 App Store sizes enlarge them: keep the originals at full size for sharper store images.
@@ -37,6 +38,7 @@ OUTPUTS = (
     ("play-store/foldable-10x16", (1200, 1920)),
     ("app-store/iphone-6.9", (1320, 2868)),
     ("app-store/iphone-6.5", (1284, 2778)),
+    ("app-store/ipad-13", (2064, 2752)),
 )
 
 

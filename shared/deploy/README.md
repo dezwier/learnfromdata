@@ -1,12 +1,13 @@
 # Deploy: phone, App Store, Google Play, backend
 
-One script builds and releases every studio Flutter app the same way: [`deploy`](deploy), with the store steps in [`fastlane/Fastfile`](fastlane/Fastfile) and the CI in [`app-release.yml`](../../.github/workflows/app-release.yml).
+One script builds and releases every studio Flutter app the same way: [`deploy`](deploy), with the store steps in [`fastlane/Fastfile`](fastlane/Fastfile) the Google Play CI in [`app-release.yml`](../../.github/workflows/app-release.yml), and the App Store release on your Mac.
 
 ```
 make release            # 1.4.1 -> 1.4.2: to everyone (Android at once, iOS once Apple approves)
 make release beta       # 1.4.1 -> 1.4.2: TestFlight and Play internal testing only
 make release minor      # 1.4.1 -> 1.5.0   (also: major; combine with beta)
 make release ios        # App Store only   (or android: Google Play only; combine with beta)
+../learnfromdata/shared/deploy/deploy ios-submit v1.4.2   # finish an App Store submission that was stopped
 
 make promote            # backend: production branch -> main (once main's CI passed); Railway deploys it
 make promote status     # what main has that production lacks
@@ -48,16 +49,20 @@ A release build runs without a cable or a debugger and stays on the phone. Free-
 
 ## Release
 
-`make release` runs `deploy bump`: on a clean `main` that is in sync with GitHub, it raises `version:` in `pubspec.yaml` (and its `+build` number by one), commits `Release 1.4.2`, tags `v1.4.2` (`v1.4.2-beta` for a beta) and pushes both. With `ios` or `android` the tag gets that store in it (`v1.4.2-ios`, `v1.4.2-android-beta`) and CI releases to that store only; the version still goes up for the app as a whole, so the other store simply skips that number. Ordinary pushes to `main` never release anything; only the tag does.
+`make release` runs `deploy bump`: on a clean `main` that is in sync with GitHub, it raises `version:` in `pubspec.yaml` (and its `+build` number by one), commits `Release 1.4.2`, tags `v1.4.2` (`v1.4.2-beta` for a beta) and pushes both. GitHub then releases Android, and the same command goes on to release iOS on your Mac. With `ios` or `android` the tag gets that store in it (`v1.4.2-ios`, `v1.4.2-android-beta`) and only that store gets it; the version still goes up for the app as a whole, so the other store simply skips that number. Ordinary pushes to `main` never release anything; only the tag does.
 
-The tag starts the app's `release.yml`, which runs the shared workflow:
+The tag starts the app's `release.yml`, which runs the shared workflow on GitHub (Linux):
 
 1. **Check:** the tag matches `pubspec.yaml`; picks production or beta (a beta is built against the app's `staging-api`, [Which API](#which-api-a-build-talks-to)); reads the release notes.
-2. **Google Play** (Linux): builds the App Bundle and uploads it to production at 100%, or to internal testing for a beta.
-3. **App Store** (macOS): signs with the certificates in the private `ios-certificates` repo (fastlane match creates them on the first run) and uploads to App Store Connect, where it shows up in TestFlight.
-4. **App Store review** (Linux, production only): waits until Apple has processed the build, then submits it for review with automatic release. A previous version still waiting for review (or rejected) is withdrawn and the new build takes its place; one Apple is reviewing at that moment stops the job, to re-run once the outcome is in.
+2. **Google Play:** builds the App Bundle and uploads it to production at 100%, or to internal testing for a beta. Follow it in the app repo's **Actions** tab.
 
-Android and iOS run side by side; one failing doesn't stop the other. Follow a run in the app repo's **Actions** tab. A platform whose secrets aren't set is skipped.
+The App Store half runs on your Mac (`deploy ios-release <tag>`, which `make release` calls right after the push), because GitHub's macOS runners use Actions minutes ten times faster ([Cost](#cost)):
+
+3. **Build:** the tag in a temporary checkout (with your checkout's `.dart_defines.json` and `ios/Flutter/*.xcconfig` copied in), signed with the certificates in the private `ios-certificates` repo (fastlane match, in a temporary keychain that is deleted afterwards), against the API of [Which API](#which-api-a-build-talks-to). It needs Xcode 26 or later and Homebrew's Ruby (`brew install ruby`); the gems go in `~/.cache/learnfromdata/bundle`. The bundle ID and staging API come from the app's `release.yml`.
+4. **Upload** to App Store Connect, where it shows up in TestFlight. A beta stops here.
+5. **App Store review** (production only): waits until Apple has processed the build (10 to 30 minutes), then submits it for review with automatic release. A previous version still waiting for review (or rejected) is withdrawn and the new build takes its place; one Apple is reviewing at that moment stops it, to run again once the outcome is in. Stopping the wait is safe: `deploy ios-submit <tag>` (from the app repo) does this step alone.
+
+A failed iOS step says what to run again: `deploy ios-release <tag>` repeats the build and upload (Apple refuses a build number twice, so only if the upload didn't happen), `deploy ios-submit <tag>` only the submission.
 
 **Release notes** ("What's new", both stores): `store/release_notes.txt` in the app repo. Edit it before `make release`; if it hasn't changed since the previous public release (betas don't count), the stores get "Bug fixes and improvements." Play gets it in English (en-US); the App Store in every language of the listing.
 
@@ -163,4 +168,4 @@ The first iOS release creates an Apple Distribution certificate. Apple allows on
 
 ## Cost
 
-Android and the review step run on Linux. The iOS build runs on macOS, which uses GitHub Actions minutes about ten times faster on private repos; public repos run free. One iOS build takes about 15 to 25 minutes.
+Only Android runs on GitHub (Linux, about 10 minutes a release). iOS builds, uploads and waits for Apple on your Mac: on GitHub, macOS uses Actions minutes about ten times faster on private repos (a release cost 150 to 250 of the 2,000 free minutes a month), and the wait for Apple's processing sat idle on a runner. Public repos run free.

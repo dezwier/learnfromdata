@@ -1,7 +1,8 @@
-# Release a studio Flutter app to Google Play and the App Store when a version tag is pushed.
-# Each app calls it from .github/workflows/release.yml; `make release` creates the tag
-# (shared/deploy/README.md). vX.Y.Z goes to everyone, vX.Y.Z-beta to testers only;
-# vX.Y.Z-ios / -android (also with -beta) to that store only.
+# Release a studio Flutter app to Google Play when a version tag is pushed. Each app calls it from
+# .github/workflows/release.yml; `make release` creates the tag (shared/deploy/README.md) and then
+# builds the App Store release on the Mac (`deploy ios-release`): GitHub's macOS runners cost ten
+# times the minutes. bundle-id stays here: deploy reads it from the app's release.yml.
+# vX.Y.Z goes to everyone, vX.Y.Z-beta to testers only; -ios / -android to that store only.
 name: App release
 
 on:
@@ -63,7 +64,6 @@ jobs:
       build: ${{ steps.release.outputs.build }}
       notes: ${{ steps.release.outputs.notes }}
       android: ${{ steps.release.outputs.android }}
-      ios: ${{ steps.release.outputs.ios }}
       api: ${{ steps.release.outputs.api }}
     steps:
       - uses: actions/checkout@v5
@@ -79,10 +79,8 @@ jobs:
         env:
           DIRECTORY: ${{ inputs.directory }}
           PACKAGE_NAME: ${{ inputs.package-name }}
-          BUNDLE_ID: ${{ inputs.bundle-id }}
           STAGING_API: ${{ inputs.staging-api }}
           HAS_PLAY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' && secrets.ANDROID_KEYSTORE_BASE64 != '' }}
-          HAS_APPLE: ${{ secrets.ASC_KEY_P8 != '' && secrets.MATCH_PASSWORD != '' && secrets.MATCH_GIT_TOKEN != '' }}
         run: |
           tag="$GITHUB_REF_NAME"
           # vX.Y.Z[-ios|-android][-beta]: a store suffix releases to that store only.
@@ -93,8 +91,9 @@ jobs:
           [ "${pubspec%%+*}" = "$want" ] || { echo "::error::$tag doesn't match pubspec.yaml version $pubspec"; exit 1; }
           build="${pubspec#*+}"; [ "$build" != "$pubspec" ] || { echo "::error::pubspec.yaml version $pubspec has no +build number"; exit 1; }
           android=false; [ -n "$PACKAGE_NAME" ] && [ "$HAS_PLAY" = true ] && [ "$only" != ios ] && android=true
-          ios=false; [ -n "$BUNDLE_ID" ] && [ "$HAS_APPLE" = true ] && [ "$only" != android ] && ios=true
-          [ "$android$ios" != falsefalse ] || { echo "::error::no store set up: see learnfromdata shared/deploy/README.md for the secrets"; exit 1; }
+          if [ "$android" = false ] && [ "$only" != ios ]; then
+            echo "::error::Google Play isn't set up: see learnfromdata shared/deploy/README.md for the secrets"; exit 1
+          fi
           # Testers use staging, everyone production (shared/deploy/README.md, "Which API a build talks to").
           api=""
           if [ "$track" = beta ]; then
@@ -104,12 +103,12 @@ jobs:
           notes="$(../learnfromdata/shared/deploy/deploy notes "$tag")"
           {
             echo "track=$track"; echo "version=$want"; echo "build=$build"
-            echo "android=$android"; echo "ios=$ios"; echo "api=$api"
+            echo "android=$android"; echo "api=$api"
             echo "notes<<NOTES_EOF"; echo "$notes"; echo "NOTES_EOF"
           } >> "$GITHUB_OUTPUT"
           {
             echo "### $tag: $track"
-            echo "Version $want ($build). Android: $android, iOS: $ios. API: ${api:-production}."
+            echo "Version $want ($build). Google Play: $android. The App Store build runs on the Mac (deploy ios-release). API: ${api:-production}."
             echo; echo "$notes"
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -180,89 +179,3 @@ jobs:
           PACKAGE_NAME: ${{ inputs.package-name }}
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
         run: bundle exec fastlane android upload
-
-  ios:
-    name: App Store upload
-    needs: check
-    if: needs.check.outputs.ios == 'true'
-    runs-on: macos-15
-    timeout-minutes: 60
-    env:
-      APP_DIR: ${{ github.workspace }}/${{ github.event.repository.name }}/${{ inputs.directory }}
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          path: ${{ github.event.repository.name }}
-      - uses: actions/checkout@v5
-        with:
-          repository: dezwier/learnfromdata
-          path: learnfromdata
-      # App Store Connect takes only builds from Xcode 26 or later; macos-15 has it installed but
-      # defaults to Xcode 16 (macos-26 runners weren't available: the job was never picked up).
-      - uses: maxim-lobanov/setup-xcode@v1
-        with:
-          xcode-version: latest-stable
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
-      - uses: ruby/setup-ruby@v1
-        with:
-          ruby-version: "3.3"
-          bundler-cache: true
-          working-directory: learnfromdata/shared/deploy
-      - name: Keys
-        working-directory: ${{ env.APP_DIR }}
-        env:
-          SETUP: ${{ inputs.setup }}
-          DART_DEFINES: ${{ secrets.DART_DEFINES }}
-          MATCH_GIT_TOKEN: ${{ secrets.MATCH_GIT_TOKEN }}
-        run: |
-          [ -z "$SETUP" ] || sh -ec "$SETUP"
-          [ -z "$DART_DEFINES" ] || printf '%s' "$DART_DEFINES" > .dart_defines.json
-          auth="$(printf 'x-access-token:%s' "$MATCH_GIT_TOKEN" | base64 | tr -d '\n')"
-          echo "::add-mask::$auth"
-          echo "MATCH_GIT_BASIC_AUTHORIZATION=$auth" >> "$GITHUB_ENV"
-      - name: Build and upload
-        working-directory: learnfromdata/shared/deploy
-        env:
-          BUNDLE_ID: ${{ inputs.bundle-id }}
-          API_BASE_URL: ${{ needs.check.outputs.api }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
-        run: |
-          bundle exec fastlane ios build
-          bundle exec fastlane ios upload
-
-  ios-submit:
-    name: App Store review
-    needs: [check, ios]
-    if: needs.check.outputs.track == 'production' && needs.ios.result == 'success'
-    runs-on: ubuntu-latest
-    # Apple usually processes a build in 10 to 30 minutes; waiting here costs Linux minutes, not macOS.
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          repository: dezwier/learnfromdata
-          path: learnfromdata
-      - uses: ruby/setup-ruby@v1
-        with:
-          ruby-version: "3.3"
-          bundler-cache: true
-          working-directory: learnfromdata/shared/deploy
-      - name: Submit for review
-        working-directory: learnfromdata/shared/deploy
-        env:
-          APP_DIR: ${{ github.workspace }}
-          BUNDLE_ID: ${{ inputs.bundle-id }}
-          VERSION: ${{ needs.check.outputs.version }}
-          BUILD_NUMBER: ${{ needs.check.outputs.build }}
-          RELEASE_NOTES: ${{ needs.check.outputs.notes }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-        run: bundle exec fastlane ios submit

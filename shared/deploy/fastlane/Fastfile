@@ -1,4 +1,5 @@
-# Store lanes for the studio Flutter apps, run by .github/workflows/app-release.yml (see ../README.md).
+# Store lanes for the studio Flutter apps (see ../README.md): Android by .github/workflows/app-release.yml,
+# iOS by `deploy ios-release` on the Mac.
 # Nothing here is app-specific: everything comes from the environment.
 #
 #   APP_DIR        the app's Flutter folder (absolute)
@@ -9,6 +10,7 @@
 #   MATCH_PASSWORD, MATCH_GIT_URL, MATCH_GIT_BASIC_AUTHORIZATION  iOS certificates repo
 #   PLAY_SERVICE_ACCOUNT_JSON                                 Google Play
 require "tmpdir"
+require "securerandom"
 
 opt_out_usage
 skip_docs
@@ -130,13 +132,20 @@ platform :ios do
   desc "Signed IPA: certificates from the match repo (created on the first run), Runner signed manually"
   lane :build do
     bundle_id = env!("BUNDLE_ID")
-    setup_ci # a temporary keychain on CI
+    # The certificates go into a temporary keychain, removed afterwards, never the Mac's login keychain.
+    # Not setup_ci: off CI it would make its keychain the Mac's default one.
+    keychain = "lfd-release.keychain-db"
+    keychain_password = SecureRandom.hex(16)
+    create_keychain(name: keychain, password: keychain_password, unlock: true, timeout: 3600,
+                    default_keychain: false, add_to_search_list: true, require_create: false)
     match(
       type: "appstore",
       app_identifier: bundle_id,
       api_key: asc_api_key,
       git_url: env!("MATCH_GIT_URL"),
       git_basic_authorization: env!("MATCH_GIT_BASIC_AUTHORIZATION"),
+      keychain_name: keychain,
+      keychain_password: keychain_password,
       readonly: false,
     )
     profile = env!("sigh_#{bundle_id}_appstore_profile-name")
@@ -170,6 +179,8 @@ platform :ios do
     Bundler.with_unbundled_env do
       Dir.chdir(app_dir) { sh(deploy_script, "ios", "--export-options-plist=#{export_options}") }
     end
+  ensure
+    delete_keychain(name: keychain) if keychain && File.exist?(File.expand_path("~/Library/Keychains/#{keychain}"))
   end
 
   desc "Upload the IPA to App Store Connect (TestFlight) without waiting for processing"

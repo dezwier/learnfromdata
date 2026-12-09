@@ -10,3 +10,5 @@ __pycache__/
 .venv/
 .pytest_cache/
 *.egg-info/
+shared/deploy/Gemfile.lock
+shared/deploy/fastlane/report.xml

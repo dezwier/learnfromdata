@@ -9,6 +9,9 @@
 #                                     raise the version, commit, tag and push: CI then releases it
 #                                     (vX.Y.Z goes to everyone, vX.Y.Z-beta to testers only;
 #                                     ios or android: that store only, tag vX.Y.Z-ios[-beta])
+#   deploy ios-release <tag>          App Store part of a release, on this Mac: builds the tag, uploads it,
+#                                     then (not for a beta) waits for Apple and submits it for review
+#   deploy ios-submit <tag>           only that last step: wait for Apple's processing, submit for review
 #   deploy notes <tag-or-ref>         the release notes for that release (store/release_notes.txt)
 #   deploy secrets [--dry-run]        set the app repo's GitHub release secrets from files on this Mac
 #   deploy shared [<commit>|status]   every learnfromdata package at one commit (default: main on GitHub):
@@ -25,8 +28,10 @@
 # (the app's Makefile passes staging for make phone, CI for betas); without it, production.
 set -euo pipefail
 
+DEPLOY_DIR="$(cd "$(dirname "$0")" && pwd)"
+
 die() { echo "deploy: $*" >&2; exit 1; }
-usage() { sed -n '2,26p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
 DEFAULT_NOTES="Bug fixes and improvements."
 
@@ -87,7 +92,118 @@ cmd_bump() {
   git commit -q -m "$what" -- "$pubspec"
   git tag -a "$tag" -m "$what${beta:+, testers}"
   git push -q --atomic origin main "$tag"
-  echo "deploy: $tag pushed ($next). GitHub Actions now builds and releases it."
+  if [ "$store" = ios ]; then
+    echo "deploy: $tag pushed ($next). Building the App Store release on this Mac."
+  else
+    echo "deploy: $tag pushed ($next). GitHub Actions now releases it to Google Play."
+  fi
+  # iOS builds on this Mac (README.md, "Release"): GitHub's macOS runners cost ten times the minutes.
+  if [ "$store" != android ] && [ -n "$(release_input bundle-id)" ]; then
+    cmd_ios_release "$tag"
+  fi
+}
+
+# A value the app's .github/workflows/release.yml passes to the shared workflow (bundle-id, staging-api).
+release_input() {
+  local root; root="$(git rev-parse --show-toplevel)"
+  sed -n "s/^ *$1: *//p" "$root/.github/workflows/release.yml" 2>/dev/null | head -1 | tr -d "\"' "
+}
+
+# The environment the fastlane iOS lanes need, from the files `deploy secrets` reads, and Ruby
+# (Homebrew's: macOS's own 2.6 can't run fastlane) with the gems outside the repo.
+ios_lane_env() {
+  local keys="${DEPLOY_KEYS:-$HOME/.config/learnfromdata/deploy}" p8 token
+  envval() { [ -f "$1" ] && sed -n "s/^$2=//p" "$1" | tail -1 | tr -d '\r' || true; }
+  p8="$(ls "$keys"/AuthKey_*.p8 2>/dev/null | head -1 || true)"
+  [ -n "$p8" ] || die "no AuthKey_*.p8 in $keys (README.md, \"Secrets\")"
+  token="$(envval "$keys/match.env" MATCH_GIT_TOKEN)"
+  export ASC_KEY_ID="$(envval "$keys/asc.env" ASC_KEY_ID)" ASC_ISSUER_ID="$(envval "$keys/asc.env" ASC_ISSUER_ID)"
+  export ASC_KEY_P8="$(cat "$p8")"
+  export MATCH_PASSWORD="$(envval "$keys/match.env" MATCH_PASSWORD)"
+  export MATCH_GIT_URL=https://github.com/dezwier/ios-certificates.git
+  export MATCH_GIT_BASIC_AUTHORIZATION="$(printf 'x-access-token:%s' "$token" | base64 | tr -d '\n')"
+  [ -n "$ASC_KEY_ID" ] && [ -n "$ASC_ISSUER_ID" ] && [ -n "$MATCH_PASSWORD" ] && [ -n "$token" ] \
+    || die "asc.env or match.env in $keys is incomplete (README.md, \"Secrets\")"
+  [ -x /opt/homebrew/opt/ruby/bin/ruby ] || die "fastlane needs Homebrew's Ruby: brew install ruby"
+  export PATH="/opt/homebrew/opt/ruby/bin:$PATH"
+  export BUNDLE_GEMFILE="$DEPLOY_DIR/Gemfile" BUNDLE_PATH="$HOME/.cache/learnfromdata/bundle"
+  bundle check >/dev/null 2>&1 || bundle install --quiet || die "bundle install failed"
+}
+
+# What a version tag holds: the version and build number of its pubspec.yaml, and its release notes.
+tag_facts() { # tag -> sets version, build, track, notes
+  local tag="$1" sub pubspec
+  [[ "$tag" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-(ios|android))?(-beta)?$ ]] || die "$tag is not vX.Y.Z[-ios][-beta]"
+  [ "${BASH_REMATCH[3]}" != android ] || die "$tag is for Google Play only"
+  track=production; [ -n "${BASH_REMATCH[4]}" ] && track=beta
+  sub="$(flutter_dir)"; sub="${sub#"$(git rev-parse --show-toplevel)"}"; sub="${sub#/}"
+  pubspec="$(git show "$tag:${sub:+$sub/}pubspec.yaml" 2>/dev/null)" || die "no tag $tag here (git fetch --tags?)"
+  pubspec="$(sed -n 's/^version: *//p' <<< "$pubspec" | tr -d ' ')"
+  version="${pubspec%%+*}"; build="${pubspec#*+}"
+  [ "v$version" = "${tag%%-*}" ] || die "$tag doesn't match its pubspec.yaml version $pubspec"
+  notes="$(cmd_notes "$tag")"
+}
+
+# The App Store half of a release, on this Mac: the tag built in a temporary checkout (with this
+# checkout's gitignored keys copied in, as phone-prod does), signed with the match certificates,
+# uploaded, and for a production tag submitted for review once Apple has processed it.
+cmd_ios_release() {
+  local tag="${1:-}" root sub tmp f bundle_id api="" version build track notes
+  [ -n "$tag" ] || die "ios-release needs a tag (vX.Y.Z)"
+  root="$(git rev-parse --show-toplevel 2>/dev/null)" || die "not inside a git repo"
+  cd "$(flutter_dir)"
+  bundle_id="$(release_input bundle-id)"; [ -n "$bundle_id" ] || die "no bundle-id in .github/workflows/release.yml"
+  git fetch -q origin --tags 2>/dev/null || true
+  tag_facts "$tag"
+  if [ "$track" = beta ]; then
+    api="$(release_input staging-api)"; [ -n "$api" ] || die "a beta is built against staging: no staging-api in release.yml"
+  fi
+  ios_lane_env
+  sub="$(git rev-parse --show-prefix)"; sub="${sub%/}"
+  tmp="$(mktemp -d "${TMPDIR:-/tmp}/ios-release.XXXXXX")"
+  trap "git -C $(printf %q "$root") worktree remove --force $(printf %q "$tmp") >/dev/null 2>&1 || rm -rf $(printf %q "$tmp"); git -C $(printf %q "$root") worktree prune || true" EXIT
+  git -C "$root" worktree add -q --detach "$tmp" "$tag"
+  while IFS= read -r f; do
+    case "$f" in
+      ios/Flutter/Generated.xcconfig) ;;
+      .dart_defines.json|ios/Flutter/*.xcconfig) mkdir -p "$tmp/$sub/$(dirname "$f")"; cp "$f" "$tmp/$sub/$f" ;;
+    esac
+  done < <(git ls-files --others --ignored --exclude-standard)
+  echo "deploy: App Store $version ($build), $track, from $tag; API: ${api:-production}"
+  (
+    cd "$DEPLOY_DIR"
+    export APP_DIR="$tmp/$sub" BUNDLE_ID="$bundle_id" API_BASE_URL="$api"
+    bundle exec fastlane ios build && bundle exec fastlane ios upload
+  ) || die "the App Store build or upload failed; run again with: $DEPLOY_DIR/deploy ios-release $tag"
+  if [ "$track" = beta ]; then
+    echo "deploy: $version ($build) is in TestFlight once Apple has processed it"
+    return
+  fi
+  ios_submit "$bundle_id" "$version" "$build" "$notes" "$tag"
+}
+
+ios_submit() { # bundle-id version build notes tag
+  echo "deploy: waiting for Apple to process build $3 (usually 10 to 30 minutes), then submitting it for review."
+  echo "deploy: stopping here is safe; finish later with: $DEPLOY_DIR/deploy ios-submit $5"
+  (
+    cd "$DEPLOY_DIR"
+    export APP_DIR="$PWD" BUNDLE_ID="$1" VERSION="$2" BUILD_NUMBER="$3" RELEASE_NOTES="$4"
+    bundle exec fastlane ios submit
+  ) || die "submitting failed; once fixed, run: $DEPLOY_DIR/deploy ios-submit $5"
+  echo "deploy: $2 is submitted for App Store review; it goes live when Apple approves it"
+}
+
+cmd_ios_submit() {
+  local tag="${1:-}" bundle_id version build track notes
+  [ -n "$tag" ] || die "ios-submit needs a tag (vX.Y.Z)"
+  git rev-parse --show-toplevel >/dev/null 2>&1 || die "not inside a git repo"
+  cd "$(flutter_dir)"
+  bundle_id="$(release_input bundle-id)"; [ -n "$bundle_id" ] || die "no bundle-id in .github/workflows/release.yml"
+  git fetch -q origin --tags 2>/dev/null || true
+  tag_facts "$tag"
+  [ "$track" = production ] || die "a beta isn't submitted for review"
+  ios_lane_env
+  ios_submit "$bundle_id" "$version" "$build" "$notes" "$tag"
 }
 
 # GitHub release secrets of the app repo we're in, from files on this Mac; none of them is printed.
@@ -374,6 +490,8 @@ case "$cmd" in
   phone|ios|android) ;;
   phone-prod) shift; cmd_phone_prod "$@"; exit ;;
   bump) shift; cmd_bump "$@"; exit ;;
+  ios-release) shift; cmd_ios_release "$@"; exit ;;
+  ios-submit) shift; cmd_ios_submit "$@"; exit ;;
   notes) shift; cmd_notes "$@"; exit ;;
   secrets) shift; cmd_secrets "$@"; exit ;;
   shared) shift; cmd_shared "$@"; exit ;;

@@ -260,6 +260,13 @@ def save_payment_match(email: str, company: str, line: str, file_name: str, doc:
         )
 
 
+def set_payment_match_doc(email: str, company: str, line: str, doc: str) -> None:
+    """Names the invoice of a saved way of paying (older ones were saved without it)."""
+    with _lock, _connect() as db:
+        db.execute("UPDATE payment_matches SET doc = ? WHERE email = ? AND company = ? AND line = ?",
+                   (doc, email.lower(), company, line))
+
+
 def delete_payment_match(email: str, company: str, line: str) -> None:
     with _lock, _connect() as db:
         db.execute("DELETE FROM payment_matches WHERE email = ? AND company = ? AND line = ?",

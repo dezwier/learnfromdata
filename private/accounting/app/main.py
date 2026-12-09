@@ -591,6 +591,11 @@ MATCH_STATUSES = ("pending", "open", "overdue", "partial")
 MAX_CANDIDATES = 12
 
 
+def _doc_line_key(doc_id: str) -> str:
+    """The 12 hex digits after paid: or drop: for an invoice id."""
+    return hashlib.sha1(doc_id.encode()).hexdigest()[:12]
+
+
 def _purchase_documents(admin_id: str, day: date) -> list[dict]:
     """Purchase documents a payment of `day` can be for that nobody linked a payment to yet: not booked
     yet, or booked and still open. From the payment's year and the year before."""
@@ -669,7 +674,8 @@ def invoice_paid(admin_id: str, payload: dict = Body(...)) -> dict:
         raise HTTPException(404, "That invoice is paid already, or not in your books")
     owed = r["open"] if r["status"] != "pending" else r["amount"]
     line = "paid:" + hashlib.sha1(r["id"].encode()).hexdigest()[:12]
-    connections.save_payment_match(v.email, admin_id, line, _doc_label(r), r.get("file") or "", r["amount"], how,
+    # An invoice booked in the books may have no file attached: then its id names it.
+    connections.save_payment_match(v.email, admin_id, line, _doc_label(r), r.get("file") or r["id"], r["amount"], how,
                                    payment={"date": r["date"], "amount": round(owed, 2), "text": ""})
     return {"ok": True}
 
@@ -862,7 +868,15 @@ def active_matches(admin_id: str) -> dict[str, dict]:
                     docs[k] = r
         lines.update({f"bank:{line['id']}": line for line in year_bank})
     out, overruled = {}, []
+    v = viewer()
+    # Ways of paying saved before an invoice without a file was named by its id: find it by the key.
+    by_key = {_doc_line_key(r["id"]): r for r in docs.values() if r.get("id")}
     for k, m in matches.items():
+        if not m["doc"] and k.startswith(("paid:", "drop:")) and k[5:] in by_key:
+            r = by_key[k[5:]]
+            m["doc"] = r.get("file") or r["id"]
+            if v.email:
+                connections.set_payment_match_doc(v.email, admin_id, k, m["doc"])
         doc, line = docs.get(m["doc"]) if m["doc"] else None, lines.get(k)
         gone = m.get("how") == "drop" and m["doc"] and not doc and (m.get("payment") or {}).get("date", "")[:4] in loaded
         if gone or (doc and doc["status"] == "paid") or (
@@ -870,7 +884,6 @@ def active_matches(admin_id: str) -> dict[str, dict]:
             overruled.append(k)
             continue
         out[k] = {**m, "status": doc["status"] if doc else None, "docDate": doc["date"] if doc else None}
-    v = viewer()
     for k in overruled:
         connections.delete_payment_match(v.email, admin_id, k)
     return out
@@ -1031,7 +1044,8 @@ def invoices(admin_id: str, year: int) -> dict:
         }
 
     linked = {m["doc"]: {"line": k, **m} for k, m in active_matches(admin_id).items() if m["doc"]}
-    rows = [{**r, "matched": linked[r["file"]]} if r.get("file") in linked else r for r in rows]
+    # What you added, by the invoice's file, or its id when the books have no file for it.
+    rows = [{**r, "matched": linked[key]} if (key := r.get("file") or r["id"]) in linked else r for r in rows]
     return {"sales": summary("sales"), "purchase": summary("purchase"), "invoices": rows}
 
 

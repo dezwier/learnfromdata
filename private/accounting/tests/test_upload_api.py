@@ -351,3 +351,23 @@ def test_clear_what_you_added(monkeypatch, tmp_path):
     assert connections.payment_matches("me@example.com", "adm") == {}
     assert sum(client.get("/api/adm/user-layer/counts").json().values()) == 0
     assert client.get("/api/adm/invoices", params={"year": 2026}).json()["invoices"][0].get("matched") is None
+
+
+def test_paid_privately_for_a_booked_invoice_without_a_file(monkeypatch, tmp_path):
+    """A booked invoice may have no file in the books: it is named by its id, and Invoices shows it
+    paid privately. One saved before that, without a name, is found again by its key."""
+    from app import connections
+
+    monkeypatch.setenv("ACCOUNTING_DB", str(tmp_path / "a.db"))
+    fake, client = setup(monkeypatch)
+    docs = [{"kind": "purchase", "id": f"d{i}", "file": "", "contact": "Zara", "reference": str(i), "date": "2026-06-02",
+             "amount": 60.5, "open": 60.5, "status": "overdue"} for i in (1, 2)]
+    monkeypatch.setattr(main, "invoice_rows", lambda admin, year: docs if year == 2026 else [])
+    monkeypatch.setattr(main, "year_lines", lambda admin, year: [])
+    monkeypatch.setattr(main, "account_names", lambda admin: {})
+    assert client.post("/api/adm/invoice-paid", json={"doc": "d1", "day": "2026-06-02", "how": "private"}).status_code == 200
+    connections.save_payment_match("me@example.com", "adm", "paid:" + main._doc_line_key("d2"), "Zara · 2", "", 60.5, "private",
+                                   payment={"date": "2026-06-02", "amount": 60.5, "text": ""})
+    rows = client.get("/api/adm/invoices", params={"year": 2026}).json()["invoices"]
+    assert [r.get("matched", {}).get("how") for r in rows] == ["private", "private"]
+    assert {m["doc"] for m in connections.payment_matches("me@example.com", "adm").values()} == {"d1", "d2"}

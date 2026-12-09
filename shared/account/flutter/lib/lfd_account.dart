@@ -8,6 +8,7 @@
 library;
 
 export 'src/account_backend.dart';
+export 'src/avatar/avatars.dart';
 export 'src/account_controller.dart';
 export 'src/account_error_message.dart';
 export 'src/account_exception.dart';

@@ -50,7 +50,9 @@ app.include_router(account_router(current_user=get_current_user, get_session=get
 app.include_router(username_router(model=User, current_user=get_current_user, get_session=get_session), prefix="/api/v1")
 ```
 
-Account deletion: commit the app rows, then `delete_user_after_rows(firebase_uid)` (a Firebase failure is logged, not raised). `profile_jpeg(content, square=150)` (or `max_edge=512`) shapes an uploaded photo; it needs Pillow (`[images]`).
+Account deletion: commit the app rows, then `delete_user_after_rows(firebase_uid)` (a Firebase failure is logged, not raised).
+
+Avatars (no photo uploads): store the id the phone sends in `PATCH /auth/update-profile` `{avatar}` after `check_avatar(value)`, and return `avatar: resolve_avatar(user.avatar, user.id)` with the user, so everyone has one.
 
 Install with `[fastapi]` for the router: `lfd-account[fastapi] @ ...`.
 

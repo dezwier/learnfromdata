@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../account_error_message.dart';
+import '../avatar/avatars.dart';
 import 'account_strings.dart';
 import 'profile_tab.dart';
 
@@ -11,7 +12,8 @@ class ProfileSettings {
   const ProfileSettings({
     required this.username,
     this.fullName,
-    required this.avatar,
+    this.avatar,
+    this.avatarSeed = '',
     required this.isUsernameAvailable,
     required this.save,
     this.extraFields = const [],
@@ -24,16 +26,19 @@ class ProfileSettings {
   final String username;
   final String? fullName;
 
-  /// The photo and its buttons (the app uploads it on its own).
-  final Widget avatar;
+  /// The chosen avatar id ([Avatars.ids]), null when the user never picked one.
+  final String? avatar;
+
+  /// The user's id: who never picked an avatar shows [Avatars.fallbackFor] it.
+  final Object avatarSeed;
 
   /// The app's availability check (e.g. `AccountApi.usernameAvailable`);
   /// runs 500 ms after the username stops changing.
   final Future<bool> Function(String username) isUsernameAvailable;
 
-  /// Saves the tab; [username] is null when it did not change, [fullName] is
-  /// trimmed (possibly empty). Throws to show an error under the form.
-  final Future<void> Function({String? username, required String fullName}) save;
+  /// Saves the tab; [username] and [avatar] are null when they did not change,
+  /// [fullName] is trimmed (possibly empty). Throws to show an error under the form.
+  final Future<void> Function({String? username, required String fullName, String? avatar}) save;
 
   /// Under the name (e.g. location, bio); the app saves them in [save].
   final List<Widget> extraFields;
@@ -104,6 +109,7 @@ class AccountSettingsSheetState extends State<AccountSettingsSheet> with SingleT
   String? _usernameError;
   bool _saving = false;
   String? _saveError;
+  String? _avatar;
 
   AccountStrings get _s => widget.strings;
   ProfileSettings get _p => widget.profile;
@@ -121,6 +127,7 @@ class AccountSettingsSheetState extends State<AccountSettingsSheet> with SingleT
     });
     _username = TextEditingController(text: _p.username);
     _fullName = TextEditingController(text: _p.fullName ?? '');
+    _avatar = _p.avatar;
   }
 
   @override
@@ -205,6 +212,7 @@ class AccountSettingsSheetState extends State<AccountSettingsSheet> with SingleT
       await _p.save(
         username: username == _p.username ? null : username,
         fullName: _fullName.text.trim(),
+        avatar: _avatar == _p.avatar ? null : _avatar,
       );
     } catch (error) {
       if (mounted) setState(() => _saveError = _message(error));
@@ -337,7 +345,9 @@ class AccountSettingsSheetState extends State<AccountSettingsSheet> with SingleT
                         behavior: HitTestBehavior.translucent,
                         onTap: () => FocusScope.of(context).unfocus(),
                         child: ProfileTab(
-                          avatar: _p.avatar,
+                          avatar: _avatar,
+                          avatarSeed: _p.avatarSeed,
+                          onAvatarChanged: (id) => setState(() => _avatar = id),
                           usernameController: _username,
                           fullNameController: _fullName,
                           usernameError: _usernameError,

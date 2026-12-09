@@ -95,21 +95,18 @@ void main() {
       await expectLater(api.exchange('fb'), throwsA(isA<AccountException>()));
     });
 
-    test('profile calls: check, update, upload, delete', () async {
+    test('profile calls: check, update, delete', () async {
       await store.saveToken('jwt');
       answer = (request) => switch (request.url.path) {
             '/api/v1/auth/check-username' => _json({'available': true}),
             '/api/v1/auth/update-profile' => _json({'user': {'username': 'rex'}}),
-            '/api/v1/auth/upload-profile-image' => _json({'user': {'image': 'x.jpg'}}),
             _ => http.Response('', 204),
           };
       expect(await api.usernameAvailable('rex'), isTrue);
       expect(sent.last.url.queryParameters, {'username': 'rex'});
-      expect(await api.updateProfile(username: 'rex', extra: {'timezone': 'offset:60'}), {'username': 'rex'});
-      expect(jsonDecode(sent.last.body), {'username': 'rex', 'timezone': 'offset:60'});
+      expect(await api.updateProfile(username: 'rex', avatar: 'a03', extra: {'timezone': 'offset:60'}), {'username': 'rex'});
+      expect(jsonDecode(sent.last.body), {'username': 'rex', 'avatar': 'a03', 'timezone': 'offset:60'});
       expect(sent.last.method, 'PATCH');
-      // Multipart requests are not http.Request: check the user only.
-      expect(await api.uploadProfileImage([1, 2, 3]), {'image': 'x.jpg'});
       await api.deleteData();
       expect(sent.last.method, 'DELETE');
       expect(sent.last.url.path, '/api/v1/account/data');

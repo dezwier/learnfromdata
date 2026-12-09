@@ -87,9 +87,10 @@ AccountSettingsSheet(
   profile: ProfileSettings(
     username: user.username,
     fullName: user.fullName,
-    avatar: MyPhoto(user: user),        // the app picks and uploads
+    avatar: user.avatar,                // the stored avatar id; the tab has the picker
+    avatarSeed: user.id,
     isUsernameAvailable: session.api.usernameAvailable,
-    save: ({username, required fullName}) => saveProfile(username, fullName),
+    save: ({username, required fullName, avatar}) => saveProfile(username, fullName, avatar),
   ),
   accountTab: AccountTab(account: account, deleteDataBody: 'Your rides go.'),
 );

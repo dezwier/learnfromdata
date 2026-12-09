@@ -68,26 +68,15 @@ class AccountApi {
   Future<Map<String, dynamic>> updateProfile({
     String? username,
     String? fullName,
+    String? avatar,
     Map<String, Object?> extra = const {},
   }) async {
     final body = await api.patch('$prefix/auth/update-profile', body: {
       if (username != null) 'username': username,
       if (fullName != null) 'full_name': fullName,
+      if (avatar != null) 'avatar': avatar,
       ...extra,
     });
-    return _user(body);
-  }
-
-  /// `POST /auth/upload-profile-image` (multipart, field `file`); the updated user.
-  Future<Map<String, dynamic>> uploadProfileImage(
-    List<int> bytes, {
-    String filename = 'profile.jpg',
-    String? contentType,
-  }) async {
-    final body = await api.multipart(
-      '$prefix/auth/upload-profile-image',
-      files: [ApiFile('file', bytes, filename: filename, contentType: contentType)],
-    );
     return _user(body);
   }
 

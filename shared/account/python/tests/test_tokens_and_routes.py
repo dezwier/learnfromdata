@@ -1,4 +1,3 @@
-import io
 from datetime import timedelta
 from types import SimpleNamespace
 
@@ -6,7 +5,7 @@ import jwt
 import pytest
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.testclient import TestClient
-from lfd_account import AppTokens, UserAuth, account_router, profile_jpeg, unique_username, username_router
+from lfd_account import AppTokens, UserAuth, account_router, unique_username, username_router
 from sqlalchemy import Boolean, Column, Integer, String, create_engine
 from sqlalchemy.orm import Session, declarative_base
 
@@ -146,19 +145,6 @@ def test_account_and_username_routes(engine):
     assert client.get("/auth/check-username?username=boss", headers=bearer(1)).json() == {"available": False}
     assert client.get("/auth/check-username?username=newname", headers=bearer(1)).json() == {"available": True}
     assert client.get("/auth/check-username?username=ab", headers=bearer(1)).status_code == 422
-
-
-def test_profile_jpeg():
-    from PIL import Image
-
-    buffer = io.BytesIO()
-    Image.new("RGBA", (300, 200), (255, 0, 0, 128)).save(buffer, format="PNG")
-    square = Image.open(io.BytesIO(profile_jpeg(buffer.getvalue(), square=150, quality=95, exif_transpose=True)))
-    assert square.format == "JPEG" and square.size == (150, 150)
-    fitted = Image.open(io.BytesIO(profile_jpeg(buffer.getvalue(), max_edge=100)))
-    assert fitted.size == (100, 67)
-    with pytest.raises(ValueError, match="Invalid image file"):
-        profile_jpeg(b"not an image")
 
 
 def test_unique_username(engine):

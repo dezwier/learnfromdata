@@ -4,7 +4,7 @@ import 'package:lfd_account/lfd_account.dart';
 
 void main() {
   late List<String> messages;
-  late List<({String? username, String fullName})> saved;
+  late List<({String? username, String fullName, String? avatar})> saved;
   late Future<bool> Function(String) available;
 
   setUp(() {
@@ -33,11 +33,12 @@ void main() {
                 profile: ProfileSettings(
                   username: 'rex',
                   fullName: 'Rex',
-                  avatar: const Text('avatar'),
+                  avatar: 'a01',
+                  avatarSeed: 7,
                   isUsernameAvailable: (name) => available(name),
-                  save: ({String? username, required String fullName}) async {
+                  save: ({String? username, required String fullName, String? avatar}) async {
                     await failSave?.call();
-                    saved.add((username: username, fullName: fullName));
+                    saved.add((username: username, fullName: fullName, avatar: avatar));
                   },
                 ),
               ),
@@ -61,7 +62,7 @@ void main() {
     expect(find.text('Save'), findsNothing);
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
-    expect(find.text('avatar'), findsOneWidget);
+    expect(find.byType(LfdAvatar), findsOneWidget);
     expect(find.text('Save'), findsOneWidget);
   });
 
@@ -97,6 +98,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(saved.single.username, 'trex');
     expect(saved.single.fullName, 'Tyrannosaurus');
+    expect(saved.single.avatar, isNull);
     expect(messages, ['Profile saved']);
     expect(find.text('Settings'), findsNothing);
   });
@@ -107,5 +109,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Nope.'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
+  });
+
+  testWidgets('tapping the avatar opens the picker; a new pick is saved', (tester) async {
+    await open(tester);
+    expect(find.byType(AvatarPicker), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('profile-avatar')));
+    await tester.pumpAndSettle();
+    expect(find.byType(AvatarPicker), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('avatar-a07')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(saved.single.avatar, 'a07');
+    expect(saved.single.username, isNull);
   });
 }

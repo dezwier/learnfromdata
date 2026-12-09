@@ -36,7 +36,7 @@ class AccountStrings {
     this.deleteAccount = 'Delete account',
     this.deleteAccountTitle = 'Delete your account?',
     this.deleteAccountBody =
-        'This permanently deletes your account, profile, photo and all your data. It cannot be undone.',
+        'This permanently deletes your account, profile and all your data. It cannot be undone.',
     this.typeToConfirm = 'Type {phrase} to confirm.',
     this.deleteDataPhrase = 'DELETE DATA',
     this.deleteAccountPhrase = 'DELETE',
@@ -58,6 +58,7 @@ class AccountStrings {
     this.usernameChecking = 'Please wait for username check to finish',
     this.usernameTaken = 'Username taken',
     this.usernameCheckFailed = 'Could not check the username',
+    this.chooseAvatar = 'Choose avatar',
   });
 
   final String email;
@@ -123,6 +124,7 @@ class AccountStrings {
   final String usernameChecking;
   final String usernameTaken;
   final String usernameCheckFailed;
+  final String chooseAvatar;
 }
 
 /// [text] with each `{key}` replaced by its value.

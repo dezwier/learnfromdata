@@ -11,8 +11,6 @@ dependencies = ["firebase-admin>=6.0", "pyjwt>=2.0", "sqlalchemy>=2.0"]
 
 [project.optional-dependencies]
 fastapi = ["fastapi>=0.100"]
-# profile_jpeg
-images = ["pillow>=10"]
 
 [tool.setuptools]
 packages = ["lfd_account"]

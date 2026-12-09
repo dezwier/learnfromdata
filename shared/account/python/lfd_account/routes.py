@@ -2,7 +2,6 @@
 
 - ``account_router``: ``DELETE /account/data`` and ``DELETE /account`` (204); the app says what deleting means.
 - ``username_router``: ``GET /auth/check-username`` for the Profile tab; ``unique_username`` for a new user.
-- ``profile_jpeg``: an uploaded profile photo as a JPEG of the app's size.
 """
 from typing import Any, Callable, Optional
 
@@ -98,38 +97,3 @@ def username_router(
         "/check-username", check_username, methods=["GET"], response_model=response_model, description=description
     )
     return router
-
-
-def profile_jpeg(
-    content: bytes,
-    *,
-    square: Optional[int] = None,
-    max_edge: Optional[int] = None,
-    quality: int = 85,
-    exif_transpose: bool = False,
-) -> bytes:
-    """An uploaded photo as RGB JPEG bytes: center-cropped to ``square`` pixels, or shrunk to fit
-    ``max_edge``. Raises ``ValueError("Invalid image file: …")`` when it is not an image. Needs Pillow."""
-    import io
-
-    from PIL import Image, ImageOps
-
-    try:
-        image = Image.open(io.BytesIO(content))
-        image.load()
-        if exif_transpose:
-            image = ImageOps.exif_transpose(image)
-        if image.mode != "RGB":
-            image = image.convert("RGB")
-    except Exception as error:  # noqa: BLE001
-        raise ValueError(f"Invalid image file: {error}") from error
-    if square:
-        width, height = image.size
-        side = min(width, height)
-        left, top = (width - side) // 2, (height - side) // 2
-        image = image.crop((left, top, left + side, top + side)).resize((square, square), Image.Resampling.LANCZOS)
-    elif max_edge:
-        image.thumbnail((max_edge, max_edge))
-    output = io.BytesIO()
-    image.save(output, format="JPEG", quality=quality)
-    return output.getvalue()

@@ -11,7 +11,7 @@ The shared Flutter code is the [`lfd_account`](flutter/) package in this folder:
 | `AccountSettingsSheet` | the settings sheet with `ProfileTab` and `AccountTab` ([Settings sheet](#settings-sheet)) |
 | `AppSession`, `SessionStore`, `AccountApi` | the app's own session on the device and the account calls, on the app's `lfd_api` client ([Session](#session), [Backend](#backend)) |
 
-Colours and text styles come from the app's theme, texts from `SignInStrings` and `AccountStrings` (English defaults; an app with translations maps its own). What stays the app's: its App tab, the photo widget and its upload, profile fields of its own, its user model, and what happens around sign-in (push, purchases, caches). The backend contract is in [Backend](#backend).
+Colours and text styles come from the app's theme, texts from `SignInStrings` and `AccountStrings` (English defaults; an app with translations maps its own). What stays the app's: its App tab, profile fields of its own, its user model, and what happens around sign-in (push, purchases, caches). The backend contract is in [Backend](#backend).
 
 ## Principles
 
@@ -71,12 +71,12 @@ One sheet, opened from the profile screen or drawer, with three tabs in this ord
 
 | Field | Rules |
 | --- | --- |
-| Photo | upload (square-cropped JPEG) or remove |
+| Avatar | one of the 24 shared avatars ([Avatars](#avatars)); no photo upload |
 | Full name | optional, up to 100 characters |
 | Username | required, 3 to 30 characters, `a-z 0-9 _ .`, unique; checked as you type (debounced 500 ms) |
 | App-specific fields | for example bio and location in Cycle Travels |
 
-Saved with one Save button (shown on this tab only) through the app's own profile endpoint, then the sheet closes with "Profile saved". `ProfileTab` in `lfd_account` lays it out: the app's `avatar` widget (photo and its buttons; the app uploads), username, full name, then `extraFields`. Inside `AccountSettingsSheet` the sheet owns the fields: `ProfileSettings` gives the current values, `isUsernameAvailable` (for example `AccountApi.usernameAvailable`), `save` (gets the username only when it changed, and the trimmed full name; throws to show an error) and the lengths (`usernameMaxLength`, default 30; Talivo and Mesozoica allow 50). Save is refused while the username is empty, too short or long, being checked or taken.
+Saved with one Save button (shown on this tab only) through the app's own profile endpoint, then the sheet closes with "Profile saved". `ProfileTab` in `lfd_account` lays it out: the avatar (tap it to open the picker), username, full name, then `extraFields`. Inside `AccountSettingsSheet` the sheet owns the fields: `ProfileSettings` gives the current values (`avatar` the stored id, `avatarSeed` the user id), `isUsernameAvailable` (for example `AccountApi.usernameAvailable`), `save` (gets the username and the avatar only when they changed, and the trimmed full name; throws to show an error) and the lengths (`usernameMaxLength`, default 30; Talivo and Mesozoica allow 50). Save is refused while the username is empty, too short or long, being checked or taken.
 
 ### Account tab
 
@@ -110,7 +110,7 @@ If the Google or Apple account already belongs to another user: "This {provider}
 | Action | Confirm | Effect |
 | --- | --- | --- |
 | Delete data | type `DELETE DATA` | Deletes everything the user created in this app (progress, content, uploads). The account, sign-in methods and profile stay. |
-| Delete account | type `DELETE` | Deletes all app data, the profile, the photo and the Firebase user. Signs out everywhere. Cannot be undone. |
+| Delete account | type `DELETE` | Deletes all app data, the profile and the Firebase user. Signs out everywhere. Cannot be undone. |
 
 Paid subscriptions (Talivo) are shown above the Email section and are not part of this spec.
 
@@ -119,6 +119,18 @@ With `hideCredentialsUntilPassword` (Mesozoica), an account without a password s
 ### Re-authentication
 
 Firebase requires a recent sign-in for email, password and link changes. `lfd_account` handles this: it uses the current password when the user typed one, otherwise it re-confirms with Google or Apple, and retries once. Cancelling the re-confirmation cancels the change.
+
+## Avatars
+
+No app takes a photo upload: a profile picture is one of 24 shared avatars, abstract shapes in muted colours drawn in code (`lfd_account`, `avatars.dart`). Nothing a user shows of themselves needs moderating.
+
+| | |
+| --- | --- |
+| Stored | the id (`a01` … `a24`) in the user's row, null until the user picks one |
+| API | every user payload has `avatar`: the stored id, else `fallback_avatar(user id)` (FNV-1a over the id's UTF-8, modulo 24), so each user has a fixed one from the start. `PATCH /auth/update-profile` `{avatar}` takes only a known id (422 otherwise) |
+| Phone | `LfdAvatar(id:, seed:, size:)` draws one anywhere a person is shown (the same fallback for a null or unknown id, with `seed` the user id); `AvatarPicker` is the grid; `ProfileTab` opens it when the avatar is tapped |
+
+Ids are never renumbered or reused: new avatars get new ids at the end.
 
 ## Session
 
@@ -129,7 +141,7 @@ In `lfd_account`:
 | | |
 | --- | --- |
 | `SessionStore(userKey: ...)` | the app's JWT (`auth_token`) and the user's JSON in shared preferences; the token also in memory for every request. A stored user without a token is dropped |
-| `AccountApi(api, prefix: ...)` | the [Backend](#backend) calls on the app's `lfd_api` `ApiClient`: `exchange` (`POST /auth/firebase`; 409 and 401 become an `AccountException`), `usernameAvailable`, `updateProfile`, `uploadProfileImage`, `deleteData`, `deleteAccount` |
+| `AccountApi(api, prefix: ...)` | the [Backend](#backend) calls on the app's `lfd_api` `ApiClient`: `exchange` (`POST /auth/firebase`; 409 and 401 become an `AccountException`), `usernameAvailable`, `updateProfile` (with `avatar`), `deleteData`, `deleteAccount` |
 | `AppSession(store:, api:)` | `start(idToken)` for `AccountBackend.signedIn` (stores token and user), `end()` for `signedOut`, `refresh()` for `ApiClient(refresh:)` (a fresh Firebase token, re-exchanged), `endQuietly()` before the account is deleted |
 | `AppSession.unauthorized` | for `ApiClient(onUnauthorized:)`: calls the app's `onExpired` (sign out, "Session expired"), except in the seconds after the session ended on purpose, when requests still in flight get 401s |
 | `accountErrorMessage(error)` | one line for an `AccountException`, an `ApiException` (offline: "No connection") or anything else |
@@ -153,9 +165,9 @@ In `lfd-account` (Python):
 | `UserAuth(tokens, User, get_session, ...)` | the dependencies `current_user`, `optional_user`, `admin_user` (`is_admin`). The answers are the app's: `missing` (401, or Mesozoica's 403), the details, `WWW-Authenticate`, and `gateway(request, session)` for a user acting through another key (Talivo's admin gateway) |
 | `account_router(current_user=, get_session=, delete_data=, delete_account=)` | `DELETE /account/data` and `DELETE /account`, 204; the app says what deleting means: its rows (committed) and files first, then `delete_user_after_rows`, which logs a Firebase failure instead of raising (Firebase first would lock out a user whose rows then fail: a new sign-in's email still belongs to the old row) |
 | `username_router(model=, current_user=, get_session=)` | `GET /auth/check-username` |
-| `profile_jpeg(bytes, square= or max_edge=, quality=)` | the uploaded photo as a JPEG (`ValueError` "Invalid image file: …" otherwise); the app stores it |
+| `AVATAR_IDS`, `check_avatar(value)`, `resolve_avatar(stored, user_id)` | the avatar ids; the validator for `PATCH /auth/update-profile`; what the API returns as the user's `avatar` |
 
-The Profile tab's calls, which `AccountApi` also makes (Talivo and Mesozoica have them): `GET /auth/check-username?username=` gives `{available}`; `PATCH /auth/update-profile` `{username?, full_name?, ...the app's own}` and `POST /auth/upload-profile-image` (multipart, `file`) give `{user}`.
+The Profile tab's calls, which `AccountApi` also makes (Talivo and Mesozoica have them): `GET /auth/check-username?username=` gives `{available}`; `PATCH /auth/update-profile` `{username?, full_name?, avatar?, ...the app's own}` gives `{user}`.
 
 Rules for `POST /auth/firebase`:
 
@@ -180,5 +192,5 @@ Update this table as each app moves onto `lfd_account`.
 
 1. Create a Firebase project; enable Email/Password, Google, and Apple if the app ships on iOS.
 2. Add `lfd_account` (see [flutter/README.md](flutter/README.md)): one `SessionStore`, `AccountApi` and `AppSession` on the app's `ApiClient`, and an `AccountBackend` whose four methods call them.
-3. Implement the backend endpoints above (and `/auth/check-username`, `/auth/update-profile`, `/auth/upload-profile-image` for the Profile tab).
-4. Show `SignInView` while signed out, and `AccountSettingsSheet` with the app's App tab, its photo widget and `AccountTab`.
+3. Implement the backend endpoints above (and `/auth/check-username`, `/auth/update-profile` for the Profile tab), with the user's `avatar` ([Avatars](#avatars)).
+4. Show `SignInView` while signed out, and `AccountSettingsSheet` with the app's App tab and `AccountTab`. Show people with `LfdAvatar`.

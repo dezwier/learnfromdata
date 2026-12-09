@@ -166,14 +166,15 @@ void main() {
     await pump(
       tester,
       ProfileTab(
-        avatar: const Text('avatar'),
+        avatar: 'a05',
+        onAvatarChanged: (_) {},
         usernameController: TextEditingController(text: 'dino'),
         fullNameController: TextEditingController(),
         usernameError: 'Already taken',
         extraFields: const [TextField(key: Key('bio'))],
       ),
     );
-    expect(find.text('avatar'), findsOneWidget);
+    expect(find.byType(LfdAvatar), findsOneWidget);
     expect(find.text('dino'), findsOneWidget);
     expect(find.text('Already taken'), findsOneWidget);
     expect(find.byKey(const Key('bio')), findsOneWidget);

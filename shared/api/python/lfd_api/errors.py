@@ -70,14 +70,17 @@ def add_error_handlers(
     - ``report``: called with every unexpected exception (``lfd_errors.capture``).
     """
     from fastapi import Request, status
+    from fastapi.encoders import jsonable_encoder
     from fastapi.exceptions import RequestValidationError
     from fastapi.responses import JSONResponse
 
     @app.exception_handler(RequestValidationError)
     async def validation_exception_handler(request: Request, exc: RequestValidationError):
+        # A validator's ValueError sits in ctx as an exception object: encode it, or the 422 is a 500.
+        errors = jsonable_encoder(exc.errors())
         if not echo_validation_body:
             logger.error("Validation error on %s %s: %s", request.method, request.url.path, exc.errors())
-            return JSONResponse(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, content={"detail": exc.errors()})
+            return JSONResponse(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, content={"detail": errors})
         body_content = None
         if "multipart/form-data" not in request.headers.get("content-type", ""):
             try:
@@ -90,7 +93,7 @@ def add_error_handlers(
         logger.error("Validation errors: %s", exc.errors())
         return JSONResponse(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            content={"detail": exc.errors(), "body": body_content},
+            content={"detail": errors, "body": body_content},
         )
 
     @app.exception_handler(AppError)

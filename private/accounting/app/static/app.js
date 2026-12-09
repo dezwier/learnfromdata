@@ -51,6 +51,14 @@ function h(tag, props = {}, ...children) {
 // A cell cut off with "…" when too long; hover (desktop) or tap (phone) shows all of it.
 const clipCell = (text, cls) => h("td", { class: `clip ${cls}`, "data-tip": text || null }, text || "");
 const amountCell = (v, extra = "") => h("td", { class: `num ${v < 0 ? "neg" : ""} ${extra}` }, money(v));
+// An invoice you said is in another currency, with what you added on: euro at the ECB rate, booked under it.
+function fxCell(r) {
+  const e = mineOn() && r.wrongCurrency && (state.mine?.currency || []).find((x) => x.doc === (r.file || r.id));
+  if (!e) return null;
+  const orig = `${e.booked.toLocaleString("nl-BE", { minimumFractionDigits: 2 })} ${e.currency}`;
+  return h("td", { class: "num fx", "data-tip": `${orig} at the ECB rate of ${fmtDate(e.date)}; booked as ${money(e.booked)}` },
+    money(e.eur), h("small", {}, orig));
+}
 // An invoice whose own amount differs from what the books have in euro (another currency, mostly):
 // the euro amount counts, the document's under it.
 function foreignCell(r) {
@@ -216,7 +224,7 @@ async function loadMine() {
 const mineYear = (list, yr) => (list || []).filter((e) => e.date.startsWith(`${yr}-`));
 const mineRcUpTo = (yr) => (state.mine?.rc || []).filter((e) => e.date <= `${yr}-12-31`);
 const hasMine = () => !!state.mine && !!(state.mine.expenses.length || state.mine.rc.length || state.mine.lines.length
-  || state.mine.dropped?.length);
+  || state.mine.dropped?.length || state.mine.currency?.length);
 const mineOn = () => state.mineOn && hasMine();
 // The switch above Results or Bank, and one line on what it adds for the year picked.
 function mineBar(sel, note) {
@@ -247,8 +255,10 @@ function pnlWithMine(p) {
   });
   const cats = [];
   const added = inYears(state.mine.expenses), dropped = inYears(droppedBooked());
+  const fxd = inYears((state.mine.currency || []).map((e) => ({ ...e, name: `${e.name} (${e.booked.toLocaleString("nl-BE", { minimumFractionDigits: 2 })} ${e.currency})` })));
   if (added.length) cats.push(category("Added by you, not booked yet", added, 1));
   if (dropped.length) cats.push(category("Dropped by you, still in the books", dropped, -1));
+  if (fxd.length) cats.push(category("Wrong currency, at the ECB rate", fxd, -1));
   if (!cats.length) return p;
   const add = byYear((yr) => cats.reduce((t, c) => t + c.years[yr], 0));
   const t = p.totals, plus = (a, sign) => byYear((yr) => (a[yr] || 0) + sign * add[yr]);
@@ -547,20 +557,27 @@ function renderInvoices() {
   const unpaid = said.filter((r) => ["open", "partial", "overdue"].includes(r.status));
   const waiting = said.filter((r) => r.status === "pending");
   const dropped = said.filter((r) => r.matched.how === "drop");
-  const on = mineOn() && said.length;
+  // Invoices you said are in another currency: at the ECB rate of their date (not dropped ones).
+  const fxs = mineOn() ? (state.mine.currency || []).filter((e) => d.invoices.some((r) => (r.file || r.id) === e.doc
+    && r.kind === "purchase" && r.matched?.how !== "drop")) : [];
+  const fxUnpaid = fxs.filter((e) => ["open", "partial", "overdue"].includes(e.status)
+    && !unpaid.some((r) => (r.file || r.id) === e.doc));
+  const on = mineOn() && (said.length || fxs.length);
   const sum = (list, k) => list.reduce((t, r) => t + r[k], 0);
   const p = !on ? d.purchase : {
     ...d.purchase,
-    count: d.purchase.count - dropped.length, total: d.purchase.total - sum(dropped, "amount"),
-    unpaidCount: d.purchase.unpaidCount - unpaid.length, unpaidTotal: d.purchase.unpaidTotal - sum(unpaid, "open"),
+    count: d.purchase.count - dropped.length, total: d.purchase.total - sum(dropped, "amount") - sum(fxs, "diff"),
+    unpaidCount: d.purchase.unpaidCount - unpaid.length,
+    unpaidTotal: d.purchase.unpaidTotal - sum(unpaid, "open") - sum(fxUnpaid, "openDiff"),
     pendingCount: d.purchase.pendingCount - waiting.length, pendingTotal: d.purchase.pendingTotal - sum(waiting, "amount"),
   };
   const paid = said.length - dropped.length;
   $("#i-status-mine").hidden = !on;
   if (!on && state.invStatus === "mine") $$("#i-status button")[0].click();
-  mineBar("#i-mine", said.length
+  mineBar("#i-mine", said.length || fxs.length
     ? [paid ? `${plural(paid, "supplier invoice")} paid or linked by you, no longer unpaid` : "",
-       dropped.length ? `${plural(dropped.length, "invoice")} you dropped, not counted` : ""].filter(Boolean).join(" · ") + "."
+       dropped.length ? `${plural(dropped.length, "invoice")} you dropped, not counted` : "",
+       fxs.length ? `${plural(fxs.length, "invoice")} in another currency, at the ECB rate` : ""].filter(Boolean).join(" · ") + "."
     : `Nothing you added changes the invoices of ${state.year}.`);
   $("#i-sales").textContent = money0(s.total);
   $("#i-sales-d").textContent = `${s.count} invoices`;
@@ -721,7 +738,7 @@ function invoiceTable(rows, kind) {
       clipCell(r.description, "desc"),
       clipCell(r.reference, "ref"),
       h("td", { class: "day" }, fmtDay(r.dueDate)),
-      r.foreign ? foreignCell(r) : amountCell(r.amount),
+      r.foreign ? foreignCell(r) : fxCell(r) || amountCell(r.amount),
       h("td", { class: r.open && Math.abs(r.open) < Math.abs(r.amount) - 0.005 ? "num part" : "num" }, r.open ? money(r.open) : "–"),
       h("td", { class: "acts" }, r.file ? docLink(r) : ""));
   }));

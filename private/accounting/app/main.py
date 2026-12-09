@@ -35,7 +35,7 @@ from lfd_billing import Billing
 from lfd_billing.router import WEBHOOK_PATH as BILLING_WEBHOOK_PATH
 from lfd_llm.router import usage_router
 
-from . import ai, chartmap, checks, connections, exact, preview, reports, vat
+from . import ai, chartmap, checks, connections, exact, fx, preview, reports, vat
 from .demo import DemoLedger
 from .ledger import PLATFORM_NAMES, Ledger, LedgerError
 from .yuki import PRIVATE_PAYMENT, YukiClient, YukiError, YukiLedger
@@ -791,13 +791,25 @@ def user_layer(admin_id: str) -> dict:
     - lines: the bank lines they handled (linked or not for the company)."""
     v = viewer()
     if not v.email:
-        return {"expenses": [], "rc": [], "lines": [], "dropped": []}
+        return {"expenses": [], "rc": [], "lines": [], "dropped": [], "currency": []}
     matches = active_matches(admin_id)
     vats = connections.document_vats(v.email, admin_id)
-    expenses, seen, rc, dropped = [], set(), [], []
+    expenses, seen, rc, dropped, currency = [], set(), [], [], []
     for k, m in sorted(matches.items(), key=lambda km: km[1]["date"]):
         how, pay = m.get("how") or "upload", m.get("payment") or {}
-        if how == "currency":  # the books are wrong, but by how much only the accountant's booking says
+        if how == "currency":  # booked as euro: at the ECB rate of its date, the difference is too much
+            cur, day = pay.get("text") or "", m.get("docDate") or pay.get("date") or m["date"]
+            r = fx.rate(cur, day)
+            if r:
+                eur = round(m["amount"] * r, 2)
+                diff = round(m["amount"] - eur, 2)
+                currency.append({"doc": m["doc"], "line": k, "name": m["fileName"], "date": day, "currency": cur,
+                                 "rate": r, "booked": round(m["amount"], 2), "eur": eur, "diff": diff,
+                                 "net": diff, "vat": 0, "status": m.get("status"),
+                                 "open": round((m.get("docOpen") or 0) * r, 2), "openDiff": round((m.get("docOpen") or 0) * (1 - r), 2)})
+                if m.get("status") == "paid":  # paid already: the difference comes off your current account
+                    rc.append({"line": k, "date": day, "amount": -diff,
+                               "text": f"{m['fileName']}: in {cur}, booked as euro"})
             continue
         if how == "drop":
             vat = vats.get(m["doc"])
@@ -826,7 +838,7 @@ def user_layer(admin_id: str) -> dict:
             rc.append({"line": k, "date": pay["date"], "amount": round(pay["amount"], 2),
                        "text": f"{pay['text']}: not for the company"})
     lines = [k for k in matches if k.startswith("bank:")]
-    return {"expenses": expenses, "rc": rc, "lines": lines, "dropped": dropped}
+    return {"expenses": expenses, "rc": rc, "lines": lines, "dropped": dropped, "currency": currency}
 
 
 @app.get("/api/{admin_id}/payment-candidates")
@@ -914,7 +926,8 @@ def active_matches(admin_id: str) -> dict[str, dict]:
             if gone or (doc and doc.get("foreign")):
                 overruled.append(k)
             else:
-                out[k] = {**m, "status": doc["status"] if doc else None, "docDate": doc["date"] if doc else None}
+                out[k] = {**m, "status": doc["status"] if doc else None, "docDate": doc["date"] if doc else None,
+                          "docOpen": doc["open"] if doc else None}
             continue
         if gone or (doc and doc["status"] == "paid") or (
                 line and (line["status"] == "booked" or (line["status"] == "invoice" and line.get("invoice")))):

@@ -99,6 +99,9 @@ currency (tap Paid on a paid one: the difference then goes on your current accou
 its own point on Checks and in the mail, and it goes once the booking on the
 supplier account differs from the invoice's own amount. Invoices then shows the booked euro amount,
 with the amount on the invoice under it (Yuki's documents carry no currency).
+With what you added on, a marked invoice counts at the ECB rate of its date (frankfurter.dev):
+Results gets a "Wrong currency" category taking off the difference, Invoices shows the converted
+amount and Unpaid to suppliers counts it, and for a paid one the difference comes off your current account.
 On a bank line, the same window can also say it wasn't for the company (a private payment from the
 company's account): your accountant books it on your current account.
 

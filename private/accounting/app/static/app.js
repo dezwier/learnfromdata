@@ -51,13 +51,12 @@ function h(tag, props = {}, ...children) {
 // A cell cut off with "…" when too long; hover (desktop) or tap (phone) shows all of it.
 const clipCell = (text, cls) => h("td", { class: `clip ${cls}`, "data-tip": text || null }, text || "");
 const amountCell = (v, extra = "") => h("td", { class: `num ${v < 0 ? "neg" : ""} ${extra}` }, money(v));
-// An invoice in another currency: euro at the ECB rate of its date, the original under it.
+// An invoice whose own amount differs from what the books have in euro (another currency, mostly):
+// the euro amount counts, the document's under it.
 function foreignCell(r) {
-  const f = r.foreign;
-  const orig = new Intl.NumberFormat("nl-BE", { style: "currency", currency: f.currency }).format(f.amount);
-  const tip = f.rate ? `${orig} at the ECB rate of ${fmtDate(r.date)} (1 ${f.currency} = € ${f.rate.toFixed(4).replace(".", ",")})`
-    : `${orig}: no ECB rate found, shown as it is`;
-  return h("td", { class: "num fx", "data-tip": tip }, f.rate ? money(r.amount) : orig, h("small", {}, f.rate ? orig : "no rate"));
+  const orig = r.foreign.amount.toLocaleString("nl-BE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return h("td", { class: "num fx", "data-tip": `${orig} on the invoice itself, in its own currency; ${money(r.amount)} as booked in your books` },
+    money(r.amount), h("small", {}, `${orig} on invoice`));
 }
 
 // ---- api -----------------------------------------------------------------

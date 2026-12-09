@@ -35,7 +35,7 @@ from lfd_billing import Billing
 from lfd_billing.router import WEBHOOK_PATH as BILLING_WEBHOOK_PATH
 from lfd_llm.router import usage_router
 
-from . import ai, chartmap, checks, connections, exact, fx, preview, reports, vat
+from . import ai, chartmap, checks, connections, exact, preview, reports, vat
 from .demo import DemoLedger
 from .ledger import PLATFORM_NAMES, Ledger, LedgerError
 from .yuki import PRIVATE_PAYMENT, YukiClient, YukiError, YukiLedger
@@ -890,14 +890,33 @@ def active_matches(admin_id: str) -> dict[str, dict]:
 
 
 def invoice_rows(admin_id: str, year: int) -> list[dict]:
-    # Amounts in euro: an invoice in another currency at the ECB rate of its date.
-    docs = fx.to_euro(year_documents(admin_id, "sales", year) + year_documents(admin_id, "purchase", year))
+    lines = year_lines(admin_id, year)
+    docs = in_euro(year_documents(admin_id, "sales", year) + year_documents(admin_id, "purchase", year), lines)
     open_items = cached(
         ("open", admin_id),
         lambda: ledger().open_items(admin_id, "sales") + ledger().open_items(admin_id, "purchase"),
     )
-    booked = {line["document"] for line in year_lines(admin_id, year) if line.get("document")}
+    booked = {line["document"] for line in lines if line.get("document")}
     return reports.invoices(docs, open_items, booked, date.today())
+
+
+def in_euro(docs: list[dict], lines: list[dict]) -> list[dict]:
+    """The books don't say a document's currency, only its amount on the document: 108 for 108 zloty.
+    Once booked, the supplier (44..) or customer (40..) account has it in euro: that amount counts,
+    the one on the document is kept in `foreign`."""
+    booked: dict[str, float] = {}
+    for line in lines:
+        if line.get("document") and line["account"][:2] in ("40", "44"):
+            d = line["document"]
+            booked[d] = max(booked.get(d, 0.0), abs(line["amount"]))  # the invoice's own booking, not its payments
+    out = []
+    for d in docs:
+        eur = booked.get(d["id"])
+        if eur and d["amount"] and abs(eur - abs(d["amount"])) > 0.01:
+            out.append({**d, "amount": round(eur if d["amount"] > 0 else -eur, 2), "foreign": {"amount": d["amount"]}})
+        else:
+            out.append(d)
+    return out
 
 
 DOCUMENT_TYPES = (  # first bytes -> what the browser gets

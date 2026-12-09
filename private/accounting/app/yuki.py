@@ -11,7 +11,6 @@ returns parsed rows as flat dictionaries instead of rigid models.
 from __future__ import annotations
 
 import base64
-import logging
 import threading
 from datetime import date, datetime
 from typing import Any
@@ -22,8 +21,6 @@ import httpx
 
 from .ledger import LedgerError
 from .ledger import to_float as _num
-
-log = logging.getLogger(__name__)
 
 NS = "http://www.theyukicompany.com/"
 SOAP_NS = "http://schemas.xmlsoap.org/soap/envelope/"
@@ -86,21 +83,6 @@ def parse_response(operation: str, xml_text: str) -> ET.Element | None:
         if _local(el.tag) == f"{operation}Result":
             return el
     return None
-
-
-_fields_logged = False
-
-
-def _log_document_fields(docs: list[dict[str, str]]) -> None:
-    """Once per process: the field names Yuki's documents carry (no values), and the values of the
-    currency-like ones, to find where an invoice's currency is."""
-    global _fields_logged
-    if _fields_logged or not docs:
-        return
-    _fields_logged = True
-    names = sorted({k for d in docs for k in d})
-    cur = sorted({f"{k}={d[k]}" for d in docs for k in d if "urr" in k.lower() and d[k]})
-    log.warning("Yuki document fields: %s; currency-like: %s", ", ".join(names), ", ".join(cur[:20]) or "none")
 
 
 def _flatten(el: ET.Element, prefix: str = "") -> dict[str, str]:
@@ -373,8 +355,6 @@ class YukiLedger:
 
     def documents(self, company: str, kind: str, start: date, end: date) -> list[dict]:
         folder = SALES_FOLDER if kind == "sales" else PURCHASE_FOLDER
-        found = self.client.documents_in_folder(folder, start, end)
-        _log_document_fields(found)
         return [
             {
                 "id": d.get("ID", ""),
@@ -384,10 +364,9 @@ class YukiLedger:
                 "subject": d.get("Subject", ""),
                 "reference": d.get("Reference", ""),
                 "amount": _num(d.get("Amount")),
-                "currency": (d.get("Currency") or d.get("Currency.Code") or "EUR").strip().upper(),
                 "file": d.get("ID", ""),  # every archive document has its file
             }
-            for d in found
+            for d in self.client.documents_in_folder(folder, start, end)
         ]
 
     def open_items(self, company: str, kind: str) -> list[dict]:

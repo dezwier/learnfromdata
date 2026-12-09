@@ -396,7 +396,11 @@ def test_wrong_currency(monkeypatch, tmp_path):
     assert card["items"][0]["mail"] == "Tesla · 9 (2/6/26): 108,00 PLN, booked as € 108,00"
     assert client.get("/api/adm/user-layer").json()["expenses"] == []  # the numbers stay as booked
     assert client.get("/api/adm/user-layer/counts").json()["currency"] == 1
+    docs[0] = {**docs[0], "status": "paid", "open": 0.0}  # paid: it stays, the difference is for the current account
+    cards = client.get("/api/adm/checks", params={"year": 2026}).json()["checks"]
+    item = next(c for c in cards if c["id"] == "wrong-currency")["items"][0]
+    assert item["mail"].endswith("booked as € 108,00, paid: the difference on my current account")
     # The accountant booked it again in euro: the invoice's own amount differs from the booking now.
     docs[0] = {**docs[0], "amount": 25.2, "foreign": {"amount": 108.0}}
     assert "wrongCurrency" not in client.get("/api/adm/invoices", params={"year": 2026}).json()["invoices"][0]
-    assert [m["how"] for m in connections.payment_matches("me@example.com", "adm").values()] == ["private"]
+    assert connections.payment_matches("me@example.com", "adm") == {}  # paid in the books: that went as well

@@ -1018,7 +1018,8 @@ def apply_matches(found: list[dict], matches: dict[str, dict]) -> list[dict]:
                     "date": d, "amount": m["amount"]}] if m.get("doc") else []
             n = f"{(m['amount'] or 0):,.2f}".replace(",", " ").replace(".", ",")
             wrong.append({**_item(key("currency", line), d, f"{m['fileName']} · {n} {cur}", m["amount"], doc,
-                                  mail=f"{m['fileName']} ({short_day(d)}): {n} {cur}, booked as {eur(m['amount'] or 0)}"),
+                                  mail=f"{m['fileName']} ({short_day(d)}): {n} {cur}, booked as {eur(m['amount'] or 0)}"
+                                       + (", paid: the difference on my current account" if m.get("status") == "paid" else "")),
                           "line": line, "matched": m})
             continue
         if how == "drop":  # an invoice that doesn't belong in the books
@@ -1080,9 +1081,10 @@ def apply_matches(found: list[dict], matches: dict[str, dict]) -> list[dict]:
         mine.append(_check(
             "wrong-currency", "accountant", f"{plural(len(wrong), 'invoice')} booked in the wrong currency",
             "You said these are in another currency but were booked as euro: 108 zloty as € 108. Your accountant "
-            "books them again in euro; once the books have it, this point goes away.",
+            "books them again in euro; for one paid already, the difference goes on your current account "
+            "(rekening-courant). Once the books have it in euro, this point goes away.",
             sum(i["amount"] or 0 for i in wrong), wrong,
-            mail_line="These invoices are in another currency but were booked in euro, could you correct them:",
+            mail_line="These invoices are in another currency but were booked in euro, could you book them again in euro:",
         ))
     if private:
         mine.append(_check(

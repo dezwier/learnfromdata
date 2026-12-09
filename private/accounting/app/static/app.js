@@ -713,6 +713,8 @@ function invoiceTable(rows, kind) {
       h("td", { "data-tip": linkedTip, class: r.wrongCurrency ? "two-pills" : "" }, kind === "purchase" && r.matched && me.signedIn
         ? undoPill(label, cls, r.matched.line)
         : kind === "purchase" && payable(r) ? tapPill(label, cls, "How was it paid?", () => openPayLink(r))
+        : kind === "purchase" && r.status === "paid" && me.signedIn && !r.wrongCurrency && !r.foreign
+          ? tapPill(label, cls, "Wrong in the books?", () => openBookedFix(r))
         : h("span", { class: `pill ${cls}` }, label),
         r.wrongCurrency && me.signedIn ? undoPill(`In ${r.wrongCurrency.currency || "other currency"}`, "warn", r.wrongCurrency.line) : null),
       r.contact ? clipCell(r.contact, "contact") : h("td", {}, h("span", { class: "muted" }, "unknown")),
@@ -1066,6 +1068,18 @@ const WAY_CARDS = {
 const wayCard = ([icon, title, sub], onclick, cls = "") =>
   h("button", { type: "button", class: `way-card ${cls}`, onclick },
     h("span", { class: "way-icon", "aria-hidden": "true" }, icon), h("b", {}, title), h("small", {}, sub));
+// A paid invoice: nothing to say about how it was paid, but it may be booked in the wrong currency.
+function openBookedFix(r) {
+  const label = [r.contact, r.reference].filter(Boolean).join(" · ");
+  $("#link-title").textContent = "Wrong in the books?";
+  $("#link-intro").textContent = "Nothing changes in your books: your accountant books it again. Paid already, the difference goes on your current account.";
+  $("#link-for").replaceChildren("The invoice: ", h("b", {}, `${fmtDate(r.date)} · ${label} · ${money(r.amount)}`));
+  $("#link-msg").hidden = true;
+  $("#link-upload").hidden = true;
+  $("#link-list").replaceChildren(h("div", { class: "way-cards" },
+    wayCard(["💱", "Wrong currency", "In zloty, dollars…, but booked as euro"], () => setWrongCurrency(r))));
+  linkDlg.showModal();
+}
 async function openPayLink(r) {
   const label = [r.contact || "Not booked yet", r.reference].filter(Boolean).join(" · ");
   $("#link-title").textContent = "How was it paid?";

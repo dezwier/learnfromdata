@@ -463,3 +463,16 @@ def test_cloudflare_history_failing_keeps_the_figures():
 
     out = cloudflare.collect_cloudflare("24h", account="acc", token="t", post=post, now=NOW)
     assert out["errors"] == [] and out["apps"][0]["series"]["classA"] == []
+
+
+def test_cloudflare_skips_empty_storage_samples():
+    """Cloudflare sometimes records 0 objects / 0 bytes for a full bucket: the newest real sample stands."""
+    real = {"max": {"objectCount": 939, "payloadSize": 126e6, "metadataSize": 0}, "dimensions": {"datetime": "2026-12-04T01:00:00Z"}}
+    empty = {"max": {"objectCount": 0, "payloadSize": 0, "metadataSize": 0}, "dimensions": {"datetime": "2026-12-04T02:00:00Z"}}
+    acc = {"b0_store": [empty, real]}  # newest first
+    u = cloudflare._usage(acc, "b0")
+    assert (u["objects"], u["storedGb"]) == (939, 0.126)
+    assert cloudflare._usage({"b0_store": [empty]}, "b0")["objects"] == 0  # really empty: 0
+    start = cloudflare._ts("2026-12-04T00:00:00Z")
+    h = cloudflare._history({"b0_hstore": [real, empty]}, "b0", start, start + 3 * 3600, 3600)
+    assert [p[1] for p in h["storedGb"]] == [None, 0.126, 0.126, 0.126]  # carried over the empty one

@@ -23,6 +23,7 @@ ENDPOINT = "https://api.cloudflare.com/client/v4/graphql"
 HOURS = {"24h": 24, "7d": 7 * 24, "30d": 30 * 24}
 STEP = {"24h": 3600, "7d": 6 * 3600, "30d": 24 * 3600}  # seconds per chart point
 GB = 1e9  # R2 bills decimal GB
+STORE_SAMPLES = 50  # newest storage samples read per bucket, to step over empty ones (_empty)
 
 PRICE_STORAGE = 0.015  # $ per GB-month (Standard)
 PRICE_A = 4.50 / 1e6  # $ per Class A request
@@ -89,7 +90,7 @@ def _fields(alias: str, bucket: str | None) -> str:
     if not bucket:
         return ops
     return ops + f"""
-      {alias}_store: r2StorageAdaptiveGroups(limit: 1, filter: {{datetime_geq: $start, datetime_leq: $end{b}}}, orderBy: [datetime_DESC]) {{
+      {alias}_store: r2StorageAdaptiveGroups(limit: {STORE_SAMPLES}, filter: {{datetime_geq: $start, datetime_leq: $end{b}}}, orderBy: [datetime_DESC]) {{
         max {{ objectCount payloadSize metadataSize }}
         dimensions {{ datetime }}
       }}"""
@@ -101,6 +102,15 @@ def _query(names: list[str]) -> str:
             "    accounts(filter: {accountTag: $account}) {" + fields + "\n    }\n  }\n}")
 
 
+def _empty(sample: dict) -> bool:
+    """Cloudflare's storage feed now and then records 0 objects, 0 bytes for a bucket that is not
+    empty (seen on 8 Dec 2026, between two samples of 8,508 objects). Such a sample is skipped: the
+    newest real one before it stands. A bucket that really is empty then shows 0 once its last
+    STORE_SAMPLES samples are all empty."""
+    m = sample.get("max") or {}
+    return not m.get("objectCount") and not m.get("payloadSize")
+
+
 def _usage(acc: dict, alias: str) -> dict:
     a = b = 0
     for g in acc.get(f"{alias}_ops") or []:
@@ -110,7 +120,7 @@ def _usage(acc: dict, alias: str) -> dict:
             a += n
         elif kind in CLASS_B:
             b += n
-    store = (acc.get(f"{alias}_store") or [{}])[0].get("max") or {}
+    store = next((g.get("max") or {} for g in acc.get(f"{alias}_store") or [] if not _empty(g)), {})
     size = float(store.get("payloadSize") or 0) + float(store.get("metadataSize") or 0)
     return {"storedGb": round(size / GB, 6), "objects": int(store.get("objectCount") or 0),
             "classA": a, "classB": b}
@@ -160,6 +170,8 @@ def _history(acc: dict, alias: str, start: int, end: int, step: int) -> dict:
     steps = list(range(first, end + 1, step))
     stored: dict[int, float] = {}
     for g in sorted(acc.get(f"{alias}_hstore") or [], key=lambda g: g["dimensions"]["datetime"]):
+        if _empty(g):
+            continue
         t = _ts(g["dimensions"]["datetime"])
         m = g["max"] or {}
         stored[t - t % step] = (float(m.get("payloadSize") or 0) + float(m.get("metadataSize") or 0)) / GB

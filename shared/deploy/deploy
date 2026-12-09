@@ -376,6 +376,10 @@ fi
 
 version="$(sed -n 's/^version: *//p' pubspec.yaml | tr -d ' ')"
 
+# iOS builds start from an empty build/ios: frameworks left there by an earlier build make Xcode fail with
+# "'FLTFirebaseAuthPlugin' has different definitions in different modules". It costs a full Xcode build.
+clean_ios_build() { rm -rf build/ios; }
+
 # Packages first, so app-specific steps can patch them (a fresh CI machine has none yet).
 flutter pub get
 # App-specific steps before any build (generated files, plugin patches).
@@ -399,6 +403,7 @@ print(devices[0]["id"], devices[0]["targetPlatform"]) if devices else None')"
     if [ "$platform" = ios ]; then
       # flutter run's launch goes through the debugger and often fails over Wi-Fi;
       # devicectl installs and launches a release build without it.
+      clean_ios_build
       flutter build ios --release ${args[@]+"${args[@]}"}
       app=build/ios/iphoneos/Runner.app
       bundle="$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")"
@@ -410,7 +415,7 @@ print(devices[0]["id"], devices[0]["targetPlatform"]) if devices else None')"
     fi
     ;;
   ios)
-    shift; exec flutter build ipa --release ${args[@]+"${args[@]}"} "$@"
+    shift; clean_ios_build; exec flutter build ipa --release ${args[@]+"${args[@]}"} "$@"
     ;;
   android)
     shift; exec flutter build appbundle --release ${args[@]+"${args[@]}"} "$@"

@@ -30,7 +30,7 @@ The app reads its own version at run time, `AppVersion` in [`app_update/`](../ap
 
 ## Phone
 
-`make phone` picks the first real iPhone or Android phone that `flutter devices` lists (USB, or Wi-Fi once paired), installs a release build, starts it and exits. iPhones get it through `xcrun devicectl`, because `flutter run` launches through the debugger, which often fails over Wi-Fi. A locked phone gets the app installed but not opened. To choose a device, call the script from the Flutter folder: `../../learnfromdata/shared/deploy/deploy phone <device-id>`.
+`make phone` picks the first real iPhone or Android phone that `flutter devices` lists (USB, or Wi-Fi once paired), installs a release build, starts it and exits. iPhones get it through `xcrun devicectl`, because `flutter run` launches through the debugger, which often fails over Wi-Fi. A locked phone gets the app installed but not opened. iOS builds (`make phone` and `make ios`) first delete the app's `build/ios`: frameworks an earlier build left there make Xcode fail with "'FLTFirebaseAuthPlugin' has different definitions in different modules". Each build is then a full Xcode build. To choose a device, call the script from the Flutter folder: `../../learnfromdata/shared/deploy/deploy phone <device-id>`.
 
 A release build runs without a cable or a debugger and stays on the phone. Free-provisioning iOS builds expire after 7 days; with the paid team they do not.
 

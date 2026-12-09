@@ -20,6 +20,11 @@ link `learnfromdata.ai/accounting`). Supported: [Yuki](https://www.yuki.be) and
 - **Locally** (no gate secret) the app is single-user on `YUKI_ACCESS_KEY` from `.env`.
 
 Cached data is kept per user and connection, so nobody ever sees another user's numbers.
+The books are read once a day: the first look of the day fetches from Yuki or Exact, after that the
+answers are reused until the next day or until ↻ Reload in Settings (Yuki allows 1000 calls a day per domain,
+shared with every program connected to it). They are kept encrypted on the volume (`app/books_cache.py`),
+so a deploy doesn't read everything again, and when the platform refuses (a daily limit, an outage) the app
+shows the last answers with a note saying from when, instead of an error.
 
 Billing: `lfd-billing` ([`shared/billing/`](../../shared/billing/SPEC.md), Stripe) is built in but off, so
 everything is free.

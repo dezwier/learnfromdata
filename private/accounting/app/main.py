@@ -22,10 +22,11 @@ import secrets
 import threading
 import time
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import Callable, TypeVar
 from urllib.parse import quote
+from zoneinfo import ZoneInfo
 
 from dotenv import load_dotenv
 from fastapi import Body, FastAPI, File, Form, HTTPException, Request, UploadFile
@@ -35,7 +36,7 @@ from lfd_billing import Billing
 from lfd_billing.router import WEBHOOK_PATH as BILLING_WEBHOOK_PATH
 from lfd_llm.router import usage_router
 
-from . import ai, chartmap, checks, connections, exact, fx, preview, reports, vat
+from . import ai, books_cache, chartmap, checks, connections, exact, fx, preview, reports, vat
 from .demo import DemoLedger
 from .ledger import PLATFORM_NAMES, Ledger, LedgerError
 from .yuki import PRIVATE_PAYMENT, YukiClient, YukiError, YukiLedger
@@ -65,10 +66,16 @@ async def require_gate(request: Request, call_next):
             and request.headers.get("origin") != PRIVATE_ORIGIN):
         return PlainTextResponse("Forbidden", status_code=403)
     token = _viewer.set(resolve_viewer(request))
+    note: dict = {}
+    note_token = _books_note.set(note)
     try:
         response = await call_next(request)
     finally:
         _viewer.reset(token)
+        _books_note.reset(note_token)
+    if note.get("why"):  # the books refused: say what was shown instead (app.js shows a note)
+        response.headers["X-Books-From"] = str(int(note.get("from") or 0))
+        response.headers["X-Books-Why"] = quote(note["why"][:200])
     # The page and its script and styles change together on each deploy: a browser asks again each
     # time (a quick "not modified" when nothing changed), so it never mixes an old page and a new script.
     if request.url.path == "/" or request.url.path.startswith("/static/"):
@@ -198,35 +205,73 @@ async def unexpected_error(_: Request, exc: Exception) -> JSONResponse:
 @app.exception_handler(LedgerError)
 async def ledger_error(_: Request, exc: LedgerError) -> JSONResponse:
     name = PLATFORM_NAMES.get(viewer().ledger.platform, "Your books")
-    return JSONResponse({"detail": f"{name}: {exc}"}, status_code=502)
+    # 424, not 502: the app is up, the books platform said no; a 502 reads as a restart in app.js.
+    return JSONResponse({"detail": f"{name}: {exc}"}, status_code=424)
 
 
 # -- caching ---------------------------------------------------------------
-_cache: dict[tuple, tuple[float, object]] = {}
+# Per request: from when the oldest answer is that was used because the books platform refused.
+_books_note: contextvars.ContextVar[dict | None] = contextvars.ContextVar("books_note", default=None)
+_cache: dict[tuple, tuple[float, object, bool]] = {}  # (fetched at, value, still fresh)
 _cache_lock = threading.Lock()
-CACHE_SECONDS = 300
+BOOKS_TZ = ZoneInfo("Europe/Brussels")
+
+
+def _books_day(at: float):
+    """The day an answer was fetched on, in Belgian time: answers count for that whole day."""
+    return datetime.fromtimestamp(at, BOOKS_TZ).date()
 
 
 def cached(key: tuple, loader: Callable[[], T]) -> T:
-    """Small TTL cache so switching tabs and years doesn't refetch Yuki data (per user)."""
-    key = (viewer().scope, *key)
-    now = time.monotonic()
+    """The books are read once a day (per user): the first look of the day fetches, after that the
+    answers are reused until tomorrow or until Refresh (clear_cache). Yuki allows 1000 calls a day.
+
+    Also kept on disk (books_cache.py), so a deploy doesn't fetch everything again. When the books
+    platform refuses (a daily limit, an outage), the last answer is used and the response says
+    from when (see _books_note)."""
+    v = viewer()
+    key = (v.scope, *key)
+    now = time.time()
     with _cache_lock:
         hit = _cache.get(key)
-        if hit and now - hit[0] < CACHE_SECONDS:
-            return hit[1]  # type: ignore[return-value]
-    value = loader()
+    if hit is None and v.mode != "demo":
+        hit = books_cache.get(key)
+        if hit is not None:
+            with _cache_lock:
+                _cache.setdefault(key, hit)
+    if hit and hit[2] and _books_day(hit[0]) == _books_day(now):
+        return hit[1]  # type: ignore[return-value]
+    try:
+        value = loader()
+    except LedgerError as exc:
+        if hit is None:
+            raise
+        note = _books_note.get()
+        if note is not None:
+            note["from"] = min(note.get("from", hit[0]), hit[0])
+            note["why"] = str(exc)
+        log.warning("Books refused (%s): using the answer from %s", exc, hit[0])
+        return hit[1]  # type: ignore[return-value]
     with _cache_lock:
-        _cache[key] = (now, value)
+        _cache[key] = (now, value, True)
+    if v.mode != "demo":
+        books_cache.put(key, v.email, now, value)
     return value
 
 
 def clear_cache(everyone: bool = False) -> None:
-    """Forget the current user's cached data (or everyone's)."""
+    """Refresh, or a change in the books: the current user's answers are fetched again on the next
+    look, but kept to fall back on while the books platform refuses. everyone=True forgets all."""
+    if everyone:
+        with _cache_lock:
+            _cache.clear()
+        books_cache.forget_all()
+        return
     scope = viewer().scope
     with _cache_lock:
-        for k in [k for k in _cache if everyone or k[0] == scope]:
-            del _cache[k]
+        for k in [k for k in _cache if k[0] == scope]:
+            _cache[k] = (_cache[k][0], _cache[k][1], False)
+    books_cache.expire(scope)
 
 
 # -- data helpers ----------------------------------------------------------

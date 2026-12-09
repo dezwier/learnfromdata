@@ -331,3 +331,6 @@ def delete(email: str) -> None:
         db.execute("DELETE FROM check_reviews WHERE email = ?", (email.lower(),))
         db.execute("DELETE FROM payment_matches WHERE email = ?", (email.lower(),))
         db.execute("DELETE FROM document_vat WHERE email = ?", (email.lower(),))
+        # What the books answered (app/books_cache.py), if anything was kept.
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name = 'books_cache'").fetchone():
+            db.execute("DELETE FROM books_cache WHERE email = ?", (email.lower(),))

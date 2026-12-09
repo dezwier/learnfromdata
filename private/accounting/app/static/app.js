@@ -111,10 +111,31 @@ async function api(path, opts) {
     (window.top || window).location.reload();
     throw new Error("Signed out");
   }
+  booksNote(res);
   const body = await res.json().catch(() => ({}));
   const why = { 413: "the file is too large", 502: "the app could not be reached", 504: "your books took too long to answer" };
   if (!res.ok) throw new Error(body.detail || `HTTP ${res.status}${why[res.status] ? `: ${why[res.status]}` : ""}`);
   return body;
+}
+// The books platform refused (Yuki's daily limit, an outage): the server answered with what it
+// read last, and says from when. Shown until the page is opened again.
+function booksNote(res) {
+  const from = Number(res.headers.get("X-Books-From"));
+  if (!from) return;
+  const why = decodeURIComponent(res.headers.get("X-Books-Why") || "");
+  const when = new Date(from * 1000);
+  const today = when.toDateString() === new Date().toDateString();
+  const at = when.toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit" });
+  const shown = today ? `today at ${at}` : `${fmtDate(when.toISOString().slice(0, 10))}, ${at}`;
+  let n = $("#books-note");
+  if (!n) {
+    n = h("div", { id: "books-note", role: "status" });
+    document.body.append(n);
+  }
+  const name = (me?.platformName || "your books").replace(/^./, (c) => c.toUpperCase());
+  n.replaceChildren(
+    h("span", {}, `${name} did not answer (${why}), so you see the books as read ${shown}.`),
+    h("button", { type: "button", class: "ghost", "aria-label": "Close", onclick: () => n.remove() }, "×"));
 }
 function showError(err) {
   $("#error").hidden = !err;

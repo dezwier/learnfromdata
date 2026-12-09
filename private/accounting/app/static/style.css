@@ -473,6 +473,8 @@ td.doc-cell { width: 1%; text-align: right; }
 .bad-text { color: var(--neg); font-weight: 500; }
 
 #updating { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 20; padding: 8px 16px; border-radius: 999px; background: var(--fg); color: var(--bg); font-size: 14px; box-shadow: 0 4px 14px rgb(0 0 0 / .2); }
+#books-note { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 20; display: flex; gap: 10px; align-items: center; max-width: min(92vw, 640px); padding: 8px 8px 8px 16px; border-radius: 12px; background: var(--fg); color: var(--bg); font-size: 14px; box-shadow: 0 4px 14px rgb(0 0 0 / .2); }
+#books-note button { color: inherit; padding: 2px 8px; font-size: 18px; }
 
 /* Upload: one row per receipt */
 .up-list { display: flex; flex-direction: column; gap: 10px; }

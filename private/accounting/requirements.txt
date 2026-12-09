@@ -6,6 +6,8 @@ python-dotenv>=1.0
 pytest>=8
 Pillow>=10
 cryptography>=42
+# The day of the books in Belgian time (the slim image has no time zone files).
+tzdata>=2024.1
 lfd-billing[fastapi] @ https://github.com/dezwier/learnfromdata/archive/106917e1881e6ad2337a045e82c24fb1b3aa0598.tar.gz#subdirectory=shared/billing/python
 lfd-llm[fastapi] @ https://github.com/dezwier/learnfromdata/archive/f2e20489b2032f1a4a8c6c03c522dda7dc022b88.tar.gz#subdirectory=shared/llm/python
 # Reading PDF receipts for the AI (renders the first pages to images).

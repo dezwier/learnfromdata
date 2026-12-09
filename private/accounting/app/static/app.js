@@ -1062,8 +1062,11 @@ async function openPayLink(r) {
   try {
     const owed = r.status === "pending" ? r.amount : r.open;
     const { candidates } = await api(`/api/${state.admin}/payment-candidates?day=${r.date}&amount=${owed}`);
+    // Not there? The bank statement may not be in Yuki yet, or Yuki booked the payment already.
+    const missing = h("p", { class: "muted small-note" }, "Not in the list? Bank statements reach Yuki a day or two late, and a payment Yuki "
+      + "booked or linked already isn't listed.");
     if (!candidates.length) {
-      fill(h("div", { class: "empty" }, "No payments in your books that are still unlinked."));
+      fill(h("div", { class: "empty" }, "No payments in your books that are still unlinked."), missing);
       return;
     }
     fill(h("table", { class: "fit" }, h("tbody", {}, candidates.map((c) => {
@@ -1072,11 +1075,12 @@ async function openPayLink(r) {
         h("td", { class: "desc clip", "data-tip": c.text },
           h("b", {}, name),
           h("small", {}, fmtDate(c.date), c.contact ? ` · ${c.text}` : "",
-            c.same ? h("span", { class: "pill good" }, "same amount") : null)),
+            c.same ? h("span", { class: "pill good" }, "same amount") : null),
+          c.yours ? h("small", { class: "warn-text" }, `${c.yours}: linking moves it here`) : null),
         amountCell(c.amount),
-        h("td", { class: "acts" }, h("button", { class: c.same ? "primary small" : "ghost small",
-          onclick: () => linkDoc({ line: c.line, date: c.date, amount: c.amount, text: c.text }, r.file || r.id) }, "Link")));
-    }))));
+        h("td", { class: "acts" }, h("button", { class: c.same && !c.yours ? "primary small" : "ghost small",
+          onclick: () => linkDoc({ line: c.line, date: c.date, amount: c.amount, text: c.text }, r.file || r.id) }, c.yours ? "Move" : "Link")));
+    }))), missing);
   } catch (e) {
     $("#link-list").replaceChildren();
     $("#link-msg").hidden = false;

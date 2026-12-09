@@ -782,7 +782,8 @@ def user_layer(admin_id: str) -> dict:
 def payment_candidates(admin_id: str, day: date, amount: float) -> dict:
     """The payments an invoice of `day` may have been paid with, closest first: bank lines going out
     that nobody booked or linked to an invoice yet, from the invoice's year and the year after."""
-    taken = set(matches_for(admin_id))
+    # Lines you linked or marked yourself are listed too, saying so: linking one here moves it.
+    mine = matches_for(admin_id)
     rows = []
     for year in (day.year, day.year + 1):
         if year > date.today().year:
@@ -792,7 +793,7 @@ def payment_candidates(admin_id: str, day: date, amount: float) -> dict:
             reports.link_invoices(lines, invoice_rows(admin_id, year - 1) + invoice_rows(admin_id, year))
         except LedgerError:
             continue
-        rows += [line for line in lines if line["amount"] < 0 and f"bank:{line['id']}" not in taken
+        rows += [line for line in lines if line["amount"] < 0
                  and (line["status"] in ("unmatched", "unknown") or (line["status"] == "invoice" and not line.get("invoice")))]
 
     def score(line: dict) -> tuple:
@@ -801,9 +802,17 @@ def payment_candidates(admin_id: str, day: date, amount: float) -> dict:
     rows.sort(key=score)
     return chartmap.unmap({"candidates": [
         {"line": f"bank:{line['id']}", "date": line["date"], "amount": line["amount"], "text": line["summary"],
-         "contact": line["contact"], "status": line["status"], "same": score(line)[0] < 0.005}
+         "contact": line["contact"], "status": line["status"], "same": score(line)[0] < 0.005,
+         "yours": _yours(mine.get(f"bank:{line['id']}"))}
         for line in rows[:MAX_CANDIDATES]
     ]})
+
+
+def _yours(m: dict | None) -> str | None:
+    """What you said about a payment already, in a few words (None: nothing)."""
+    if not m:
+        return None
+    return "not for the company, you said" if m.get("how") == "nobusiness" else f"linked by you to {m['fileName']}"
 
 
 def matches_for(admin_id: str) -> dict[str, dict]:

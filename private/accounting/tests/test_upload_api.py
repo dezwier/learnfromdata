@@ -189,6 +189,10 @@ def test_the_books_overrule_a_link_and_an_invoice_lists_its_payments(monkeypatch
     assert res.status_code == 200, res.text
     inv = client.get("/api/adm/invoices", params={"year": 2026}).json()["invoices"][0]
     assert inv["matched"]["payment"] == {"date": "2026-03-05", "amount": -50.0, "text": "APIDURA"}
+    # A payment you linked still shows among the candidates, saying so: linking it again moves it.
+    got = client.get("/api/adm/payment-candidates", params={"day": "2026-03-01", "amount": "50"}).json()["candidates"]
+    assert got[0]["line"] == "bank:aaaaaaaaaaaa" and got[0]["yours"] == "linked by you to Apidura · 7"
+    assert got[1]["yours"] is None
     # The accountant links them in Yuki: the invoice is paid, and the link no longer shows.
     invoice.update(status="paid", open=0)
     assert "matched" not in client.get("/api/adm/invoices", params={"year": 2026}).json()["invoices"][0]

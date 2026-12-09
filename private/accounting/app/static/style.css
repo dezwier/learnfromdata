@@ -588,3 +588,6 @@ tr.mine.sub { cursor: pointer; }
 .doc-vat { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 20px; border-bottom: 1px solid var(--line); font-size: 14px; }
 .doc-vat input { width: 110px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
 .doc-vat .msg { flex-basis: 100%; font-size: 13px; }
+
+.warn-text { color: var(--warn); }
+.small-note { font-size: 13px; margin: 8px 0 0; }

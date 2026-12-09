@@ -980,7 +980,7 @@ def apply_matches(found: list[dict], matches: dict[str, dict]) -> list[dict]:
     either). The invoice uploaded here or picked from the books leaves the checks about it alone."""
     if not matches:
         return found
-    taken, docs = [], {m["doc"] for m in matches.values() if m.get("doc")}
+    taken, docs = [], {m["doc"] for m in matches.values() if m.get("doc") and m.get("how") != "currency"}
     out = []
     for c in found:
         keep = []
@@ -1009,9 +1009,18 @@ def apply_matches(found: list[dict], matches: dict[str, dict]) -> list[dict]:
             rows.append((line, m, p["date"], p["amount"], p["text"] or "Payment", None))
     if not rows:
         return out
-    linked, paid, private, drop = [], {way: [] for way in PAID_CARDS}, [], []
+    linked, paid, private, drop, wrong = [], {way: [] for way in PAID_CARDS}, [], [], []
     for line, m, d, amount, statement, mail in sorted(rows, key=lambda r: r[2], reverse=True):
         how = m.get("how") or "upload"
+        if how == "currency":  # booked as euro, but in another currency
+            cur = statement if statement and statement != "Payment" else "another currency"
+            doc = [{"file": m["doc"], "kind": "purchase", "contact": m["fileName"], "reference": f"in {cur}, booked as euro",
+                    "date": d, "amount": m["amount"]}] if m.get("doc") else []
+            n = f"{(m['amount'] or 0):,.2f}".replace(",", " ").replace(".", ",")
+            wrong.append({**_item(key("currency", line), d, f"{m['fileName']} · {n} {cur}", m["amount"], doc,
+                                  mail=f"{m['fileName']} ({short_day(d)}): {n} {cur}, booked as {eur(m['amount'] or 0)}"),
+                          "line": line, "matched": m})
+            continue
         if how == "drop":  # an invoice that doesn't belong in the books
             doc = [{"file": m["doc"], "kind": "purchase", "contact": m["fileName"], "reference": "dropped by you",
                     "date": d, "amount": m["amount"]}] if m.get("doc") else []
@@ -1066,6 +1075,14 @@ def apply_matches(found: list[dict], matches: dict[str, dict]) -> list[dict]:
             "removes them (or reverses them, if booked already).",
             sum(i["amount"] or 0 for i in drop), drop,
             mail_line="These invoices don't belong in the books, could you remove them:",
+        ))
+    if wrong:
+        mine.append(_check(
+            "wrong-currency", "accountant", f"{plural(len(wrong), 'invoice')} booked in the wrong currency",
+            "You said these are in another currency but were booked as euro: 108 zloty as € 108. Your accountant "
+            "books them again in euro; once the books have it, this point goes away.",
+            sum(i["amount"] or 0 for i in wrong), wrong,
+            mail_line="These invoices are in another currency but were booked in euro, could you correct them:",
         ))
     if private:
         mine.append(_check(

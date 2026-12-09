@@ -245,9 +245,10 @@ def save_payment_match(email: str, company: str, line: str, file_name: str, doc:
     now = datetime.now(timezone.utc).isoformat()
     pay = payment or {}
     with _lock, _connect() as db:
-        if doc:  # one way of paying per invoice: a new one replaces the last
-            db.execute("DELETE FROM payment_matches WHERE email = ? AND company = ? AND doc = ? AND line != ?",
-                       (email.lower(), company, doc, line))
+        if doc and how != "currency":  # one way of paying per invoice: a new one replaces the last
+            # (a wrong currency, fx:, is no way of paying: it stays next to one)
+            db.execute("DELETE FROM payment_matches WHERE email = ? AND company = ? AND doc = ? AND line != ?"
+                       " AND line NOT LIKE 'fx:%'", (email.lower(), company, doc, line))
         db.execute(
             "INSERT INTO payment_matches (email, company, line, file_name, doc, amount, created, how,"
             " pay_date, pay_amount, pay_text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
@@ -305,6 +306,7 @@ def user_layer_counts(email: str, company: str) -> dict[str, int]:
         answers = db.execute("SELECT count(*) FROM check_state WHERE email = ? AND company = ? AND (answer IS NOT NULL OR note IS NOT NULL)",
                              (email.lower(), company)).fetchone()[0]
     return {"links": sum(n for h, n in hows.items() if h in ("upload", "document", "invoice")),
+            "currency": hows.get("currency", 0),
             "paid": sum(n for h, n in hows.items() if h in ("private", "cash", "card")),
             "private": hows.get("nobusiness", 0), "dropped": hows.get("drop", 0), "vat": vats, "answers": answers}
 

@@ -562,7 +562,7 @@ async def upload(
     return {"ok": True, "fileName": name, "result": result}
 
 
-_MATCH_LINE = re.compile(r"(bank:|paid:|drop:)?[0-9a-f]{12}")
+_MATCH_LINE = re.compile(r"(bank:|paid:|drop:|fx:)?[0-9a-f]{12}")
 # How an invoice was paid when no bank line shows it (said on the Invoices page or in Checks).
 PAID_WAYS = ("private", "cash", "card")
 
@@ -680,6 +680,34 @@ def invoice_paid(admin_id: str, payload: dict = Body(...)) -> dict:
     return {"ok": True}
 
 
+@app.post("/api/{admin_id}/invoice-currency")
+def invoice_currency(admin_id: str, payload: dict = Body(...)) -> dict:
+    """Says a booked invoice is in another currency but was booked as euro (108 zloty as € 108): the
+    accountant corrects it (nothing is written to the books). It goes once the booking differs from
+    the invoice's own amount."""
+    v = _signed_in()
+    doc, cur = payload.get("doc"), str(payload.get("currency") or "").strip().upper()
+    if not re.fullmatch(r"[A-Z]{3}", cur) or cur == "EUR":
+        raise HTTPException(400, "Give the invoice's currency as a code like PLN or USD")
+    try:
+        when = date.fromisoformat(str(payload.get("day")))
+    except ValueError as exc:
+        raise HTTPException(400, "Unknown invoice date") from exc
+    rows = []
+    for year in (when.year, when.year - 1):
+        try:
+            rows += invoice_rows(admin_id, year)
+        except LedgerError:
+            pass
+    r = next((r for r in rows if doc and doc in (r["id"], r.get("file")) and r["status"] != "pending"), None)
+    if not r:
+        raise HTTPException(404, "That invoice isn't booked yet, or not in your books")
+    line = "fx:" + _doc_line_key(r["id"])
+    connections.save_payment_match(v.email, admin_id, line, _doc_label(r), r.get("file") or r["id"], r["amount"], "currency",
+                                   payment={"date": r["date"], "amount": round(r["amount"], 2), "text": cur})
+    return {"ok": True}
+
+
 @app.post("/api/{admin_id}/invoice-drop")
 def invoice_drop(admin_id: str, payload: dict = Body(...)) -> dict:
     """Says a supplier invoice doesn't belong in the books (not for the company, a copy, a mistake):
@@ -769,6 +797,8 @@ def user_layer(admin_id: str) -> dict:
     expenses, seen, rc, dropped = [], set(), [], []
     for k, m in sorted(matches.items(), key=lambda km: km[1]["date"]):
         how, pay = m.get("how") or "upload", m.get("payment") or {}
+        if how == "currency":  # the books are wrong, but by how much only the accountant's booking says
+            continue
         if how == "drop":
             vat = vats.get(m["doc"])
             amount = round(m["amount"], 2)
@@ -878,7 +908,14 @@ def active_matches(admin_id: str) -> dict[str, dict]:
             if v.email:
                 connections.set_payment_match_doc(v.email, admin_id, k, m["doc"])
         doc, line = docs.get(m["doc"]) if m["doc"] else None, lines.get(k)
-        gone = m.get("how") == "drop" and m["doc"] and not doc and (m.get("payment") or {}).get("date", "")[:4] in loaded
+        how = m.get("how")
+        gone = how in ("drop", "currency") and m["doc"] and not doc and (m.get("payment") or {}).get("date", "")[:4] in loaded
+        if how == "currency":  # it goes once the books have it in euro (or no longer have it), paid or not
+            if gone or (doc and doc.get("foreign")):
+                overruled.append(k)
+            else:
+                out[k] = {**m, "status": doc["status"] if doc else None, "docDate": doc["date"] if doc else None}
+            continue
         if gone or (doc and doc["status"] == "paid") or (
                 line and (line["status"] == "booked" or (line["status"] == "invoice" and line.get("invoice")))):
             overruled.append(k)
@@ -1003,7 +1040,7 @@ def run_checks(admin_id: str, year: int) -> dict:
         # A payment without a bank line (a booking on a supplier or the unknown account) that no check
         # lists any more: the books placed it, so they win over the link (see active_matches).
         listed = {i.get("line") for c in found for i in c.get("items") or []}
-        for k in [k for k in matches if not k.startswith(("bank:", "paid:", "drop:")) and k not in listed]:
+        for k in [k for k in matches if not k.startswith(("bank:", "paid:", "drop:", "fx:")) and k not in listed]:
             connections.delete_payment_match(v.email, admin_id, k)
             del matches[k]
     found = checks.apply_matches(found, matches)
@@ -1063,9 +1100,13 @@ def invoices(admin_id: str, year: int) -> dict:
             "pendingTotal": round(sum(r["amount"] for r in pending), 2),
         }
 
-    linked = {m["doc"]: {"line": k, **m} for k, m in active_matches(admin_id).items() if m["doc"]}
+    active = active_matches(admin_id)
+    linked = {m["doc"]: {"line": k, **m} for k, m in active.items() if m["doc"] and m.get("how") != "currency"}
+    wrong = {m["doc"]: {"line": k, "currency": (m.get("payment") or {}).get("text")}
+             for k, m in active.items() if m["doc"] and m.get("how") == "currency"}
     # What you added, by the invoice's file, or its id when the books have no file for it.
     rows = [{**r, "matched": linked[key]} if (key := r.get("file") or r["id"]) in linked else r for r in rows]
+    rows = [{**r, "wrongCurrency": wrong[key]} if (key := r.get("file") or r["id"]) in wrong else r for r in rows]
     return {"sales": summary("sales"), "purchase": summary("purchase"), "invoices": rows}
 
 

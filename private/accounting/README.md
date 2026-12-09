@@ -94,6 +94,10 @@ Tapping "Matched by you", "Linked by you" or a way of paying undoes it, after as
 place: the page does not load again.
 On an invoice, that window can also drop it: it doesn't belong in the books (not for the company, a
 copy, a mistake), and your accountant removes it; once Yuki no longer has it, the drop goes too.
+A booked invoice can be marked as in the wrong currency (108 zloty booked as € 108): you give its
+currency, it gets its own point on Checks and in the mail, and it goes once the booking on the
+supplier account differs from the invoice's own amount. Invoices then shows the booked euro amount,
+with the amount on the invoice under it (Yuki's documents carry no currency).
 On a bank line, the same window can also say it wasn't for the company (a private payment from the
 company's account): your accountant books it on your current account.
 

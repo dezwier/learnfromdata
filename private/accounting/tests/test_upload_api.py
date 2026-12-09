@@ -371,3 +371,32 @@ def test_paid_privately_for_a_booked_invoice_without_a_file(monkeypatch, tmp_pat
     rows = client.get("/api/adm/invoices", params={"year": 2026}).json()["invoices"]
     assert [r.get("matched", {}).get("how") for r in rows] == ["private", "private"]
     assert {m["doc"] for m in connections.payment_matches("me@example.com", "adm").values()} == {"d1", "d2"}
+
+
+def test_wrong_currency(monkeypatch, tmp_path):
+    """A booked invoice in zloty, booked as euro: its own point first on Checks and in the mail, next
+    to how it was paid, and gone once the booking differs from the invoice's amount."""
+    from app import connections
+
+    monkeypatch.setenv("ACCOUNTING_DB", str(tmp_path / "a.db"))
+    fake, client = setup(monkeypatch)
+    docs = [{"kind": "purchase", "id": "t1", "file": "t1", "contact": "Tesla", "reference": "9", "date": "2026-06-02",
+             "amount": 108.0, "open": 108.0, "status": "overdue"}]
+    monkeypatch.setattr(main, "invoice_rows", lambda admin, year: docs if year == 2026 else [])
+    monkeypatch.setattr(main, "year_lines", lambda admin, year: [])
+    monkeypatch.setattr(main, "account_names", lambda admin: {})
+    monkeypatch.setattr(main, "computed_checks", lambda admin, year: [])
+    assert client.post("/api/adm/invoice-currency", json={"doc": "t1", "day": "2026-06-02", "currency": "eur"}).status_code == 400
+    assert client.post("/api/adm/invoice-currency", json={"doc": "t1", "day": "2026-06-02", "currency": "pln"}).status_code == 200
+    assert client.post("/api/adm/invoice-paid", json={"doc": "t1", "day": "2026-06-02", "how": "private"}).status_code == 200
+    row = client.get("/api/adm/invoices", params={"year": 2026}).json()["invoices"][0]
+    assert row["wrongCurrency"]["currency"] == "PLN" and row["matched"]["how"] == "private"  # both kept
+    cards = client.get("/api/adm/checks", params={"year": 2026}).json()["checks"]
+    card = next(c for c in cards if c["id"] == "wrong-currency")
+    assert card["items"][0]["mail"] == "Tesla · 9 (2/6/26): 108,00 PLN, booked as € 108,00"
+    assert client.get("/api/adm/user-layer").json()["expenses"] == []  # the numbers stay as booked
+    assert client.get("/api/adm/user-layer/counts").json()["currency"] == 1
+    # The accountant booked it again in euro: the invoice's own amount differs from the booking now.
+    docs[0] = {**docs[0], "amount": 25.2, "foreign": {"amount": 108.0}}
+    assert "wrongCurrency" not in client.get("/api/adm/invoices", params={"year": 2026}).json()["invoices"][0]
+    assert [m["how"] for m in connections.payment_matches("me@example.com", "adm").values()] == ["private"]

@@ -710,10 +710,11 @@ function invoiceTable(rows, kind) {
       + `${INV_STATUS[r.status][0]} in Yuki: your accountant still has to book it there.` : null;
     return h("tr", {},
       h("td", { class: "day" }, fmtDay(r.date)),
-      h("td", { "data-tip": linkedTip }, kind === "purchase" && r.matched && me.signedIn
+      h("td", { "data-tip": linkedTip, class: r.wrongCurrency ? "two-pills" : "" }, kind === "purchase" && r.matched && me.signedIn
         ? undoPill(label, cls, r.matched.line)
         : kind === "purchase" && payable(r) ? tapPill(label, cls, "How was it paid?", () => openPayLink(r))
-        : h("span", { class: `pill ${cls}` }, label)),
+        : h("span", { class: `pill ${cls}` }, label),
+        r.wrongCurrency && me.signedIn ? undoPill(`In ${r.wrongCurrency.currency || "other currency"}`, "warn", r.wrongCurrency.line) : null),
       r.contact ? clipCell(r.contact, "contact") : h("td", {}, h("span", { class: "muted" }, "unknown")),
       clipCell(r.description, "desc"),
       clipCell(r.reference, "ref"),
@@ -839,7 +840,7 @@ function checkCards() {
   groups.accountant.sort((a, b) => rank(a) - rank(b));
   return { groups };
 }
-const MINE_CARDS = /^(matched-by-you|paid-\w+|not-business|dropped)$/;
+const MINE_CARDS = /^(matched-by-you|paid-\w+|not-business|dropped|wrong-currency)$/;
 
 function mailPoints() {
   if (!state.checks) return [];
@@ -1011,6 +1012,15 @@ async function setNotBusiness(pay) {
     for (const l of state.bank?.lines || []) if (`bank:${l.id}` === pay.line) l.matched = { how: "nobusiness", doc: "", fileName: "Not for the company", date: pay.date };
   });
 }
+async function setWrongCurrency(r) {
+  const cur = (prompt(`Which currency is the invoice of ${money(r.amount)} in? A code like PLN, USD or GBP.`) || "").trim().toUpperCase();
+  if (!cur) return;
+  if (!/^[A-Z]{3}$/.test(cur) || cur === "EUR") return alert("Give a currency code like PLN, USD or GBP.");
+  const doc = r.file || r.id;
+  await saveLink(`/api/${state.admin}/invoice-currency`, { doc, day: r.date, currency: cur }, () => {
+    for (const x of state.invoices?.invoices || []) if ((x.file || x.id) === doc) x.wrongCurrency = { currency: cur, line: null };
+  });
+}
 async function dropInvoice(r) {
   const doc = r.file || r.id;
   await saveLink(`/api/${state.admin}/invoice-drop`, { doc, day: r.date }, () => {
@@ -1066,7 +1076,10 @@ async function openPayLink(r) {
   const ways = h("div", { class: "way-cards" }, Object.entries(WAY_CARDS).map(([how, card]) => wayCard(card, () => setPaidWay(r, how))));
   const head = (text) => h("p", { class: "label-row" }, h("b", {}, text));
   // Or it doesn't belong in the books at all: not for the company, a copy, a mistake.
-  const drop = [head("Not for the books"), h("div", { class: "way-cards" },
+  // Booked already: it may be booked wrong, in euro while the invoice is in another currency.
+  const booked = r.status !== "pending" && !r.wrongCurrency && !r.foreign;
+  const drop = [head("Wrong in the books"), h("div", { class: "way-cards" },
+    booked ? wayCard(["💱", "Wrong currency", "In zloty, dollars…, but booked as euro"], () => setWrongCurrency(r)) : null,
     wayCard(["🗑", "Drop it", "Not for the company, a copy or a mistake"], () => dropInvoice(r), "danger"))];
   $("#link-list").replaceChildren(head("Not from the company's bank account"), ways, head("A payment from the bank, the closest first"),
     h("div", { class: "empty" }, "Loading…"), ...drop);
@@ -1690,6 +1703,7 @@ async function showMineCounts() {
     const c = await api(`/api/${state.admin}/user-layer/counts`);
     const parts = [[c.links, "payment linked", "payments linked"], [c.paid, "invoice paid another way", "invoices paid another way"],
       [c.private, "private bank payment", "private bank payments"], [c.dropped, "invoice dropped", "invoices dropped"],
+      [c.currency, "invoice in the wrong currency", "invoices in the wrong currency"],
       [c.vat, "VAT amount", "VAT amounts"], [c.answers, "answer on Checks", "answers on Checks"]]
       .filter(([n]) => n).map(([n, one, many]) => `${n} ${n === 1 ? one : many}`);
     $("#conn-mine").hidden = false;

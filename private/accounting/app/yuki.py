@@ -364,6 +364,7 @@ class YukiLedger:
                 "subject": d.get("Subject", ""),
                 "reference": d.get("Reference", ""),
                 "amount": _num(d.get("Amount")),
+                "currency": (d.get("Currency") or d.get("Currency.Code") or "EUR").strip().upper(),
                 "file": d.get("ID", ""),  # every archive document has its file
             }
             for d in self.client.documents_in_folder(folder, start, end)

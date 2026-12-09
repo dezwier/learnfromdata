@@ -607,3 +607,4 @@ tr.mine.sub { cursor: pointer; }
 .way-card.danger:hover { border-color: var(--neg); }
 .way-card.danger b { color: var(--neg); }
 #link-list.table { overflow-x: hidden; }
+td.num.fx small { display: block; font-size: 11px; color: var(--muted); }

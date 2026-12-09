@@ -51,6 +51,14 @@ function h(tag, props = {}, ...children) {
 // A cell cut off with "…" when too long; hover (desktop) or tap (phone) shows all of it.
 const clipCell = (text, cls) => h("td", { class: `clip ${cls}`, "data-tip": text || null }, text || "");
 const amountCell = (v, extra = "") => h("td", { class: `num ${v < 0 ? "neg" : ""} ${extra}` }, money(v));
+// An invoice in another currency: euro at the ECB rate of its date, the original under it.
+function foreignCell(r) {
+  const f = r.foreign;
+  const orig = new Intl.NumberFormat("nl-BE", { style: "currency", currency: f.currency }).format(f.amount);
+  const tip = f.rate ? `${orig} at the ECB rate of ${fmtDate(r.date)} (1 ${f.currency} = € ${f.rate.toFixed(4).replace(".", ",")})`
+    : `${orig}: no ECB rate found, shown as it is`;
+  return h("td", { class: "num fx", "data-tip": tip }, f.rate ? money(r.amount) : orig, h("small", {}, f.rate ? orig : "no rate"));
+}
 
 // ---- api -----------------------------------------------------------------
 // Paths are relative ("api/..."), so the app works at / locally and at /accounting/app/ online.
@@ -711,7 +719,7 @@ function invoiceTable(rows, kind) {
       clipCell(r.description, "desc"),
       clipCell(r.reference, "ref"),
       h("td", { class: "day" }, fmtDay(r.dueDate)),
-      amountCell(r.amount),
+      r.foreign ? foreignCell(r) : amountCell(r.amount),
       h("td", { class: r.open && Math.abs(r.open) < Math.abs(r.amount) - 0.005 ? "num part" : "num" }, r.open ? money(r.open) : "–"),
       h("td", { class: "acts" }, r.file ? docLink(r) : ""));
   }));

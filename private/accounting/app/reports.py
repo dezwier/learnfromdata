@@ -392,6 +392,7 @@ def invoices(
                 "dueDate": due,
                 "status": status,
                 "file": doc.get("file") or "",
+                **({"foreign": doc["foreign"]} if doc.get("foreign") else {}),
             }
         )
     out.sort(key=lambda r: r["date"], reverse=True)

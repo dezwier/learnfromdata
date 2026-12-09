@@ -35,7 +35,7 @@ from lfd_billing import Billing
 from lfd_billing.router import WEBHOOK_PATH as BILLING_WEBHOOK_PATH
 from lfd_llm.router import usage_router
 
-from . import ai, chartmap, checks, connections, exact, preview, reports, vat
+from . import ai, chartmap, checks, connections, exact, fx, preview, reports, vat
 from .demo import DemoLedger
 from .ledger import PLATFORM_NAMES, Ledger, LedgerError
 from .yuki import PRIVATE_PAYMENT, YukiClient, YukiError, YukiLedger
@@ -890,7 +890,8 @@ def active_matches(admin_id: str) -> dict[str, dict]:
 
 
 def invoice_rows(admin_id: str, year: int) -> list[dict]:
-    docs = year_documents(admin_id, "sales", year) + year_documents(admin_id, "purchase", year)
+    # Amounts in euro: an invoice in another currency at the ECB rate of its date.
+    docs = fx.to_euro(year_documents(admin_id, "sales", year) + year_documents(admin_id, "purchase", year))
     open_items = cached(
         ("open", admin_id),
         lambda: ledger().open_items(admin_id, "sales") + ledger().open_items(admin_id, "purchase"),

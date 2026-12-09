@@ -11,6 +11,7 @@ headline) and fits each one, whole, to the store sizes, in the app repo next to 
     marketing/app-store/iphone-6.9/     1320 x 2868
     marketing/app-store/iphone-6.5/     1284 x 2778
     marketing/app-store/ipad-13/        2064 x 2752 (apps that run on iPad)
+    marketing/app-store/header/universal.png  5244 x 2950, App Store header and search-result art
 
 A blurred copy of the shot fills the edges. The website shots are 800 px wide, so the
 App Store sizes enlarge them: keep the originals at full size for sharper store images.
@@ -23,7 +24,7 @@ import re
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[1]
 WEBSITE = ROOT / "website"
@@ -81,6 +82,47 @@ def compose(shot: Image.Image, size: tuple[int, int]) -> Image.Image:
     return canvas
 
 
+def header(paths: list[Path], size: tuple[int, int] = (5244, 2950)) -> Image.Image:
+    """App Store header and search-result art (one Universal asset): the shots fanned out
+    on a dark backdrop, the website's first shot large in the centre safe area."""
+    w, h = size
+    with Image.open(paths[0]) as first:
+        corner = first.convert("RGB").getpixel((4, 4))
+    top, bottom = tuple(min(255, int(c * 1.25) + 8) for c in corner), tuple(int(c * 0.45) for c in corner)
+    canvas = Image.new("RGB", size)
+    for y in range(h):
+        t = y / h
+        canvas.paste(tuple(int(top[i] * (1 - t) + bottom[i] * t) for i in range(3)), (0, y, w, y + 1))
+    order = paths[:7]  # the first in the centre, the rest alternating left and right, outward
+    # Slots from the outside in, so the centre shot is drawn last, on top.
+    slots = []  # (index into order, x offset in card widths, scale, angle)
+    for k in range(1, len(order)):
+        side = -1 if k % 2 else 1
+        step = (k + 1) // 2
+        slots.append((k, side * step * 0.78, 1 - 0.1 * step, -side * 4 * step))
+    slots.sort(key=lambda s: -abs(s[1]))
+    slots.append((0, 0.0, 1.0, 0))
+    card_h = int(h * 0.80)
+    for index, offset, scale, angle in slots:
+        with Image.open(order[index]) as im:
+            shot = im.convert("RGB")
+        ch = int(card_h * scale)
+        cw = int(shot.width * ch / shot.height)
+        card = shot.resize((cw, ch), Image.LANCZOS).convert("RGBA")
+        radius = int(cw * 0.07)
+        mask = Image.new("L", (cw, ch), 0)
+        ImageDraw.Draw(mask).rounded_rectangle([0, 0, cw - 1, ch - 1], radius=radius, fill=255)
+        card.putalpha(mask)
+        card = card.rotate(angle, resample=Image.BICUBIC, expand=True)
+        x = int(w / 2 + offset * int(card_h * shot.width / shot.height) - card.width / 2)
+        y = int(h / 2 - card.height / 2)
+        shadow = Image.new("L", size, 0)
+        shadow.paste(card.getchannel("A").point(lambda a: int(a * 0.55)), (x + 30, y + 50))
+        canvas.paste((0, 0, 0), (0, 0), shadow.filter(ImageFilter.GaussianBlur(60)))
+        canvas.paste(card, (x, y), card)
+    return canvas
+
+
 def main(slugs: list[str]) -> None:
     for slug in slugs:
         target = repo(slug) / "marketing"
@@ -93,7 +135,10 @@ def main(slugs: list[str]) -> None:
                 with Image.open(path) as shot:
                     image = compose(shot.convert("RGB"), size)
                 image.save(out / f"{path.stem}.png", optimize=True)
-        print(f"{slug}: {len(shots(slug)[:8])} shots -> {target}/{{play-store/screenshots,app-store/iphone-6.9,app-store/iphone-6.5}}")
+        art = target / "app-store" / "header"
+        art.mkdir(parents=True, exist_ok=True)
+        header([path for path, _ in shots(slug)]).save(art / "universal.png", optimize=True)
+        print(f"{slug}: {len(shots(slug)[:8])} shots -> {target}/play-store, {target}/app-store")
 
 
 if __name__ == "__main__":

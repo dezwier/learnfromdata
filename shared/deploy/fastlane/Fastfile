@@ -39,6 +39,28 @@ end
 
 # Apple processes an upload for 5 to 30 minutes before it can be submitted, and deliver looks only
 # once (Talivo 1.4.5: "Build number: 49 does not exist"). Poll until the build is VALID.
+# App Store Connect's READY_FOR_REVIEW (every field filled in, not yet submitted: a new app's
+# first version once its page is complete) is still an editable version, but fastlane 2.242
+# doesn't count it, tries to create a second version beside it, and Apple refuses ("You cannot
+# create a new version of the App in the current state"). Count it, so deliver renames that
+# version to VERSION and submits it.
+module LfdEditableReadyForReview
+  EDITABLE = %w[
+    PREPARE_FOR_SUBMISSION DEVELOPER_REJECTED REJECTED METADATA_REJECTED WAITING_FOR_REVIEW
+    INVALID_BINARY READY_FOR_REVIEW
+  ].freeze
+
+  def get_edit_app_store_version(client: nil, platform: nil, includes: Spaceship::ConnectAPI::AppStoreVersion::ESSENTIAL_INCLUDES)
+    client ||= Spaceship::ConnectAPI
+    platform ||= Spaceship::ConnectAPI::Platform::IOS
+    filter = { appVersionState: EDITABLE.join(","), platform: platform }
+    get_app_store_versions(client: client, filter: filter, includes: includes)
+      .max_by { |v| Gem::Version.new(v.version_string) }
+  end
+end
+Spaceship::ConnectAPI::App.prepend(LfdEditableReadyForReview)
+
+
 def wait_for_build(api_key, bundle_id, version, build_number, timeout_minutes: 90)
   Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.from(hash: api_key)
   app = Spaceship::ConnectAPI::App.find(bundle_id) || UI.user_error!("No app #{bundle_id} in App Store Connect")

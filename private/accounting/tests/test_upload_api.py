@@ -330,3 +330,24 @@ def test_drop_an_invoice(monkeypatch, tmp_path):
     docs.clear()
     assert client.get("/api/adm/user-layer").json()["dropped"] == []
     assert connections.payment_matches("me@example.com", "adm") == {}
+
+
+
+def test_clear_what_you_added(monkeypatch, tmp_path):
+    """Settings counts what you added for these books; clearing forgets it, the books untouched."""
+    from app import connections
+
+    monkeypatch.setenv("ACCOUNTING_DB", str(tmp_path / "a.db"))
+    fake, client = setup(monkeypatch)
+    docs = [{"kind": "purchase", "id": "d1", "file": "d1", "contact": "Zara", "reference": "4", "date": "2026-06-02",
+             "amount": 60.5, "open": 60.5, "status": "open"}]
+    monkeypatch.setattr(main, "invoice_rows", lambda admin, year: docs if year == 2026 else [])
+    monkeypatch.setattr(main, "year_lines", lambda admin, year: [])
+    monkeypatch.setattr(main, "account_names", lambda admin: {})
+    assert client.post("/api/adm/invoice-paid", json={"doc": "d1", "day": "2026-06-02", "how": "private"}).status_code == 200
+    got = client.get("/api/adm/user-layer/counts").json()
+    assert got["paid"] == 1 and got["links"] == got["dropped"] == got["private"] == 0
+    assert client.delete("/api/adm/user-layer").status_code == 200
+    assert connections.payment_matches("me@example.com", "adm") == {}
+    assert sum(client.get("/api/adm/user-layer/counts").json().values()) == 0
+    assert client.get("/api/adm/invoices", params={"year": 2026}).json()["invoices"][0].get("matched") is None

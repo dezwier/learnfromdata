@@ -732,6 +732,21 @@ def document_vat(admin_id: str, doc: str, payload: dict = Body(...)) -> dict:
     return {"ok": True, "vat": vat, "source": source if vat is not None else None}
 
 
+@app.get("/api/{admin_id}/user-layer/counts")
+def user_layer_counts(admin_id: str) -> dict:
+    """How much you added for these books, for Settings."""
+    v = _signed_in()
+    return connections.user_layer_counts(v.email, admin_id)
+
+
+@app.delete("/api/{admin_id}/user-layer")
+def clear_user_layer(admin_id: str) -> dict:
+    """Forgets everything you added for these books (nothing in the books changes)."""
+    v = _signed_in()
+    connections.clear_user_layer(v.email, admin_id)
+    return {"ok": True}
+
+
 @app.get("/api/{admin_id}/user-layer")
 def user_layer(admin_id: str) -> dict:
     """What the director added that the books don't have yet, as it changes the numbers:

@@ -121,6 +121,11 @@
         <small>Reads the receipts you upload, suggests what unmatched bank lines are, writes the mail to your accountant and answers questions about your books. For that, the receipt or the figures needed are sent to OpenAI, which does not train on them. Every number shown still comes straight from your books.</small></span></label>
       <button type="button" class="ghost" id="conn-chart" hidden>Map your Dutch chart of accounts</button>
     </div>
+    <!-- Connected: what you added in this app, and a way to clear it all. -->
+    <div id="conn-mine" class="fields" hidden>
+      <p><b>What you added</b><br><small class="muted" id="conn-mine-text"></small></p>
+      <button type="button" class="ghost danger" id="conn-mine-clear">Clear all of it</button>
+    </div>
     <div id="conn-msg" hidden></div>
     <div class="actions">
       <button type="button" class="ghost" id="conn-refresh" title="Read your books again" hidden>↻ Reload</button>

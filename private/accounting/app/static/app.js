@@ -1625,7 +1625,7 @@ function renderMe() {
   $("#conn-open").hidden = !me.signedIn;
   $("#upload-open").hidden = !me.canUpload;
   $("#ask-open").hidden = !me.ai;
-  $("#conn-open").textContent = me.mode === "connected" ? me.platformName : "Connect";
+  $("#conn-open").textContent = me.mode === "connected" ? "Settings" : "Connect";
 }
 
 const ACCESS = { yuki: (w) => (w ? "Read and upload" : "Read only"), exact: () => "Read only" };
@@ -1647,10 +1647,10 @@ function openConn() {
   const connected = me.mode === "connected";
   $("#conn-form").reset();
   connMsg(connected || me.canConnect ? null : "Connecting is not available yet: the server has no key for storing secrets safely.", "bad");
-  $("#conn-title").textContent = connected ? `Connected to ${me.company || me.platformName}` : "Connect your books";
+  $("#conn-title").textContent = connected ? "Settings" : "Connect your books";
   $("#conn-status").hidden = !connected;
   $("#conn-status").textContent = connected
-    ? `${me.platformName}, ${(ACCESS[me.platform] || ACCESS.exact)(me.write).toLowerCase()}. To use other books, disconnect first.`
+    ? `Connected to ${me.company || me.platformName}: ${me.platformName}, ${(ACCESS[me.platform] || ACCESS.exact)(me.write).toLowerCase()}. To use other books, disconnect first.`
     : "";
   $("#conn-fields").hidden = connected;
   $("#conn-ai").hidden = !connected || !me.aiConfigured;
@@ -1666,8 +1666,32 @@ function openConn() {
   // Exact Online is only offered once its app registration is set on the server.
   $("#conn-platforms").hidden = !(me.exactRegions || []).length;
   if (!connected) pickPlatform();
+  $("#conn-mine").hidden = true;
+  if (me.signedIn) showMineCounts();
   connDlg.showModal();
 }
+// Settings: what you added for these books (links, ways of paying, drops, VATs, answers), and clearing it.
+async function showMineCounts() {
+  try {
+    const c = await api(`/api/${state.admin}/user-layer/counts`);
+    const parts = [[c.links, "payment linked", "payments linked"], [c.paid, "invoice paid another way", "invoices paid another way"],
+      [c.private, "private bank payment", "private bank payments"], [c.dropped, "invoice dropped", "invoices dropped"],
+      [c.vat, "VAT amount", "VAT amounts"], [c.answers, "answer on Checks", "answers on Checks"]]
+      .filter(([n]) => n).map(([n, one, many]) => `${n} ${n === 1 ? one : many}`);
+    $("#conn-mine").hidden = false;
+    $("#conn-mine-text").textContent = parts.length ? `${parts.join(" · ")}. Kept for you on every device until the books have it.`
+      : "Nothing yet. Links, ways of paying and answers you give here show up in your numbers until the books have them.";
+    $("#conn-mine-clear").hidden = !parts.length;
+  } catch { /* Settings work without it */ }
+}
+$("#conn-mine-clear").onclick = () => guarded(async () => {
+  if (!confirm("Clear everything you added for these books? Your links, ways of paying, private bank payments, dropped invoices, "
+    + "VAT amounts and answers are forgotten. Nothing changes in your books, and this can't be undone.")) return;
+  await api(`/api/${state.admin}/user-layer`, { method: "DELETE" });
+  state.checks = null;
+  await linksChanged(null);
+  await showMineCounts();
+});
 $("#conn-open").onclick = openConn;
 $("#conn-ai-on").onchange = async (ev) => {
   const on = ev.target.checked;

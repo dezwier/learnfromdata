@@ -289,6 +289,30 @@ def save_document_vat(email: str, company: str, doc: str, vat: float | None, sou
         )
 
 
+def user_layer_counts(email: str, company: str) -> dict[str, int]:
+    """How much the director added for one company: links and ways of paying by kind, VATs, answers."""
+    with _lock, _connect() as db:
+        hows = dict(db.execute("SELECT how, count(*) FROM payment_matches WHERE email = ? AND company = ? GROUP BY how",
+                               (email.lower(), company)).fetchall())
+        vats = db.execute("SELECT count(*) FROM document_vat WHERE email = ? AND company = ?", (email.lower(), company)).fetchone()[0]
+        answers = db.execute("SELECT count(*) FROM check_state WHERE email = ? AND company = ? AND (answer IS NOT NULL OR note IS NOT NULL)",
+                             (email.lower(), company)).fetchone()[0]
+    return {"links": sum(n for h, n in hows.items() if h in ("upload", "document", "invoice")),
+            "paid": sum(n for h, n in hows.items() if h in ("private", "cash", "card")),
+            "private": hows.get("nobusiness", 0), "dropped": hows.get("drop", 0), "vat": vats, "answers": answers}
+
+
+def clear_user_layer(email: str, company: str) -> None:
+    """Forgets everything the director added for one company: links, ways of paying, private bank
+    lines, dropped invoices, VATs and answers. What was mailed stays marked as mailed."""
+    with _lock, _connect() as db:
+        args = (email.lower(), company)
+        db.execute("DELETE FROM payment_matches WHERE email = ? AND company = ?", args)
+        db.execute("DELETE FROM document_vat WHERE email = ? AND company = ?", args)
+        db.execute("UPDATE check_state SET answer = NULL, note = NULL WHERE email = ? AND company = ?", args)
+        db.execute("DELETE FROM check_state WHERE email = ? AND company = ? AND sent IS NULL", args)
+
+
 def delete(email: str) -> None:
     """Disconnect: the stored secret and everything kept for this user's books go."""
     with _lock, _connect() as db:

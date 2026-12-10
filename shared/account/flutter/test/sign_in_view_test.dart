@@ -87,7 +87,7 @@ void main() {
     await pump(tester, view(onSignedIn: () => signedIn++));
     expect(find.text('Welcome back'), findsOneWidget);
     expect(find.text('Google'), findsOneWidget);
-    expect(find.text('Sign in with Apple'), findsOneWidget);
+    expect(find.text('Apple'), findsOneWidget);
     await tester.enterText(find.widgetWithText(TextField, 'Email'), ' me@example.com ');
     await tester.enterText(find.widgetWithText(TextField, 'Password'), 'secret123');
     await tester.tap(find.widgetWithText(ElevatedButton, 'Sign in'));
@@ -158,13 +158,6 @@ void main() {
     expect(signedIn, 1);
   });
 
-  testWidgets('the Sign up tab: Sign up with Apple', (tester) async {
-    await pump(tester, view());
-    await tester.tap(find.text("Don't have an account? Sign up"));
-    await tester.pumpAndSettle();
-    expect(find.text('Sign up with Apple'), findsOneWidget);
-  });
-
   testWidgets('no saveUsername: no Username field', (tester) async {
     await pump(tester, view());
     await tester.tap(find.text("Don't have an account? Sign up"));
@@ -207,7 +200,7 @@ void main() {
   testWidgets('unavailable methods are hidden', (tester) async {
     when(() => flows.isAvailable(SignInMethod.google)).thenAnswer((_) async => false);
     await pump(tester, view());
-    expect(find.text('Sign in with Apple'), findsOneWidget);
+    expect(find.text('Apple'), findsOneWidget);
     expect(find.text('Google'), findsNothing);
   });
 

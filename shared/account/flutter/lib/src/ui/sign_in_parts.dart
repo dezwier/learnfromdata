@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import '../sign_in_method.dart';
 import 'sign_in_strings.dart';
@@ -18,6 +17,7 @@ class SignInCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       elevation: 0,
+      margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
         side: BorderSide(color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.2)),
@@ -177,12 +177,19 @@ class EmailSignInForm extends StatelessWidget {
               autofill: AutofillHints.password,
               busy: busy,
               onSubmit: onSubmit),
-          const SizedBox(height: 8),
           Align(
             alignment: Alignment.centerRight,
-            child: TextButton(onPressed: busy ? null : onForgotPassword, child: Text(strings.forgotPassword)),
+            child: TextButton(
+              onPressed: busy ? null : onForgotPassword,
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Text(strings.forgotPassword),
+            ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 4),
           PrimaryButton(label: strings.signIn, busy: busy, spinning: spinning, onPressed: onSubmit),
         ],
       ),
@@ -308,13 +315,13 @@ class MutedTextButton extends StatelessWidget {
   }
 }
 
-/// Apple's own Sign in with Apple button (App Store review asks for it),
-/// Google's under it, both full width. Null callbacks hide a button.
+/// Google and Apple side by side, the same size and shape: Google outlined,
+/// Apple in Apple's black (white in dark mode) with its logo. Null callbacks
+/// hide a button.
 class SocialSignIn extends StatelessWidget {
   const SocialSignIn({
     super.key,
     required this.strings,
-    required this.signUp,
     required this.busy,
     this.busyWith,
     this.onGoogle,
@@ -322,9 +329,6 @@ class SocialSignIn extends StatelessWidget {
   });
 
   final SignInStrings strings;
-
-  /// On the Sign up tab: "Sign up with Apple".
-  final bool signUp;
   final bool busy;
 
   /// The method running, whose button shows a spinner.
@@ -337,73 +341,51 @@ class SocialSignIn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final appleFill = dark ? Colors.white : Colors.black;
+    final appleInk = dark ? Colors.black : Colors.white;
+    final buttons = [
+      if (onGoogle != null)
+        _LogoButton(
+          label: strings.google,
+          logo: const GoogleLogo(size: _logoSize),
+          busy: busy,
+          spinning: busyWith == SignInMethod.google,
+          onPressed: onGoogle!,
+        ),
+      if (onApple != null)
+        _LogoButton(
+          label: strings.apple,
+          logo: Icon(Icons.apple, size: _logoSize + 2, color: appleInk),
+          fill: appleFill,
+          ink: appleInk,
+          busy: busy,
+          spinning: busyWith == SignInMethod.apple,
+          onPressed: onApple!,
+        ),
+    ];
+    return Row(
       children: [
-        if (onApple != null)
-          Opacity(
-            opacity: busy && busyWith != SignInMethod.apple ? 0.5 : 1,
-            child: IgnorePointer(
-              ignoring: busy,
-              child: busyWith == SignInMethod.apple
-                  ? _AppleSpinner(dark: dark)
-                  : SignInWithAppleButton(
-                      onPressed: onApple!,
-                      text: signUp ? strings.signUpWithApple : strings.signInWithApple,
-                      height: _buttonHeight,
-                      style: dark ? SignInWithAppleButtonStyle.white : SignInWithAppleButtonStyle.black,
-                      borderRadius: const BorderRadius.all(Radius.circular(8)),
-                    ),
-            ),
-          ),
-        if (onApple != null && onGoogle != null) const SizedBox(height: 10),
-        if (onGoogle != null)
-          _OutlinedLogoButton(
-            label: strings.google,
-            logo: const GoogleLogo(size: _logoSize),
-            busy: busy,
-            spinning: busyWith == SignInMethod.google,
-            onPressed: onGoogle!,
-          ),
+        for (var i = 0; i < buttons.length; i++) ...[
+          if (i > 0) const SizedBox(width: 10),
+          Expanded(child: buttons[i]),
+        ],
       ],
-    );
-  }
-}
-
-const _buttonHeight = 44.0;
-
-/// The Apple button's shape while its sheet is open.
-class _AppleSpinner extends StatelessWidget {
-  const _AppleSpinner({required this.dark});
-
-  final bool dark;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: _buttonHeight,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: dark ? Colors.white : Colors.black,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: SizedBox.square(
-        dimension: _logoSize,
-        child: CircularProgressIndicator(strokeWidth: 2, color: dark ? Colors.black : Colors.white),
-      ),
     );
   }
 }
 
 const _logoSize = 18.0;
 
-class _OutlinedLogoButton extends StatelessWidget {
-  const _OutlinedLogoButton({
+/// One social button: a logo and a label, centred, 44 high.
+class _LogoButton extends StatelessWidget {
+  const _LogoButton({
     required this.label,
     required this.logo,
     required this.busy,
     required this.spinning,
     required this.onPressed,
+    this.fill,
+    this.ink,
   });
 
   final String label;
@@ -412,26 +394,33 @@ class _OutlinedLogoButton extends StatelessWidget {
   final bool spinning;
   final VoidCallback onPressed;
 
+  /// Background and text colour; null: outlined in the theme's colours.
+  final Color? fill;
+  final Color? ink;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final ink = this.ink ?? scheme.onSurface;
     return SizedBox(
-      height: _buttonHeight,
+      height: 44,
       child: OutlinedButton.icon(
         onPressed: busy ? null : onPressed,
         icon: spinning
-            ? const SizedBox(
-                width: _logoSize,
-                height: _logoSize,
-                child: CircularProgressIndicator(strokeWidth: 2),
+            ? SizedBox.square(
+                dimension: _logoSize,
+                child: CircularProgressIndicator(strokeWidth: 2, color: ink),
               )
             : logo,
         label: Text(label),
         style: OutlinedButton.styleFrom(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          side: BorderSide(color: scheme.outline.withValues(alpha: 0.5)),
+          side: BorderSide(color: fill ?? scheme.outline.withValues(alpha: 0.5)),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          foregroundColor: scheme.onSurface,
+          backgroundColor: fill,
+          foregroundColor: ink,
+          disabledBackgroundColor: fill?.withValues(alpha: 0.5),
+          disabledForegroundColor: ink.withValues(alpha: 0.5),
           textStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
         ),
       ),

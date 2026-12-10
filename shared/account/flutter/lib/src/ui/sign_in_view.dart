@@ -12,8 +12,8 @@ import 'sign_in_strings.dart';
 typedef SignInSlotBuilder = Widget Function(BuildContext context, SignInViewState view, bool signUp);
 
 /// The sign-in screen (../../SPEC.md, Sign-in screen), the same in every app:
-/// a Sign in and a Sign up tab with email and password, Apple's own Sign in
-/// with Apple button and Google under it, and forgot password in a dialog,
+/// a Sign in and a Sign up tab with email and password, Google and Apple
+/// side by side, and forgot password in a dialog,
 /// all on [account].
 ///
 /// Colours and text styles come from the app's [Theme]; texts from [strings];
@@ -240,7 +240,6 @@ class SignInViewState extends State<SignInView> with SingleTickerProviderStateMi
     final busy = isBusy;
     final social = SocialSignIn(
       strings: _s,
-      signUp: signUp,
       busy: busy,
       busyWith: _busyWith,
       onGoogle: _google ? () => _withProvider(SignInMethod.google) : null,

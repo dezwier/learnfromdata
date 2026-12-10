@@ -76,7 +76,7 @@ export const artifacts: Artifact[] = [
     topic: "Health",
     title: "Health Viewer",
     blurb:
-      "Open your Apple Health export and see it as charts: heart rate, HRV, breathing, temperature and oxygen; steps, calories and workouts; and how long and how well you sleep. Your file never leaves the browser.",
+      "Open your Apple Health export and see it as charts: heart rate, HRV, breathing, temperature and oxygen; steps, calories and workouts; and how long and how well you sleep. Try it on the maker's own data, or log in and open your own: it never leaves the browser.",
     thumb: { light: "/work/artifacts/health-light.jpg", dark: "/work/artifacts/health-dark.jpg" },
   },
 ];

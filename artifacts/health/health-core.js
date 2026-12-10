@@ -324,37 +324,18 @@
       if (best === null) return null;
       const asleep = bySrc.get(best).filter((g) => g.st >= 1 && g.st <= 4).sort((a, b) => a.s - b.s);
 
-      // Blocks of sleep more than 90 minutes apart: the longest is the night, the rest naps.
-      const blocks = [];
-      let cur = null;
-      for (const g of asleep) {
-        if (!cur || g.s - cur.e > 90 * 60000) blocks.push((cur = { segs: [], e: g.e, total: 0 }));
-        cur.segs.push(g);
-        cur.e = Math.max(cur.e, g.e);
-        cur.total += g.e - g.s;
-      }
-      // The night is the longest block plus any other block that starts between 20:00 and
-      // 10:00 (awake for a while at 3 am, then back to sleep); what starts in the day is a nap.
-      blocks.sort((a, b) => b.total - a.total);
-      const main = blocks[0];
-      let nap = 0;
-      for (let k = 1; k < blocks.length; k++) {
-        const c = blocks[k].segs[0].sc;
-        if (c >= 20 * 60 || c < 10 * 60) {
-          main.segs.push(...blocks[k].segs);
-          main.total += blocks[k].total;
-        } else nap += blocks[k].total;
-      }
-      main.segs.sort((a, b) => a.s - b.s);
+      // Every stretch of sleep the source recorded for this day counts toward its night.
+      const main = { segs: asleep };
 
       const stage = [0, 0, 0, 0, 0];
       for (const g of main.segs) stage[g.st] += g.e - g.s;
-      // Wake-ups: gaps of a minute or more between stretches of sleep.
+      // Wake-ups: gaps of a minute or more between stretches of sleep. A gap of more than
+      // three hours is a day spent up, not time awake in the night.
       let wakeups = 0, awake = 0, reach = main.segs[0].e;
       for (let k = 1; k < main.segs.length; k++) {
         const g = main.segs[k];
         const gap = g.s - reach;
-        if (gap >= 60000) { wakeups++; awake += gap; }
+        if (gap >= 60000 && gap <= 3 * 3600000) { wakeups++; awake += gap; }
         if (g.e > reach) reach = g.e;
       }
       const first = main.segs[0];
@@ -372,7 +353,6 @@
         if (g.s < ib0) ib0 = g.s;
         if (g.e > ib1) ib1 = g.e;
       }
-      const span = last.e - first.s;
       const sleepMs = stage[1] + stage[2] + stage[3] + stage[4];
       const M = 60000;
       return {
@@ -385,9 +365,8 @@
         wakeups,
         bed,
         wake,
-        eff: span > 0 ? (100 * sleepMs) / span : null,
+        eff: sleepMs + awake > 0 ? (100 * sleepMs) / (sleepMs + awake) : null,
         inbed_min: ib1 > ib0 ? Math.max(ib1, last.e) / M - Math.min(ib0, first.s) / M : null,
-        nap_min: nap / M,
         staged: stage[2] + stage[3] + stage[4] > 0 ? 1 : 0,
       };
     }

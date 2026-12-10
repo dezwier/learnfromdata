@@ -481,7 +481,6 @@ const CHARTS = {
     { id: "awake", title: "Time awake in the night", cap: "Minutes awake between falling asleep and getting up", perDay: 1, fmt: units.min, axis: ax, zero: true, layers: [{ kind: "bar", key: "awake_min", color: C("c2"), name: "Awake" }] },
     { id: "eff", title: "Sleep efficiency", cap: "Share of the night spent asleep", fmt: units.pct, axis: (v) => num(v) + "%", max: 100, layers: [{ kind: "line", key: "eff", color: C("c3"), name: "Efficiency" }] },
     { id: "disturb", title: "Breathing disturbances", cap: "Per hour of sleep, as the Watch measures them", fmt: (v) => num(v, 1), axis: ax, connect: false, layers: [{ kind: "line", key: "disturb", color: C("c5"), name: "Per hour" }] },
-    { id: "naps", title: "Naps", cap: "Sleep apart from the night", perDay: 1, fmt: units.min, axis: ax, zero: true, layers: [{ kind: "bar", key: "nap_min", color: C("c4"), name: "Naps" }] },
   ],
 };
 

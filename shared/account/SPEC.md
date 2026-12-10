@@ -40,7 +40,7 @@ Firebase project setting: **one account per email address** (the default). Each 
 | Continue with Google / Apple | One button signs in or creates the account. Native picker on Android and iOS, popup on web. Cancelling is silent. |
 | Email already used by another method | Message: "This email already has an account. Sign in with your original method, then link {provider} in Account settings." |
 
-`SignInView(account: ...)` is this screen, the same in every app (Talivo's): a Sign in and a Sign up tab, each a card with the fields and a filled button; under it "Or continue with" and outlined Google and Apple buttons side by side (logos drawn in the package, where `account.isAvailable` says so); a link to the other tab. Forgot password asks for the email in a dialog, prefilled. The Sign up tab has Username, Email and Password. Only colours (the app's theme), texts and what is above the tabs differ:
+`SignInView(account: ...)` is this screen, the same in every app (Talivo's): a Sign in and a Sign up tab, each a card with the fields and a filled button; under it "Or continue with", Apple's own Sign in with Apple button (black, white in dark mode; App Store review rejected a home-made one in Mesozoica) and an outlined Google button under it, both full width and where `account.isAvailable` says so (the Google logo drawn in the package); a link to the other tab. Forgot password asks for the email in a dialog, prefilled. The Sign up tab has Username, Email and Password. Only colours (the app's theme), texts and what is above the tabs differ:
 
 | Option | |
 | --- | --- |

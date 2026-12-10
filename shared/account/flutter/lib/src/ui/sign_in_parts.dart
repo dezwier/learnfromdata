@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import '../sign_in_method.dart';
 import 'sign_in_strings.dart';
@@ -307,11 +308,13 @@ class MutedTextButton extends StatelessWidget {
   }
 }
 
-/// Google and Apple side by side. Null callbacks hide a button.
+/// Apple's own Sign in with Apple button (App Store review asks for it),
+/// Google's under it, both full width. Null callbacks hide a button.
 class SocialSignIn extends StatelessWidget {
   const SocialSignIn({
     super.key,
     required this.strings,
+    required this.signUp,
     required this.busy,
     this.busyWith,
     this.onGoogle,
@@ -319,6 +322,9 @@ class SocialSignIn extends StatelessWidget {
   });
 
   final SignInStrings strings;
+
+  /// On the Sign up tab: "Sign up with Apple".
+  final bool signUp;
   final bool busy;
 
   /// The method running, whose button shows a spinner.
@@ -330,31 +336,61 @@ class SocialSignIn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final buttons = [
-      if (onGoogle != null)
-        _OutlinedLogoButton(
-          label: strings.google,
-          logo: const GoogleLogo(size: _logoSize),
-          busy: busy,
-          spinning: busyWith == SignInMethod.google,
-          onPressed: onGoogle!,
-        ),
-      if (onApple != null)
-        _OutlinedLogoButton(
-          label: strings.apple,
-          logo: Icon(Icons.apple, size: _logoSize + 2, color: Theme.of(context).colorScheme.onSurface),
-          busy: busy,
-          spinning: busyWith == SignInMethod.apple,
-          onPressed: onApple!,
-        ),
-    ];
-    return Row(
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (var i = 0; i < buttons.length; i++) ...[
-          Expanded(child: buttons[i]),
-          if (i != buttons.length - 1) const SizedBox(width: 10),
-        ],
+        if (onApple != null)
+          Opacity(
+            opacity: busy && busyWith != SignInMethod.apple ? 0.5 : 1,
+            child: IgnorePointer(
+              ignoring: busy,
+              child: busyWith == SignInMethod.apple
+                  ? _AppleSpinner(dark: dark)
+                  : SignInWithAppleButton(
+                      onPressed: onApple!,
+                      text: signUp ? strings.signUpWithApple : strings.signInWithApple,
+                      height: _buttonHeight,
+                      style: dark ? SignInWithAppleButtonStyle.white : SignInWithAppleButtonStyle.black,
+                      borderRadius: const BorderRadius.all(Radius.circular(8)),
+                    ),
+            ),
+          ),
+        if (onApple != null && onGoogle != null) const SizedBox(height: 10),
+        if (onGoogle != null)
+          _OutlinedLogoButton(
+            label: strings.google,
+            logo: const GoogleLogo(size: _logoSize),
+            busy: busy,
+            spinning: busyWith == SignInMethod.google,
+            onPressed: onGoogle!,
+          ),
       ],
+    );
+  }
+}
+
+const _buttonHeight = 44.0;
+
+/// The Apple button's shape while its sheet is open.
+class _AppleSpinner extends StatelessWidget {
+  const _AppleSpinner({required this.dark});
+
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: _buttonHeight,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: dark ? Colors.white : Colors.black,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: SizedBox.square(
+        dimension: _logoSize,
+        child: CircularProgressIndicator(strokeWidth: 2, color: dark ? Colors.black : Colors.white),
+      ),
     );
   }
 }
@@ -380,7 +416,7 @@ class _OutlinedLogoButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return SizedBox(
-      height: 44,
+      height: _buttonHeight,
       child: OutlinedButton.icon(
         onPressed: busy ? null : onPressed,
         icon: spinning

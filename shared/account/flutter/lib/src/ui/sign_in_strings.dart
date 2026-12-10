@@ -23,6 +23,8 @@ class SignInStrings {
     this.haveAccount = 'Already have an account? Sign in',
     this.google = 'Google',
     this.apple = 'Apple',
+    this.signInWithApple = 'Sign in with Apple',
+    this.signUpWithApple = 'Sign up with Apple',
     this.fillAllFields = 'Please fill in all fields',
     this.enterEmailFirst = 'Enter your email first',
     this.resetTitle = 'Reset password',
@@ -60,9 +62,14 @@ class SignInStrings {
   final String noAccount;
   final String haveAccount;
 
-  /// The labels of the Google and Apple buttons.
+  /// The label of the Google button; [apple] names Apple in messages.
   final String google;
   final String apple;
+
+  /// Apple's own button, on the Sign in and the Sign up tab (Apple's
+  /// approved titles: keep "Sign in with Apple" or a translation of it).
+  final String signInWithApple;
+  final String signUpWithApple;
   final String fillAllFields;
 
   /// Forgot password with the dialog's email left empty.

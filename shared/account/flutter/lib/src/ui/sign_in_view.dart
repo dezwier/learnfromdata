@@ -8,53 +8,28 @@ import '../sign_in_method.dart';
 import 'sign_in_parts.dart';
 import 'sign_in_strings.dart';
 
-/// The fields of the Sign up tab besides email and password.
-enum SignUpField { fullName, username }
-
-/// How the Google and Apple buttons look.
-enum SocialButtons {
-  /// Outlined Google and Apple buttons side by side (Talivo).
-  row,
-
-  /// Apple's own black or white button, Google's outlined one under it (Mesozoica).
-  stacked,
-}
-
-/// What a person typed on the Sign up tab.
-class SignUpDetails {
-  const SignUpDetails({required this.email, this.username, this.fullName});
-
-  final String email;
-
-  /// Null when the field is not shown or was left empty.
-  final String? username;
-  final String? fullName;
-}
-
 /// Builds a slot under a tab (e.g. a debug quick login); [signUp] says which tab.
 typedef SignInSlotBuilder = Widget Function(BuildContext context, SignInViewState view, bool signUp);
 
-/// The sign-in screen (../../SPEC.md, Sign-in screen): a Sign in and a Sign up
-/// tab with email and password, Google and Apple, and forgot password, all on
-/// [account].
+/// The sign-in screen (../../SPEC.md, Sign-in screen), the same in every app:
+/// a Sign in and a Sign up tab with email and password, Google and Apple side
+/// by side, and forgot password in a dialog, all on [account].
 ///
-/// Colours and text styles come from the app's [Theme]; texts from [strings].
-/// Errors and notices go to [onError] and [onNotice] (the app's toasts or
-/// snackbars; default a snackbar). Cancelling Google or Apple shows nothing.
+/// Colours and text styles come from the app's [Theme]; texts from [strings];
+/// the app's logo goes in [header]. Errors and notices go to [onError] and
+/// [onNotice] (the app's toasts or snackbars; default a snackbar). Cancelling
+/// Google or Apple shows nothing.
 class SignInView extends StatefulWidget {
   const SignInView({
     super.key,
     required this.account,
     this.strings = const SignInStrings(),
-    this.signUpFields = const {SignUpField.username},
-    this.socialButtons = SocialButtons.row,
-    this.resetWithDialog = true,
+    this.saveUsername,
     this.busy = false,
     this.onError,
     this.onNotice,
     this.errorMessage,
     this.onSignedIn,
-    this.onAccountCreated,
     this.header,
     this.footer,
     this.maxWidth = 500,
@@ -63,13 +38,11 @@ class SignInView extends StatefulWidget {
   final AccountController account;
   final SignInStrings strings;
 
-  /// Shown on the Sign up tab above email and password, in the order of [SignUpField].
-  final Set<SignUpField> signUpFields;
-  final SocialButtons socialButtons;
-
-  /// Forgot password asks for the email in a dialog (prefilled); false: it
-  /// uses the email field and asks to fill it first.
-  final bool resetWithDialog;
+  /// Saves the username chosen on the Sign up tab, once the new account is
+  /// signed in (the app's profile endpoint, e.g. `PATCH /auth/update-profile`).
+  /// Throwing shows its error; the account stays, with the username the
+  /// backend made up. Null hides the Username field.
+  final Future<void> Function(String username)? saveUsername;
 
   /// The app is busy too (e.g. loading the user after sign-in).
   final bool busy;
@@ -81,10 +54,6 @@ class SignInView extends StatefulWidget {
 
   /// After a sign-in or sign-up that went through (not a cancelled sheet).
   final VoidCallback? onSignedIn;
-
-  /// After an email account was created and signed in, with what was typed
-  /// (e.g. save the chosen username). Throwing shows its error.
-  final Future<void> Function(SignUpDetails details)? onAccountCreated;
 
   /// Above the tabs (e.g. the app's logo).
   final Widget? header;
@@ -104,8 +73,7 @@ class SignInViewState extends State<SignInView> with SingleTickerProviderStateMi
   final newEmail = TextEditingController();
   final newPassword = TextEditingController();
   final username = TextEditingController();
-  final fullName = TextEditingController();
-  bool _running = false;
+  SignInMethod? _running;
   bool _google = false;
   bool _apple = false;
 
@@ -148,13 +116,16 @@ class SignInViewState extends State<SignInView> with SingleTickerProviderStateMi
   void dispose() {
     widget.account.removeListener(_changed);
     _tabs.dispose();
-    for (final c in [email, password, newEmail, newPassword, username, fullName]) {
+    for (final c in [email, password, newEmail, newPassword, username]) {
       c.dispose();
     }
     super.dispose();
   }
 
-  bool get isBusy => _running || widget.busy || widget.account.busy != null;
+  /// The method being signed in with, by this screen or the controller.
+  SignInMethod? get _busyWith => _running ?? widget.account.busy;
+
+  bool get isBusy => _busyWith != null || widget.busy;
 
   /// Shows the Sign up tab.
   void showSignUp() => _tabs.animateTo(1);
@@ -163,12 +134,11 @@ class SignInViewState extends State<SignInView> with SingleTickerProviderStateMi
   void showSignIn() => _tabs.animateTo(0);
 
   /// Fills the fields of the tab that is showing (e.g. a debug test account).
-  void fill({String? email, String? password, String? username, String? fullName}) {
+  void fill({String? email, String? password, String? username}) {
     final signUp = _tabs.index == 1;
     if (email != null) (signUp ? newEmail : this.email).text = email;
     if (password != null) (signUp ? newPassword : this.password).text = password;
     if (username != null) this.username.text = username;
-    if (fullName != null) this.fullName.text = fullName;
   }
 
   void _error(Object error) {
@@ -177,27 +147,31 @@ class SignInViewState extends State<SignInView> with SingleTickerProviderStateMi
     _say(message, error: true);
   }
 
+  /// The app's handler gets the message even once this screen is gone (a
+  /// sign-up replaces it with the signed-in screen before the username is
+  /// saved); the default snackbar needs the screen.
   void _say(String message, {required bool error}) {
-    if (!mounted) return;
     final handler = error ? widget.onError : widget.onNotice;
     if (handler != null) {
       handler(message);
-    } else {
+    } else if (mounted) {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(message)));
     }
   }
 
-  /// Runs one sign-in action; [action] returns false for a cancelled sheet.
-  Future<void> _run(Future<bool> Function() action) async {
+  /// Runs one sign-in action with [method]; [action] returns false for a
+  /// cancelled sheet.
+  Future<void> _run(SignInMethod method, Future<bool> Function() action) async {
     if (isBusy) return;
-    setState(() => _running = true);
+    FocusScope.of(context).unfocus();
+    setState(() => _running = method);
     try {
       final signedIn = await action();
       if (signedIn) widget.onSignedIn?.call();
     } catch (error) {
       _error(error);
     } finally {
-      if (mounted) setState(() => _running = false);
+      if (mounted) setState(() => _running = null);
     }
   }
 
@@ -208,53 +182,53 @@ class SignInViewState extends State<SignInView> with SingleTickerProviderStateMi
       _say(_s.fillAllFields, error: true);
       return;
     }
-    await _run(() async {
+    await _run(SignInMethod.password, () async {
       await widget.account.signInWithEmail(address, password.text);
       return true;
     });
   }
 
-  Future<void> _createAccount() async {
+  /// Creates an account with what is typed on the Sign up tab.
+  Future<void> createAccount() async {
     final address = newEmail.text.trim();
     final name = username.text.trim();
-    final full = fullName.text.trim();
-    final needsName = widget.signUpFields.contains(SignUpField.username);
-    if (address.isEmpty || newPassword.text.isEmpty || (needsName && name.isEmpty)) {
+    final save = widget.saveUsername;
+    if (address.isEmpty || newPassword.text.isEmpty || (save != null && name.isEmpty)) {
       _say(_s.fillAllFields, error: true);
       return;
     }
-    await _run(() async {
-      await widget.account.createAccount(
-        address,
-        newPassword.text,
-        displayName: full.isNotEmpty ? full : (name.isNotEmpty ? name : null),
-      );
-      await widget.onAccountCreated?.call(SignUpDetails(
-        email: address,
-        username: name.isEmpty ? null : name,
-        fullName: full.isEmpty ? null : full,
-      ));
+    if (save != null && name.length < _s.usernameMinLength) {
+      _say(_s.usernameTooShort.replaceAll('{min}', '${_s.usernameMinLength}'), error: true);
+      return;
+    }
+    await _run(SignInMethod.password, () async {
+      await widget.account.createAccount(address, newPassword.text, displayName: save == null ? null : name);
+      if (save != null) {
+        try {
+          await save(name);
+        } catch (error) {
+          // Signed in already; the username can be changed in Profile.
+          _error(error);
+        }
+      }
       return true;
     });
   }
 
-  Future<void> _withProvider(SignInMethod method) => _run(() => widget.account.signInWith(method));
+  Future<void> _withProvider(SignInMethod method) => _run(method, () => widget.account.signInWith(method));
 
   Future<void> _forgotPassword() async {
-    var address = email.text.trim();
-    if (widget.resetWithDialog) {
-      final typed = await showDialog<String>(
-        context: context,
-        builder: (_) => ResetPasswordDialog(strings: _s, initialEmail: address),
-      );
-      if (typed == null || !mounted) return;
-      address = typed.trim();
-    }
+    final typed = await showDialog<String>(
+      context: context,
+      builder: (_) => ResetPasswordDialog(strings: _s, initialEmail: email.text.trim()),
+    );
+    if (typed == null || !mounted) return;
+    final address = typed.trim();
     if (address.isEmpty) {
       _say(_s.enterEmailFirst, error: true);
       return;
     }
-    await _run(() async {
+    await _run(SignInMethod.password, () async {
       await widget.account.sendPasswordReset(address);
       _say(_s.resetSent, error: false);
       return false;
@@ -262,15 +236,17 @@ class SignInViewState extends State<SignInView> with SingleTickerProviderStateMi
   }
 
   Widget _tab({required bool signUp}) {
+    final busy = isBusy;
     final social = SocialSignIn(
-      style: widget.socialButtons,
       strings: _s,
-      signUp: signUp,
-      busy: isBusy,
+      busy: busy,
+      busyWith: _busyWith,
       onGoogle: _google ? () => _withProvider(SignInMethod.google) : null,
       onApple: _apple ? () => _withProvider(SignInMethod.apple) : null,
     );
+    final emailBusy = _busyWith == SignInMethod.password;
     return SingleChildScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -287,19 +263,20 @@ class SignInViewState extends State<SignInView> with SingleTickerProviderStateMi
             child: signUp
                 ? SignUpForm(
                     strings: _s,
-                    fields: widget.signUpFields,
+                    showUsername: widget.saveUsername != null,
                     email: newEmail,
                     password: newPassword,
                     username: username,
-                    fullName: fullName,
-                    busy: isBusy,
-                    onSubmit: _createAccount,
+                    busy: busy,
+                    spinning: emailBusy,
+                    onSubmit: createAccount,
                   )
                 : EmailSignInForm(
                     strings: _s,
                     email: email,
                     password: password,
-                    busy: isBusy,
+                    busy: busy,
+                    spinning: emailBusy,
                     onSubmit: signIn,
                     onForgotPassword: _forgotPassword,
                   ),
@@ -328,17 +305,13 @@ class SignInViewState extends State<SignInView> with SingleTickerProviderStateMi
   Widget build(BuildContext context) {
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
-      onTap: () {
-        final scope = FocusScope.of(context);
-        if (!scope.hasPrimaryFocus) scope.unfocus();
-      },
+      onTap: () => FocusScope.of(context).unfocus(),
       child: Center(
         child: ConstrainedBox(
           constraints: BoxConstraints(maxWidth: widget.maxWidth),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Column(
-              mainAxisSize: MainAxisSize.min,
               children: [
                 if (widget.header != null) widget.header!,
                 const SizedBox(height: 12),

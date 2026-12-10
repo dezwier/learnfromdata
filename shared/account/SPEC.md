@@ -40,16 +40,14 @@ Firebase project setting: **one account per email address** (the default). Each 
 | Continue with Google / Apple | One button signs in or creates the account. Native picker on Android and iOS, popup on web. Cancelling is silent. |
 | Email already used by another method | Message: "This email already has an account. Sign in with your original method, then link {provider} in Account settings." |
 
-`SignInView(account: ...)` is this screen: a Sign in and a Sign up tab, Google and Apple where `account.isAvailable` says so, and forgot password. The app chooses:
+`SignInView(account: ...)` is this screen, the same in every app (Talivo's): a Sign in and a Sign up tab, each a card with the fields and a filled button; under it "Or continue with" and outlined Google and Apple buttons side by side (logos drawn in the package, where `account.isAvailable` says so); a link to the other tab. Forgot password asks for the email in a dialog, prefilled. The Sign up tab has Username, Email and Password. Only colours (the app's theme), texts and what is above the tabs differ:
 
 | Option | |
 | --- | --- |
-| `signUpFields` | besides email and password: `username` (Talivo), `fullName` and `username` (Mesozoica) |
-| `socialButtons` | `row`: outlined Google and Apple side by side (Talivo); `stacked`: Apple's own black or white button, Google under it (Mesozoica) |
-| `resetWithDialog` | forgot password asks for the email in a dialog (Talivo), or uses the email field (Mesozoica) |
+| `saveUsername` | saves the Sign up tab's username once the new account is signed in (the app's profile endpoint). A refused username is said; the account stays, with the username the backend made, changeable in Profile. Without it the field is hidden |
 | `onError`, `onNotice`, `errorMessage` | the app's toasts or snackbars; default a snackbar and `accountErrorMessage` |
-| `onSignedIn`, `onAccountCreated` | after a sign-in; after an email sign-up, with what was typed (Mesozoica saves the chosen username) |
-| `header`, `footer` | slots above the tabs and under each tab (the apps' debug quick logins) |
+| `onSignedIn` | after a sign-in that went through |
+| `header`, `footer` | the app's logo above the tabs; a slot under each tab (the apps' debug quick logins) |
 | `strings` | `SignInStrings` |
 
 ## Settings sheet
@@ -183,8 +181,8 @@ Not part of the contract, and in none of the apps any more: password hashes, `/a
 | --- | --- | --- | --- |
 | Talivo | **On `lfd_account`**, with `SignInView`, `AccountSettingsSheet` and `AppSession`. Password, Google, Apple | Spec | Spec. The admin web has no login: the learnfromdata gateway signs its calls |
 | Mesozoica | **On `lfd_account`**, with `SignInView`, `AccountSettingsSheet` and `AppSession`. Password, Google, Apple | Spec; Apple-only accounts see no email or password fields until they link a password (App Store guideline 4) | Spec |
-| Encyclopia | **On `lfd_account`**; its own sign-in screen and session. Password, Google, Apple (Google and Apple need enabling in Firebase) | Spec | Spec |
-| Cycle Travels | **On `lfd_account`**; its own sign-in screen, sheet and session. Password, Google, Apple (iOS) | Spec; tabs App, Profile, Account, Integrations | Spec. Existing passwords were imported into Firebase (uid = profile id); the hash column is gone |
+| Encyclopia | **On `lfd_account`**, with `SignInView`; its own session. Password, Google, Apple (Google and Apple need enabling in Firebase) | Spec | Spec |
+| Cycle Travels | **On `lfd_account`**, with `SignInView`; its own sheet and session. Password, Google, Apple (iOS) | Spec; tabs App, Profile, Account, Integrations | Spec. Existing passwords were imported into Firebase (uid = profile id); the hash column is gone |
 
 Update this table as each app moves onto `lfd_account`.
 

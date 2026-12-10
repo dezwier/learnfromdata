@@ -14,8 +14,8 @@ class SignInStrings {
     this.newPasswordHint = 'Create a password',
     this.username = 'Username',
     this.usernameHint = 'Choose a username',
-    this.fullName = 'Full name',
-    this.fullNameHint = 'Enter your full name',
+    this.usernameMinLength = 3,
+    this.usernameTooShort = 'Username must be at least {min} characters',
     this.forgotPassword = 'Forgot password?',
     this.createAccount = 'Create account',
     this.orContinueWith = 'Or continue with',
@@ -23,8 +23,6 @@ class SignInStrings {
     this.haveAccount = 'Already have an account? Sign in',
     this.google = 'Google',
     this.apple = 'Apple',
-    this.signInWithApple = 'Sign in with Apple',
-    this.signUpWithApple = 'Sign up with Apple',
     this.fillAllFields = 'Please fill in all fields',
     this.enterEmailFirst = 'Enter your email first',
     this.resetTitle = 'Reset password',
@@ -52,24 +50,22 @@ class SignInStrings {
   final String newPasswordHint;
   final String username;
   final String usernameHint;
-  final String fullName;
-  final String fullNameHint;
+
+  /// The shortest username the Sign up tab takes; [usernameTooShort] fills in `{min}`.
+  final int usernameMinLength;
+  final String usernameTooShort;
   final String forgotPassword;
   final String createAccount;
   final String orContinueWith;
   final String noAccount;
   final String haveAccount;
 
-  /// The labels of the outlined buttons ([SocialButtons.row]).
+  /// The labels of the Google and Apple buttons.
   final String google;
   final String apple;
-
-  /// The native Apple button ([SocialButtons.stacked]).
-  final String signInWithApple;
-  final String signUpWithApple;
   final String fillAllFields;
 
-  /// Forgot password without a dialog, with the email field empty.
+  /// Forgot password with the dialog's email left empty.
   final String enterEmailFirst;
 
   /// The forgot-password dialog.

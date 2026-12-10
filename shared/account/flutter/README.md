@@ -76,8 +76,8 @@ The sign-in screen and the settings sheet:
 SignInView(
   account: account,
   strings: l10n.signInStrings,          // SignInStrings; English by default
-  signUpFields: {SignUpField.username},
-  socialButtons: SocialButtons.row,     // or stacked: Apple's own button
+  saveUsername: (name) => saveProfile(username: name),  // the Sign up tab's Username, saved once signed in
+  header: const MyLogo(),               // optional
   onError: showErrorToast,
   onNotice: showToast,
 );
@@ -96,7 +96,7 @@ AccountSettingsSheet(
 );
 ```
 
-Building your own screens instead, the controller's calls:
+The sign-in screen looks and works the same in every app; do not build your own. The controller's calls, for the Account tab and tests:
 
 | Screen | Calls |
 | --- | --- |

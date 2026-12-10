@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
-import 'package:sign_in_with_apple/sign_in_with_apple.dart';
+import 'dart:math' as math;
 
+import 'package:flutter/material.dart';
+
+import '../sign_in_method.dart';
 import 'sign_in_strings.dart';
-import 'sign_in_view.dart' show SignUpField, SocialButtons;
 
 // The pieces of [SignInView]; not exported.
 
@@ -56,7 +57,9 @@ Widget _field(
   required IconData icon,
   required bool busy,
   bool password = false,
+  bool next = false,
   TextInputType? keyboard,
+  String? autofill,
   VoidCallback? onSubmit,
 }) {
   return TextField(
@@ -64,18 +67,31 @@ Widget _field(
     decoration: _decoration(context, label, hint, icon),
     keyboardType: keyboard,
     obscureText: password,
+    autocorrect: false,
+    enableSuggestions: !password && keyboard != TextInputType.emailAddress,
+    autofillHints: autofill == null ? null : [autofill],
+    textInputAction: next ? TextInputAction.next : TextInputAction.done,
     enabled: !busy,
     style: Theme.of(context).textTheme.bodyLarge,
     onSubmitted: onSubmit == null ? null : (_) => onSubmit(),
   );
 }
 
-/// The filled button of a form, with a spinner while [busy].
+/// The filled button of a form.
 class PrimaryButton extends StatelessWidget {
-  const PrimaryButton({super.key, required this.label, required this.busy, required this.onPressed});
+  const PrimaryButton({
+    super.key,
+    required this.label,
+    required this.busy,
+    required this.onPressed,
+    this.spinning = false,
+  });
 
   final String label;
+
+  /// Disabled while anything runs; the spinner only while [spinning].
   final bool busy;
+  final bool spinning;
   final VoidCallback onPressed;
 
   @override
@@ -91,7 +107,7 @@ class PrimaryButton extends StatelessWidget {
           backgroundColor: scheme.primary,
           foregroundColor: scheme.onPrimary,
         ),
-        child: busy
+        child: spinning
             ? SizedBox(
                 height: 24,
                 width: 24,
@@ -120,6 +136,7 @@ class EmailSignInForm extends StatelessWidget {
     required this.email,
     required this.password,
     required this.busy,
+    required this.spinning,
     required this.onSubmit,
     required this.onForgotPassword,
   });
@@ -128,107 +145,113 @@ class EmailSignInForm extends StatelessWidget {
   final TextEditingController email;
   final TextEditingController password;
   final bool busy;
+
+  /// The Sign in button shows a spinner (an email action is running).
+  final bool spinning;
   final VoidCallback onSubmit;
   final VoidCallback onForgotPassword;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _field(context,
-            controller: email,
-            label: strings.email,
-            hint: strings.emailHint,
-            icon: Icons.person_outline,
-            keyboard: TextInputType.emailAddress,
-            busy: busy),
-        const SizedBox(height: 10),
-        _field(context,
-            controller: password,
-            label: strings.password,
-            hint: strings.passwordHint,
-            icon: Icons.lock_outline,
-            password: true,
-            busy: busy,
-            onSubmit: onSubmit),
-        const SizedBox(height: 8),
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton(onPressed: busy ? null : onForgotPassword, child: Text(strings.forgotPassword)),
-        ),
-        const SizedBox(height: 14),
-        PrimaryButton(label: strings.signIn, busy: busy, onPressed: onSubmit),
-      ],
+    return AutofillGroup(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _field(context,
+              controller: email,
+              label: strings.email,
+              hint: strings.emailHint,
+              icon: Icons.person_outline,
+              keyboard: TextInputType.emailAddress,
+              autofill: AutofillHints.email,
+              next: true,
+              busy: busy),
+          const SizedBox(height: 10),
+          _field(context,
+              controller: password,
+              label: strings.password,
+              hint: strings.passwordHint,
+              icon: Icons.lock_outline,
+              password: true,
+              autofill: AutofillHints.password,
+              busy: busy,
+              onSubmit: onSubmit),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(onPressed: busy ? null : onForgotPassword, child: Text(strings.forgotPassword)),
+          ),
+          const SizedBox(height: 14),
+          PrimaryButton(label: strings.signIn, busy: busy, spinning: spinning, onPressed: onSubmit),
+        ],
+      ),
     );
   }
 }
 
-/// The app's [fields], email, password and Create account.
+/// Username (when the app saves one), email, password and Create account.
 class SignUpForm extends StatelessWidget {
   const SignUpForm({
     super.key,
     required this.strings,
-    required this.fields,
+    required this.showUsername,
     required this.email,
     required this.password,
     required this.username,
-    required this.fullName,
     required this.busy,
+    required this.spinning,
     required this.onSubmit,
   });
 
   final SignInStrings strings;
-  final Set<SignUpField> fields;
+  final bool showUsername;
   final TextEditingController email;
   final TextEditingController password;
   final TextEditingController username;
-  final TextEditingController fullName;
   final bool busy;
+  final bool spinning;
   final VoidCallback onSubmit;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (fields.contains(SignUpField.fullName)) ...[
+    return AutofillGroup(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (showUsername) ...[
+            _field(context,
+                controller: username,
+                label: strings.username,
+                hint: strings.usernameHint,
+                icon: Icons.person_outline,
+                autofill: AutofillHints.newUsername,
+                next: true,
+                busy: busy),
+            const SizedBox(height: 10),
+          ],
           _field(context,
-              controller: fullName,
-              label: strings.fullName,
-              hint: strings.fullNameHint,
-              icon: Icons.badge_outlined,
+              controller: email,
+              label: strings.email,
+              hint: strings.newEmailHint,
+              icon: Icons.email_outlined,
+              keyboard: TextInputType.emailAddress,
+              autofill: AutofillHints.email,
+              next: true,
               busy: busy),
           const SizedBox(height: 10),
-        ],
-        if (fields.contains(SignUpField.username)) ...[
           _field(context,
-              controller: username,
-              label: strings.username,
-              hint: strings.usernameHint,
-              icon: Icons.person_outline,
-              busy: busy),
-          const SizedBox(height: 10),
+              controller: password,
+              label: strings.password,
+              hint: strings.newPasswordHint,
+              icon: Icons.lock_outline,
+              password: true,
+              autofill: AutofillHints.newPassword,
+              busy: busy,
+              onSubmit: onSubmit),
+          const SizedBox(height: 14),
+          PrimaryButton(label: strings.createAccount, busy: busy, spinning: spinning, onPressed: onSubmit),
         ],
-        _field(context,
-            controller: email,
-            label: strings.email,
-            hint: strings.newEmailHint,
-            icon: Icons.email_outlined,
-            keyboard: TextInputType.emailAddress,
-            busy: busy),
-        const SizedBox(height: 10),
-        _field(context,
-            controller: password,
-            label: strings.password,
-            hint: strings.newPasswordHint,
-            icon: Icons.lock_outline,
-            password: true,
-            busy: busy,
-            onSubmit: onSubmit),
-        const SizedBox(height: 14),
-        PrimaryButton(label: strings.createAccount, busy: busy, onPressed: onSubmit),
-      ],
+      ),
     );
   }
 }
@@ -284,102 +307,73 @@ class MutedTextButton extends StatelessWidget {
   }
 }
 
-/// Google and Apple, in the app's [style]. Null callbacks hide a button.
+/// Google and Apple side by side. Null callbacks hide a button.
 class SocialSignIn extends StatelessWidget {
   const SocialSignIn({
     super.key,
-    required this.style,
     required this.strings,
-    required this.signUp,
     required this.busy,
+    this.busyWith,
     this.onGoogle,
     this.onApple,
   });
 
-  final SocialButtons style;
   final SignInStrings strings;
-  final bool signUp;
   final bool busy;
+
+  /// The method running, whose button shows a spinner.
+  final SignInMethod? busyWith;
   final VoidCallback? onGoogle;
   final VoidCallback? onApple;
 
   bool get hasButtons => onGoogle != null || onApple != null;
 
-  static const _googleLogo = 'https://img.icons8.com/color/96/google-logo.png';
-  static const _appleLogo = 'https://img.icons8.com/fluency/96/mac-os.png';
-
   @override
   Widget build(BuildContext context) {
-    final google = onGoogle == null
-        ? null
-        : _OutlinedLogoButton(
-            label: strings.google,
-            logoUrl: _googleLogo,
-            fallbackIcon: Icons.g_mobiledata,
-            fallbackColor: const Color(0xFF4285F4),
-            busy: busy,
-            onPressed: onGoogle!,
-          );
-    if (style == SocialButtons.row) {
-      final buttons = [
-        if (google != null) google,
-        if (onApple != null)
-          _OutlinedLogoButton(
-            label: strings.apple,
-            logoUrl: _appleLogo,
-            fallbackIcon: Icons.apple,
-            fallbackColor: const Color(0xFF8E8E93),
-            busy: busy,
-            onPressed: onApple!,
-          ),
-      ];
-      return Row(
-        children: [
-          for (var i = 0; i < buttons.length; i++) ...[
-            Expanded(child: buttons[i]),
-            if (i != buttons.length - 1) const SizedBox(width: 10),
-          ],
-        ],
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final buttons = [
+      if (onGoogle != null)
+        _OutlinedLogoButton(
+          label: strings.google,
+          logo: const GoogleLogo(size: _logoSize),
+          busy: busy,
+          spinning: busyWith == SignInMethod.google,
+          onPressed: onGoogle!,
+        ),
+      if (onApple != null)
+        _OutlinedLogoButton(
+          label: strings.apple,
+          logo: Icon(Icons.apple, size: _logoSize + 2, color: Theme.of(context).colorScheme.onSurface),
+          busy: busy,
+          spinning: busyWith == SignInMethod.apple,
+          onPressed: onApple!,
+        ),
+    ];
+    return Row(
       children: [
-        if (onApple != null)
-          IgnorePointer(
-            ignoring: busy,
-            child: SignInWithAppleButton(
-              onPressed: onApple!,
-              text: signUp ? strings.signUpWithApple : strings.signInWithApple,
-              height: 44,
-              style: Theme.of(context).brightness == Brightness.dark
-                  ? SignInWithAppleButtonStyle.white
-                  : SignInWithAppleButtonStyle.black,
-              borderRadius: const BorderRadius.all(Radius.circular(8)),
-            ),
-          ),
-        if (onApple != null && google != null) const SizedBox(height: 10),
-        if (google != null) google,
+        for (var i = 0; i < buttons.length; i++) ...[
+          Expanded(child: buttons[i]),
+          if (i != buttons.length - 1) const SizedBox(width: 10),
+        ],
       ],
     );
   }
 }
 
+const _logoSize = 18.0;
+
 class _OutlinedLogoButton extends StatelessWidget {
   const _OutlinedLogoButton({
     required this.label,
-    required this.logoUrl,
-    required this.fallbackIcon,
-    required this.fallbackColor,
+    required this.logo,
     required this.busy,
+    required this.spinning,
     required this.onPressed,
   });
 
   final String label;
-  final String logoUrl;
-  final IconData fallbackIcon;
-  final Color fallbackColor;
+  final Widget logo;
   final bool busy;
+  final bool spinning;
   final VoidCallback onPressed;
 
   @override
@@ -389,7 +383,13 @@ class _OutlinedLogoButton extends StatelessWidget {
       height: 44,
       child: OutlinedButton.icon(
         onPressed: busy ? null : onPressed,
-        icon: _NetworkLogo(url: logoUrl, fallbackIcon: fallbackIcon, fallbackColor: fallbackColor),
+        icon: spinning
+            ? const SizedBox(
+                width: _logoSize,
+                height: _logoSize,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : logo,
         label: Text(label),
         style: OutlinedButton.styleFrom(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -403,39 +403,54 @@ class _OutlinedLogoButton extends StatelessWidget {
   }
 }
 
-class _NetworkLogo extends StatelessWidget {
-  const _NetworkLogo({required this.url, required this.fallbackIcon, required this.fallbackColor});
+/// Google's four-colour "G", drawn (no network image, works offline).
+class GoogleLogo extends StatelessWidget {
+  const GoogleLogo({super.key, this.size = _logoSize});
 
-  final String url;
-  final IconData fallbackIcon;
-  final Color fallbackColor;
-  static const _size = 18.0;
+  final double size;
 
   @override
-  Widget build(BuildContext context) {
-    final fallback = Icon(fallbackIcon, size: _size, color: fallbackColor);
-    return Image.network(
-      url,
-      width: _size,
-      height: _size,
-      fit: BoxFit.contain,
-      errorBuilder: (_, __, ___) => fallback,
-      loadingBuilder: (context, child, progress) {
-        if (progress == null) return child;
-        return const SizedBox(
-          width: _size,
-          height: _size,
-          child: Center(
-            child: SizedBox(
-              width: _size * 0.7,
-              height: _size * 0.7,
-              child: CircularProgressIndicator(strokeWidth: 1.8),
-            ),
-          ),
+  Widget build(BuildContext context) =>
+      SizedBox.square(dimension: size, child: const CustomPaint(painter: _GooglePainter()));
+}
+
+class _GooglePainter extends CustomPainter {
+  const _GooglePainter();
+
+  static const _blue = Color(0xFF4285F4);
+  static const _green = Color(0xFF34A853);
+  static const _yellow = Color(0xFFFBBC05);
+  static const _red = Color(0xFFEA4335);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stroke = size.width * 0.2;
+    final radius = (size.width - stroke) / 2;
+    final center = size.center(Offset.zero);
+    final rect = Rect.fromCircle(center: center, radius: radius);
+    double rad(double degrees) => degrees * math.pi / 180;
+    void arc(Color color, double from, double sweep) => canvas.drawArc(
+          rect,
+          rad(from),
+          rad(sweep),
+          false,
+          Paint()
+            ..color = color
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = stroke,
         );
-      },
+    arc(_blue, -15, 60);
+    arc(_green, 45, 95);
+    arc(_yellow, 140, 65);
+    arc(_red, 205, 110);
+    canvas.drawRect(
+      Rect.fromLTRB(center.dx, center.dy - stroke / 2, center.dx + radius + stroke / 2, center.dy + stroke / 2),
+      Paint()..color = _blue,
     );
   }
+
+  @override
+  bool shouldRepaint(_GooglePainter oldDelegate) => false;
 }
 
 /// Forgot password: the email to send the link to (prefilled).

@@ -13,8 +13,8 @@ import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const srcRoot = path.resolve(here, "../../artifacts");
 const outRoot = path.resolve(here, "../public/artifacts");
-const ARTIFACTS = ["budget", "neural-net", "llm", "israel-palestine", "dino-tree", "pregnancy", "architecture"];
-const ASSETS = [".json", ".csv", ".png", ".svg", ".jpg", ".webp"];
+const ARTIFACTS = ["budget", "neural-net", "llm", "israel-palestine", "dino-tree", "pregnancy", "architecture", "health"];
+const ASSETS = [".json", ".csv", ".png", ".svg", ".jpg", ".webp", ".js"];
 
 if (!fs.existsSync(srcRoot)) {
   console.warn(`sync-artifacts: ${srcRoot} not found, skipping`);

@@ -212,6 +212,20 @@ const preg = (() => {
   });
 })();
 
+// ---------------------------------------------------------------- health
+// Two weeks of nights as sleep-stage stacks, with a heart-rate line above them.
+const healthRand = rng(52);
+const nights = Array.from({ length: 14 }, (_, i) => {
+  const deep = 30 + healthRand() * 25, rem = 70 + healthRand() * 45, core = 190 + healthRand() * 70;
+  const k = 0.3, x = 40 + i * 40, base = 330;
+  return { x, deep: [base - deep * k, deep * k], core: [base - (deep + core) * k, core * k], rem: [base - (deep + core + rem) * k, rem * k] };
+});
+const heart = (() => {
+  const pts: string[] = [];
+  for (let i = 0; i <= 56; i++) pts.push(`${f(40 + i * 10)} ${f(168 + Math.sin(i / 3.2) * 9 + (healthRand() - 0.5) * 14)}`);
+  return `M${pts.join(" L")}`;
+})();
+
 // ---------------------------------------------------------------- accounting
 const books = [0.62, 0.55, 0.42, 0.44, 0.33, 0.31, 0.36, 0.6, 0.71, 0.5, 0.52, 0.47].map((inc, i) => ({
   x: 48 + i * 31,
@@ -320,6 +334,22 @@ const books = [0.62, 0.55, 0.42, 0.44, 0.33, 0.31, 0.36, 0.6, 0.71, 0.5, 0.52, 0
         </g>
       ))}
       <line x1="36" y1="262" x2="600" y2="262" class="axis" stroke-width="2"></line>
+    </g>
+  )}
+
+  {slug === "health" && (
+    <g>
+      <text x="40" y="92" class="big">6h 15m</text>
+      <text x="40" y="122" class="small">asleep a night, from your own watch</text>
+      <path d={heart} class="hr-line" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path>
+      {nights.map((n) => (
+        <g>
+          <rect x={f(n.x)} y={f(n.deep[0])} width="28" height={f(n.deep[1])} class="sl-deep"></rect>
+          <rect x={f(n.x)} y={f(n.core[0])} width="28" height={f(n.core[1] - 2)} class="sl-core"></rect>
+          <rect x={f(n.x)} y={f(n.rem[0])} width="28" height={f(n.rem[1] - 2)} rx="4" class="sl-rem"></rect>
+        </g>
+      ))}
+      <line x1="36" y1="332" x2="600" y2="332" class="axis" stroke-width="2"></line>
     </g>
   )}
 
@@ -583,6 +613,13 @@ const books = [0.62, 0.55, 0.42, 0.44, 0.33, 0.31, 0.36, 0.6, 0.71, 0.5, 0.52, 0
   .preg-1 { fill: color-mix(in srgb, var(--a1) 55%, var(--surface-raised)); }
   .preg-2 { fill: color-mix(in srgb, var(--a1) 80%, var(--a5)); }
   .preg-3 { fill: var(--a1); }
+
+  /* health */
+  .viz-health { --accent: var(--a2); }
+  .sl-deep { fill: color-mix(in srgb, var(--a2) 70%, var(--ink)); }
+  .sl-core { fill: var(--a2); }
+  .sl-rem { fill: color-mix(in srgb, var(--a2) 45%, var(--surface-raised)); }
+  .hr-line { stroke: var(--a1); }
 
   /* accounting */
   .inc { fill: var(--a3); }

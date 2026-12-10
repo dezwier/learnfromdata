@@ -71,6 +71,14 @@ export const artifacts: Artifact[] = [
       "The nine questions every app answers, on one diagram: what each building block does, what passes between them, and how a single tap travels through the whole system.",
     thumb: { light: "/work/artifacts/architecture-light.jpg", dark: "/work/artifacts/architecture-dark.jpg" },
   },
+  {
+    slug: "health",
+    topic: "Health",
+    title: "Health Viewer",
+    blurb:
+      "Open your Apple Health export and see it as charts: heart rate, HRV, breathing, temperature and oxygen; steps, calories and workouts; and how long and how well you sleep. Your file never leaves the browser.",
+    thumb: { light: "/work/artifacts/health-light.jpg", dark: "/work/artifacts/health-dark.jpg" },
+  },
 ];
 
 // Pages of the site shown among the web apps, after the artifacts.
@@ -111,7 +119,7 @@ export const sitePages: Artifact[] = [
 const groups: { title: string; note: string; slugs: string[]; private?: boolean }[] = [
   { title: "AI", note: "How machines learn and write", slugs: ["neural-net", "llm"] },
   { title: "Society and history", note: "Money, borders and wars", slugs: ["budget", "israel-palestine"] },
-  { title: "Life and nature", note: "From dinosaurs to a newborn", slugs: ["dino-tree", "pregnancy"] },
+  { title: "Life and nature", note: "From dinosaurs to a newborn to your own heartbeat", slugs: ["dino-tree", "pregnancy", "health"] },
   { title: "App building", note: "How apps are made, watched and kept in shape", slugs: ["architecture", "usage", "code"], private: true },
   { title: "Business", note: "Your books, read and checked", slugs: ["accounting"] },
 ];

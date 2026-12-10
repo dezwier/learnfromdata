@@ -1,0 +1,718 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Health Viewer</title>
+<meta name="description" content="Your Apple Health export as charts: heart, movement and sleep. The file is read in your browser and never uploaded.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE a personal health report, calm and exact, like a good doctor's printout
+   IDEA one export, three questions: how is my body, how much do I move, how do I sleep
+   PICTURE small charts over time, a key figure row on top of each tab
+   COLOUR neutral ground, the reference categorical palette for marks, text in text inks
+   TYPE Spectral for headings and figures, Inter for everything else
+   LAYOUT laptop: two charts a row under a sticky tab and range bar; phone: one column */
+:root{color-scheme:light dark;
+  --bg:light-dark(#fff,#111214);--ink:light-dark(#151515,#efefef);--mut:light-dark(#5f5f5f,#a0a0a0);
+  --rule:light-dark(#e8e6e2,#2a2b2f);--soft:light-dark(#f6f5f2,#1a1b1e);--grid:light-dark(#efede9,#222327);
+  --acc:light-dark(#d2343b,#ff5a5f);
+  --c1:light-dark(#257de0,#338ced);--c2:light-dark(#f47230,#e76624);--c3:light-dark(#00b894,#00a888);
+  --c4:light-dark(#f2a600,#d28e05);--c5:light-dark(#ee7fac,#e24d8b);--c6:light-dark(#008a17,#0aac23);
+  --c7:light-dark(#6a4ce2,#9887ef);--c8:light-dark(#ec4647,#eb6263);--other:light-dark(#a3a3a3,#5d5d5d);
+  --deep:light-dark(#0f4a96,#1b64be);--core:light-dark(#338ced,#338ced);--rem:light-dark(#9dc8f7,#9dc8f7)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(18px,3vw,36px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3,.big{font-family:Spectral,Georgia,serif;font-weight:500;letter-spacing:-.015em;line-height:1.1;margin:0}
+h1{font-size:clamp(30px,4.2vw,46px)}
+h3{font-size:19px}
+.sub{color:var(--mut);margin:8px 0 0;max-width:68ch}
+button{font:inherit;color:inherit}
+button:focus-visible,label:focus-within{outline:2px solid var(--acc);outline-offset:2px}
+
+/* source row */
+.src{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:20px}
+.pill{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--rule);border-radius:999px;padding:6px 14px;font-size:14px;background:var(--soft)}
+.pill .dot{width:8px;height:8px;border-radius:50%;background:var(--c3)}
+.pill.demo .dot{background:var(--c4)}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:500;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--rule)}
+.btn input{position:absolute;width:1px;height:1px;opacity:0}
+details.how{font-size:14px;color:var(--mut);flex-basis:100%}
+details.how summary{cursor:pointer;width:max-content;max-width:100%}
+details.how ol{margin:8px 0 0;padding-left:20px;max-width:70ch}
+.progress{margin-top:16px;border:1px solid var(--rule);border-radius:10px;padding:14px 16px;max-width:560px}
+.progress .track{height:6px;border-radius:3px;background:var(--soft);overflow:hidden;margin-top:10px}
+.progress .fill{height:100%;width:0;background:var(--ink);transition:width .2s}
+.progress .meta{font-size:13px;color:var(--mut);margin-top:6px;font-variant-numeric:tabular-nums}
+.error{color:var(--acc);font-size:14px;margin-top:12px}
+.drop{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:color-mix(in srgb,var(--bg) 85%,transparent);border:3px dashed var(--ink);font:500 22px Spectral,Georgia,serif}
+
+/* sticky bar */
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding-block:8px;padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.tabs{display:flex;gap:4px}
+.tabs button{border:0;background:transparent;padding:0 14px;min-height:44px;border-radius:8px;cursor:pointer;font-weight:500;color:var(--mut)}
+.tabs button[aria-selected=true]{color:var(--ink);background:var(--soft);box-shadow:inset 0 -3px 0 var(--acc)}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:0 13px;min-height:40px;cursor:pointer;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.span{font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums}
+
+/* key figures */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));border-top:3px solid var(--ink)}
+.kpi{padding:12px 14px 14px 0;border-bottom:1px solid var(--rule)}
+.kpi .l{font-size:13px;color:var(--mut)}
+.kpi .big{font-size:clamp(24px,2.6vw,32px);white-space:nowrap;font-variant-numeric:tabular-nums}
+.kpi .big small{font:400 13px Inter,system-ui,sans-serif;color:var(--mut);margin-left:3px}
+.kpi .d{font-size:12.5px;color:var(--mut)}
+
+/* charts */
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 28px;margin-top:26px}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{position:relative;border-top:1px solid var(--rule);padding-top:12px}
+.card.wide{grid-column:1/-1}
+.card .cap{font-size:13px;color:var(--mut);margin:2px 0 0}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--mut);margin-top:8px;min-height:18px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.legend i.ln{height:3px;border-radius:2px;vertical-align:3px}
+.legend i.dash{height:0;border-top:2px dashed var(--mut);border-radius:0;vertical-align:3px;background:none!important}
+.plot{position:relative;height:190px;margin-top:6px}
+.plot svg{display:block;width:100%;height:100%;overflow:visible}
+.plot text{fill:var(--mut);font:11px Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.empty{height:100%;display:grid;place-items:center;color:var(--mut);font-size:14px;background:var(--soft);border-radius:8px}
+.tip{position:absolute;z-index:3;pointer-events:none;background:var(--bg);border:1px solid var(--rule);box-shadow:0 4px 18px rgb(0 0 0/.12);border-radius:8px;padding:8px 10px;font-size:12.5px;line-height:1.45;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tip b{display:block;font-weight:600;margin-bottom:2px}
+.tip .r{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.tip .r span:first-child{color:var(--mut)}
+.tip i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px}
+.pulse{background:var(--soft);border-radius:8px;animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.45}}
+@media(prefers-reduced-motion:reduce){.pulse{animation:none}}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums;margin-top:10px}
+th,td{padding:7px 10px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+thead th{font-weight:600;border-bottom:2px solid var(--ink)}
+td i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px;vertical-align:-1px}
+.scroll{overflow-x:auto}
+.foot{font-size:13px;color:var(--mut);max-width:80ch}
+</style>
+</head>
+<body>
+<section class="band"><div class="wrap">
+  <h1>Health Viewer</h1>
+  <p class="sub">Your Apple Health export as charts: heart and breathing, movement, and sleep. The file is read in this browser tab and is never uploaded.</p>
+  <div class="src">
+    <span class="pill demo" id="who"><span class="dot"></span><span id="whoText">Loading the demo…</span></span>
+    <label class="btn"><input type="file" id="file" accept=".zip,.xml,application/zip">Open your export.zip</label>
+    <button class="btn ghost" id="backDemo" hidden>Back to the demo</button>
+    <details class="how">
+      <summary>How to get your export</summary>
+      <ol>
+        <li>On your iPhone, open the Health app and tap your picture, top right.</li>
+        <li>Tap <b>Export All Health Data</b>, then <b>Export</b>. It takes a minute or two.</li>
+        <li>Save the file to Files (or AirDrop it to your Mac), then open it here with the button above, or drop it on this page. Safari on the iPhone can read it too.</li>
+      </ol>
+    </details>
+  </div>
+  <div class="progress" id="progress" hidden>
+    <div id="progText">Reading export.xml…</div>
+    <div class="track"><div class="fill" id="progFill"></div></div>
+    <div class="meta" id="progMeta">&nbsp;</div>
+  </div>
+  <div class="error" id="err" hidden></div>
+</div></section>
+
+<nav class="bar"><div class="wrap">
+  <div class="tabs" role="tablist">
+    <button role="tab" data-tab="health" aria-selected="true">Health</button>
+    <button role="tab" data-tab="movement" aria-selected="false">Movement</button>
+    <button role="tab" data-tab="sleep" aria-selected="false">Sleep</button>
+  </div>
+  <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+    <span class="span" id="span"></span>
+    <div class="seg" id="range">
+      <button data-r="1M" aria-pressed="false">1M</button>
+      <button data-r="3M" aria-pressed="true">3M</button>
+      <button data-r="1Y" aria-pressed="false">1Y</button>
+      <button data-r="All" aria-pressed="false">All</button>
+    </div>
+  </div>
+</div></nav>
+
+<main class="band" style="padding-top:22px"><div class="wrap">
+  <div class="kpis" id="kpis"></div>
+  <div class="grid" id="grid"></div>
+  <p class="foot" id="foot" style="margin-top:32px"></p>
+</div></main>
+<div class="drop" id="drop" hidden>Drop your export.zip</div>
+
+<script>
+(() => {
+"use strict";
+const $ = (s) => document.querySelector(s);
+let D = null, DEMO = null;
+const state = { tab: "health", range: "3M" };
+{
+  const h = location.hash.slice(1);
+  if (["health", "movement", "sleep"].includes(h)) state.tab = h;
+}
+
+// ---------- formatting ----------
+const nf = (d) => new Intl.NumberFormat("en-GB", { maximumFractionDigits: d, minimumFractionDigits: d });
+const f0 = nf(0), f1 = nf(1), f2 = nf(2);
+const num = (v, d = 0) => (v === null || v === undefined || !isFinite(v) ? "–" : (d === 0 ? f0 : d === 1 ? f1 : f2).format(v));
+const pad = (n) => String(n).padStart(2, "0");
+const ax = (v) => num(v, Number.isInteger(v) ? 0 : 1);
+const hm = (m) => { if (m === null || !isFinite(m)) return "–"; m = Math.round(m); return `${Math.floor(m / 60)}h ${pad(m % 60)}m`; };
+const hShort = (m) => (m === null ? "–" : `${f0.format(m / 60)}h`);
+const clockRel = (m) => { if (m === null || !isFinite(m)) return "–"; m = Math.round(((m % 1440) + 1440) % 1440); return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`; };
+const signed = (v, d = 1) => (v === null || !isFinite(v) ? "–" : (v > 0 ? "+" : v < 0 ? "−" : "±") + num(Math.abs(v), d));
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const WD = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+const ut = (d) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10));
+const iso = (t) => new Date(t).toISOString().slice(0, 10);
+const wdOf = (d) => (new Date(ut(d)).getUTCDay() + 6) % 7;
+const dLong = (d) => `${WD[wdOf(d)]} ${+d.slice(8, 10)} ${MON[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}`;
+const dShort = (d) => `${+d.slice(8, 10)} ${MON[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}`;
+const pretty = (t) => t.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/ ([A-Z])(?=[a-z])/g, (m, c) => " " + c.toLowerCase());
+
+// ---------- data ----------
+function prepare(raw) {
+  const dates = [];
+  for (let t = ut(raw.first); t <= ut(raw.last); t += 864e5) dates.push(iso(t));
+  const s = raw.series;
+  // Wrist temperature as the difference from your own usual (the median night).
+  if (s.temp) {
+    const v = s.temp.filter((x) => x !== null).sort((a, b) => a - b);
+    const med = v[Math.floor(v.length / 2)];
+    s.temp_dev = s.temp.map((x) => (x === null ? null : x - med));
+  }
+  if (s.sleep_min) s.deeprem = s.sleep_min.map((_, i) => (s.deep_min?.[i] == null ? null : (s.deep_min[i] || 0) + (s.rem_min?.[i] || 0)));
+  // The last day with any data ends the ranges (an export made today has a half day).
+  let last = dates.length - 1;
+  return { ...raw, dates, s, lastIdx: last };
+}
+const S = (k) => (D.s[k] ? D.s[k] : null);
+const RANGES = { "1M": 30, "3M": 91, "1Y": 365, All: Infinity };
+function span() {
+  const i1 = D.lastIdx;
+  const len = Math.min(RANGES[state.range], i1 + 1);
+  return { i0: i1 - len + 1, i1, len };
+}
+const gran = () => (state.range === "1Y" ? "week" : state.range === "All" ? "month" : "day");
+const weekKey = (d) => iso(ut(d) - wdOf(d) * 864e5);
+function buckets(i0, i1, g) {
+  const out = [];
+  let cur = null;
+  for (let i = i0; i <= i1; i++) {
+    const d = D.dates[i];
+    const k = g === "day" ? d : g === "week" ? weekKey(d) : d.slice(0, 7);
+    if (!cur || cur.k !== k) out.push((cur = { k, a: i, b: i }));
+    else cur.b = i;
+  }
+  return out;
+}
+function mean(arr, a, b) {
+  if (!arr) return null;
+  let s = 0, n = 0;
+  for (let i = Math.max(0, a); i <= b; i++) { const v = arr[i]; if (v !== null && v !== undefined) { s += v; n++; } }
+  return n ? s / n : null;
+}
+const bucketLabel = (b, g) => (g === "day" ? dLong(b.k) : g === "week" ? `Week of ${dShort(b.k)}` : `${MON[+b.k.slice(5, 7) - 1]} ${b.k.slice(0, 4)}`);
+function ticksFor(bs, g) {
+  const t = [];
+  let prev = null;
+  bs.forEach((b, i) => {
+    const d = g === "month" ? b.k + "-01" : b.k;
+    const key = g === "month" ? d.slice(0, 4) : d.slice(0, 7);
+    if (key !== prev) {
+      if (prev !== null || (g === "month" ? d.slice(5, 7) === "01" : +d.slice(8, 10) <= 7)) {
+        t.push({ i, text: g === "month" ? d.slice(0, 4) : MON[+d.slice(5, 7) - 1] + (d.slice(5, 7) === "01" ? " " + d.slice(0, 4) : "") });
+      }
+      prev = key;
+    }
+  });
+  if (g === "day" && bs.length <= 35) {
+    // One month: a tick a week.
+    return bs.map((b, i) => ({ i, b })).filter((x) => wdOf(x.b.k) === 0).map((x) => ({ i: x.i, text: `${+x.b.k.slice(8, 10)} ${MON[+x.b.k.slice(5, 7) - 1]}` }));
+  }
+  return t;
+}
+
+// ---------- chart ----------
+function niceTicks(lo, hi, n, hours) {
+  if (lo === hi) { lo -= 1; hi += 1; }
+  const raw = (hi - lo) / n, mag = 10 ** Math.floor(Math.log10(raw)), r = raw / mag;
+  const step = hours
+    ? [0.5, 1, 2, 3, 4, 6, 12, 24, 48, 96, 168].find((s) => s >= raw) || 24 * Math.ceil(raw / 24)
+    : (r <= 1 ? 1 : r <= 2 ? 2 : r <= 2.5 ? 2.5 : r <= 5 ? 5 : 10) * mag;
+  const out = [];
+  for (let v = Math.floor(lo / step) * step; v <= hi + step * 0.001; v += step) out.push(Math.round(v * 1e6) / 1e6);
+  if (out[out.length - 1] < hi) out.push(out[out.length - 1] + step);
+  return out;
+}
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+function barPath(x, w, y0, y1, r) {
+  // A bar from the baseline y0 to y1, rounded at the data end only.
+  const up = y1 < y0, h = Math.abs(y0 - y1);
+  r = Math.min(r, w / 2, h);
+  if (h < 0.5) return "";
+  if (up) return `M${x},${y0}V${y1 + r}Q${x},${y1} ${x + r},${y1}H${x + w - r}Q${x + w},${y1} ${x + w},${y1 + r}V${y0}Z`;
+  return `M${x},${y0}V${y1 - r}Q${x},${y1} ${x + r},${y1}H${x + w - r}Q${x + w},${y1} ${x + w},${y1 - r}V${y0}Z`;
+}
+
+function draw(card, spec) {
+  const plot = card.querySelector(".plot");
+  const W = plot.clientWidth || 320, H = plot.clientHeight || 190;
+  const n = spec.labels.length;
+  let lo = Infinity, hi = -Infinity;
+  const see = (v) => { if (v !== null && v !== undefined && isFinite(v)) { if (v < lo) lo = v; if (v > hi) hi = v; } };
+  for (const l of spec.layers) {
+    if (l.kind === "stack") for (let i = 0; i < n; i++) { let s = 0; for (const v of l.values) s += v[i] || 0; if (s) see(s); }
+    else for (const k of ["values", "lo", "hi"]) if (l[k]) l[k].forEach(see);
+  }
+  if (lo === Infinity) { plot.innerHTML = `<div class="empty">No data in this range</div>`; return; }
+  if (spec.zero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
+  else { const p = (hi - lo) * 0.12 || 1; const pos = lo >= 0; lo -= p; hi += p; if (pos && lo < 0) lo = 0; }
+  if (spec.max !== undefined) hi = Math.min(hi, spec.max);
+  // Minute values get ticks on whole hours (tickUnit 60), others on round numbers.
+  const tu = spec.tickUnit || 1;
+  const yt = niceTicks(lo / tu, hi / tu, H < 170 ? 3 : 4, tu === 60).map((v) => v * tu);
+  lo = yt[0]; hi = yt[yt.length - 1];
+  const L = 46, R = 6, T = 8, B = 22, ph = H - T - B;
+  const y = (v) => (spec.invert ? T + ((v - lo) / (hi - lo)) * ph : H - B - ((v - lo) / (hi - lo)) * ph);
+  const step = (W - L - R) / n;
+  const x = (i) => L + step * (i + 0.5);
+  const bw = Math.max(1, Math.min(22, step > 5 ? step - 2 : step * 0.8));
+  const fmt = spec.axis || spec.fmt;
+  let g = "";
+  for (const v of yt) g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${esc(fmt(v))}</text>`;
+  if (spec.zero && lo < 0) g += `<line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="var(--mut)" stroke-width="1"/>`;
+  // x ticks, thinned to fit
+  const minGap = 54;
+  let lastX = -1e9;
+  for (const t of spec.ticks) {
+    const tx = x(t.i);
+    if (tx - lastX < minGap || tx > W - 10) continue;
+    lastX = tx;
+    g += `<line x1="${tx}" x2="${tx}" y1="${H - B}" y2="${H - B + 4}" stroke="var(--rule)"/><text x="${tx}" y="${H - 6}" text-anchor="middle">${esc(t.text)}</text>`;
+  }
+  const base = y(spec.zero ? 0 : lo);
+  for (const l of spec.layers) {
+    const col = l.color;
+    if (l.kind === "bar") {
+      let p = "";
+      const pos = [], neg = [];
+      l.values.forEach((v, i) => { if (v === null || v === undefined) return; (l.colorNeg && v < 0 ? neg : pos).push(barPath(x(i) - bw / 2, bw, base, y(v), 3)); });
+      g += `<path d="${pos.join("")}" fill="${col}"/>`;
+      if (neg.length) g += `<path d="${neg.join("")}" fill="${l.colorNeg}"/>`;
+    } else if (l.kind === "stack") {
+      for (let i = 0; i < n; i++) {
+        let acc = 0;
+        const segs = l.values.map((v, k) => ({ v: v[i] || 0, k })).filter((s) => s.v > 0);
+        segs.forEach((s, j) => {
+          const y0 = y(acc), y1 = y(acc + s.v);
+          acc += s.v;
+          const top = j === segs.length - 1;
+          const d = top ? barPath(x(i) - bw / 2, bw, y0, y1, 3) : `M${x(i) - bw / 2},${y0}V${y1}H${x(i) + bw / 2}V${y0}Z`;
+          g += `<path d="${d}" fill="${l.colors[s.k]}" stroke="var(--bg)" stroke-width="${bw > 6 ? 1.5 : 0.5}"/>`;
+        });
+      }
+    } else if (l.kind === "range") {
+      let p = "";
+      for (let i = 0; i < n; i++) {
+        const a = l.lo[i], b = l.hi[i];
+        if (a === null || b === null || a === undefined) continue;
+        const ya = y(a), yb = y(b), r = Math.min(3, bw / 2);
+        const top = Math.min(ya, yb), h = Math.abs(yb - ya);
+        p += `M${x(i) - bw / 2 + r},${top}H${x(i) + bw / 2 - r}Q${x(i) + bw / 2},${top} ${x(i) + bw / 2},${top + r}V${top + h - r}Q${x(i) + bw / 2},${top + h} ${x(i) + bw / 2 - r},${top + h}H${x(i) - bw / 2 + r}Q${x(i) - bw / 2},${top + h} ${x(i) - bw / 2},${top + h - r}V${top + r}Q${x(i) - bw / 2},${top} ${x(i) - bw / 2 + r},${top}Z`;
+      }
+      g += `<path d="${p}" fill="${col}"/>`;
+    } else if (l.kind === "band") {
+      let p = "", seg = [];
+      const flush = () => {
+        if (seg.length > 1) p += "M" + seg.map((i) => `${x(i)},${y(l.hi[i])}`).join("L") + "L" + seg.slice().reverse().map((i) => `${x(i)},${y(l.lo[i])}`).join("L") + "Z";
+        seg = [];
+      };
+      for (let i = 0; i < n; i++) { if (l.lo[i] === null || l.hi[i] === null || l.lo[i] === undefined) flush(); else seg.push(i); }
+      flush();
+      g += `<path d="${p}" fill="${col}" opacity=".18"/>`;
+    } else if (l.kind === "line" || l.kind === "goal") {
+      let p = "", pen = false;
+      const pts = [];
+      l.values.forEach((v, i) => {
+        if (v === null || v === undefined) { if (!spec.connect) pen = false; return; }
+        p += (pen ? "L" : "M") + x(i) + "," + y(v);
+        pen = true;
+        pts.push(i);
+      });
+      if (l.kind === "goal") g += `<path d="${p}" fill="none" stroke="var(--mut)" stroke-width="1.5" stroke-dasharray="4 4"/>`;
+      else {
+        g += `<path d="${p}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+        // Points stand alone when they have no neighbour, and on short ranges.
+        const r = n <= 40 ? 3 : 2;
+        for (const i of pts) {
+          const lone = (l.values[i - 1] == null) && (l.values[i + 1] == null);
+          if (n <= 40 || lone) g += `<circle cx="${x(i)}" cy="${y(l.values[i])}" r="${r}" fill="${col}" stroke="var(--bg)" stroke-width="1.5"/>`;
+        }
+      }
+    }
+  }
+  g += `<line class="rule" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="var(--mut)" stroke-width="1" visibility="hidden"/>`;
+  g += `<rect class="hit" x="${L}" y="0" width="${W - L - R}" height="${H}" fill="transparent"/>`;
+  plot.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(card.querySelector("h3").textContent)}">${g}</svg>`;
+
+  const tip = card.querySelector(".tip");
+  const rule = plot.querySelector(".rule");
+  const hit = plot.querySelector(".hit");
+  const show = (ev) => {
+    const r = plot.getBoundingClientRect();
+    const px = ev.clientX - r.left;
+    const i = Math.max(0, Math.min(n - 1, Math.floor((px - L) / step)));
+    const rows = spec.tip(i);
+    if (!rows) { hide(); return; }
+    rule.setAttribute("x1", x(i)); rule.setAttribute("x2", x(i)); rule.setAttribute("visibility", "visible");
+    tip.innerHTML = `<b>${esc(spec.labels[i])}</b>` + rows.map((rw) => `<div class="r"><span>${rw.c ? `<i style="background:${rw.c}"></i>` : ""}${esc(rw.k)}</span><span>${esc(rw.v)}</span></div>`).join("");
+    tip.hidden = false;
+    const cw = card.clientWidth, tw = tip.offsetWidth;
+    let left = x(i) + 14;
+    if (left + tw > cw) left = x(i) - tw - 14;
+    tip.style.left = Math.max(0, left) + "px";
+    tip.style.top = plot.offsetTop + 4 + "px";
+  };
+  const hide = () => { tip.hidden = true; rule.setAttribute("visibility", "hidden"); };
+  hit.addEventListener("pointermove", show);
+  hit.addEventListener("pointerdown", show);
+  hit.addEventListener("pointerleave", hide);
+}
+
+// ---------- chart definitions ----------
+const C = (k) => `var(--${k})`;
+function series(spec) {
+  // spec.layers: [{kind, key|lo|hi|keys, color, name, fmt}] -> per bucket means
+  const { i0, i1 } = span();
+  const g = spec.gran || gran();
+  const bs = buckets(i0, i1, g);
+  const labels = bs.map((b) => bucketLabel(b, g) + (g !== "day" && spec.perDay ? " · per day" : ""));
+  const m = (k) => bs.map((b) => mean(S(k), b.a, b.b));
+  const layers = spec.layers.map((l) => ({
+    ...l,
+    values: l.key ? m(l.key) : l.keys ? l.keys.map(m) : undefined,
+    lo: l.loKey ? m(l.loKey) : undefined,
+    hi: l.hiKey ? m(l.hiKey) : undefined,
+  }));
+  const fmt = spec.fmt;
+  return {
+    labels, ticks: ticksFor(bs, g), layers, fmt, axis: spec.axis, zero: spec.zero, tickUnit: spec.tickUnit, max: spec.max, invert: spec.invert, connect: spec.connect,
+    tip: spec.tip ? (i) => spec.tip(i, layers) : (i) => {
+      const rows = [];
+      for (const l of layers) {
+        if (l.kind === "stack") l.keys.forEach((k, j) => { const v = l.values[j][i]; if (v) rows.push({ k: l.names[j], v: fmt(v), c: l.colors[j] }); });
+        else if (l.kind === "band") { if (l.lo[i] != null) rows.push({ k: l.name, v: `${fmt(l.lo[i])} – ${fmt(l.hi[i])}` }); }
+        else if (l.kind === "range") { if (l.lo[i] != null) rows.push({ k: l.name, v: `${fmt(l.lo[i])} – ${fmt(l.hi[i])}`, c: l.color }); }
+        else if (l.values[i] != null) rows.push({ k: l.name, v: (l.fmt || fmt)(l.values[i]), c: l.kind === "goal" ? null : l.color });
+      }
+      return rows.length ? rows : null;
+    },
+  };
+}
+
+const units = { bpm: (v) => `${num(v)} bpm`, ms: (v) => `${num(v)} ms`, br: (v) => `${num(v, 1)} /min`, pct: (v) => `${num(v, 1)}%`, kcal: (v) => `${num(v)} kcal`, min: (v) => `${num(v)} min`, km: (v) => `${num(v, 1)} km`, h: (v) => `${num(v, 1)} h` };
+
+const CHARTS = {
+  health: [
+    { id: "hr", title: "Heart rate", cap: "Daily average, with the day's lowest and highest", fmt: units.bpm, axis: ax,
+      layers: [{ kind: "band", loKey: "hr_min", hiKey: "hr_max", color: C("c8"), name: "Range" }, { kind: "line", key: "hr", color: C("c8"), name: "Average" }],
+      legend: [{ name: "Average", color: C("c8"), line: 1 }, { name: "Lowest to highest", color: C("c8"), alpha: 1 }] },
+    { id: "rhr", title: "Resting heart rate", cap: "Beats per minute at rest, as the Watch measures it", fmt: units.bpm, axis: ax, layers: [{ kind: "line", key: "rhr", color: C("c8"), name: "Resting" }] },
+    { id: "hrv", title: "Heart rate variability", cap: "SDNN in milliseconds; higher usually means better recovered", fmt: units.ms, axis: ax, layers: [{ kind: "line", key: "hrv", color: C("c7"), name: "HRV" }] },
+    { id: "resp", title: "Respiratory rate", cap: "Breaths per minute, measured while you sleep", fmt: units.br, axis: (v) => num(v, 1), layers: [{ kind: "line", key: "resp", color: C("c1"), name: "Breathing" }] },
+    { id: "temp", title: "Wrist temperature", cap: "Each night against your usual, the median of all nights", fmt: (v) => `${signed(v, 2)} °C`, axis: (v) => signed(v, 1), zero: true,
+      layers: [{ kind: "bar", key: "temp_dev", color: C("c8"), colorNeg: C("c1"), name: "Difference" }],
+      legend: [{ name: "Warmer", color: C("c8") }, { name: "Cooler", color: C("c1") }] },
+    { id: "spo2", title: "Blood oxygen", cap: "Daily average and the day's lowest reading", fmt: units.pct, axis: ax, max: 100,
+      layers: [{ kind: "line", key: "spo2", color: C("c1"), name: "Average" }, { kind: "line", key: "spo2_min", color: C("c4"), name: "Lowest" }],
+      legend: [{ name: "Average", color: C("c1"), line: 1 }, { name: "Lowest", color: C("c4"), line: 1 }] },
+    { id: "vo2", title: "Cardio fitness (VO₂ max)", cap: "mL per kg per minute, estimated on walks and runs", fmt: (v) => num(v, 1), axis: ax, connect: true, layers: [{ kind: "line", key: "vo2", color: C("c3"), name: "VO₂ max" }] },
+    { id: "whr", title: "Walking heart rate", cap: "Average heart rate while walking", fmt: units.bpm, axis: ax, layers: [{ kind: "line", key: "whr", color: C("c2"), name: "Walking" }] },
+    { id: "weight", title: "Weight", cap: "Kilograms, from a scale or entered by hand", fmt: (v) => `${num(v, 1)} kg`, axis: ax, connect: true, layers: [{ kind: "line", key: "weight", color: C("c1"), name: "Weight" }] },
+  ],
+  movement: [
+    { id: "active", title: "Active energy", cap: "Move ring calories, with your goal", perDay: 1, fmt: units.kcal, axis: ax, zero: true,
+      layers: [{ kind: "bar", key: "active_kcal", color: C("c8"), name: "Active" }, { kind: "goal", key: "move_goal", name: "Goal" }],
+      legend: [{ name: "Active energy", color: C("c8") }, { name: "Goal", dash: 1 }] },
+    { id: "total", title: "Total energy", cap: "Active plus resting calories", perDay: 1, fmt: units.kcal, axis: ax, zero: true,
+      layers: [{ kind: "stack", keys: ["basal_kcal", "active_kcal"], names: ["Resting", "Active"], colors: [C("other"), C("c8")] }],
+      legend: [{ name: "Resting", color: C("other") }, { name: "Active", color: C("c8") }],
+      tip: (i, ls) => { const [b, a] = ls[0].values.map((v) => v[i]); if (b == null && a == null) return null; return [{ k: "Active", v: units.kcal(a), c: C("c8") }, { k: "Resting", v: units.kcal(b), c: C("other") }, { k: "Total", v: units.kcal((a || 0) + (b || 0)) }]; } },
+    { id: "exercise", title: "Exercise minutes", cap: "Exercise ring minutes, with your goal", perDay: 1, fmt: units.min, axis: ax, zero: true,
+      layers: [{ kind: "bar", key: "exercise_min", color: C("c6"), name: "Exercise" }, { kind: "goal", key: "exercise_goal", name: "Goal" }],
+      legend: [{ name: "Exercise", color: C("c6") }, { name: "Goal", dash: 1 }] },
+    { id: "stand", title: "Stand hours", cap: "Hours with at least a minute standing, with your goal", perDay: 1, fmt: (v) => `${num(v, 1)} h`, axis: ax, zero: true,
+      layers: [{ kind: "bar", key: "stand_h", color: C("c3"), name: "Stand hours" }, { kind: "goal", key: "stand_goal", name: "Goal" }],
+      legend: [{ name: "Stand hours", color: C("c3") }, { name: "Goal", dash: 1 }] },
+    { id: "steps", title: "Steps", cap: "Steps a day", perDay: 1, fmt: (v) => num(v), axis: (v) => (v >= 1000 ? num(v / 1000) + "k" : num(v)), zero: true, layers: [{ kind: "bar", key: "steps", color: C("c1"), name: "Steps" }] },
+    { id: "standmin", title: "Stand minutes", cap: "Minutes on your feet", perDay: 1, fmt: units.min, axis: ax, zero: true, layers: [{ kind: "bar", key: "stand_min", color: C("c3"), name: "Standing" }] },
+    { id: "walk", title: "Walking and running distance", cap: "Kilometres a day", perDay: 1, fmt: units.km, axis: ax, zero: true, layers: [{ kind: "bar", key: "walk_km", color: C("c2"), name: "Distance" }] },
+    { id: "cycle", title: "Cycling distance", cap: "Kilometres on days you rode", perDay: 1, fmt: units.km, axis: ax, zero: true, layers: [{ kind: "bar", key: "cycle_km", color: C("c7"), name: "Distance" }] },
+    { id: "flights", title: "Flights climbed", cap: "Floors of stairs a day", perDay: 1, fmt: (v) => num(v, 0), axis: ax, zero: true, layers: [{ kind: "bar", key: "flights", color: C("c5"), name: "Flights" }] },
+    { id: "daylight", title: "Time in daylight", cap: "Minutes outside in daylight", perDay: 1, fmt: units.min, axis: ax, zero: true, layers: [{ kind: "bar", key: "daylight_min", color: C("c4"), name: "Daylight" }] },
+  ],
+  sleep: [
+    { id: "asleep", title: "Time asleep", cap: "Hours asleep each night", perDay: 1, fmt: hm, axis: hShort, tickUnit: 60, zero: true, layers: [{ kind: "bar", key: "sleep_min", color: C("c1"), name: "Asleep" }] },
+    { id: "stages", title: "Sleep stages", cap: "Deep, core and REM sleep each night", perDay: 1, fmt: hm, axis: hShort, tickUnit: 60, zero: true,
+      layers: [{ kind: "stack", keys: ["deep_min", "core_min", "rem_min", "unspec_min"], names: ["Deep", "Core", "REM", "No stage"], colors: [C("deep"), C("core"), C("rem"), C("other")] }],
+      legend: [{ name: "Deep", color: C("deep") }, { name: "Core", color: C("core") }, { name: "REM", color: C("rem") }, { name: "No stage recorded", color: C("other") }] },
+    { id: "schedule", title: "Bedtime and wake time", cap: "From falling asleep to waking up", perDay: 1, fmt: clockRel, axis: clockRel, invert: true, tickUnit: 60,
+      layers: [{ kind: "range", loKey: "bed", hiKey: "wake", color: C("c7"), name: "Asleep" }],
+      tip: (i, ls) => { const l = ls[0]; if (l.lo[i] == null) return null; return [{ k: "Fell asleep", v: clockRel(l.lo[i]), c: C("c7") }, { k: "Woke up", v: clockRel(l.hi[i]) }]; } },
+    { id: "wakeups", title: "Wake-ups", cap: "Times awake for a minute or more during the night", perDay: 1, fmt: (v) => num(v, 1), axis: ax, zero: true, layers: [{ kind: "bar", key: "wakeups", color: C("c2"), name: "Wake-ups" }] },
+    { id: "awake", title: "Time awake in the night", cap: "Minutes awake between falling asleep and getting up", perDay: 1, fmt: units.min, axis: ax, zero: true, layers: [{ kind: "bar", key: "awake_min", color: C("c2"), name: "Awake" }] },
+    { id: "eff", title: "Sleep efficiency", cap: "Share of the night spent asleep", fmt: units.pct, axis: (v) => num(v) + "%", max: 100, layers: [{ kind: "line", key: "eff", color: C("c3"), name: "Efficiency" }] },
+    { id: "disturb", title: "Breathing disturbances", cap: "Per hour of sleep, as the Watch measures them", fmt: (v) => num(v, 1), axis: ax, connect: false, layers: [{ kind: "line", key: "disturb", color: C("c5"), name: "Per hour" }] },
+    { id: "naps", title: "Naps", cap: "Sleep apart from the night", perDay: 1, fmt: units.min, axis: ax, zero: true, layers: [{ kind: "bar", key: "nap_min", color: C("c4"), name: "Naps" }] },
+  ],
+};
+
+// ---------- key figures ----------
+const KPIS = {
+  health: [
+    { l: "Resting heart rate", k: "rhr", f: (v) => [num(v), "bpm"], d: (v) => signed(v, 1) },
+    { l: "Heart rate variability", k: "hrv", f: (v) => [num(v), "ms"], d: (v) => signed(v, 1) },
+    { l: "Respiratory rate", k: "resp", f: (v) => [num(v, 1), "/min"], d: (v) => signed(v, 1) },
+    { l: "Blood oxygen", k: "spo2", f: (v) => [num(v, 1), "%"], d: (v) => signed(v, 1) },
+    { l: "Wrist temperature", k: "temp_dev", f: (v) => [signed(v, 2), "°C"], d: (v) => signed(v, 2) },
+    { l: "VO₂ max", k: "vo2", f: (v) => [num(v, 1), ""], d: (v) => signed(v, 1) },
+  ],
+  movement: [
+    { l: "Active energy", k: "active_kcal", f: (v) => [num(v), "kcal/day"], d: (v) => signed(v, 0) },
+    { l: "Exercise", k: "exercise_min", f: (v) => [num(v), "min/day"], d: (v) => signed(v, 0) },
+    { l: "Steps", k: "steps", f: (v) => [num(v), "/day"], d: (v) => signed(v, 0) },
+    { l: "Stand hours", k: "stand_h", f: (v) => [num(v, 1), "/day"], d: (v) => signed(v, 1) },
+    { l: "Workouts", w: "count", f: (v) => [num(v), ""], d: (v) => signed(v, 0) },
+    { l: "Workout time", w: "hours", f: (v) => [num(v, 1), "h"], d: (v) => signed(v, 1) },
+  ],
+  sleep: [
+    { l: "Asleep", k: "sleep_min", f: (v) => [hm(v), "/night"], d: (v) => signed(v, 0) + " min" },
+    { l: "Deep + REM", k: "deeprem", f: (v) => [hm(v), ""], d: (v) => signed(v, 0) + " min" },
+    { l: "Wake-ups", k: "wakeups", f: (v) => [num(v, 1), "/night"], d: (v) => signed(v, 1) },
+    { l: "Falls asleep", k: "bed", f: (v) => [clockRel(v), ""], d: (v) => signed(v, 0) + " min" },
+    { l: "Wakes up", k: "wake", f: (v) => [clockRel(v), ""], d: (v) => signed(v, 0) + " min" },
+    { l: "Efficiency", k: "eff", f: (v) => [num(v, 1), "%"], d: (v) => signed(v, 1) },
+  ],
+};
+function workoutsIn(a, b) {
+  const d0 = D.dates[Math.max(0, a)], d1 = D.dates[b];
+  return D.workouts.filter((w) => w[0] >= d0 && w[0] <= d1);
+}
+function kpiHTML() {
+  const { i0, i1, len } = span();
+  const p1 = i0 - 1, p0 = i0 - len;
+  const prevOk = p0 >= 0;
+  const label = state.range === "All" ? "" : `vs the ${len === 30 ? "30 days" : len === 91 ? "3 months" : "year"} before`;
+  return KPIS[state.tab].map((q) => {
+    let v, pv;
+    if (q.w) {
+      const cur = workoutsIn(i0, i1), prev = prevOk ? workoutsIn(p0, p1) : null;
+      const val = (ws) => (q.w === "count" ? ws.length : ws.reduce((s, w) => s + w[2], 0) / 60);
+      v = val(cur); pv = prev ? val(prev) : null;
+    } else {
+      if (!S(q.k)) return "";
+      v = mean(S(q.k), i0, i1); pv = prevOk ? mean(S(q.k), p0, p1) : null;
+    }
+    const [big, unit] = q.f(v);
+    const d = v != null && pv != null && label ? `${q.d(v - pv)} ${label}` : state.range === "All" ? "average over all data" : "&nbsp;";
+    return `<div class="kpi"><div class="l">${q.l}</div><div class="big">${big}<small>${unit}</small></div><div class="d">${d}</div></div>`;
+  }).join("");
+}
+
+// ---------- workouts ----------
+function workoutCards() {
+  const { i0, i1 } = span();
+  const ws = workoutsIn(i0, i1);
+  const byType = new Map();
+  for (const w of ws) {
+    const t = byType.get(w[1]) || { n: 0, min: 0, km: 0, kcal: 0 };
+    t.n++; t.min += w[2]; t.kcal += w[3]; t.km += w[4];
+    byType.set(w[1], t);
+  }
+  const types = [...byType.entries()].sort((a, b) => b[1].min - a[1].min);
+  const top = types.slice(0, 5).map((t) => t[0]);
+  const cols = [C("c1"), C("c2"), C("c3"), C("c4"), C("c5")];
+  const color = (t) => (top.includes(t) ? cols[top.indexOf(t)] : C("other"));
+  const g = state.range === "All" ? "month" : "week";
+  const bs = buckets(i0, i1, g);
+  const keys = [...top, ...(types.length > 5 ? ["Other"] : [])];
+  const values = keys.map(() => bs.map(() => 0));
+  const idx = new Map(D.dates.map((d, i) => [d, i]));
+  for (const w of ws) {
+    const i = idx.get(w[0]);
+    const b = bs.findIndex((b) => i >= b.a && i <= b.b);
+    if (b < 0) continue;
+    const k = top.includes(w[1]) ? top.indexOf(w[1]) : keys.length - 1;
+    values[k][b] += w[2];
+  }
+  const names = keys.map((k) => (k === "Other" ? "Other" : pretty(k)));
+  const colors = keys.map((k) => (k === "Other" ? C("other") : color(k)));
+  const spec = {
+    labels: bs.map((b) => bucketLabel(b, g)), ticks: ticksFor(bs, g), zero: true,
+    fmt: hm, axis: hShort, tickUnit: 60,
+    layers: [{ kind: "stack", keys, names, colors, values }],
+    tip: (i) => {
+      const rows = keys.map((k, j) => ({ k: names[j], v: hm(values[j][i]), c: colors[j], m: values[j][i] })).filter((r) => r.m > 0);
+      if (!rows.length) return null;
+      rows.push({ k: "Total", v: hm(rows.reduce((s, r) => s + r.m, 0)) });
+      return rows;
+    },
+  };
+  const table = types.length
+    ? `<div class="scroll"><table><thead><tr><th>Workout</th><th>Sessions</th><th>Time</th><th>Distance</th><th>Energy</th></tr></thead><tbody>${types
+        .map(([t, s]) => `<tr><td><i style="background:${color(t)}"></i>${esc(pretty(t))}</td><td>${num(s.n)}</td><td>${hm(s.min)}</td><td>${s.km ? num(s.km, 0) + " km" : "–"}</td><td>${s.kcal ? num(s.kcal) + " kcal" : "–"}</td></tr>`)
+        .join("")}</tbody></table></div>`
+    : `<p class="cap">No workouts in this range.</p>`;
+  return {
+    html: `<section class="card wide" data-id="workouts"><h3>Workouts</h3><p class="cap">Time per ${g} by kind of workout</p><div class="legend">${keys.map((k, j) => `<span><i style="background:${colors[j]}"></i>${esc(names[j])}</span>`).join("")}</div><div class="plot"></div><div class="tip" hidden></div>${table}</section>`,
+    spec,
+  };
+}
+
+// ---------- sleep by weekday ----------
+function weekdayCard() {
+  const { i0, i1 } = span();
+  const sum = Array(7).fill(0), cnt = Array(7).fill(0);
+  const s = S("sleep_min");
+  if (!s) return null;
+  for (let i = i0; i <= i1; i++) if (s[i] != null) { const w = wdOf(D.dates[i]); sum[w] += s[i]; cnt[w]++; }
+  const vals = sum.map((v, i) => (cnt[i] ? v / cnt[i] : null));
+  const names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+  return {
+    html: `<section class="card" data-id="weekday"><h3>Sleep by night of the week</h3><p class="cap">Average time asleep, by the morning you woke up</p><div class="legend"></div><div class="plot"></div><div class="tip" hidden></div></section>`,
+    spec: { labels: names.map((n) => n + " morning"), ticks: WD.map((t, i) => ({ i, text: t })), zero: true, fmt: hm, axis: hShort, tickUnit: 60, tickUnit: 60,
+      layers: [{ kind: "bar", values: vals, color: C("c1") }],
+      tip: (i) => (vals[i] == null ? null : [{ k: "Asleep", v: hm(vals[i]), c: C("c1") }, { k: "Nights", v: num(cnt[i]) }]) },
+  };
+}
+
+// ---------- render ----------
+let drawn = [];
+function legendHTML(c) {
+  if (!c.legend) return "";
+  return c.legend.map((l) => `<span><i class="${l.line ? "ln" : ""} ${l.dash ? "dash" : ""}" style="background:${l.color || "none"};${l.alpha ? "opacity:.35" : ""}"></i>${esc(l.name)}</span>`).join("");
+}
+function render() {
+  document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === state.tab)));
+  addEventListener("hashchange", () => {
+  const h = location.hash.slice(1);
+  if (["health", "movement", "sleep"].includes(h) && h !== state.tab) { state.tab = h; render(); }
+});
+document.querySelectorAll("#range button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.r === state.range)));
+  if (!D) {
+    $("#kpis").innerHTML = Array(6).fill(`<div class="kpi"><div class="pulse" style="height:14px;width:60%"></div><div class="pulse" style="height:30px;width:70%;margin-top:8px"></div></div>`).join("");
+    $("#grid").innerHTML = Array(6).fill(`<section class="card"><div class="pulse" style="height:22px;width:50%"></div><div class="pulse" style="height:190px;margin-top:30px"></div></section>`).join("");
+    return;
+  }
+  const { i0, i1 } = span();
+  $("#span").textContent = `${dShort(D.dates[i0])} – ${dShort(D.dates[i1])}`;
+  $("#kpis").innerHTML = kpiHTML();
+  const defs = CHARTS[state.tab].filter((c) => c.layers.some((l) => S(l.key || l.loKey || (l.keys && l.keys[0]))));
+  let html = defs.map((c) => `<section class="card" data-id="${c.id}"><h3>${esc(c.title)}</h3><p class="cap">${esc(c.cap)}${gran() !== "day" && c.perDay ? `, averaged per ${gran()}` : gran() !== "day" ? `, ${gran()}ly average` : ""}</p><div class="legend">${legendHTML(c)}</div><div class="plot"></div><div class="tip" hidden></div></section>`).join("");
+  drawn = defs.map((c) => ({ id: c.id, spec: () => series(c) }));
+  if (state.tab === "movement") {
+    const w = workoutCards();
+    html += w.html;
+    drawn.push({ id: "workouts", spec: () => w.spec });
+  }
+  if (state.tab === "sleep") {
+    const w = weekdayCard();
+    if (w) { html = html.replace(`<section class="card" data-id="eff">`, w.html + `<section class="card" data-id="eff">`); drawn.push({ id: "weekday", spec: () => w.spec }); }
+  }
+  $("#grid").innerHTML = html;
+  redraw();
+  $("#foot").innerHTML = `${D === DEMO ? "Demo: the maker's own Apple Watch data, " : "Your export, "}${dShort(D.first)} to ${dShort(D.last)}, ${num(D.records)} records${D.sources?.length ? " from " + D.sources.slice(0, 4).map(esc).join(", ") : ""}. When the iPhone and the Watch both count steps or distance, a day takes the larger of the two rather than adding them up. Sleep takes one source a night, preferring the one that records stages. A night counts for the day you woke up. Not medical advice.`;
+}
+function redraw() {
+  for (const d of drawn) {
+    const card = document.querySelector(`.card[data-id="${d.id}"]`);
+    if (card) draw(card, d.spec());
+  }
+}
+let rz;
+new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(() => D && redraw(), 120); }).observe(document.body);
+
+document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => {
+  state.tab = b.dataset.tab;
+  history.replaceState(null, "", "#" + state.tab);
+  render();
+}));
+document.querySelectorAll("#range button").forEach((b) => b.addEventListener("click", () => { state.range = b.dataset.r; render(); }));
+
+// ---------- sources ----------
+function setWho(text, demo) {
+  $("#whoText").textContent = text;
+  $("#who").classList.toggle("demo", demo);
+  $("#backDemo").hidden = demo || !DEMO;
+}
+const yr = (d) => `${MON[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}`;
+fetch("demo.json")
+  .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then((raw) => {
+    DEMO = prepare(raw);
+    if (!D) { D = DEMO; setWho(`Demo: the maker's own data, ${yr(D.first)} – ${yr(D.last)}`, true); render(); }
+  })
+  .catch(() => setWho("The demo didn't load. Open your own export instead.", true));
+
+let worker = null;
+function open(file) {
+  if (!file) return;
+  $("#err").hidden = true;
+  $("#progress").hidden = false;
+  $("#progText").textContent = `Reading ${file.name}…`;
+  $("#progFill").style.width = "0%";
+  $("#progMeta").textContent = `${num(file.size / 1048576)} MB`;
+  if (worker) worker.terminate();
+  worker = new Worker("worker.js");
+  const t0 = performance.now();
+  worker.onmessage = (e) => {
+    const m = e.data;
+    if (m.type === "progress") {
+      $("#progFill").style.width = (m.f * 100).toFixed(1) + "%";
+      $("#progMeta").textContent = `${Math.floor(m.f * 100)}% · ${num(m.n)} records · ${num((performance.now() - t0) / 1000)} s`;
+    } else if (m.type === "done") {
+      $("#progress").hidden = true;
+      D = prepare(m.data);
+      setWho(`Your export, ${yr(D.first)} – ${yr(D.last)}`, false);
+      render();
+      worker.terminate(); worker = null;
+    } else {
+      $("#progress").hidden = true;
+      $("#err").textContent = m.message;
+      $("#err").hidden = false;
+      worker.terminate(); worker = null;
+    }
+  };
+  worker.onerror = (e) => {
+    $("#progress").hidden = true;
+    $("#err").textContent = "This browser couldn't read the file. Try a recent Safari, Chrome or Firefox.";
+    $("#err").hidden = false;
+  };
+  worker.postMessage(file);
+}
+$("#file").addEventListener("change", (e) => { open(e.target.files[0]); e.target.value = ""; });
+$("#backDemo").addEventListener("click", () => { D = DEMO; setWho(`Demo: the maker's own data, ${yr(D.first)} – ${yr(D.last)}`, true); render(); });
+let dragDepth = 0;
+addEventListener("dragenter", (e) => { if (e.dataTransfer?.types?.includes("Files")) { dragDepth++; $("#drop").hidden = false; } });
+addEventListener("dragleave", () => { if (--dragDepth <= 0) { dragDepth = 0; $("#drop").hidden = true; } });
+addEventListener("dragover", (e) => e.preventDefault());
+addEventListener("drop", (e) => { e.preventDefault(); dragDepth = 0; $("#drop").hidden = true; open(e.dataTransfer.files[0]); });
+
+render();
+})();
+</script>
+</body>
+</html>

@@ -2,6 +2,10 @@ import { BUILD } from "./artifacts";
 import type { PromoBlock } from "./products";
 import { mesozoicaPromo, talivoPromo } from "./products";
 import {
+  CYCLETRAVELS_APP_STORE_URL,
+  CYCLETRAVELS_PLAY_STORE_URL,
+  ENCYCLOPIA_APP_STORE_URL,
+  ENCYCLOPIA_PLAY_STORE_URL,
   MESOZOICA_APP_STORE_URL,
   MESOZOICA_PLAY_STORE_URL,
   TALIVO_APP_STORE_URL,
@@ -16,6 +20,10 @@ export const STATUS_LABEL: Record<AppStatus, string> = {
   soon: "Launching soon",
   dev: "In development",
 };
+
+/** Live once one store listing is public; until then [fallback]. */
+const statusFor = (appStoreUrl: string, playStoreUrl: string, fallback: AppStatus): AppStatus =>
+  appStoreUrl || playStoreUrl ? "live" : fallback;
 
 export type App = {
   slug: string;
@@ -62,7 +70,7 @@ export const apps: App[] = [
     name: "Mesozoica",
     href: "/mesozoica",
     logo: `/work/logos/mesozoica-mark.png?v=${BUILD}`,
-    status: MESOZOICA_APP_STORE_URL || MESOZOICA_PLAY_STORE_URL ? "live" : "soon",
+    status: statusFor(MESOZOICA_APP_STORE_URL, MESOZOICA_PLAY_STORE_URL, "soon"),
     platform: "iOS & Android",
     tagline: "Find fossils where you walk. A location-based paleontology game with museum-grade catalogs.",
     tint: "#846a49",
@@ -77,7 +85,7 @@ export const apps: App[] = [
     name: "Cycle Travels",
     href: "/cycletravels",
     logo: `/work/logos/cycletravels-mark.png?v=${BUILD}`,
-    status: "dev",
+    status: statusFor(CYCLETRAVELS_APP_STORE_URL, CYCLETRAVELS_PLAY_STORE_URL, "dev"),
     platform: "iOS & Android",
     tagline: "Travel by bike. Every ride on one map, every trip summed up, with the photos and climbs to remember it by.",
     tint: "#5E8B73",
@@ -93,6 +101,8 @@ export const apps: App[] = [
       "Cycle Travels is a home for travelling by bike. Your rides come in automatically and land on one map, so years of riding across Europe and beyond read as one story.",
       "Group rides into travels, like two weeks through Kyrgyzstan or a summer ride to the North Cape, and see each one summed up with its route, photos and the climbs that earned it.",
     ],
+    appStoreUrl: CYCLETRAVELS_APP_STORE_URL,
+    playStoreUrl: CYCLETRAVELS_PLAY_STORE_URL,
     features: [
       { kicker: "Map", title: "All your rides on one map", body: "Every ride you have logged, drawn on one map and coloured by trip, from your daily loop to the other side of the continent." },
       { kicker: "Rides", title: "Relive every ride", body: "Photos from the road, distance, climbing and moving time, with the full elevation profile of the day." },
@@ -105,7 +115,7 @@ export const apps: App[] = [
     name: "Encyclopia",
     href: "/encyclopia",
     logo: `/work/logos/encyclopia-mark.png?v=${BUILD}`,
-    status: "dev",
+    status: statusFor(ENCYCLOPIA_APP_STORE_URL, ENCYCLOPIA_PLAY_STORE_URL, "dev"),
     platform: "iOS, Android & web",
     tagline: "Learn anything, one idea at a time, on a living map of every topic, from dinosaurs to diapers.",
     tint: "#86A9CB",
@@ -124,6 +134,8 @@ export const apps: App[] = [
       "Encyclopia turns any subject into a living map. Open a topic and the tiles around it appear: what it builds on, what sits next to it, and where it leads, whether that is Tyrannosaurus or infant care.",
       "Tap a tile to learn one idea at a time: a picture, a short explanation and a quick check with instant feedback. What you get right comes back for review until you have it for good.",
     ],
+    appStoreUrl: ENCYCLOPIA_APP_STORE_URL,
+    playStoreUrl: ENCYCLOPIA_PLAY_STORE_URL,
     features: [
       { kicker: "Explore", title: "Every topic on one map", body: "Topics are hexagon tiles with their own images. Every search grows the same shared map, so it gets richer as people learn." },
       { kicker: "Learn", title: "One idea at a time", body: "Each lesson is one small, illustrated idea you can read in a minute, generated when you open the tile." },

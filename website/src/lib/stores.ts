@@ -5,11 +5,19 @@ export const TALIVO_PLAY_STORE_URL =
 
 export const MESOZOICA_SITE_URL = "https://learnfromdata.ai/mesozoica";
 
-/** Paste the Mesozoica App Store listing URL here when it is public. */
-export const MESOZOICA_APP_STORE_URL = "";
+export const MESOZOICA_APP_STORE_URL = "https://apps.apple.com/be/app/mesozoica/id6812722600";
+export const MESOZOICA_PLAY_STORE_URL =
+  "https://play.google.com/store/apps/details?id=com.mesozoica.mesozoica";
 
-/** Leave empty until the Play listing exists. The badge renders as Coming soon. */
-export const MESOZOICA_PLAY_STORE_URL = "";
+// An empty URL renders its badge as Coming soon: fill it in once the listing is public.
+// App Store ids: Encyclopia 6845133154, Cycle Travels 6845133145 (in review).
+export const ENCYCLOPIA_APP_STORE_URL = "";
+export const ENCYCLOPIA_PLAY_STORE_URL =
+  "https://play.google.com/store/apps/details?id=ai.learnfromdata.encyclopia";
+
+export const CYCLETRAVELS_APP_STORE_URL = "";
+export const CYCLETRAVELS_PLAY_STORE_URL =
+  "https://play.google.com/store/apps/details?id=com.desiredewaele.cycletravels";
 
 export const CONTACT_EMAIL = "info@learnfromdata.ai";
 export const STUDIO_NAME = "Desiré De Waele";

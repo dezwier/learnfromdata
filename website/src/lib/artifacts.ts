@@ -117,7 +117,7 @@ export const sitePages: Artifact[] = [
 // is in exactly one group (checked at build). Private apps (signed in only, such as Admin) join
 // the group marked `private`.
 const groups: { title: string; note: string; slugs: string[]; private?: boolean }[] = [
-  { title: "AI", note: "How machines learn and write", slugs: ["neural-net", "llm"] },
+  { title: "Artificial intelligence", note: "How machines learn and write", slugs: ["neural-net", "llm"] },
   { title: "Society and history", note: "Money, borders and wars", slugs: ["budget", "israel-palestine"] },
   { title: "Life and nature", note: "From dinosaurs to a newborn to your own heartbeat", slugs: ["dino-tree", "pregnancy", "health"] },
   { title: "App building", note: "How apps are made, watched and kept in shape", slugs: ["architecture", "usage", "code"], private: true },

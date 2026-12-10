@@ -333,10 +333,19 @@
         cur.e = Math.max(cur.e, g.e);
         cur.total += g.e - g.s;
       }
+      // The night is the longest block plus any other block that starts between 20:00 and
+      // 10:00 (awake for a while at 3 am, then back to sleep); what starts in the day is a nap.
       blocks.sort((a, b) => b.total - a.total);
       const main = blocks[0];
       let nap = 0;
-      for (let k = 1; k < blocks.length; k++) nap += blocks[k].total;
+      for (let k = 1; k < blocks.length; k++) {
+        const c = blocks[k].segs[0].sc;
+        if (c >= 20 * 60 || c < 10 * 60) {
+          main.segs.push(...blocks[k].segs);
+          main.total += blocks[k].total;
+        } else nap += blocks[k].total;
+      }
+      main.segs.sort((a, b) => a.s - b.s);
 
       const stage = [0, 0, 0, 0, 0];
       for (const g of main.segs) stage[g.st] += g.e - g.s;

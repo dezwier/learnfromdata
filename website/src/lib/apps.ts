@@ -44,7 +44,7 @@ export type App = {
   placeholderShots?: boolean;
   appStoreUrl?: string;
   playStoreUrl?: string;
-  /** For apps without their own page: the detail page content. */
+  /** The detail page's text under the tagline. */
   intro?: string[];
   features?: PromoBlock[];
 };
@@ -63,6 +63,9 @@ export const apps: App[] = [
     shots: talivoShots,
     appStoreUrl: TALIVO_APP_STORE_URL,
     playStoreUrl: TALIVO_PLAY_STORE_URL,
+    intro: [
+      "Capture a moment, keep the pronunciation, and review with spaced repetition, in 115+ languages including Latin and Sanskrit, across 30 scripts.",
+    ],
     features: talivoPromo,
   },
   {
@@ -78,6 +81,9 @@ export const apps: App[] = [
     shots: mesozoicaShots,
     appStoreUrl: MESOZOICA_APP_STORE_URL,
     playStoreUrl: MESOZOICA_PLAY_STORE_URL,
+    intro: [
+      "Real and generated field sites, museum-grade dinosaur and fossil catalogs, tools, and a scientifically grounded collection.",
+    ],
     features: mesozoicaPromo,
   },
   {

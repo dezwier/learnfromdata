@@ -1,18 +1,17 @@
 ---
-// Detail pages for apps without a hand-built page (Talivo and Mesozoica have their own).
+// The detail page of every app: the same layout for each, content from lib/apps.ts.
 import BaseLayout from "../layouts/BaseLayout.astro";
 import PhoneStrip from "../components/PhoneStrip.astro";
 import PromoGrid from "../components/PromoGrid.astro";
 import ShotLightbox from "../components/ShotLightbox.astro";
 import LegalNav from "../components/LegalNav.astro";
 import StoreButtons from "../components/StoreButtons.astro";
+import ContactForm from "../components/ContactForm.astro";
 import { apps, STATUS_LABEL, type App } from "../lib/apps";
-import { CONTACT_EMAIL } from "../lib/stores";
 
 export function getStaticPaths() {
   return apps
     .filter((app) => app.href === `/${app.slug}`)
-    .filter((app) => app.slug !== "talivo" && app.slug !== "mesozoica")
     .map((app) => ({ params: { app: app.slug }, props: { app } }));
 }
 
@@ -21,9 +20,15 @@ interface Props {
 }
 
 const { app } = Astro.props;
+// Talivo and Mesozoica have their own theme and share image; the others use the studio's.
+const product = app.slug === "talivo" || app.slug === "mesozoica" ? app.slug : "studio";
+const legal = ["talivo", "mesozoica", "cycletravels", "encyclopia"].includes(app.slug)
+  ? (app.slug as "talivo" | "mesozoica" | "cycletravels" | "encyclopia")
+  : null;
+const showStores = app.status !== "dev";
 ---
 
-<BaseLayout title={app.name} description={app.tagline}>
+<BaseLayout product={product} title={app.name} description={app.tagline}>
   <a class="back-link" href="/#apps">
     <svg aria-hidden="true" fill="none" viewBox="0 0 16 16"><path d="M12.5 8h-9M7.5 4l-4 4 4 4" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"></path></svg>
     All mobile apps
@@ -41,12 +46,13 @@ const { app } = Astro.props;
     <p class="mt-6 max-w-2xl text-xl leading-relaxed">{app.tagline}</p>
     {app.intro?.map((paragraph) => <p class="mt-4 max-w-2xl text-lg leading-relaxed text-[var(--muted)]">{paragraph}</p>)}
     {
-      app.status !== "dev" ? (
+      showStores ? (
         <div class="mt-6">
           <StoreButtons appStoreUrl={app.appStoreUrl} playStoreUrl={app.playStoreUrl} />
         </div>
       ) : null
     }
+    {legal ? <LegalNav product={legal} current={`/${app.slug}`} /> : null}
   </section>
 
   {
@@ -66,18 +72,18 @@ const { app } = Astro.props;
 
   {app.features ? <PromoGrid blocks={app.features} /> : null}
 
-  <section class="detail-cta">
-    <h2 class="font-serif text-3xl tracking-tight md:text-4xl">Interested?</h2>
-    <p class="mt-3 max-w-2xl text-lg leading-relaxed text-[var(--muted)]">
-      {app.name} is {STATUS_LABEL[app.status].toLowerCase()}. For early access or feedback, write to
-      <a class="text-[var(--gold)] underline-offset-4 hover:underline" href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
+  <section id="contact" class="scroll-mt-24 pt-16">
+    <p class="kicker mb-5">Contact</p>
+    <h2 class="font-serif text-4xl tracking-tight md:text-5xl">Send feedback</h2>
+    <p class="mt-4 max-w-2xl text-lg leading-relaxed text-[var(--muted)]">
+      Share a feature idea, report an issue, or tell us what is working well. We read every message.
     </p>
+    <ContactForm source={`learnfromdata.ai/${app.slug}`} />
   </section>
-
   {
-    app.slug === "cycletravels" ? (
+    showStores ? (
       <div class="mt-10">
-        <LegalNav product="cycletravels" current="/cycletravels" />
+        <StoreButtons appStoreUrl={app.appStoreUrl} playStoreUrl={app.playStoreUrl} />
       </div>
     ) : null
   }

@@ -1,6 +1,5 @@
 ---
 import type { ProductId } from "../lib/products";
-import { CONTACT_EMAIL } from "../lib/stores";
 
 interface Props {
   product: ProductId | "cycletravels" | "encyclopia";
@@ -27,7 +26,7 @@ const links =
           { href: "/encyclopia/terms", label: "Terms" },
           { href: "/encyclopia/delete-account", label: "Delete account" },
           { href: "/encyclopia/delete-data", label: "Delete data" },
-          { href: `mailto:${CONTACT_EMAIL}`, label: "Contact" },
+          { href: "/encyclopia#contact", label: "Contact" },
         ]
     : product === "cycletravels"
       ? [
@@ -36,7 +35,7 @@ const links =
           { href: "/cycletravels/terms", label: "Terms" },
           { href: "/cycletravels/delete-account", label: "Delete account" },
           { href: "/cycletravels/delete-data", label: "Delete data" },
-          { href: `mailto:${CONTACT_EMAIL}`, label: "Contact" },
+          { href: "/cycletravels#contact", label: "Contact" },
         ]
       : [
         { href: "/mesozoica", label: "Mesozoica" },

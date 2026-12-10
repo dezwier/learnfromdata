@@ -84,13 +84,52 @@
       sign * (+s.slice(21, 23) * 60 + +s.slice(23, 25)) * 60000
     );
   }
-  const clock = (s) => +s.slice(11, 13) * 60 + +s.slice(14, 16);
   function addDays(day, n) {
     const d = new Date(Date.UTC(+day.slice(0, 4), +day.slice(5, 7) - 1, +day.slice(8, 10)) + n * 86400000);
     return d.toISOString().slice(0, 10);
   }
   // A night belongs to the day you wake up: anything ending after 18:00 counts for tomorrow.
-  const nightOf = (end) => (+end.slice(11, 13) >= 18 ? addDays(end.slice(0, 10), 1) : end.slice(0, 10));
+  const nightOf = (date, clock) => (clock >= 18 * 60 ? addDays(date, 1) : date);
+
+  // ---------- time zones ----------
+  // The export writes every time in one fixed offset: the phone's when it exported, whatever
+  // the season or wherever you were. The Watch keeps the real place on sleep records and
+  // workouts (metadata HKTimeZone, such as Asia/Tokyo). Those give a timeline of where you were,
+  // and every record is placed in its local day and clock time from that timeline.
+  const fmts = new Map();
+  function zoneFormat(tz) {
+    if (!fmts.has(tz)) {
+      let f = null;
+      try {
+        f = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+      } catch (e) { /* unknown zone: fall back to the export's offset */ }
+      fmts.set(tz, f);
+    }
+    return fmts.get(tz);
+  }
+  const offsets = new Map();
+  // Minutes ahead of UTC in zone tz during the UTC hour holding t (null for an unknown zone).
+  function zoneOffset(tz, t) {
+    const h = Math.floor(t / 3600000);
+    const k = tz + "|" + h;
+    let o = offsets.get(k);
+    if (o === undefined) {
+      const f = zoneFormat(tz);
+      if (!f) o = null;
+      else {
+        const p = {};
+        for (const x of f.formatToParts(new Date(h * 3600000))) p[x.type] = x.value;
+        o = Math.round((Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute) - h * 3600000) / 60000);
+      }
+      offsets.set(k, o);
+    }
+    return o;
+  }
+  // Local date and minutes since midnight for epoch ms t at an offset in minutes.
+  function local(t, off) {
+    const d = new Date(t + off * 60000);
+    return { d: d.toISOString().slice(0, 10), c: d.getUTCHours() * 60 + d.getUTCMinutes() };
+  }
 
   // ---------- record handling ----------
   // Sums per day, per source: the iPhone and the Watch both count steps, so per day we
@@ -146,17 +185,23 @@
   }
 
   function createAggregator() {
-    const days = new Map();
-    const nights = new Map();
+    const hours = new Map(); // UTC hour -> totals; days come once the time zones are known
+    const rings = new Map(); // Activity rings, already per local day
+    const nightVals = []; // [end ms, key, value] for per-night numbers
+    const segs = []; // sleep records
     const workouts = [];
     const sources = new Map();
+    const places = []; // [ms, time zone] from records that carry one
     let records = 0;
     let current = null; // the open <Workout>
+    let target = null; // the open record that may get an HKTimeZone
+    let exportOff = null; // the export's own offset, in minutes
 
-    const day = (k) => {
-      let d = days.get(k);
-      if (!d) days.set(k, (d = { sums: {}, avg: {} }));
-      return d;
+    const hour = (t) => {
+      const h = Math.floor(t / 3600000);
+      let b = hours.get(h);
+      if (!b) hours.set(h, (b = { sums: {}, avg: {} }));
+      return b;
     };
     const addAvg = (d, key, v) => {
       const a = d.avg[key] || (d.avg[key] = [0, 0, Infinity, -Infinity]);
@@ -166,59 +211,45 @@
     };
 
     function record(tag) {
+      target = null;
       const t0 = tag.indexOf('type="');
       if (t0 < 0) return;
       const t1 = tag.indexOf('"', t0 + 6);
-      const full = tag.slice(t0 + 6, t1);
-      const type = full.slice(24); // after HKQuantityTypeIdentifier / HKCategoryTypeIdentifier
+      const type = tag.slice(t0 + 30, t1); // after type="HKQuantityTypeIdentifier / HKCategoryTypeIdentifier
       const start = attr(tag, "startDate");
       if (!start) return;
+      if (exportOff === null) exportOff = (start.charCodeAt(20) === 45 ? -1 : 1) * (+start.slice(21, 23) * 60 + +start.slice(23, 25));
 
       if (type === "HeartRate") {
-        // The Watch samples far more often during workouts, so the day's average is
-        // taken over hours (each hour's mean counts once), not over samples.
-        const v = +attr(tag, "value");
-        const d = day(start.slice(0, 10));
-        const a = d.hrh || (d.hrh = new Float64Array(48));
-        const h = +start.slice(11, 13);
-        a[h * 2] += v; a[h * 2 + 1]++;
-        if (!(d.hrMin <= v)) d.hrMin = v;
-        if (!(d.hrMax >= v)) d.hrMax = v;
+        addAvg(hour(ms(start)), "hr", +attr(tag, "value"));
       } else if (type === "OxygenSaturation") {
         let v = +attr(tag, "value");
         if (v <= 1) v *= 100;
-        addAvg(day(start.slice(0, 10)), "spo2", v);
+        addAvg(hour(ms(start)), "spo2", v);
       } else if (SUM[type]) {
         const src = attr(tag, "sourceName") || "";
         let v = +attr(tag, "value");
         const unit = attr(tag, "unit");
         if (type.startsWith("Distance")) v = toKm(v, unit);
         else if (type.endsWith("EnergyBurned")) v = toKcal(v, unit);
-        const d = day(start.slice(0, 10));
-        const per = d.sums[SUM[type]] || (d.sums[SUM[type]] = {});
+        const b = hour(ms(start));
+        const per = b.sums[SUM[type]] || (b.sums[SUM[type]] = {});
         per[src] = (per[src] || 0) + v;
         sources.set(src, (sources.get(src) || 0) + 1);
       } else if (AVG[type]) {
-        addAvg(day(start.slice(0, 10)), AVG[type], +attr(tag, "value"));
+        addAvg(hour(ms(start)), AVG[type], +attr(tag, "value"));
       } else if (type === "AppleSleepingWristTemperature") {
         let v = +attr(tag, "value");
         if (attr(tag, "unit") === "degF") v = (v - 32) / 1.8;
-        addAvg(day(nightOf(attr(tag, "endDate"))), "temp", v);
+        nightVals.push([ms(attr(tag, "endDate")), "temp", v]);
       } else if (type === "AppleSleepingBreathingDisturbances") {
-        addAvg(day(nightOf(attr(tag, "endDate"))), "disturb", +attr(tag, "value"));
+        nightVals.push([ms(attr(tag, "endDate")), "disturb", +attr(tag, "value")]);
       } else if (type === "SleepAnalysis") {
-        const end = attr(tag, "endDate");
         const st = STAGE[attr(tag, "value")];
         if (st === undefined) return;
-        const key = nightOf(end);
-        let list = nights.get(key);
-        if (!list) nights.set(key, (list = []));
-        list.push({
-          s: ms(start), e: ms(end), st,
-          src: attr(tag, "sourceName") || "",
-          sc: clock(start), sd: start.slice(0, 10),
-          ec: clock(end), ed: end.slice(0, 10),
-        });
+        const seg = { s: ms(start), e: ms(attr(tag, "endDate")), st, src: attr(tag, "sourceName") || "", tz: null };
+        segs.push(seg);
+        if (tag.charCodeAt(tag.length - 1) !== 47) target = seg; // has children: maybe its time zone
       } else {
         return;
       }
@@ -226,6 +257,7 @@
     }
 
     function workout(tag) {
+      target = null;
       const type = (attr(tag, "workoutActivityType") || "").replace("HKWorkoutActivityType", "");
       const start = attr(tag, "startDate");
       if (!start) return;
@@ -239,13 +271,14 @@
       current = {
         s: ms(start),
         e: end ? ms(end) : ms(start) + min * 60000,
-        d: start.slice(0, 10),
+        tz: null,
         type,
         min,
         km: td ? toKm(+td, attr(tag, "totalDistanceUnit")) : 0,
         kcal: te ? toKcal(+te, attr(tag, "totalEnergyBurnedUnit")) : 0,
       };
       workouts.push(current);
+      target = current;
       records++;
     }
 
@@ -258,18 +291,27 @@
       else if (type.indexOf("Distance") >= 0 && !current.km) current.km = toKm(+sum, attr(tag, "unit"));
     }
 
+    function metadata(tag) {
+      if (!target || target.tz) return;
+      const tz = attr(tag, "value");
+      if (tz) {
+        target.tz = tz;
+        places.push([target.s, tz]);
+      }
+    }
+
     function summary(tag) {
+      target = null;
       const k = attr(tag, "dateComponents");
       if (!k) return;
-      const d = day(k);
-      d.ring = {
+      rings.set(k, {
         active: toKcal(+attr(tag, "activeEnergyBurned") || 0, attr(tag, "activeEnergyBurnedUnit")),
         moveGoal: toKcal(+attr(tag, "activeEnergyBurnedGoal") || 0, attr(tag, "activeEnergyBurnedUnit")),
         ex: +attr(tag, "appleExerciseTime") || 0,
         exGoal: +attr(tag, "appleExerciseTimeGoal") || 0,
         stand: +attr(tag, "appleStandHours") || 0,
         standGoal: +attr(tag, "appleStandHoursGoal") || 0,
-      };
+      });
       records++;
     }
 
@@ -282,11 +324,13 @@
         if (i < 0) return "";
         if (i + 1 >= n) return text.slice(i);
         const c = text.charCodeAt(i + 1);
-        // R(ecord), W(orkout...), A(ctivitySummary), / (closing tag)
-        if (c !== 82 && c !== 87 && c !== 65 && c !== 47) { i++; continue; }
+        // R(ecord), W(orkout...), A(ctivitySummary), M(etadataEntry), / (closing tag)
+        if (c !== 82 && c !== 87 && c !== 65 && c !== 77 && c !== 47) { i++; continue; }
         const end = text.indexOf(">", i);
         if (end < 0) return text.slice(i);
-        if (c === 82) {
+        if (c === 77) {
+          if (target && text.startsWith('<MetadataEntry key="HKTimeZone"', i)) metadata(text.slice(i, end));
+        } else if (c === 82) {
           if (text.startsWith("<Record ", i)) record(text.slice(i, end));
         } else if (c === 87) {
           if (text.startsWith("<Workout ", i)) workout(text.slice(i, end));
@@ -295,6 +339,9 @@
           if (text.startsWith("<ActivitySummary ", i)) summary(text.slice(i, end));
         } else if (text.startsWith("</Workout>", i)) {
           current = null;
+          target = null;
+        } else if (text.startsWith("</Record>", i)) {
+          target = null;
         }
         i = end + 1;
         if (i >= n) return "";
@@ -377,6 +424,87 @@
     }
 
     function finish() {
+      // ---- where you were: runs of one time zone, from the records that carry one
+      places.sort((a, b) => a[0] - b[0]);
+      const runs = [];
+      for (const [t, tz] of places) {
+        if (zoneOffset(tz, t) === null) continue;
+        const r = runs[runs.length - 1];
+        if (r && r.tz === tz) r.b = t;
+        else runs.push({ a: t, b: t, tz });
+      }
+      // The zone at time t: the run holding t, else the nearer of the runs around it.
+      function zoneAt(t) {
+        if (!runs.length) return null;
+        let lo = 0, hi = runs.length - 1;
+        while (lo < hi) {
+          const mid = (lo + hi + 1) >> 1;
+          if (runs[mid].a <= t) lo = mid; else hi = mid - 1;
+        }
+        const r = runs[lo];
+        if (t < r.a) return r.tz; // before the first
+        const next = runs[lo + 1];
+        if (t <= r.b || !next) return r.tz;
+        return t - r.b <= next.a - t ? r.tz : next.tz;
+      }
+      const fallback = exportOff || 0;
+      const offAt = (t, tz) => {
+        const z = tz || zoneAt(t);
+        const o = z ? zoneOffset(z, t) : null;
+        return o === null ? fallback : o;
+      };
+      const at = (t, tz) => local(t, offAt(t, tz));
+
+      // ---- hours into local days
+      const days = new Map();
+      const day = (k) => {
+        let d = days.get(k);
+        if (!d) days.set(k, (d = { sums: {}, avg: {}, hr: [] }));
+        return d;
+      };
+      for (const [h, b] of hours) {
+        const t = h * 3600000;
+        const d = day(local(t, offAt(t + 1800000)).d);
+        for (const key in b.sums) {
+          const per = d.sums[key] || (d.sums[key] = {});
+          for (const s in b.sums[key]) per[s] = (per[s] || 0) + b.sums[key][s];
+        }
+        for (const key in b.avg) {
+          const [sum, n, min, max] = b.avg[key];
+          // The Watch samples heart rate far more often during workouts, so the day's
+          // average is taken over hours (each hour's mean counts once), not over samples.
+          if (key === "hr") {
+            d.hr.push(sum / n);
+            if (!(d.hrMin <= min)) d.hrMin = min;
+            if (!(d.hrMax >= max)) d.hrMax = max;
+            continue;
+          }
+          const a = d.avg[key] || (d.avg[key] = [0, 0, Infinity, -Infinity]);
+          a[0] += sum; a[1] += n;
+          if (min < a[2]) a[2] = min;
+          if (max > a[3]) a[3] = max;
+        }
+      }
+      for (const [k, r] of rings) day(k).ring = r;
+      for (const [t, key, v] of nightVals) {
+        const l = at(t);
+        const d = day(nightOf(l.d, l.c));
+        const a = d.avg[key] || (d.avg[key] = [0, 0, Infinity, -Infinity]);
+        a[0] += v; a[1]++;
+      }
+
+      // ---- sleep records into nights, each in its own time zone
+      const nights = new Map();
+      for (const g of segs) {
+        const ls = at(g.s, g.tz), le = at(g.e, g.tz);
+        g.sd = ls.d; g.sc = ls.c; g.ed = le.d; g.ec = le.c;
+        const key = nightOf(le.d, le.c);
+        let list = nights.get(key);
+        if (!list) nights.set(key, (list = []));
+        list.push(g);
+      }
+      for (const w of workouts) w.d = at(w.s, w.tz).d;
+
       const keys = [...days.keys(), ...nights.keys()].filter((k) => /^\d{4}-\d\d-\d\d$/.test(k)).sort();
       if (!keys.length) throw new Error("No health records found in this export.");
       const first = keys[0], last = keys[keys.length - 1];
@@ -396,15 +524,13 @@
           for (const s in d.sums[key]) if (d.sums[key][s] > m) m = d.sums[key][s];
           put(key, i, m);
         }
-        if (d.hrh) {
-          let sum = 0, n = 0;
-          for (let h = 0; h < 24; h++) if (d.hrh[h * 2 + 1]) { sum += d.hrh[h * 2] / d.hrh[h * 2 + 1]; n++; }
-          put("hr", i, sum / n);
+        if (d.hr.length) {
+          put("hr", i, d.hr.reduce((a, b) => a + b, 0) / d.hr.length);
           put("hr_min", i, d.hrMin);
           put("hr_max", i, d.hrMax);
         }
         for (const key in d.avg) {
-          const [sum, n, min, max] = d.avg[key];
+          const [sum, n, min] = d.avg[key];
           put(key, i, sum / n);
           if (key === "spo2") put("spo2_min", i, min);
         }
@@ -424,10 +550,10 @@
           put("exercise_min", i, exRec);
         }
       }
-      for (const [k, segs] of nights) {
+      for (const [k, list] of nights) {
         const i = idx.get(k);
         if (i === undefined) continue;
-        const n = sleepNight(k, segs);
+        const n = sleepNight(k, list);
         if (!n) continue;
         for (const key in n) put(key, i, n[key]);
       }

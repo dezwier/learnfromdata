@@ -43,7 +43,6 @@ button:focus-visible,label:focus-within{outline:2px solid var(--acc);outline-off
 .btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:500;cursor:pointer}
 .btn.ghost{background:transparent;color:var(--ink);border-color:var(--rule)}
 .btn input{position:absolute;width:1px;height:1px;opacity:0}
-.note{font-size:13px;color:var(--mut);margin:0;flex-basis:100%;max-width:70ch}
 details.how{font-size:14px;color:var(--mut);flex-basis:100%}
 details.how summary{cursor:pointer;width:max-content;max-width:100%}
 details.how ol{margin:8px 0 0;padding-left:20px;max-width:70ch}
@@ -115,7 +114,6 @@ td i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:
     <button class="btn ghost" id="showMine" hidden>Show my export</button>
     <button class="btn ghost" id="backDemo" hidden>Show the demo</button>
     <button class="btn ghost" id="forget" hidden>Remove my export from this device</button>
-    <p class="note" id="authNote">Opening your own export needs a login, like the other apps here. The file is still read only in your browser: its daily totals are kept on this device, never on a server.</p>
     <details class="how">
       <summary>How to get your export</summary>
       <ol>
@@ -730,7 +728,6 @@ Promise.all([demoLoaded, session()]).then(async ([, s]) => {
   if (s.signedIn && s.email) {
     me = s.email;
     $("#openBtn").hidden = false;
-    $("#authNote").textContent = "Your file is read only in this browser. Its daily totals are kept on this device for your next visit, never on a server.";
     const saved = await idb.get(me);
     if (saved) MINE = prepare(saved);
   } else {

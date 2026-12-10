@@ -324,8 +324,12 @@
       if (best === null) return null;
       const asleep = bySrc.get(best).filter((g) => g.st >= 1 && g.st <= 4).sort((a, b) => a.s - b.s);
 
-      // Every stretch of sleep the source recorded for this day counts toward its night.
-      const main = { segs: asleep };
+      // Sleep that starts between 12:00 and 18:00 is a nap; everything else is the night.
+      const isNap = (g) => g.sc >= 12 * 60 && g.sc < 18 * 60;
+      const main = { segs: asleep.filter((g) => !isNap(g)) };
+      let nap = 0;
+      for (const g of asleep) if (isNap(g)) nap += g.e - g.s;
+      if (!main.segs.length) return { nap_min: nap / 60000 };
 
       const stage = [0, 0, 0, 0, 0];
       for (const g of main.segs) stage[g.st] += g.e - g.s;
@@ -365,6 +369,7 @@
         wakeups,
         bed,
         wake,
+        nap_min: nap / M,
         eff: sleepMs + awake > 0 ? (100 * sleepMs) / (sleepMs + awake) : null,
         inbed_min: ib1 > ib0 ? Math.max(ib1, last.e) / M - Math.min(ib0, first.s) / M : null,
         staged: stage[2] + stage[3] + stage[4] > 0 ? 1 : 0,

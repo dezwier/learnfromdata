@@ -78,6 +78,16 @@ def wait_for_build(api_key, bundle_id, version, build_number, timeout_minutes: 9
   end
 end
 
+# "What's new" for every language of the version and the app's primary one: deliver's "default"
+# fills only the languages it detects, which left Mesozoica's en-GB listing without notes (Apple:
+# "You must provide a value for the attribute 'whatsNew'", 1.0.7).
+def notes_by_locale(bundle_id, version)
+  app = Spaceship::ConnectAPI::App.find(bundle_id) || UI.user_error!("No app #{bundle_id} in App Store Connect")
+  found = app.get_app_store_versions(filter: { versionString: version, platform: "IOS" }).first
+  locales = found ? found.get_app_store_version_localizations.map(&:locale) : []
+  (locales + [app.primary_locale]).compact.uniq.to_h { |locale| [locale, notes] }.merge("default" => notes)
+end
+
 # An open review submission blocks a new one: deliver then renames the version under review to the
 # new version string and fails to attach the new build ("The specified pre-release build could not be
 # added", Talivo 1.4.6 and Mesozoica 1.0.5, released while 1.4.5 and 1.0.2 were waiting for review).
@@ -197,12 +207,13 @@ platform :ios do
     key = asc_api_key
     wait_for_build(key, env!("BUNDLE_ID"), env!("VERSION"), env!("BUILD_NUMBER"))
     withdraw_open_submissions(env!("BUNDLE_ID"))
+    release_notes = notes_by_locale(env!("BUNDLE_ID"), env!("VERSION"))
     upload_to_app_store(
       api_key: key,
       app_identifier: env!("BUNDLE_ID"),
       app_version: env!("VERSION"),
       build_number: env!("BUILD_NUMBER"),
-      release_notes: { "default" => notes },
+      release_notes: release_notes,
       metadata_path: Dir.mktmpdir,
       skip_binary_upload: true,
       skip_screenshots: true,

@@ -81,6 +81,7 @@ class FakeGitHub:
                 {"name": "Backend", "status": "completed", "conclusion": "failure", "head_branch": "development", "head_sha": MAIN},
                 {"name": "Backend", "status": "completed", "conclusion": "success", "head_branch": "development", "head_sha": OLD},
                 {"name": "Flutter", "status": "in_progress", "conclusion": None, "head_branch": "development", "head_sha": MAIN},
+                {"name": "Backend", "status": "completed", "conclusion": "success", "head_branch": "development", "head_sha": PROD},
             ]}
         if "release.yml/runs" in path:
             return {"workflow_runs": [{"name": "Release", "status": "completed", "conclusion": "success", "head_branch": "v1.4.8"}]}
@@ -137,6 +138,9 @@ def test_collect_status_parts(monkeypatch):
     lfd = status.repo_status(gh, BY_SLUG["learnfromdata"])
     assert (lfd["work"], lfd["development"], lfd["promote"]) == ("main", None, None) and lfd["main"]["sha"] == MAIN
     assert [(c["workflow"], c["conclusion"]) for c in r["ci"]] == [("Backend", "failure"), ("Flutter", None)]
+    # main's CI: the runs of its own commit
+    assert [(c["workflow"], c["conclusion"], c["sha"]) for c in r["mainCi"]] == [("Backend", "success", PROD[:7])]
+    assert lfd["mainCi"] == []
     m = r["mobile"]
     assert (m["version"], m["public"], m["beta"]) == ("1.4.9+53", "v1.4.8", "v1.4.9-beta")
     assert m["sinceRelease"]["appChanged"] is True and m["release"]["conclusion"] == "success"

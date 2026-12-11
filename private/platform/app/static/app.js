@@ -1149,6 +1149,15 @@ function railCell(a, env) {
   } else out.push(line(sub("nothing deployed from git")), line(servicesBadge(a, services)));
   return out;
 }
+// CI chips for a set of runs: each failing run, then "running" or "green" (linking to runs, or the one running run)
+function ciBadges(runsOf, runs) {
+  const failing = runsOf.filter((c) => c.status === "completed" && !["success", "skipped", "cancelled"].includes(c.conclusion));
+  const running = runsOf.filter((c) => c.status !== "completed");
+  const out = failing.map((c) => (c.url ? link(c.url, ciBadge(c)) : ciBadge(c)));
+  if (running.length) out.push(link(running.length === 1 && running[0].url || runs, badge("busy", "CI running", running.map((c) => c.workflow).join(", "))));
+  if (!failing.length && !running.length && runsOf.length) out.push(link(runs, badge("ok", "CI green", runsOf.map((c) => c.workflow).join(", "))));
+  return out;
+}
 function branchCell(a, name) {
   if (a.repo === undefined) return skelCell();
   const r = a.repo;
@@ -1166,15 +1175,13 @@ function branchCell(a, name) {
   const behind = name === "main" && r.promote
     ? behindBadge({ behind: r.promote.ahead, changed: r.promote.backendChanged }, "development", "backend") : null;
   if (behind) ci.append(behind);
-  if (name === r.work) {
-    const failing = r.ci.filter((c) => c.status === "completed" && !["success", "skipped", "cancelled"].includes(c.conclusion));
-    const running = r.ci.filter((c) => c.status !== "completed");
-    if (failing.length) ci.append(...failing.map((c) => (c.url ? link(c.url, ciBadge(c)) : ciBadge(c))));
-    // "running" and "green" open the branch's runs on GitHub Actions (one running run: that run)
-    const runs = `https://github.com/${r.repo}/actions?query=branch%3A${name}`;
-    if (running.length) ci.append(link(running.length === 1 && running[0].url || runs, badge("busy", "CI running", running.map((c) => c.workflow).join(", "))));
-    if (!failing.length && !running.length && r.ci.length) ci.append(link(runs, badge("ok", "CI green", r.ci.map((c) => c.workflow).join(", "))));
+  // development is ahead of main by what promote would take live
+  if (name === "development" && r.promote && r.promote.ahead) {
+    ci.append(badge(r.promote.backendChanged ? "warn" : "", `${r.promote.ahead} ahead`,
+      `${r.promote.ahead} ahead of main: ` + (r.promote.backendChanged ? "the backend changed (make promote takes it live)" : "no backend change")));
   }
+  if (name === r.work) ci.append(...ciBadges(r.ci, `https://github.com/${r.repo}/actions?query=branch%3A${name}`));
+  else if (name === "main" && r.mainCi && r.mainCi.length) ci.append(...ciBadges(r.mainCi, `https://github.com/${r.repo}/commit/${head.sha}/checks`));
   if (ci.childNodes.length) out.push(ci);
   return out;
 }

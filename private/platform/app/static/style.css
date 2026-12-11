@@ -97,6 +97,35 @@ td.num, th:nth-child(n+3) { text-align: right; font-variant-numeric: tabular-num
 .st-ci a { text-decoration: none; }
 #status td.num, #status th { text-align: left; }
 #status a { color: inherit; }
+/* Status: an app's tiers, from the stores down to main */
+.tiers { display: flex; flex-direction: column; gap: 0; margin-bottom: 12px; }
+.tier { display: grid; grid-template-columns: 150px 1fr; gap: 16px; padding: 12px 14px; border-radius: 12px; border-left: 4px solid var(--line); background: var(--bg); }
+.tier-store { border-left-color: #7c5cc4; }
+.tier-prod { border-left-color: #2f7d4a; }
+.tier-stage { border-left-color: #c9962f; }
+.tier-name h3 { margin: 0; font-size: 15px; font-weight: 600; text-transform: capitalize; }
+.tier-name p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+.tier-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px 20px; align-items: start; min-width: 0; }
+.slot { min-width: 0; }
+.slot-k { margin: 0 0 4px; color: var(--muted); font-size: 12px; }
+.tier-line { margin: 0 0 4px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
+.tier-line .muted { font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+.ver { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.ver.next { font-size: 16px; font-weight: 500; }
+.ver.none { font-size: 15px; font-weight: 500; color: var(--muted); }
+.tier code { font-size: 15px; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.bridge { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 5px 14px 5px 40px; font-size: 13px; color: var(--muted); }
+.bridge-arrow { font-weight: 600; }
+.bridge.warn { color: #9a6a00; }
+.bridge.ok .bridge-arrow { color: #2f7d4a; }
+:root[data-theme="dark"] .bridge.warn { color: #e8c37a; }
+.ci-k { font-size: 12px; margin-right: 4px; align-self: center; }
+.st-more summary { cursor: pointer; color: var(--muted); font-size: 13px; margin: 4px 0 8px; }
+@media (max-width: 640px) {
+  .tier { grid-template-columns: 1fr; gap: 8px; }
+  .bridge { padding-left: 14px; }
+}
 code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92em; }
 /* Loading placeholders: blocks the size of what is coming, pulsing until the first data is in. */
 @keyframes skel-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }

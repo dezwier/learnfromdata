@@ -1004,6 +1004,12 @@ function androidCell(a) {
   return out;
 }
 // A Railway environment: the commit it runs (its newest deploy), checked against its branch.
+// The mobile apps deploy every push (no watch paths), so Railway should run the branch's own
+// commit: any commit behind counts. learnfromdata keeps watch paths: only its folder counts.
+function synced(a, d) {
+  if (!d || !a.mobile) return d;
+  return { ...d, changed: d.rewritten || d.behind > 0 || d.changed };
+}
 function railCell(a, env) {
   if (a.services === undefined) return skelCell();
   const services = a.services.filter((s) => s.environment === env);
@@ -1012,18 +1018,19 @@ function railCell(a, env) {
   const newest = withCode.slice().sort((x, y) => (y.deployedAt || "").localeCompare(x.deployedAt || ""))[0];
   const out = [];
   if (newest) {
-    const d = newest.drift;
+    const d = synced(a, newest.drift);
     const ref = `${newest.branch} branch`;
     const check = !d ? null
-      : d.rewritten ? badge(d.changed ? "warn" : "", d.changed ? `older than ${newest.branch}` : `same code as ${newest.branch}`, `its commit is no longer in ${newest.branch}'s history`)
-        : behindBadge(d, ref, "service's folder");
+      : d.rewritten ? (a.mobile ? badge("warn", `not on ${newest.branch}`, `its commit is no longer in ${newest.branch}'s history`)
+        : badge(d.changed ? "warn" : "", d.changed ? `older than ${newest.branch}` : `same code as ${newest.branch}`, `its commit is no longer in ${newest.branch}'s history`))
+        : behindBadge(d, ref, a.mobile ? "code" : "service's folder");
     out.push(line(commitLink(newest.repo, newest.sha), check));
     out.push(subject(newest.message, newest.deployedAt));
   } else out.push(line(sub("nothing deployed from git")));
   const chips = el("div", "chips");
   for (const s of services) {
     const bad = ["failed", "crashed"].includes(s.state) || (s.health && !s.health.up);
-    const lag = s.drift && s.drift.changed;
+    const lag = synced(a, s.drift) && synced(a, s.drift).changed;
     const cls = bad ? "bad" : s.state === "deploying" ? "busy" : s.state === "sleeping" || s.state === "none" ? "" : lag ? "warn" : "ok";
     const text = s.health && s.health.up ? `${s.service} ${s.health.ms} ms` : s.state === "deploying" ? `${s.service} deploying` : bad ? `${s.service} ${s.health && !s.health.up ? "down" : s.state}` : s.service;
     chips.append(badge(cls, text, [STATE[s.state]?.[1], s.sha && `runs ${short(s.sha)}`, lag && `behind ${s.branch} in its folder`, s.pending && `latest deploy ${s.pending.toLowerCase()}`].filter(Boolean).join(" · ")));

@@ -74,7 +74,7 @@ Railway's production environment deploys each app's **`production`** branch, not
 
 1. Fetches `main` and `production` from GitHub.
 2. Refuses unless the CI that ran for the push of that commit to `main` finished green (a workflow its paths skip doesn't count), and unless it is a fast-forward of `production`.
-3. Lists the commits going out and pushes the commit to `production`. Every service in the project deploys it (Railway's watch paths still skip a service whose folder didn't change).
+3. Lists the commits going out and pushes the commit to `production`. Every service in the project deploys it. The app services have no watch paths, so each deploys every push, whatever it touched: Railway then always runs the branch's own commit, which App Monitoring's Status checks.
 
 `production` is never committed to: it only moves to commits already on `main`. Pass a commit to promote an older one than the tip (`deploy promote <sha>`). To go back, `make rollback SHA=<commit>` force-moves `production` to an earlier commit it held; Railway's "Redeploy" on an earlier deployment is quicker still. Then fix it on `main` and promote again.
 

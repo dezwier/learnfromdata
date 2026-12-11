@@ -98,20 +98,22 @@ td.num, th:nth-child(n+3) { text-align: right; font-variant-numeric: tabular-num
 #status td.num, #status th { text-align: left; }
 #status a { color: inherit; }
 /* Status: the matrix, apps across and tiers down (app.js renderStatus) */
-.matrix { display: grid; grid-template-columns: 150px repeat(var(--apps), minmax(210px, 1fr)); gap: 3px; background: var(--card);
+.matrix { display: grid; grid-template-columns: 175px repeat(var(--apps), minmax(210px, 1fr)); gap: 3px; background: var(--card);
   border: 1px solid var(--line); border-radius: 14px; padding: 10px; margin-bottom: 16px; overflow-x: auto; }
 .m-app { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; padding: 6px 10px 10px; }
 .m-app h2 { display: flex; align-items: center; font-size: 16px; }
 .m-app h2 a { color: inherit; text-decoration: none; }
-.m-row { padding: 10px 10px 10px 12px; border-left: 4px solid var(--line); border-radius: 8px 0 0 8px; }
+.m-row { padding: 10px 10px 10px 14px; border-left: 10px solid var(--g, var(--line)); border-radius: 8px 0 0 8px; }
 .m-row h3 { margin: 0; font-size: 14px; font-weight: 600; }
 .m-row p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
-.m-cell { padding: 10px; background: var(--bg); min-width: 0; }
-.m-row, .m-cell { background: var(--bg); }
-.g-store.m-row { border-left-color: #7c5cc4; }
-.g-prod.m-row { border-left-color: #2f7d4a; }
-.g-stage.m-row { border-left-color: #c9962f; }
-.m-row.g-start, .m-cell.g-start { margin-top: 14px; }
+.m-cell { padding: 10px; min-width: 0; }
+/* each tier its colour: a thick bar, the tier name tinted, its cells faintly so */
+.g-store { --g: #7c5cc4; }
+.g-prod { --g: #2f7d4a; }
+.g-stage { --g: #c9962f; }
+.m-row { background: color-mix(in srgb, var(--g) 18%, var(--bg)); }
+.m-cell { background: color-mix(in srgb, var(--g) 5%, var(--bg)); }
+.m-row.g-start, .m-cell.g-start { margin-top: 30px; }
 .c-line { margin: 0 0 4px; display: flex; flex-wrap: wrap; gap: 5px; align-items: center; min-width: 0; }
 .c-line .muted { font-size: 12px; overflow-wrap: anywhere; }
 .c-line .msg { flex-basis: 100%; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -129,11 +131,9 @@ td.num, th:nth-child(n+3) { text-align: right; font-variant-numeric: tabular-num
   .matrix { grid-template-columns: 1fr; gap: 0; padding: 0; background: none; border: 0; }
   .m-corner, .m-row { display: none; }
   .m-app { order: var(--o); margin-top: 14px; padding: 10px 2px 6px; flex-direction: row; justify-content: space-between; width: 100%; }
-  .m-cell { order: var(--o); border-left: 4px solid var(--line); border-radius: 0; margin-bottom: 2px; }
+  .m-cell { order: var(--o); border-left: 8px solid var(--g, var(--line)); border-radius: 0; margin-bottom: 2px; }
   .m-cell::before { content: attr(data-row); display: block; color: var(--muted); font-size: 12px; margin-bottom: 4px; }
-  .m-cell.g-store { border-left-color: #7c5cc4; }
-  .m-cell.g-prod { border-left-color: #2f7d4a; }
-  .m-cell.g-stage { border-left-color: #c9962f; }
+  .m-cell.g-start { margin-top: 18px; }
 }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92em; }
 /* Loading placeholders: blocks the size of what is coming, pulsing until the first data is in. */

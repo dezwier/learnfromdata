@@ -277,6 +277,7 @@ footer p{margin:0}
   <span><i class="key valid"></i>Valid</span><span><i class="key train"></i>Train</span>
 </div>
 <div class="curves" id="curves"></div>
+<p class="cap" id="curves-note">The fine-tuned Valid accuracy is <a href="#overlap">somewhat flattering</a>: its pretraining on ImageNet may have included these photos.</p>
 <details class="tv"><summary>Show the numbers as a table</summary><div id="curve-table"></div></details>
 
 <div class="why">
@@ -293,6 +294,7 @@ footer p{margin:0}
   <div><h4>Best 5 breeds (Test top-1, fine-tuned)</h4><ol class="bars" id="best"></ol></div>
   <div><h4>Worst 5 breeds (Test top-1, fine-tuned)</h4><ol class="bars" id="worst"></ol></div>
 </div>
+<p class="cap" id="perbreed-note">These fine-tuned scores are <a href="#overlap">somewhat flattering</a>: its pretraining on ImageNet may have included these Test photos.</p>
 </div></section>
 
 <section class="band rule" id="architecture"><div class="wrap">
@@ -344,7 +346,7 @@ footer p{margin:0}
 
 <h3 class="sub">Reproduce it</h3>
 <ol class="steps">
-  <li>Get the <a href="http://vision.stanford.edu/aditya86/ImageNetDogs/">Stanford Dogs dataset</a> and put it in your Google Drive as three folders, <code class="i">Train</code>, <code class="i">Valid</code> and <code class="i">Test</code>, with one subfolder per breed in each.</li>
+  <li>Download the <a href="http://vision.stanford.edu/aditya86/ImageNetDogs/">Stanford Dogs dataset</a> (the images archive gives one folder of photos per breed, <code class="i">Images/</code>). Run <a href="https://github.com/dezwier/learnfromdata/blob/main/artifacts/dog-breeds/train/split.py">split.py</a> to make the three folders the training code reads, <code class="i">Train</code>, <code class="i">Valid</code> and <code class="i">Test</code>, each with every breed: <code class="i">python split.py --images Images --out dogs</code>. Then put <code class="i">dogs</code> in your Google Drive.</li>
   <li>Open <a href="https://colab.research.google.com/github/dezwier/learnfromdata/blob/main/artifacts/dog-breeds/train/train_dogs.ipynb">train_dogs.ipynb in Colab</a>, choose a GPU runtime, and set the path to your folders in the first cell.</li>
   <li>Run all. It trains both models, exports them to ONNX and copies the results to your Drive.</li>
   <li>Classify your own photo: <code class="i">python predict.py your-dog.jpg</code></li>
@@ -355,6 +357,7 @@ footer p{margin:0}
 <p>Photos: Stanford Dogs dataset (Khosla et al., 2011), from ImageNet, for non-commercial research and education.</p>
 </div></footer>
 
-<script type="module" src="dogs-page.js"></script>
+<!-- ?v=1 must match the import of dogs-core.js in dogs-page.js; bump both when either file changes. -->
+<script type="module" src="dogs-page.js?v=1"></script>
 </body>
 </html>

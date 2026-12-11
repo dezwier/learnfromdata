@@ -353,7 +353,8 @@ test('Training cards show Test top-1 from metrics.json as a percentage', T, asyn
   for (const m of ['finetuned', 'scratch']) {
     const top1 = page.locator(`#cards [data-model=${m}] .top1`);
     await top1.waitFor();
-    assert.equal((await top1.textContent()).trim(), `${Math.round(100 * metrics.models[m].test_top1)}%`);
+    const shown = metrics.models[m].shipped?.test_top1 ?? metrics.models[m].test_top1;
+    assert.equal((await top1.textContent()).trim(), `${Math.round(100 * shown)}%`);
   }
   await page.done();
 });
@@ -414,9 +415,8 @@ test('learning curves have one path per model per series', T, async () => {
   await page.done();
 });
 
-test('placeholder banner shows with the placeholder metrics', T, async () => {
-  assert.equal(metrics.placeholder, true, 'this test runs against the placeholder metrics');
-  const page = await open();
+test('placeholder banner shows with placeholder metrics', T, async () => {
+  const page = await openWithMetrics({ ...metrics, placeholder: true });
   const banner = page.locator('#placeholder-banner');
   await banner.waitFor({ state: 'visible' });
   assert.equal((await banner.textContent()).trim(), 'Placeholder model: real training results coming');
@@ -424,14 +424,10 @@ test('placeholder banner shows with the placeholder metrics', T, async () => {
 });
 
 test('placeholder banner is hidden for real metrics', T, async () => {
-  const page = await context.newPage();
-  await page.route('**/model/metrics.json', route => route.fulfill({
-    contentType: 'application/json', body: JSON.stringify({ ...metrics, placeholder: undefined }),
-  }));
-  await page.goto(base + 'index.html');
+  const page = await openWithMetrics({ ...metrics, placeholder: undefined });
   await page.locator('#cards [data-model=finetuned] .top1').waitFor();
   assert.ok(await page.locator('#placeholder-banner').isHidden());
-  await page.close();
+  await page.done();
 });
 
 const tiles = page => page.locator('#fmaps canvas.tile[data-drawn]');
@@ -522,5 +518,93 @@ test('credit line is on the page verbatim', T, async () => {
   const page = await open();
   const footer = (await page.locator('footer').textContent()).replace(/\s+/g, ' ');
   assert.ok(footer.includes(CREDIT), footer);
+  await page.done();
+});
+
+/* ---------- Final review fixes ---------- */
+
+// Opens the page with mocked metrics.json and breeds.json, recording the model-folder requests.
+async function openMocked({ m = metrics, breeds, asked = [] } = {}) {
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.done = async () => { await page.close(); assert.deepEqual(errors, [], 'no uncaught page errors'); };
+  page.on('request', r => { if (/\/model\//.test(r.url())) asked.push({ url: r.url(), cache: r.headers()['cache-control'] }); });
+  await page.route('**/model/metrics.json*', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify(m) }));
+  if (breeds) await page.route('**/model/breeds.json*', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify(breeds) }));
+  await page.goto(base + 'index.html');
+  await page.waitForFunction(() => window.dogs);
+  return page;
+}
+
+test('model files, breeds list and samples are requested with the metrics version', T, async () => {
+  const asked = [];
+  const page = await openMocked({ m: { ...metrics, generated: '2031-02-03T04:05:06Z' }, asked });
+  await nextResult(page, () => page.locator('#samples button[data-index]').first().click());
+  await page.waitForFunction(() => document.querySelectorAll('#gallery img').length > 0);
+  const v = '?v=2031-02-03T04%3A05%3A06Z';
+  const urls = asked.map(a => a.url.replace(base, ''));
+  assert.ok(urls.includes('model/breeds.json' + v), urls.join('\n'));
+  assert.ok(urls.includes('model/finetuned.onnx' + v), urls.join('\n'));
+  const samples = urls.filter(u => u.startsWith('model/samples/'));
+  assert.ok(samples.length > 0 && samples.every(u => u.endsWith(v)), samples.join('\n'));
+  await page.done();
+});
+
+test('metrics.json is fetched without trusting the cache, and before the files it versions', T, async () => {
+  const asked = [];
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    const real = window.fetch;
+    window.__fetches = [];
+    window.fetch = (input, init) => { window.__fetches.push([String(input), init?.cache]); return real(input, init); };
+  });
+  page.on('request', r => { if (/\/model\//.test(r.url())) asked.push(r.url()); });
+  await page.goto(base + 'index.html');
+  await page.waitForFunction(() => document.querySelectorAll('#gallery img').length > 0);
+  const i = asked.findIndex(u => u.includes('/model/metrics.json'));
+  const j = asked.findIndex(u => u.includes('/model/breeds.json'));
+  assert.ok(i >= 0 && i < j, 'metrics.json is requested first');
+  const fetches = await page.evaluate(() => window.__fetches);
+  assert.deepEqual(fetches.find(([u]) => u.includes('metrics.json')), ['model/metrics.json', 'no-cache']);
+  await page.close();
+});
+
+test('the page script and its core import share one version literal', T, async () => {
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const js = fs.readFileSync(path.join(root, 'dogs-page.js'), 'utf8');
+  const tag = html.match(/<script type="module" src="dogs-page\.js\?v=([^"]+)"/)?.[1];
+  const imp = js.match(/from '\.\/dogs-core\.js\?v=([^']+)'/)?.[1];
+  assert.ok(tag, 'script tag is versioned');
+  assert.equal(imp, tag);
+  const page = await open();
+  assert.ok(await page.evaluate(() => performance.getEntriesByType('resource').some(e => /dogs-core\.js\?v=/.test(e.name))));
+  await page.done();
+});
+
+test('the fine-tuned accuracy figures carry the ImageNet-overlap note', T, async () => {
+  const page = await open();
+  for (const id of ['perbreed-note', 'curves-note']) {
+    const link = page.locator(`#${id} a[href="#overlap"]`);
+    assert.equal(await link.count(), 1, id);
+  }
+  assert.equal(await page.locator('#overlap').count(), 1);
+  await page.done();
+});
+
+test('sample buttons fall back to other breeds when preferred names are missing', T, async () => {
+  const names = Array.from({ length: 120 }, (_, i) => `Breed ${String(i).padStart(3, '0')}`);
+  let page = await openMocked({ breeds: names });
+  await page.locator('#samples button[data-index]').first().waitFor();
+  assert.deepEqual(await page.locator('#samples button[data-index]').evaluateAll(bs => bs.map(b => b.dataset.index)),
+    ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']);
+  await page.done();
+  // Some preferred names present: they come first, in the preferred order, then the others fill up to ten.
+  const mixed = names.slice();
+  mixed[50] = 'Samoyed'; mixed[60] = 'Pug';
+  page = await openMocked({ breeds: mixed });
+  await page.locator('#samples button[data-index]').first().waitFor();
+  assert.deepEqual(await page.locator('#samples button[data-index]').evaluateAll(bs => bs.map(b => b.dataset.index)),
+    ['60', '50', '0', '1', '2', '3', '4', '5', '6', '7']);
   await page.done();
 });

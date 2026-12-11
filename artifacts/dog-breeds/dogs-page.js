@@ -3,7 +3,9 @@
 // current photo) and Code (the training files as tabs).
 // Pure maths lives in dogs-core.js; this file owns the DOM. Sections below Classify listen for
 // the `dogs:result` event on document (detail = window.dogs.current).
-import { SIZE, MEAN, STD, toTensor, softmax, topK, camFor, colormap, isUnsure, compositeOnWhite, resizeBilinear } from './dogs-core.js';
+// The ?v=1 below and the one on this file's <script> tag in index.html must be the same: bump both
+// whenever dogs-page.js or dogs-core.js changes, so browsers do not keep the old JS (nginx caches .js for 7 days).
+import { SIZE, MEAN, STD, toTensor, softmax, topK, camFor, colormap, isUnsure, compositeOnWhite, resizeBilinear } from './dogs-core.js?v=1';
 
 const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
 const params = new URLSearchParams(location.search);
@@ -20,6 +22,7 @@ function proxyOrigin(value) {
 const MODEL_NAME = { finetuned: 'fine-tuned model', scratch: 'from-scratch model' };
 const SAMPLE_BREEDS = ['Golden Retriever', 'Pug', 'Siberian Husky', 'Border Collie', 'Beagle',
   'German Shepherd', 'French Bulldog', 'Pembroke', 'Chihuahua', 'Samoyed'];
+const SAMPLE_COUNT = 10;
 const DISPLAY_MAX = 1600; // long side of the photo as shown; the model always sees the whole photo at 224x224
 const READ_MAX = 16_777_216; // pixels read back at full size (Safari's canvas limit); only bigger photos are pre-shrunk
 
@@ -48,6 +51,18 @@ function loadOrt() {
   return ortPromise;
 }
 
+// Model files, breeds.json and sample photos are cached for days and have fixed names, so each URL carries
+// ?v=<metrics.generated>: new models mean a new metrics.json (fetched with no-cache), which means new URLs.
+let version = '';
+const versioned = url => version ? `${url}?v=${version}` : url;
+
+// metrics.json first: its `generated` stamp versions every other file. no-cache: always revalidate it.
+const metricsReady = fetch('model/metrics.json', { cache: 'no-cache' }).then(r => {
+  if (!r.ok) throw new Error(`metrics.json: HTTP ${r.status}`);
+  return r.json();
+});
+const versionReady = metricsReady.then(m => { version = encodeURIComponent(m.generated ?? ''); }, () => {});
+
 const sessions = {};
 const downloads = new Map(); // model -> {loaded, total, done}
 
@@ -63,9 +78,10 @@ async function openSession(model) {
   downloads.set(model, { loaded: 0, total: 0 });
   updateLoading();
   try {
+    await versionReady;
     const [ort, bytes] = await Promise.all([
       loadOrt(),
-      download(`model/${model}.onnx`, p => { downloads.set(model, p); updateLoading(); }),
+      download(versioned(`model/${model}.onnx`), p => { downloads.set(model, p); updateLoading(); }),
     ]);
     const session = await ort.InferenceSession.create(bytes, { executionProviders: ['wasm'] });
     session.queue = Promise.resolve();
@@ -477,11 +493,21 @@ const lazy = new IntersectionObserver(entries => {
 lazy.observe($('classify'));
 lazy.observe($('architecture'));
 
+// The preferred breeds that exist, then other breeds (in list order) up to SAMPLE_COUNT buttons.
+function sampleBreeds() {
+  const picked = SAMPLE_BREEDS.filter(name => breeds.includes(name));
+  for (const name of breeds) {
+    if (picked.length >= SAMPLE_COUNT) break;
+    if (!picked.includes(name)) picked.push(name);
+  }
+  return picked;
+}
+
 function renderSamples() {
-  for (const name of SAMPLE_BREEDS) {
+  for (const name of sampleBreeds()) {
     const index = breeds.indexOf(name);
     if (index < 0) continue;
-    const src = `model/samples/${String(index).padStart(3, '0')}.jpg`;
+    const src = samplePath(index);
     const b = document.createElement('button');
     b.type = 'button';
     b.dataset.index = index;
@@ -504,7 +530,7 @@ const SVGNS = 'http://www.w3.org/2000/svg';
 const pct0 = v => `${Math.round(100 * v)}%`;
 const int = v => Math.round(v).toLocaleString('en-US');
 const breedName = i => breeds[i] ?? `Breed ${i}`;
-const samplePath = i => `model/samples/${String(i).padStart(3, '0')}.jpg`;
+const samplePath = i => versioned(`model/samples/${String(i).padStart(3, '0')}.jpg`);
 
 function h(tag, attrs = {}, ...kids) {
   const n = document.createElement(tag);
@@ -588,7 +614,7 @@ function renderCards(models) {
 let curveModels = null, curveWidth = 0;
 const PANELS = [
   { key: 'acc', title: 'Accuracy', fmt: pct0 },
-  { key: 'loss', title: 'Loss (cross-entropy)', fmt: v => v.toFixed(2) },
+  { key: 'loss', title: 'Loss (label-smoothed cross-entropy)', fmt: v => v.toFixed(2) },
 ];
 
 function niceStep(raw) {
@@ -1002,7 +1028,8 @@ window.dogs = {
   get current() { return current; },
 };
 
-const breedsReady = fetch('model/breeds.json')
+const breedsReady = versionReady
+  .then(() => fetch(versioned('model/breeds.json')))
   .then(r => r.json())
   .then(list => {
     breeds = list;
@@ -1011,10 +1038,6 @@ const breedsReady = fetch('model/breeds.json')
   })
   .catch(() => setError("Couldn't load the list of breeds. Try reloading the page."));
 
-const metricsReady = fetch('model/metrics.json').then(r => {
-  if (!r.ok) throw new Error(`metrics.json: HTTP ${r.status}`);
-  return r.json();
-});
 breedsReady.then(renderGallery);
 Promise.all([metricsReady, breedsReady])
   .then(([m]) => renderTraining(m))

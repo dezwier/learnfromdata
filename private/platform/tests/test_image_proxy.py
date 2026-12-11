@@ -324,7 +324,10 @@ def real_fetch(port, deadline_s):
 def read_request(conn):
     data = b""
     while b"\r\n\r\n" not in data:
-        data += conn.recv(4096)
+        chunk = conn.recv(4096)
+        if not chunk:
+            break
+        data += chunk
     return data
 
 
@@ -407,3 +410,40 @@ def test_slow_drip_hits_the_deadline():
         assert (err.status, err.message) == (502, "Couldn't reach that site.")
     finally:
         stop()
+
+
+def drip(prefix):
+    def handler(conn):
+        read_request(conn)
+        try:
+            for byte in prefix:
+                conn.sendall(bytes([byte]))
+                time.sleep(0.2)
+            while True:
+                conn.sendall(b"x")
+                time.sleep(0.2)
+        except OSError:
+            pass
+
+    return handler
+
+
+@pytest.mark.parametrize("prefix", [b"HTTP/1.1 200 OK\r\nX-A: ", b"HTTP/1.1 200"])
+def test_dripped_status_line_or_header_hits_the_deadline(prefix):
+    port, stop = local_server(drip(prefix))
+    try:
+        err = timed(port, 1, 2)  # deadline_s + 1
+        assert (err.status, err.message) == (502, "Couldn't reach that site.")
+    finally:
+        stop()
+
+
+def test_slow_resolver_hits_the_deadline():
+    def slow(host, port):
+        time.sleep(3)
+        return [(2, 1, 6, "", ("93.184.216.34", port))]
+
+    start = time.monotonic()
+    with pytest.raises(ProxyError) as e:
+        fetch_image("http://x.com/a", resolve=slow, opener=never, deadline_s=0.5)
+    assert e.value.status == 502 and time.monotonic() - start < 1.5

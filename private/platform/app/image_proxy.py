@@ -7,14 +7,16 @@ address must be public, the connection goes to the checked address (no second DN
 GIF and is returned as a JPEG of at most 1024 px. Nothing is stored; errors carry no detail.
 """
 import ipaddress
+import os
 import socket
+import threading
 import time
-import warnings
 from functools import partial
 from io import BytesIO
 from urllib.parse import urljoin, urlsplit
 
 import urllib3
+import urllib3.connection
 from PIL import Image, ImageOps
 
 MAX_BYTES = 8 * 1024 * 1024
@@ -52,11 +54,8 @@ def _blocked(ip) -> bool:
     )
 
 
-def _public_ips(host: str, port: int, resolve) -> list[str]:
-    try:
-        infos = resolve(host, port)
-    except (OSError, UnicodeError) as e:  # socket.gaierror is an OSError
-        raise ProxyError(UNREACHABLE, 502) from e
+def _public_ips(host: str, port: int, resolve, deadline: float) -> list[str]:
+    infos = _resolve(host, port, resolve, deadline)
     ips = []
     for info in infos:
         try:
@@ -86,40 +85,120 @@ def _parse(url: str) -> tuple[str, str, int, str]:
     return scheme, host, DEFAULT_PORTS[scheme], path
 
 
+class _Watchdog:
+    """Shuts the connection's socket down when the deadline passes, so ANY blocking read (TLS
+    handshake, status line, headers, body) ends at once instead of waiting for a slow server."""
+
+    def __init__(self, left: float):
+        self.lock = threading.Lock()
+        self.fd: int | None = None
+        self.done = False
+        self.expired = False
+        self.timer = threading.Timer(left, self._fire)
+        self.timer.daemon = True
+        self.timer.start()
+
+    def attach(self, fd: int) -> None:
+        with self.lock:
+            self.fd = fd
+            if self.expired:
+                self._shutdown()
+
+    def _fire(self) -> None:
+        with self.lock:
+            if not self.done:
+                self.expired = True
+                self._shutdown()
+
+    def _shutdown(self) -> None:
+        if self.fd is None:
+            return
+        try:  # a duplicate of the descriptor: shutdown acts on the one connection (TLS wrapper or not)
+            dup = socket.socket(fileno=os.dup(self.fd))
+            try:
+                dup.shutdown(socket.SHUT_RDWR)
+            finally:
+                dup.close()
+        except OSError:
+            pass
+
+    def stop(self) -> None:
+        with self.lock:
+            self.done = True
+            self.timer.cancel()
+
+
+def _watched(base, watch: _Watchdog):
+    class Watched(base):
+        def _new_conn(self):
+            sock = super()._new_conn()
+            watch.attach(sock.fileno())
+            return sock
+
+    return Watched
+
+
 def default_opener(ip: str, port: int, scheme: str, host: str, path: str, *, deadline: float | None = None):
     """One GET to the checked `ip`; TLS and the Host header use the real host name. `deadline` is a
-    time.monotonic() instant. The body is not decoded (no gzip/deflate) and the pool goes with the response."""
+    time.monotonic() instant: past it the socket is shut down, wherever the read is blocked. The body
+    is not decoded (no gzip/deflate); the connection and the watchdog go with the response."""
     left = TIMEOUT if deadline is None else deadline - time.monotonic()
     if left <= 0:
         raise TimeoutError
-    timeout = urllib3.Timeout(connect=left, read=min(left, READ_TIMEOUT))
-    if scheme == "https":
-        pool = urllib3.HTTPSConnectionPool(
-            ip, port, server_hostname=host, assert_hostname=host, cert_reqs="CERT_REQUIRED", timeout=timeout)
-    else:
-        pool = urllib3.HTTPConnectionPool(ip, port, timeout=timeout)
-    shown = f"[{host}]" if ":" in host else host
+    watch = _Watchdog(left)
+    conn = None
     try:
-        response = pool.urlopen(
+        timeout = min(left, 5.0)
+        if scheme == "https":
+            conn = _watched(urllib3.connection.HTTPSConnection, watch)(
+                ip, port, timeout=timeout, server_hostname=host, assert_hostname=host, cert_reqs="CERT_REQUIRED")
+        else:
+            conn = _watched(urllib3.connection.HTTPConnection, watch)(ip, port, timeout=timeout)
+        shown = f"[{host}]" if ":" in host else host
+        conn.request(
             "GET", path,
             headers={"Host": shown, "Accept": "image/*", "Accept-Encoding": "identity", "User-Agent": "learnfromdata-image-proxy"},
-            redirect=False, retries=False, preload_content=False, decode_content=False, timeout=timeout,
+            preload_content=False, decode_content=False,
         )
-    except Exception:
-        pool.close()
+        response = conn.getresponse()
+    except BaseException:
+        watch.stop()
+        if conn is not None:
+            conn.close()
         raise
-    response.lfd_pool = pool
+    response.lfd_conn, response.lfd_watch = conn, watch
     return response
 
 
 def _release(response) -> None:
     """Close without reading: a server must not be able to keep us downloading."""
-    for target in (response, getattr(response, "lfd_pool", None)):
+    watch = getattr(response, "lfd_watch", None)
+    if watch is not None:
+        watch.stop()
+    for target in (response, getattr(response, "lfd_conn", None)):
         try:
             if target is not None:
                 target.close()
         except Exception:  # noqa: BLE001 - best effort; fakes may not have close()
             pass
+
+
+def _resolve(host: str, port: int, resolve, deadline: float):
+    """`resolve(host, port)` within the deadline (getaddrinfo cannot be interrupted: a thread waits)."""
+    box: dict = {}
+
+    def run():
+        try:
+            box["infos"] = resolve(host, port)
+        except BaseException as e:  # noqa: BLE001
+            box["error"] = e
+
+    worker = threading.Thread(target=run, daemon=True)
+    worker.start()
+    worker.join(max(deadline - time.monotonic(), 0))
+    if "infos" not in box:
+        raise ProxyError(UNREACHABLE, 502)  # error, or still resolving
+    return box["infos"]
 
 
 def _read_body(response, deadline: float) -> bytes:
@@ -133,6 +212,9 @@ def _read_body(response, deadline: float) -> bytes:
         except Exception as e:  # noqa: BLE001
             raise ProxyError(UNREACHABLE, 502) from e
         if not chunk:
+            watch = getattr(response, "lfd_watch", None)
+            if time.monotonic() > deadline or (watch is not None and watch.expired):
+                raise ProxyError(UNREACHABLE, 502)  # cut short by the watchdog, not a complete body
             return b"".join(chunks)
         chunks.append(chunk)
         size += len(chunk)
@@ -146,7 +228,7 @@ def _download(url: str, resolve, opener, deadline: float) -> bytes:
         if time.monotonic() > deadline:
             raise ProxyError(UNREACHABLE, 502)
         scheme, host, port, path = _parse(url)
-        ip = _public_ips(host, port, resolve)[0]
+        ip = _public_ips(host, port, resolve, deadline)[0]
         try:
             response = opener(ip, port, scheme, host, path)
         except Exception as e:  # noqa: BLE001 - connection, timeout, TLS: never shown to the client
@@ -174,18 +256,18 @@ def _download(url: str, resolve, opener, deadline: float) -> bytes:
 
 def _to_jpeg(body: bytes) -> bytes:
     try:
-        with warnings.catch_warnings():
-            warnings.simplefilter("error", Image.DecompressionBombWarning)
-            im = Image.open(BytesIO(body))
-            if im.format not in FORMATS or im.width * im.height > MAX_PIXELS:
-                raise ProxyError(NOT_IMAGE, 415)
-            if im.format == "JPEG":
-                im.draft("RGB", (2 * MAX_SIDE, 2 * MAX_SIDE))  # decode at a reduced size
-            im.seek(0)  # the first frame of a GIF
-            im.load()
+        im = Image.open(BytesIO(body))
+        if im.format not in FORMATS or im.width * im.height > MAX_PIXELS:
+            raise ProxyError(NOT_IMAGE, 415)
+        if im.format == "JPEG":
+            im.draft("RGB", (2 * MAX_SIDE, 2 * MAX_SIDE))  # decode at a reduced size
+        im.seek(0)  # the first frame of a GIF
+        im.load()
+        if im.mode in ("P", "PA"):
+            im = im.convert("RGBA")  # palettes are resized badly
+        im.thumbnail((MAX_SIDE, MAX_SIDE))  # small before the transpose and the composite
         im = ImageOps.exif_transpose(im)
         rgba = im.convert("RGBA")
-        rgba.thumbnail((MAX_SIDE, MAX_SIDE))
         out = Image.new("RGB", rgba.size, (255, 255, 255))
         out.paste(rgba, mask=rgba.getchannel("A"))
         buf = BytesIO()

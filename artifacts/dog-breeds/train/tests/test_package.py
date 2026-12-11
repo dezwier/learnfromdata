@@ -28,6 +28,10 @@ def test_package(tiny_runs, tiny_dogs, tmp_path):
         assert m["onnx_bytes"] == (out / f"{name}.onnx").stat().st_size > 0
         assert m["variant"] in {"fp32", "fp16", "int8"}
         assert "classes" not in m
+        assert m["shipped"]["variant"] == m["variant"]
+        assert m["shipped"]["bytes"] == m["onnx_bytes"]
+        assert 0 <= m["shipped"]["test_top1"] <= 1
+        assert "gpu" in m and m["gpu"] is None  # CPU run
         assert {"epochs", "test_top1", "test_top5", "per_breed_acc", "confusions", "params"} <= set(m)
     for i in range(3):
         assert max(Image.open(out / "samples" / f"{i:03d}.jpg").size) == 300

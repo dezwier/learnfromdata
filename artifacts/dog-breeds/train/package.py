@@ -60,6 +60,8 @@ def main():
         entry = {k: v for k, v in history.items() if k != "classes"}
         entry["onnx_bytes"] = (onnx / f"{name}.onnx").stat().st_size
         entry["variant"] = export["variant"]
+        # The file the page actually ships: its size and its own Test top-1 (fp32 accuracy is entry["test_top1"]).
+        entry["shipped"] = {k: export[k] for k in ("variant", "bytes", "test_top1")}
         metrics["models"][name] = entry
 
     (out / "samples").mkdir(parents=True, exist_ok=True)

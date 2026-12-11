@@ -1,3 +1,6 @@
+import shutil
+
+import pytest
 from PIL import Image
 
 import data
@@ -46,3 +49,14 @@ def test_make_loaders(tiny_dogs):
     assert len(train.dataset) == 12 and len(valid.dataset) == 6 and len(test.dataset) == 6
     x, y = next(iter(train))
     assert x.shape[1:] == (3, 224, 224) and y.dtype.is_floating_point is False
+
+
+@pytest.mark.parametrize("split", ["Valid", "Test"])
+def test_make_loaders_rejects_mismatched_breed_folders(tiny_dogs, tmp_path, split):
+    copy = tmp_path / "copy"
+    shutil.copytree(tiny_dogs, copy)
+    (copy / split / "Pug").rename(copy / split / "Poodle")
+    with pytest.raises(ValueError) as e:
+        data.make_loaders(copy, batch_size=4, workers=0)
+    msg = str(e.value)
+    assert split in msg and "Pug" in msg and "Poodle" in msg

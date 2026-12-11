@@ -120,7 +120,8 @@ def main():
         per_breed_acc=[hits[i] / totals[i] if totals[i] else 0.0 for i in range(K)],
         confusions=[dict(true=t, pred=p_, count=n) for (t, p_), n in confusions.most_common(20)],
         params=sum(p_.numel() for p_ in net.parameters()),
-        train_seconds=time.time() - start, device=device.type)
+        train_seconds=time.time() - start, device=device.type,
+        gpu=torch.cuda.get_device_name() if device.type == "cuda" else None)
     (out / "history.json").write_text(json.dumps(result, indent=1))
     print(f"test top-1 {top1:.3f}  top-5 {top5:.3f}  ({result['train_seconds']:.0f}s on {device.type})")
 

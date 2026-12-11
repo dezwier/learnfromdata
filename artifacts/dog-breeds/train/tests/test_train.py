@@ -23,7 +23,7 @@ def test_train_smoke(tiny_dogs, tmp_path, name, monkeypatch):
     assert 0 <= h["test_top1"] <= h["test_top5"] <= 1 and h["epochs"][-1]["valid_acc"] >= 0
     assert [e["epoch"] for e in h["epochs"]] == list(range(1, 1 + (2 if name == "finetuned" else 1)))
     assert all(c["true"] != c["pred"] for c in h["confusions"]) and len(h["confusions"]) <= 20
-    assert h["params"] > 0 and h["train_seconds"] >= 0 and h["device"] == "cpu"
+    assert h["params"] > 0 and h["train_seconds"] >= 0 and h["device"] == "cpu" and h["gpu"] is None
     ckpt = __import__("torch").load(out / "best.pt")
     assert ckpt["classes"] == h["classes"] and ckpt["model"] == name and "state_dict" in ckpt
 

@@ -48,6 +48,12 @@ def make_loaders(root, batch_size, workers):
         name: ImageFolder(root / name, transform=tf, loader=load_rgb)
         for name, tf in [("Train", train_transform()), ("Valid", eval_transform()), ("Test", eval_transform())]
     }
+    for name in ("Valid", "Test"):
+        if sets[name].classes != sets["Train"].classes:
+            have, want = set(sets[name].classes), set(sets["Train"].classes)
+            raise ValueError(
+                f"{name}/ has different breed folders than Train/ (class indices would shift). "
+                f"Missing from {name}: {sorted(want - have)}; extra in {name}: {sorted(have - want)}")
     kw = dict(batch_size=batch_size, num_workers=workers)
     train = DataLoader(sets["Train"], shuffle=True, **kw)
     valid = DataLoader(sets["Valid"], **kw)

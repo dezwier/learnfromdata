@@ -1013,12 +1013,12 @@ function line(...parts) {
 }
 const skelCell = () => [line(skel("70px")), line(skel("120px")), line(skel("90px"))];
 const none = (text = "–") => [line(sub(text))];
-// "= main", or "4 behind main" (amber when those commits change the part this cell is about)
+// "= main", or "4 behind" (its branch on hover; amber when those commits change the part this cell is about)
 function behindBadge(info, ref, what) {
   if (!info || info.behind == null) return null;
   if (info.behind === 0) return badge("ok", `= ${ref}`);
-  return badge(info.changed ? "warn" : "", `${info.behind} behind ${ref}`,
-    info.changed ? `${ref} has changed the ${what} since` : `${ref} moved on, but not in the ${what}`);
+  return badge(info.changed ? "warn" : "", `${info.behind} behind`,
+    `${info.behind} behind ${ref}: ` + (info.changed ? `${ref} has changed the ${what} since` : `${ref} moved on, but not in the ${what}`));
 }
 // a store build: its release tag, its commit, and how far its branch (main, or development for a test build) is ahead of it
 function buildLine(repo, c) {
@@ -1155,24 +1155,27 @@ function branchCell(a, name) {
   const head = r && r[name];
   // learnfromdata has main alone: live, and where its work lands
   if (!head) return none(name === "development" && r && r.main ? "none: work lands on main" : "–");
-  const out = [line(commitLink(r.repo, head.sha), name === "main" && r.promote
-    ? behindBadge({ behind: r.promote.ahead, changed: r.promote.backendChanged }, "development", "backend") : null, sub(ago(head.date)))];
+  // like every cell: commit and time, its message, then the badges
+  const out = [line(commitLink(r.repo, head.sha), sub(ago(head.date)))];
   if (head.message) {
     const m = el("span", "msg one muted", head.message);
     m.title = head.message;
     out.push(line(m));
   }
+  const ci = el("div", "chips");
+  const behind = name === "main" && r.promote
+    ? behindBadge({ behind: r.promote.ahead, changed: r.promote.backendChanged }, "development", "backend") : null;
+  if (behind) ci.append(behind);
   if (name === r.work) {
     const failing = r.ci.filter((c) => c.status === "completed" && !["success", "skipped", "cancelled"].includes(c.conclusion));
     const running = r.ci.filter((c) => c.status !== "completed");
-    const ci = el("div", "chips");
     if (failing.length) ci.append(...failing.map((c) => (c.url ? link(c.url, ciBadge(c)) : ciBadge(c))));
     // "running" and "green" open the branch's runs on GitHub Actions (one running run: that run)
     const runs = `https://github.com/${r.repo}/actions?query=branch%3A${name}`;
     if (running.length) ci.append(link(running.length === 1 && running[0].url || runs, badge("busy", "CI running", running.map((c) => c.workflow).join(", "))));
     if (!failing.length && !running.length && r.ci.length) ci.append(link(runs, badge("ok", "CI green", r.ci.map((c) => c.workflow).join(", "))));
-    out.push(ci);
   }
+  if (ci.childNodes.length) out.push(ci);
   return out;
 }
 const CELL = {
@@ -1184,12 +1187,23 @@ const CELL = {
   devbranch: (a) => branchCell(a, "development"),
 };
 
+// The app's logo, as the website has it (the page is framed at learnfromdata.ai); its colour dot
+// where there is none.
+function appLogo(a) {
+  const img = el("img", "app-logo");
+  img.alt = "";
+  img.src = `/work/logos/${a.slug === "learnfromdata" ? "lfd" : a.slug}-mark.png`;
+  img.addEventListener("error", () => {
+    const dot = el("span", "dot");
+    dot.style.background = a.color;
+    img.replaceWith(dot);
+  });
+  return img;
+}
 function appHead(a) {
   const head = el("div", "m-app");
   const h = el("h2");
-  const dot = el("span", "dot");
-  dot.style.background = a.color;
-  h.append(dot, a.repo ? link(`https://github.com/${a.repo.repo}`, el("span", "", a.name)) : el("span", "", a.name));
+  h.append(appLogo(a), a.repo ? link(`https://github.com/${a.repo.repo}`, el("span", "", a.name)) : el("span", "", a.name));
   const issues = problems(a);
   const state = issues.length ? badge("bad", plural(issues.length, "issue"))
     : a.services !== undefined && a.repo !== undefined && a.stores !== undefined ? badge("ok", "All good") : badge("", "checking");

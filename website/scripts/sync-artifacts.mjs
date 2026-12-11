@@ -17,7 +17,9 @@ const ARTIFACTS = ["budget", "neural-net", "llm", "israel-palestine", "dino-tree
 // Synced to /artifacts/<slug>/embed/ like ARTIFACTS, but with no card or site page until
 // they are listed in src/lib/artifacts.ts (the page comes only from there).
 const UNLISTED = ["dog-breeds"];
-const ASSETS = [".json", ".csv", ".png", ".svg", ".jpg", ".webp", ".js", ".onnx", ".py", ".ipynb"];
+const ASSETS = [".json", ".csv", ".png", ".svg", ".jpg", ".webp", ".js"];
+// Extra file types, only for the slugs that need them (all folder levels).
+const EXTRA_ASSETS = { "dog-breeds": [".onnx", ".py", ".ipynb"] };
 // Subfolders are copied recursively, except tests, caches and dotfiles.
 const SKIP_DIRS = ["tests", "__pycache__", ".venv", "runs"];
 
@@ -109,17 +111,17 @@ ${body.trim()}
 `;
 }
 
-function copyDir(src, out, top) {
+function copyDir(src, out, top, assets) {
   fs.mkdirSync(out, { recursive: true });
   for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
     const name = entry.name;
     if (name.startsWith(".")) continue;
     const from = path.join(src, name);
     if (entry.isDirectory()) {
-      if (!SKIP_DIRS.includes(name)) copyDir(from, path.join(out, name), false);
+      if (!SKIP_DIRS.includes(name)) copyDir(from, path.join(out, name), false, assets);
     } else if (top && name === "index.html") {
       fs.writeFileSync(path.join(out, name), wrap(fs.readFileSync(from, "utf8")));
-    } else if (ASSETS.includes(path.extname(name))) {
+    } else if (assets.includes(path.extname(name))) {
       fs.copyFileSync(from, path.join(out, name));
     }
   }
@@ -127,6 +129,6 @@ function copyDir(src, out, top) {
 
 fs.rmSync(outRoot, { recursive: true, force: true });
 for (const slug of [...ARTIFACTS, ...UNLISTED]) {
-  copyDir(path.join(srcRoot, slug), path.join(outRoot, slug, "embed"), true);
+  copyDir(path.join(srcRoot, slug), path.join(outRoot, slug, "embed"), true, [...ASSETS, ...(EXTRA_ASSETS[slug] ?? [])]);
   console.log(`sync-artifacts: ${slug} -> public/artifacts/${slug}/`);
 }

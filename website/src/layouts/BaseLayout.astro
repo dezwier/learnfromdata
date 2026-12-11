@@ -15,6 +15,8 @@ interface Props {
   product?: "studio" | "talivo" | "mesozoica";
   /** Full-screen app view (artifacts): main fills the viewport under the header, no footer. */
   fill?: boolean;
+  /** The share image (og:image, 1200×630 JPEG) instead of the product's, e.g. an app page's. */
+  ogImage?: { path: string; alt: string };
   /** Keep the page out of search engines (private pages). */
   noindex?: boolean;
   /** Served from PRIVATE_ORIGIN (a private app): links to the site become absolute. */
@@ -28,6 +30,7 @@ const {
   fill = false,
   noindex = false,
   privatePath,
+  ogImage,
 } = Astro.props;
 const site = Astro.site ?? new URL("https://learnfromdata.ai");
 const canonicalUrl = privatePath ? PRIVATE_ORIGIN + privatePath : new URL(Astro.url.pathname, site).href;
@@ -38,7 +41,7 @@ const ogImageByProduct = {
   talivo: { path: "/og/talivo.jpg", alt: "Talivo" },
   mesozoica: { path: "/og/mesozoica.jpg", alt: "Mesozoica" },
 } as const;
-const og = ogImageByProduct[product];
+const og = ogImage ?? ogImageByProduct[product];
 const ogImageUrl = new URL(og.path, site).href;
 ---
 

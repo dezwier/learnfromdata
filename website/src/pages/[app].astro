@@ -26,9 +26,11 @@ const legal = ["talivo", "mesozoica", "cycletravels", "encyclopia"].includes(app
   ? (app.slug as "talivo" | "mesozoica" | "cycletravels" | "encyclopia")
   : null;
 const showStores = app.status !== "dev";
+// The share image: the app's logo on dark (public/og/<slug>.jpg); ?v= so link previews refetch it.
+const ogImage = { path: `/og/${app.slug}.jpg?v=2`, alt: app.name };
 ---
 
-<BaseLayout product={product} title={app.name} description={app.tagline}>
+<BaseLayout product={product} title={app.name} description={app.tagline} ogImage={ogImage}>
   <a class="back-link" href="/#apps">
     <svg aria-hidden="true" fill="none" viewBox="0 0 16 16"><path d="M12.5 8h-9M7.5 4l-4 4 4 4" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"></path></svg>
     All mobile apps

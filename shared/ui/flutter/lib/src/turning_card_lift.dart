@@ -5,15 +5,15 @@ import 'package:flutter/widgets.dart';
 /// How many cards are lifted right now; [AboveTurningCards] follows it.
 final ValueNotifier<int> _liftedCardCount = ValueNotifier<int>(0);
 
-/// A turning card is drawn in front of everything around it except floating
-/// buttons: the cards above and below it in a list, the top bars and the
-/// drawer's header.
+/// A turning card in a scroll view is drawn in front of the cards above and
+/// below it, and stays behind what is outside the scroll view (the top and
+/// bottom bars, a drawer's header) and behind floating buttons.
 ///
 /// While [lifted], [child] leaves its place and is painted on the route's
-/// [Overlay] at the same spot, above the route's whole page; its place keeps
+/// [Overlay] at the same spot, clipped to its scroll view; its place keeps
 /// its size. It ignores pointers there, so taps and drags still reach the
 /// widgets around its place (the card's own gesture detector). [child] keeps
-/// its state when it moves.
+/// its state when it moves. Outside a scroll view it stays in place.
 ///
 /// Floating buttons wrap themselves in [AboveTurningCards] to stay on top.
 class TurningCardLift extends StatefulWidget {
@@ -57,7 +57,8 @@ class _TurningCardLiftState extends State<TurningCardLift> {
     SchedulerBinding.instance.addPostFrameCallback((_) {
       _syncScheduled = false;
       if (!mounted) return;
-      final lift = widget.lifted && _size != null;
+      final lift =
+          widget.lifted && _size != null && Scrollable.maybeOf(context) != null;
       if (lift == _isLifted) return;
       setState(() => _isLifted = lift);
       if (lift) {
@@ -106,6 +107,7 @@ class _TurningCardLiftState extends State<TurningCardLift> {
       lifted: _isLifted,
       size: _size,
       ignorePointer: true,
+      clipToScrollView: true,
       child: child,
     );
   }
@@ -180,6 +182,7 @@ class _AboveTurningCardsState extends State<AboveTurningCards> {
       lifted: _isLifted,
       size: _size,
       ignorePointer: false,
+      clipToScrollView: false,
       child: _LayoutReporter(
         onLayout: (_, size) => _onSize(size),
         child: KeyedSubtree(key: _childKey, child: widget.child),
@@ -190,13 +193,15 @@ class _AboveTurningCardsState extends State<AboveTurningCards> {
 
 /// [child] in place, or, while [lifted], on the overlay over a [size] box
 /// that holds its place. On the overlay [child] gets the constraints its
-/// place gets, so it lays out the same.
+/// place gets, so it lays out the same. With [clipToScrollView] it is clipped
+/// to the nearest [Scrollable], as it was in place.
 class _Lift extends StatefulWidget {
   const _Lift({
     required this.controller,
     required this.lifted,
     required this.size,
     required this.ignorePointer,
+    required this.clipToScrollView,
     required this.child,
   });
 
@@ -204,6 +209,7 @@ class _Lift extends StatefulWidget {
   final bool lifted;
   final Size? size;
   final bool ignorePointer;
+  final bool clipToScrollView;
   final Widget child;
 
   @override
@@ -213,6 +219,19 @@ class _Lift extends StatefulWidget {
 class _LiftState extends State<_Lift> {
   BoxConstraints? _slotConstraints;
 
+  /// The nearest scroll view's box, in the overlay's coordinates.
+  Rect? _scrollViewRect() {
+    final scroll = Scrollable.maybeOf(context)?.context.findRenderObject();
+    final overlay = Overlay.maybeOf(context)?.context.findRenderObject();
+    if (scroll is! RenderBox || overlay == null || !scroll.hasSize) {
+      return null;
+    }
+    return MatrixUtils.transformRect(
+      scroll.getTransformTo(overlay),
+      Offset.zero & scroll.size,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return OverlayPortal.overlayChildLayoutBuilder(
@@ -220,7 +239,7 @@ class _LiftState extends State<_Lift> {
       // Built during layout, after the place below was laid out.
       overlayChildBuilder: (context, info) {
         if (!widget.lifted) return const SizedBox.shrink();
-        return Positioned(
+        final lifted = Positioned(
           left: 0,
           top: 0,
           child: Transform(
@@ -235,6 +254,14 @@ class _LiftState extends State<_Lift> {
             ),
           ),
         );
+        final clip = widget.clipToScrollView ? _scrollViewRect() : null;
+        if (clip == null) return lifted;
+        return Positioned.fill(
+          child: ClipRect(
+            clipper: _RectClipper(clip),
+            child: Stack(children: [lifted]),
+          ),
+        );
       },
       child: _LayoutReporter(
         onLayout: (constraints, _) => _slotConstraints = constraints,
@@ -243,6 +270,18 @@ class _LiftState extends State<_Lift> {
       ),
     );
   }
+}
+
+class _RectClipper extends CustomClipper<Rect> {
+  const _RectClipper(this.rect);
+
+  final Rect rect;
+
+  @override
+  Rect getClip(Size size) => rect;
+
+  @override
+  bool shouldReclip(_RectClipper oldClipper) => oldClipper.rect != rect;
 }
 
 typedef _OnLayout = void Function(BoxConstraints constraints, Size size);

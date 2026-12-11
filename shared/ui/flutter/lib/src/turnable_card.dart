@@ -12,7 +12,7 @@ import 'turning_card_lift.dart';
 /// Tap the left or right half to turn it that way; a horizontal drag turns it
 /// with the finger and springs to the nearest face. The app gives the faces
 /// and, when it wants its own look, [decoration] and [faceOverlay]. While it
-/// turns it is drawn in front of everything but floating buttons
+/// turns in a scroll view it is drawn in front of the cards beside it
 /// ([TurningCardLift]).
 class TurnableCard extends StatefulWidget {
   const TurnableCard({
@@ -319,7 +319,7 @@ class _TurnableCardState extends State<TurnableCard>
               : withOverlay(widget.front);
         }
 
-        // Mid-turn it is drawn in front of everything but floating buttons.
+        // Mid-turn it is drawn in front of the cards beside it.
         return TurningCardLift(
           lifted: _flipController.isAnimating || sideTilt.abs() > 1e-4,
           child: CardSlab(

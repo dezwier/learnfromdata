@@ -90,6 +90,14 @@ void main() {
     expect(tester.getRect(card), restRect);
     expect(tester.getRect(fab), fabRect);
     expect(counterKey.currentState!.value, 7);
+    // Clipped to the list: behind the app bar.
+    final clip = tester.widget<ClipRect>(
+      find.ancestor(of: card, matching: find.byType(ClipRect)).first,
+    );
+    expect(
+      clip.clipper!.getClip(Size.zero),
+      tester.getRect(find.byType(ListView)),
+    );
 
     // The floating button stays on top and takes taps.
     await tester.tap(fab);

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="25.5 15.5 155 155">
+<defs>
+<filter id="blur" x="-30%" y="-60%" width="160%" height="220%"><feGaussianBlur stdDeviation="5"/></filter>
+<linearGradient id="t0" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f7f7f6"/><stop offset="1" stop-color="#e4e4e2"/></linearGradient>
+<linearGradient id="t1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a434b"/><stop offset="1" stop-color="#232a30"/></linearGradient>
+<linearGradient id="t2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbd04a"/><stop offset="1" stop-color="#f2b616"/></linearGradient>
+<linearGradient id="t3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a434b"/><stop offset="1" stop-color="#232a30"/></linearGradient>
+</defs>
+<polygon points="35,126.0 103,144.0 103,157.0 35,139.0" fill="#1b2025"/>
+<polygon points="103,144.0 172,126.0 172,139.0 103,157.0" fill="#12161a"/>
+<polygon points="35,126.0 103,108.0 172,126.0 103,144.0" fill="url(#t3)"/>
+<polygon points="168.8,126.8 172,126.0 172,139.0 168.8,139.8" fill="#f2b616"/>
+<polygon points="35,100.0 103,118.0 103,131.0 35,113.0" fill="#e3a50e"/>
+<polygon points="103,118.0 172,100.0 172,113.0 103,131.0" fill="#c88d08"/>
+<polygon points="35,100.0 103,82.0 172,100.0 103,118.0" fill="url(#t2)"/>
+<polygon points="35,74.0 103,92.0 103,105.0 35,87.0" fill="#1b2025"/>
+<polygon points="103,92.0 172,74.0 172,87.0 103,105.0" fill="#12161a"/>
+<polygon points="35,74.0 103,56.0 172,74.0 103,92.0" fill="url(#t1)"/>
+<polygon points="168.8,74.8 172,74.0 172,87.0 168.8,87.8" fill="#f2b616"/>
+<polygon points="35,48.0 103,66.0 103,79.0 35,61.0" fill="#d3d3d1"/>
+<polygon points="103,66.0 172,48.0 172,61.0 103,79.0" fill="#bdbdbb"/>
+<polygon points="35,48.0 103,30.0 172,48.0 103,66.0" fill="url(#t0)"/>
+<polygon points="168.8,48.8 172,48.0 172,61.0 168.8,61.8" fill="#f2b616"/>
+</svg>

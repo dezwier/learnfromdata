@@ -134,8 +134,7 @@ a {
   flex-shrink: 0;
   width: 2.4rem;
   height: 2.4rem;
-  border-radius: 0.52rem;
-  object-fit: cover;
+  object-fit: contain;
 }
 
 .nav-toggle {

@@ -124,17 +124,99 @@ function placeholder(id) {
   }
   $(`#${id}`).before(ph);
 }
-// The tab's providers, except one that was not shown last time (an app without it).
-for (const id of { hosting: ["railway", "google"], storage: ["cloudflare"], ai: ["llm", "google"], status: ["status"] }[VIEW]) {
-  if (phSizes[id] !== 0) placeholder(id);
-}
-// A provider is in (or failed): its placeholder goes, and its height is kept for next time.
-function settle(id) {
-  const ph = $(`#ph-${id}`);
-  if (!ph) return;
-  ph.remove();
+// Hosting, Storage and AI models: the provider's own section at once, its titles, tile labels,
+// chart frames and table heads in place and the figures pulsing until they come; the data fills
+// it in where it stands. (Status draws its own matrix of placeholders.) A provider that was not
+// shown last time (an app without it) waits instead of appearing and going.
+const PREFILL = {
+  railway: {
+    tiles: ONLY ? ["Cost so far", "Projected", "Memory now", "Volumes"] : ["Billed so far", "Apps so far", "Projected", "Memory now", "Volumes"],
+    kpis: "#kpis", table: "#table", bars: "#costs",
+    heads: ["Service", "Environment", "CPU avg", "Memory avg", "Memory peak", "Volume", "Cost so far"],
+  },
+  cloudflare: {
+    tiles: ["Stored", "Class A requests", "Class B requests", "Cost so far"],
+    kpis: "#cf-kpis", table: "#cf-table", heads: ["Bucket", "Stored", "Objects", "Class A", "Class B"],
+  },
+  llm: {
+    tiles: ["OpenAI cost", "Per day", "Calls", "Tokens"],
+    kpis: "#llm-kpis", table: "#llm-table",
+    heads: ["Feature", "Model", "Calls", "Input tokens", "Cached", "Output tokens", "Images", "Audio", "Cost"],
+  },
+  google: {
+    tiles: [VIEW === "ai" ? "Google AI cost" : "Google Cloud cost", "Per day", "Services"],
+    kpis: "#g-kpis", table: "#g-table", heads: ["Service", "SKU", "Cost"],
+  },
+};
+function prefill(id) {
+  const shape = PREFILL[id];
   const sec = $(`#${id}`);
+  const bone = (width) => {
+    const n = el("span", "skel-text skel bone", " ");
+    n.style.width = width;
+    n.style.display = "inline-block";
+    return n;
+  };
+  const tile = (label) => {
+    const k = el("div", "kpi bone");
+    const v = el("p", "kpi-value");
+    v.append(bone("60%"));
+    const sub = el("p", "kpi-sub");
+    sub.append(bone("75%"));
+    k.append(el("p", "kpi-label", label), v, sub);
+    return k;
+  };
+  $(shape.kpis).replaceChildren(...shape.tiles.map(tile));
+  const rows = phSizes[`${id}:rows`] || (ONLY ? 3 : 6);
+  if (shape.bars) {
+    $(shape.bars).replaceChildren(...Array.from({ length: Math.min(rows, 8) }, () => {
+      const row = el("div", "cost-row bone");
+      row.append(bone("90px"), el("div", "cost-track skel"), bone("70px"));
+      return row;
+    }));
+  }
+  const table = $(shape.table);
+  const head = el("tr");
+  for (const h of shape.heads) head.append(el("th", "", h));
+  const thead = el("thead");
+  thead.append(head);
+  const body = el("tbody", "bone");
+  for (let i = 0; i < rows; i++) {
+    const tr = el("tr");
+    shape.heads.forEach((_, j) => {
+      const td = el("td");
+      td.append(bone(j ? "48px" : "130px"));
+      tr.append(td);
+    });
+    body.append(tr);
+  }
+  table.replaceChildren(thead, body);
+  for (const c of sec.querySelectorAll(".chart")) c.classList.add("skel", "bone-chart");
+  if (id === "google") {
+    $("#g-on").hidden = false;
+    $("#g-off").hidden = true;
+  }
+  sec.hidden = false;
+}
+for (const id of { hosting: ["railway", "google"], storage: ["cloudflare"], ai: ["llm", "google"], status: ["status"] }[VIEW]) {
+  if (phSizes[id] === 0) continue;
+  if (id === "status") placeholder(id);
+  else prefill(id);
+}
+// A provider is in (or failed): what is still pulsing goes (the figures never came), and whether
+// it was shown, and how many rows its table had, are kept for next time.
+function settle(id) {
+  $(`#ph-${id}`)?.remove();
+  const sec = $(`#${id}`);
+  for (const n of sec.querySelectorAll(".bone")) n.remove();
+  for (const c of sec.querySelectorAll(".bone-chart")) c.classList.remove("skel", "bone-chart");
+  // Never filled in (it failed): no empty frames left standing.
+  if (id === "railway" && !data) sec.hidden = true;
+  if (id === "google" && !gcp) $("#g-on").hidden = true;
+  if (id in PREFILL && !$(PREFILL[id].table).tBodies.length) $(PREFILL[id].table).replaceChildren();
   phSizes[id] = sec.hidden ? 0 : sec.offsetHeight;
+  const tbody = id in PREFILL ? $(PREFILL[id].table).tBodies[0] : null;
+  if (tbody && tbody.rows.length) phSizes[`${id}:rows`] = tbody.rows.length;
   try {
     localStorage.setItem(PH_KEY, JSON.stringify(phSizes));
   } catch {
@@ -147,7 +229,7 @@ let pending = 0;
 const busy = (on) => {
   pending += on ? 1 : -1;
   // Dimmed while a new range loads; not over the placeholders of the first load.
-  document.body.classList.toggle("loading", pending > 0 && !document.querySelector(".ph"));
+  document.body.classList.toggle("loading", pending > 0 && !document.querySelector(".ph, .bone"));
   if (pending === 0) showEmpty();
 };
 

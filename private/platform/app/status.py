@@ -10,6 +10,7 @@ For each app:
 - Mobile app: the version in pubspec.yaml on main, the latest public and beta release tags, the
   last run of the Release workflow, commits on main since the public release that touch the app's
   folder, and the oldest version the API lets in (`GET {api}/api/v1/config/app-version`).
+- Stores (app/stores.py): what the App Store and Google Play have, with the release keys.
 - CI: the latest run of each workflow on main.
 
 GitHub is read with GITHUB_TOKEN when set (a fine-grained token with no permissions is enough:
@@ -28,6 +29,7 @@ from datetime import datetime, timezone
 
 from .apps import APPS, PROJECTS, App
 from .railway import Railway, RailwayError
+from .stores import store_status
 
 GITHUB = "https://api.github.com"
 GITHUB_TTL = 180
@@ -182,8 +184,12 @@ def repo_status(gh: GitHub, app: App) -> dict:
                     "releasedAt": c["base_commit"]["commit"]["committer"]["date"],
                 }
         release_runs = (gh.get(f"repos/{repo}/actions/workflows/release.yml/runs?per_page=1") or {}).get("workflow_runs", [])
+        workflow = gh.get(f"repos/{repo}/contents/.github/workflows/release.yml", ttl=3600, raw=True)
+        stores, store_errors = store_status(workflow)
+        out["errors"] = store_errors
         out["mobile"] = {
             "version": pubspec_version(pubspec),
+            "stores": stores,
             "public": tags["public"],
             "beta": tags["beta"],
             "sinceRelease": since,
@@ -335,6 +341,7 @@ def collect_status(railway: Railway, gh: GitHub, now: datetime | None = None) ->
         for slug, f in repos.items():
             try:
                 repo_out[slug] = f.result()
+                errors.extend(repo_out[slug].pop("errors", []))
             except GitHubError as e:
                 errors.append(f"{slug}: {e}")
                 repo_out[slug] = None

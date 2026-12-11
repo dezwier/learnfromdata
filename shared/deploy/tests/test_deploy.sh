@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for shared/deploy/deploy: usage, bump, notes, secrets and shared.
+# Tests for shared/deploy/deploy: usage, bump, notes, secrets, monitoring-secrets and shared.
 # Run: shared/deploy/tests/test_deploy.sh
 set -uo pipefail
 
@@ -115,6 +115,10 @@ want="would set on me/app: ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 MATCH_PASSWORD AN
 [ $code -eq 0 ] && grep -qF "$want" <<<"$out" && grep -qF "not set: MATCH_GIT_TOKEN PLAY_SERVICE_ACCOUNT_JSON" <<<"$out" \
   && pass "secrets lists what it sets and skips" || fail "secrets lists what it sets and skips" "code $code: $out"
 grep -q "secret\|sp$\|kp$" <<<"$out" && fail "secrets prints no values" "$out" || pass "secrets prints no values"
+out="$(DEPLOY_KEYS="$keys" "$DEPLOY" monitoring-secrets --dry-run 2>&1)"; code=$?
+[ $code -eq 0 ] && grep -qF "would set on private-platform: ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8" <<<"$out" \
+  && grep -qF "not set: PLAY_SERVICE_ACCOUNT_JSON" <<<"$out" && ! grep -q "secret" <<<"$out" \
+  && pass "monitoring-secrets lists the store keys, no values" || fail "monitoring-secrets lists the store keys, no values" "code $code: $out"
 pw1="$(grep MATCH_PASSWORD "$keys/match.env")"
 (cd "$r/app" && DEPLOY_KEYS="$keys" DEPLOY_REPO=me/app "$DEPLOY" secrets --dry-run >/dev/null 2>&1)
 [ -n "$pw1" ] && [ "$(grep MATCH_PASSWORD "$keys/match.env")" = "$pw1" ] && pass "secrets keeps the match password" || fail "secrets keeps the match password" "changed"

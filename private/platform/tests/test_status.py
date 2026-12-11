@@ -79,6 +79,8 @@ class FakeGitHub:
             ]}
         if "release.yml/runs" in path:
             return {"workflow_runs": [{"name": "Release", "status": "completed", "conclusion": "success", "head_branch": "v1.4.8"}]}
+        if "release.yml" in path and "contents" in path:
+            return "    with:\n      bundle-id: ai.learnfromdata.talivo\n      package-name: ai.learnfromdata.talivo\n"
         if "pubspec.yaml" in path:
             return "version: 1.4.9+53\n"
         if "matching-refs/tags" in path:
@@ -101,6 +103,8 @@ class FakeRailway:
 
 
 def test_collect_status(monkeypatch):
+    for k in ("ASC_KEY_ID", "ASC_ISSUER_ID", "ASC_KEY_P8", "PLAY_SERVICE_ACCOUNT_JSON"):
+        monkeypatch.delenv(k, raising=False)
     monkeypatch.setattr(status, "ping", lambda url: {"up": True, "code": 200, "ms": 42})
     monkeypatch.setattr(status, "min_app_version", lambda app: "1.3.0")
     monkeypatch.setattr(status, "APPS", [BY_SLUG["talivo"]])
@@ -121,6 +125,7 @@ def test_collect_status(monkeypatch):
     m = r["mobile"]
     assert (m["version"], m["public"], m["beta"], m["minAppVersion"]) == ("1.4.9+53", "v1.4.8", "v1.4.9-beta", "1.3.0")
     assert m["sinceRelease"]["appChanged"] is True and m["release"]["conclusion"] == "success"
+    assert m["stores"] == {"ios": None, "android": None, "iosConfigured": False, "androidConfigured": False}
 
 
 def test_collect_status_survives_railway_and_github_failing(monkeypatch):

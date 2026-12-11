@@ -151,7 +151,7 @@ An app takes every learnfromdata package from the same commit: the Python pins (
 
 ## One-time setup
 
-The app must already exist in both stores, and its first Android upload must have been done by hand in Play Console. The release secrets then come from files on your Mac: `make secrets` in the app repo (it runs `deploy secrets`) sets them as repository secrets on GitHub and prints only their names. What it can't find it skips, so Android can go first and iOS later. Run it again whenever a file changes.
+The app must already exist in both stores, and its first Android upload must have been done by hand in Play Console. The release secrets then come from files on your Mac: `make secrets` in the app repo (it runs `deploy secrets`) sets them as repository secrets on GitHub and prints only their names. What it can't find it skips, so Android can go first and iOS later. Run it again whenever a file changes. The same App Store Connect and Google Play keys also go on App Monitoring, which reads what the stores have of each app (its Status view): `deploy monitoring-secrets` (from anywhere; needs the [Railway CLI](https://docs.railway.com/cli), logged in) sets them on `private-platform` as base64, without printing them.
 
 Files shared by every app go in `~/.config/learnfromdata/deploy/` (never in a repo):
 

@@ -837,6 +837,22 @@ const STATE = {
   sleeping: ["", "Sleeping"],
   none: ["", "Not deployed"],
 };
+const pretty = (s) => (s ? s.toLowerCase().replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase()) : "");
+// App Store Connect's appStoreState, as a badge.
+const ASC_STATE = {
+  READY_FOR_SALE: ["ok", "live"],
+  WAITING_FOR_REVIEW: ["busy", "waiting for review"],
+  IN_REVIEW: ["busy", "in review"],
+  PROCESSING_FOR_APP_STORE: ["busy", "processing"],
+  PENDING_DEVELOPER_RELEASE: ["warn", "approved, not released"],
+  PENDING_APPLE_RELEASE: ["busy", "approved, releasing"],
+  PREPARE_FOR_SUBMISSION: ["", "preparing"],
+  READY_FOR_REVIEW: ["warn", "not submitted"],
+  REJECTED: ["bad", "rejected"],
+  METADATA_REJECTED: ["bad", "metadata rejected"],
+  INVALID_BINARY: ["bad", "invalid binary"],
+  DEVELOPER_REJECTED: ["", "withdrawn"],
+};
 const ciBadge = (r) => {
   const cls = r.status !== "completed" ? "busy" : r.conclusion === "success" ? "ok" : r.conclusion === "skipped" || r.conclusion === "cancelled" ? "" : "bad";
   const text = r.status !== "completed" ? "running" : r.conclusion;
@@ -854,6 +870,9 @@ function problems(a) {
     for (const c of r.ci) if (c.status === "completed" && !["success", "skipped", "cancelled"].includes(c.conclusion)) out.push(`CI ${c.workflow}: ${c.conclusion}`);
     const rel = r.mobile && r.mobile.release;
     if (rel && rel.status === "completed" && rel.conclusion !== "success") out.push(`Release ${rel.branch}: ${rel.conclusion}`);
+    const ss = (r.mobile && r.mobile.stores) || {};
+    if (ss.ios && ss.ios.latest && ASC_STATE[ss.ios.latest.state]?.[0] === "bad") out.push(`App Store ${ss.ios.latest.version}: ${ASC_STATE[ss.ios.latest.state][1]}`);
+    if (ss.android && ss.android.production && ss.android.production.status === "halted") out.push("Google Play: rollout halted");
   }
   return out;
 }
@@ -919,7 +938,7 @@ function renderStatus() {
       if (m) {
         facts.append(fact("App on main", m.version || "–", m.minAppVersion ? `oldest allowed: ${m.minAppVersion}` : ""));
         const rel = m.release;
-        const relBadge = rel ? (rel.status !== "completed" ? badge("busy", "releasing") : rel.conclusion === "success" ? badge("ok", "Play ✓") : badge("bad", rel.conclusion)) : null;
+        const relBadge = rel ? (rel.status !== "completed" ? badge("busy", "releasing") : rel.conclusion === "success" ? badge("ok", "workflow ✓") : badge("bad", rel.conclusion)) : null;
         const relVal = [m.public || "none"];
         if (relBadge) relVal.push(rel.url ? link(rel.url, relBadge) : relBadge);
         facts.append(fact("Released", relVal, m.sinceRelease ? ago(m.sinceRelease.releasedAt) : ""));
@@ -931,6 +950,25 @@ function renderStatus() {
           ));
         }
         if (m.beta) facts.append(fact("Latest beta", m.beta));
+        const ss = m.stores || {};
+        if (ss.ios) {
+          const i = ss.ios;
+          const v = [i.live || "not live"];
+          if (i.latest && i.latest.version !== i.live) v.push(badge(ASC_STATE[i.latest.state]?.[0] ?? "", `${i.latest.version}: ${ASC_STATE[i.latest.state]?.[1] ?? pretty(i.latest.state)}`));
+          facts.append(fact("App Store", v, i.build ? `TestFlight ${i.build.version || ""} (${i.build.build})${i.build.state && i.build.state !== "VALID" ? `, ${pretty(i.build.state)}` : ""} · ${ago(i.build.at)}` : ""));
+        }
+        if (ss.android) {
+          const tr = ss.android;
+          const prod = tr.production;
+          const v = [prod ? `${prod.name || prod.codes.join(", ")}` : "not live"];
+          if (prod && prod.status !== "completed") v.push(badge(prod.status === "halted" ? "bad" : "busy", prod.status === "inProgress" ? `rolling out ${Math.round((prod.fraction || 0) * 100)}%` : prod.status));
+          const test = ["internal", "alpha", "beta"].filter((k) => tr[k]).map((k) => `${k} ${tr[k].name || tr[k].codes.join(", ")}`);
+          facts.append(fact("Google Play", v, test.join(" · ")));
+        }
+        if (!ss.iosConfigured || !ss.androidConfigured) {
+          const missing = [!ss.iosConfigured && "App Store", !ss.androidConfigured && "Google Play"].filter(Boolean).join(" and ");
+          facts.append(fact("Stores", el("span", "muted", "not connected"), `${missing}: keys not set`));
+        }
       }
       panel.append(facts);
       if (r.ci.length) {

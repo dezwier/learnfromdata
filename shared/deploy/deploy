@@ -14,6 +14,9 @@
 #   deploy ios-submit <tag>           only that last step: wait for Apple's processing, submit for review
 #   deploy notes <tag-or-ref>         the release notes for that release (store/release_notes.txt)
 #   deploy secrets [--dry-run]        set the app repo's GitHub release secrets from files on this Mac
+#   deploy monitoring-secrets [--dry-run]
+#                                     the same App Store Connect and Google Play keys on App Monitoring
+#                                     (private-platform), which reads the stores with them (runs anywhere)
 #   deploy shared [<commit>|status]   every learnfromdata package at one commit (default: main on GitHub):
 #                                     Python pins and Flutter refs; status lists the commits in use
 #   deploy promote [<commit>|status]  backend to production: fast-forwards the production branch, which
@@ -250,6 +253,35 @@ cmd_secrets() {
   local verb=set; [ -z "$dry" ] || verb="would set"
   echo "deploy: $verb on $repo: ${set[*]:-nothing}"
   [ ${#skipped[@]} -eq 0 ] || echo "deploy: not found here, so not set: ${skipped[*]}"
+}
+
+# The store keys, from the same files as cmd_secrets, on App Monitoring's service (private-platform,
+# learnfromdata's Railway project), which reads what the stores have of each app (Status view). The
+# files go in as base64 through stdin: no value on a command line or on screen. Railway redeploys it.
+LFD_RAILWAY_PROJECT=45caa4b3-ef57-49a1-9ffa-fbcde5f6cb9d
+cmd_monitoring_secrets() {
+  local dry="" keys="${DEPLOY_KEYS:-$HOME/.config/learnfromdata/deploy}" tmp set=() skipped=()
+  [ "${1:-}" = --dry-run ] && dry=1
+  [ -n "$dry" ] || command -v railway >/dev/null || die "no railway CLI (brew install railway, then railway login)"
+  envval() { [ -f "$1" ] && sed -n "s/^$2=//p" "$1" | tail -1 | tr -d '\r' || true; }
+  local p8; p8="$(ls "$keys"/AuthKey_*.p8 2>/dev/null | head -1 || true)"
+  # railway variable set works on a linked folder: a throwaway one, so no checkout gets linked.
+  tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' RETURN
+  [ -n "$dry" ] || (cd "$tmp" && railway link -p "$LFD_RAILWAY_PROJECT" -e production -s private-platform >/dev/null) \
+    || die "railway link failed (railway login?)"
+  put() { # name, value
+    if [ -z "$2" ]; then skipped+=("$1"); return; fi
+    set+=("$1")
+    [ -n "$dry" ] || printf '%s' "$2" | (cd "$tmp" && railway variable set "$1" --stdin -s private-platform -e production >/dev/null) \
+      || die "could not set $1 on private-platform"
+  }
+  put ASC_KEY_ID "$(envval "$keys/asc.env" ASC_KEY_ID)"
+  put ASC_ISSUER_ID "$(envval "$keys/asc.env" ASC_ISSUER_ID)"
+  put ASC_KEY_P8 "$([ -n "$p8" ] && base64 < "$p8" | tr -d '\n' || true)"
+  put PLAY_SERVICE_ACCOUNT_JSON "$([ -f "$keys/play.json" ] && base64 < "$keys/play.json" | tr -d '\n' || true)"
+  local verb=set; [ -z "$dry" ] || verb="would set"
+  echo "deploy: $verb on private-platform: ${set[*]:-nothing}"
+  [ ${#skipped[@]} -eq 0 ] || echo "deploy: not found in $keys, so not set: ${skipped[*]}"
 }
 
 # Every learnfromdata package the app uses at one commit: the Python pins (.../archive/<sha>.tar.gz)
@@ -494,6 +526,7 @@ case "$cmd" in
   ios-submit) shift; cmd_ios_submit "$@"; exit ;;
   notes) shift; cmd_notes "$@"; exit ;;
   secrets) shift; cmd_secrets "$@"; exit ;;
+  monitoring-secrets) shift; cmd_monitoring_secrets "$@"; exit ;;
   shared) shift; cmd_shared "$@"; exit ;;
   promote) shift; cmd_promote "$@"; exit ;;
   rollback) shift; cmd_rollback "$@"; exit ;;

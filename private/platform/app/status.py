@@ -395,9 +395,77 @@ def collect_repos(gh: GitHub, now: datetime | None = None) -> dict:
             "errors": list(dict.fromkeys(errors))}
 
 
+# Which release tag a store build came from, per kind of build: a store's own tag first
+# (v1.4.2-ios), then the one for both stores (v1.4.2); a testing build may be a beta.
+PREFER = {
+    "ios": ["-ios", ""],
+    "ios-build": ["-ios", "", "-ios-beta", "-beta"],
+    "android": ["-android", ""],
+    "android-test": ["-android-beta", "-beta", "-android", ""],
+}
+
+
+def tag_commit(gh: GitHub, repo: str, name: str | None, kind: str) -> dict | None:
+    """The release tag and commit of a store version ("1.4.8", or Play's "33 (1.0.17)")."""
+    m = re.search(r"\d+\.\d+\.\d+", name or "")
+    if not m:
+        return None
+    refs = gh.get(f"repos/{repo}/git/matching-refs/tags/v{m[0]}") or []
+    objects = {r["ref"].removeprefix("refs/tags/"): r["object"] for r in refs}
+    for suffix in PREFER[kind]:
+        obj = objects.get(f"v{m[0]}{suffix}")
+        if not obj:
+            continue
+        sha = obj["sha"]
+        if obj["type"] == "tag":  # an annotated tag: its commit
+            tag = gh.get(f"repos/{repo}/git/tags/{sha}", ttl=None)
+            sha = tag["object"]["sha"] if tag else None
+        return {"tag": f"v{m[0]}{suffix}", "sha": sha} if sha else None
+    return None
+
+
+def behind_main(gh: GitHub, repo: str, sha: str, main: dict | None, folder: str | None) -> dict:
+    """How many commits main has that this commit lacks, and whether they touch the folder."""
+    if not main:
+        return {}
+    if sha == main["sha"]:
+        return {"behind": 0, "changed": False}
+    c = compare(gh, repo, sha, main["sha"])
+    if not c:
+        return {}
+    return {"behind": c["ahead_by"], "changed": _under(c.get("files") or [], folder) if c["ahead_by"] else False}
+
+
+def store_commits(gh: GitHub, app: App, stores: dict) -> None:
+    """Each store build's release tag and commit, and how far main has moved on since (in place)."""
+    main = _branch(gh, app.github, "main")
+
+    def resolve(name: str | None, kind: str) -> dict | None:
+        found = tag_commit(gh, app.github, name, kind)
+        if not found:
+            return None
+        return {**found, "sha": found["sha"][:7], **behind_main(gh, app.github, found["sha"], main, app.flutter_dir)}
+
+    def put(target: dict | None, name: str | None, kind: str) -> None:
+        if target is not None:
+            target["commit"] = resolve(name, kind)
+
+    ios = stores.get("ios")
+    if ios:
+        ios["liveCommit"] = resolve(ios.get("live"), "ios")
+        put(ios.get("latest"), (ios.get("latest") or {}).get("version"), "ios")
+        put(ios.get("build"), (ios.get("build") or {}).get("version"), "ios-build")
+    for track, release in (stores.get("android") or {}).items():
+        put(release, release.get("name"), "android" if track == "production" else "android-test")
+
+
 def _stores_of(gh: GitHub, app: App) -> tuple[dict, list[str]]:
     workflow = gh.get(f"repos/{app.github}/contents/.github/workflows/release.yml", ttl=3600, raw=True)
     stores, errors = store_status(workflow)
+    try:
+        store_commits(gh, app, stores)
+    except GitHubError as e:
+        errors.append(f"{app.slug}: {e}")
     return {**stores, "minAppVersion": min_app_version(app)}, errors
 
 

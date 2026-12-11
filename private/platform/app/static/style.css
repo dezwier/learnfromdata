@@ -97,34 +97,42 @@ td.num, th:nth-child(n+3) { text-align: right; font-variant-numeric: tabular-num
 .st-ci a { text-decoration: none; }
 #status td.num, #status th { text-align: left; }
 #status a { color: inherit; }
-/* Status: an app's tiers, from the stores down to main */
-.tiers { display: flex; flex-direction: column; gap: 0; margin-bottom: 12px; }
-.tier { display: grid; grid-template-columns: 150px 1fr; gap: 16px; padding: 12px 14px; border-radius: 12px; border-left: 4px solid var(--line); background: var(--bg); }
-.tier-store { border-left-color: #7c5cc4; }
-.tier-prod { border-left-color: #2f7d4a; }
-.tier-stage { border-left-color: #c9962f; }
-.tier-name h3 { margin: 0; font-size: 15px; font-weight: 600; text-transform: capitalize; }
-.tier-name p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
-.tier-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px 20px; align-items: start; min-width: 0; }
-.slot { min-width: 0; }
-.slot-k { margin: 0 0 4px; color: var(--muted); font-size: 12px; }
-.tier-line { margin: 0 0 4px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
-.tier-line .muted { font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+/* Status: the matrix, apps across and tiers down (app.js renderStatus) */
+.matrix { display: grid; grid-template-columns: 150px repeat(var(--apps), minmax(210px, 1fr)); gap: 3px; background: var(--card);
+  border: 1px solid var(--line); border-radius: 14px; padding: 10px; margin-bottom: 16px; overflow-x: auto; }
+.m-app { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; padding: 6px 10px 10px; }
+.m-app h2 { display: flex; align-items: center; font-size: 16px; }
+.m-app h2 a { color: inherit; text-decoration: none; }
+.m-row { padding: 10px 10px 10px 12px; border-left: 4px solid var(--line); border-radius: 8px 0 0 8px; }
+.m-row h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.m-row p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+.m-cell { padding: 10px; background: var(--bg); min-width: 0; }
+.m-row, .m-cell { background: var(--bg); }
+.g-store.m-row { border-left-color: #7c5cc4; }
+.g-prod.m-row { border-left-color: #2f7d4a; }
+.g-stage.m-row { border-left-color: #c9962f; }
+.c-line { margin: 0 0 4px; display: flex; flex-wrap: wrap; gap: 5px; align-items: center; min-width: 0; }
+.c-line .muted { font-size: 12px; overflow-wrap: anywhere; }
+.c-line .msg { flex-basis: 100%; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* between phone and desktop the matrix scrolls sideways: the tier names stay */
+.m-corner, .m-row { position: sticky; left: 0; z-index: 1; }
+.m-corner { background: var(--card); }
 .ver { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
-.ver.next { font-size: 16px; font-weight: 500; }
+.ver.next { font-size: 15px; font-weight: 500; }
 .ver.none { font-size: 15px; font-weight: 500; color: var(--muted); }
-.tier code { font-size: 15px; }
-.chips { display: flex; flex-wrap: wrap; gap: 5px; }
-.bridge { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 5px 14px 5px 40px; font-size: 13px; color: var(--muted); }
-.bridge-arrow { font-weight: 600; }
-.bridge.warn { color: #9a6a00; }
-.bridge.ok .bridge-arrow { color: #2f7d4a; }
-:root[data-theme="dark"] .bridge.warn { color: #e8c37a; }
-.ci-k { font-size: 12px; margin-right: 4px; align-self: center; }
-.st-more summary { cursor: pointer; color: var(--muted); font-size: 13px; margin: 4px 0 8px; }
-@media (max-width: 640px) {
-  .tier { grid-template-columns: 1fr; gap: 8px; }
-  .bridge { padding-left: 14px; }
+.m-cell code { font-size: 14px; }
+.m-cell .c-line + .c-line .ver { margin-top: 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+/* phones: each app's column becomes one block, its tiers labelled in it */
+@media (max-width: 760px) {
+  .matrix { grid-template-columns: 1fr; gap: 0; padding: 0; background: none; border: 0; }
+  .m-corner, .m-row { display: none; }
+  .m-app { order: var(--o); margin-top: 14px; padding: 10px 2px 6px; flex-direction: row; justify-content: space-between; width: 100%; }
+  .m-cell { order: var(--o); border-left: 4px solid var(--line); border-radius: 0; margin-bottom: 2px; }
+  .m-cell::before { content: attr(data-row); display: block; color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+  .m-cell.g-store { border-left-color: #7c5cc4; }
+  .m-cell.g-prod { border-left-color: #2f7d4a; }
+  .m-cell.g-stage { border-left-color: #c9962f; }
 }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92em; }
 /* Loading placeholders: blocks the size of what is coming, pulsing until the first data is in. */

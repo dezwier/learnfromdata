@@ -61,7 +61,7 @@ const PH_SHAPE = {
   cloudflare: { tiles: 4, bars: 0, charts: 3 },
   llm: { tiles: 4, bars: 0, charts: 1 },
   google: { tiles: 4, bars: 0, charts: 1 },
-  status: { tiles: 4, bars: 0, charts: 0 },
+  status: { tiles: 0, bars: 0, charts: 0 },
 };
 function placeholder(id) {
   const shape = PH_SHAPE[id];
@@ -913,275 +913,200 @@ const factSkel = (label) => {
   box.append(k, v, s);
   return box;
 };
-const kpiSkel = (label) => {
-  const box = el("div", "kpi");
-  const value = el("p", "kpi-value");
-  value.append(skel("40%"));
-  const sub = el("p", "kpi-sub");
-  sub.append(skel("70%"));
-  box.append(el("p", "kpi-label", label), value, sub);
-  return box;
-};
 
-function servicesTable(services) {
-  const table = el("table");
-  const thead = el("thead");
-  const hr = el("tr");
-  for (const t of ["Service", "Environment", "State", "Runs", "Up"]) hr.append(el("th", "", t));
-  thead.append(hr);
-  const body = el("tbody");
-  if (services === undefined) {
-    for (let i = 0; i < 3; i++) {
-      const tr = el("tr");
-      for (const w of ["60%", "50%", "55%", "70%", "40%"]) {
-        const td = el("td");
-        td.append(skel(w));
-        tr.append(td);
-      }
-      body.append(tr);
-    }
-  }
-  for (const s of services || []) {
-    const tr = el("tr");
-    const [cls, label] = STATE[s.state] || ["", s.state];
-    const state = el("td");
-    state.append(badge(cls, label, s.pending ? `latest deployment: ${s.pending.toLowerCase()}` : ""));
-    const runs = el("td");
-    if (s.image) runs.append(el("span", "muted", "image"));
-    else if (s.sha) {
-      const code = el("code", "", s.sha);
-      runs.append(s.repo ? link(`https://github.com/${s.repo}/commit/${s.sha}`, code) : code, el("span", "muted", ` ${s.branch || ""} · ${ago(s.deployedAt)} `));
-      const d = s.drift;
-      if (d && d.changed) runs.append(badge("warn", d.behind ? `${plural(d.behind, "commit")} behind` : `older than ${s.branch}`, `${s.branch} has changed ${s.folder || "the repo"} since`));
-      else if (d) runs.append(badge("ok", "latest", d.behind ? `${s.branch} moved on, but not in ${s.folder || "this service"}` : ""));
-    } else runs.append(el("span", "muted", s.deployedAt ? ago(s.deployedAt) : "–"));
-    const upTd = el("td");
-    if (s.health) upTd.append(s.health.up ? badge("ok", `${s.health.ms} ms`, `HTTP ${s.health.code}`) : badge("bad", s.health.code ? `HTTP ${s.health.code}` : "no answer"));
-    else upTd.append(el("span", "muted", s.cron ? "cron" : s.image ? "–" : "private"));
-    tr.append(el("td", "", s.service), el("td", "muted", s.environment), state, runs, upTd);
-    body.append(tr);
-  }
-  table.append(thead, body);
-  const wrap = el("div", "table-wrap");
-  wrap.append(table);
-  return wrap;
-}
-
-// ---- One card per app, in tiers from what users have down to main:
-//   Stores      what runs on people's phones (App Store, Google Play): live, and what comes next
-//   production  what Railway's production runs, against the production branch
-//   staging     what Railway's staging runs, against main (and the app version on main)
-// Between two tiers: what waits to go up (a release, a promote).
-const ENV_ORDER = { production: 0, staging: 1 };
+// ---- The matrix: one column per app (the mobile apps first), one row per tier, from what people
+// have down to main. Every cell says which version or commit it is, checks it against the tier it
+// comes from, and says how many commits it is behind. On a phone each app's column is one block.
 const short = (sha) => (sha || "").slice(0, 7);
 const commitLink = (repo, sha) => {
   const code = el("code", "", short(sha));
   return repo ? link(`https://github.com/${repo}/commit/${sha}`, code) : code;
 };
-function ver(text, cls = "") {
-  return el("span", `ver ${cls}`, text);
-}
+const ver = (text, cls = "") => el("span", `ver ${cls}`, text);
+const sub = (text) => el("span", "muted", text);
 function line(...parts) {
-  const p = el("p", "tier-line");
+  const p = el("p", "c-line");
   p.append(...parts.filter(Boolean).map((x) => (typeof x === "string" ? el("span", "", x) : x)));
   return p;
 }
-const sub = (text) => el("span", "muted", text);
-function slot(label, ...content) {
-  const box = el("div", "slot");
-  box.append(el("p", "slot-k", label), ...content);
-  return box;
+// a commit's subject in at most two lines, all of it on hover, then how long ago
+function subject(message, at) {
+  const out = [];
+  if (message) {
+    const m = el("span", "msg muted", message);
+    m.title = message;
+    out.push(m);
+  }
+  out.push(sub(ago(at)));
+  return line(...out);
 }
-const slotSkel = (label) => slot(label, line(skel("90px", "span")), line(skel("140px", "span")));
-function tier(name, note, cls, body) {
-  const row = el("div", `tier tier-${cls}`);
-  const head = el("div", "tier-name");
-  head.append(el("h3", "", name));
-  if (note) head.append(el("p", "", note));
-  const content = el("div", "tier-body");
-  content.append(...body);
-  row.append(head, content);
-  return row;
+const skelCell = () => [line(skel("70px")), line(skel("120px")), line(skel("90px"))];
+const none = (text = "–") => [line(sub(text))];
+// "= main", or "4 behind main" (amber when those commits change the part this cell is about)
+function behindBadge(info, ref, what) {
+  if (!info || info.behind == null) return null;
+  if (info.behind === 0) return badge("ok", `= ${ref}`);
+  return badge(info.changed ? "warn" : "", `${info.behind} behind ${ref}`,
+    info.changed ? `${ref} has changed the ${what} since` : `${ref} moved on, but not in the ${what}`);
 }
-function bridge(cls, ...parts) {
-  const b = el("div", `bridge ${cls}`);
-  b.append(el("span", "bridge-arrow", "↑"), ...parts.filter(Boolean).map((x) => (typeof x === "string" ? el("span", "", x) : x)));
-  return b;
+// a store build: its release tag, its commit, and how far main is ahead of it
+function buildLine(repo, c) {
+  if (!c) return line(sub("no release tag found"));
+  return line(sub(c.tag), commitLink(repo, c.sha), behindBadge(c, "main", "app"));
 }
 
-// The App Store: live, and the version after it (in review, rejected, ...) with its newest build.
-function iosSlot(i) {
-  if (!i) return slot("App Store", line(sub("not read")));
-  const out = [line(i.live ? ver(i.live, "live") : ver("not live", "none"), i.live ? sub("live") : null)];
+const ROWS = [
+  { key: "ios", label: "App Store", note: "iPhone", group: "store" },
+  { key: "android", label: "Google Play", note: "Android", group: "store" },
+  { key: "railprod", label: "Railway production", note: "what the apps talk to", group: "prod" },
+  { key: "prodbranch", label: "production branch", note: "make promote moves it", group: "prod" },
+  { key: "railstage", label: "Railway staging", note: "betas and make phone", group: "stage" },
+  { key: "main", label: "main branch", note: "where work lands", group: "stage" },
+];
+
+function iosCell(a) {
+  if (!a.mobile) return none("no app");
+  if (a.stores === undefined) return skelCell();
+  const i = a.stores && a.stores.ios;
+  if (!i) return none(a.stores && !a.stores.iosConfigured ? "keys not set" : "not read");
+  const repo = a.repo && a.repo.repo;
+  const out = [line(i.live ? ver(i.live) : ver("not live", "none"), i.live ? badge("ok", "live") : null)];
+  if (i.live) out.push(buildLine(repo, i.liveCommit));
   const next = i.latest && i.latest.version !== i.live ? i.latest : null;
   if (next) {
     const [cls, label] = ASC_STATE[next.state] || ["", pretty(next.state)];
-    out.push(line(ver(next.version, "next"), badge(cls || "", label)));
+    out.push(line(ver(next.version, "next"), badge(cls, label)), buildLine(repo, next.commit));
   }
   const b = i.build;
-  if (b && b.version !== i.live) {
-    out.push(line(sub(`TestFlight ${b.version || ""} (${b.build})${b.state && b.state !== "VALID" ? `, ${pretty(b.state).toLowerCase()}` : ""} · ${ago(b.at)}`)));
-  }
-  return slot("App Store", ...out);
+  if (b && b.version !== i.live && (!next || b.version !== next.version)) {
+    out.push(line(ver(`${b.version} (${b.build})`, "next"), badge("busy", "TestFlight")), buildLine(repo, b.commit));
+  } else if (b) out.push(line(sub(`TestFlight build ${b.build} · ${ago(b.at)}${b.state && b.state !== "VALID" ? ` · ${pretty(b.state).toLowerCase()}` : ""}`)));
+  return out;
 }
-// Google Play: production (and its rollout), and testing tracks only when ahead of it.
-function androidSlot(tr) {
-  if (!tr) return slot("Google Play", line(sub("not read")));
+function androidCell(a) {
+  if (!a.mobile) return none("no app");
+  if (a.stores === undefined) return skelCell();
+  const tr = a.stores && a.stores.android;
+  if (!tr) return none(a.stores && !a.stores.androidConfigured ? "keys not set" : "not read");
+  const repo = a.repo && a.repo.repo;
   const prod = tr.production;
   const code = (r) => Math.max(0, ...(r.codes || []).map(Number));
-  const out = [line(prod ? ver(prod.name || prod.codes.join(", "), "live") : ver("not live", "none"), prod ? sub("production") : null)];
-  if (prod && prod.status === "inProgress") out.push(line(badge("busy", `rolling out to ${Math.round((prod.fraction || 0) * 100)}%`)));
-  if (prod && prod.status === "halted") out.push(line(badge("bad", "rollout halted")));
+  const out = [];
+  if (prod) {
+    const roll = prod.status === "inProgress" ? badge("busy", `${Math.round((prod.fraction || 0) * 100)}% rollout`)
+      : prod.status === "halted" ? badge("bad", "halted") : badge("ok", "live");
+    out.push(line(ver(prod.name || prod.codes.join(", ")), roll), buildLine(repo, prod.commit));
+  } else out.push(line(ver("not live", "none")));
   for (const k of ["beta", "alpha", "internal"]) {
     const r = tr[k];
-    if (r && (!prod || code(r) > code(prod))) out.push(line(ver(r.name || r.codes.join(", "), "next"), badge("busy", `${k} testing`)));
+    if (r && (!prod || code(r) > code(prod))) out.push(line(ver(r.name || r.codes.join(", "), "next"), badge("busy", `${k} testing`)), buildLine(repo, r.commit));
   }
-  return slot("Google Play", ...out);
+  return out;
 }
-
-// One Railway environment: what it runs, its branch, and its services as chips.
-function envTier(a, env, services) {
-  const r = a.repo;
+// A Railway environment: the commit it runs (its newest deploy), checked against its branch.
+function railCell(a, env) {
+  if (a.services === undefined) return skelCell();
+  const services = a.services.filter((s) => s.environment === env);
+  if (!services.length) return none(env === "staging" ? "no staging" : "–");
   const withCode = services.filter((s) => s.sha && !s.image);
-  const branch = withCode.map((s) => s.branch).find(Boolean) || null;
   const newest = withCode.slice().sort((x, y) => (y.deployedAt || "").localeCompare(x.deployedAt || ""))[0];
-  const head = r === undefined ? undefined : r && branch ? r[branch === "main" ? "main" : branch === "production" ? "production" : "_"] || null : null;
-  const behind = withCode.filter((s) => s.drift && s.drift.changed && (s.drift.behind || s.drift.rewritten));
-  const counted = behind.filter((s) => s.drift.behind);
-  const body = [];
-
+  const out = [];
   if (newest) {
-    const state = behind.length
-      ? badge("warn", counted.length ? `${plural(Math.max(...counted.map((s) => s.drift.behind)), "commit")} behind ${branch}` : `older than ${branch}`,
-        `${behind.map((s) => s.service).join(", ")}: ${branch} has changed their folder since${counted.length < behind.length ? " (their commit is no longer in its history)" : ""}`)
-      : withCode.some((s) => s.drift)
-        ? withCode.every((s) => !s.drift || s.drift.behind === 0)
-          ? badge("ok", `= ${branch}`)
-          : badge("ok", "up to date", `${branch} moved on, but not in these services' folders`)
-        : null;
-    body.push(slot("Railway runs", line(commitLink(newest.repo, newest.sha), state), line(sub(`${newest.message || ""}${newest.message ? " · " : ""}${ago(newest.deployedAt)}`))));
-  } else body.push(slot("Railway runs", line(sub("nothing deployed from git"))));
-
-  if (head === undefined) body.push(slotSkel(`${branch || "branch"} branch`));
-  else if (head) body.push(slot(`${branch} branch`, line(commitLink(r.repo, head.sha)), line(sub(`${head.message || ""}${head.message ? " · " : ""}${ago(head.date)}`))));
-
-  // the services: one chip each, its colour saying how it is
+    const d = newest.drift;
+    const ref = `${newest.branch} branch`;
+    const check = !d ? null
+      : d.rewritten ? badge(d.changed ? "warn" : "", d.changed ? `older than ${newest.branch}` : `same code as ${newest.branch}`, `its commit is no longer in ${newest.branch}'s history`)
+        : behindBadge(d, ref, "service's folder");
+    out.push(line(commitLink(newest.repo, newest.sha), check));
+    out.push(subject(newest.message, newest.deployedAt));
+  } else out.push(line(sub("nothing deployed from git")));
   const chips = el("div", "chips");
   for (const s of services) {
     const bad = ["failed", "crashed"].includes(s.state) || (s.health && !s.health.up);
-    const cls = bad ? "bad" : s.state === "deploying" ? "busy" : s.state === "sleeping" || s.state === "none" ? "" : s.drift && s.drift.changed ? "warn" : "ok";
+    const lag = s.drift && s.drift.changed;
+    const cls = bad ? "bad" : s.state === "deploying" ? "busy" : s.state === "sleeping" || s.state === "none" ? "" : lag ? "warn" : "ok";
     const text = s.health && s.health.up ? `${s.service} ${s.health.ms} ms` : s.state === "deploying" ? `${s.service} deploying` : bad ? `${s.service} ${s.health && !s.health.up ? "down" : s.state}` : s.service;
-    chips.append(badge(cls, text, [STATE[s.state]?.[1], s.sha && `${short(s.sha)} ${s.branch || ""}`, s.pending && `latest deploy ${s.pending.toLowerCase()}`].filter(Boolean).join(" · ")));
+    chips.append(badge(cls, text, [STATE[s.state]?.[1], s.sha && `runs ${short(s.sha)}`, lag && `behind ${s.branch} in its folder`, s.pending && `latest deploy ${s.pending.toLowerCase()}`].filter(Boolean).join(" · ")));
   }
-  body.push(slot("Services", chips));
-
-  if (branch === "main" && a.mobile) {
-    if (r === undefined) body.push(slotSkel("App on main"));
-    else if (r && r.mobile) {
-      const min = a.stores && a.stores.minAppVersion;
-      body.push(slot("App on main", line(ver(r.mobile.version || "–")), line(sub(min ? `oldest allowed: ${min}` : "pubspec.yaml"))));
-    }
-  }
-  const note = branch ? `${branch} branch` : "";
-  return tier(env, note, env === "production" ? "prod" : env === "staging" ? "stage" : "other", body);
+  out.push(chips);
+  return out;
 }
-
-function appCard(a) {
+function branchCell(a, name) {
+  if (a.repo === undefined) return skelCell();
   const r = a.repo;
-  const panel = el("section", "panel st-app");
-  const head = el("div", "panel-head");
+  const head = r && r[name];
+  if (!head) return none(name === "production" ? "none: production deploys main" : "–");
+  const out = [line(commitLink(r.repo, head.sha), name === "production" && r.promote
+    ? behindBadge({ behind: r.promote.ahead, changed: r.promote.backendChanged }, "main", "backend") : null)];
+  out.push(subject(head.message, head.date));
+  if (name === "main") {
+    const m = r.mobile;
+    if (m) {
+      const min = a.stores && a.stores.minAppVersion;
+      out.push(line(ver(m.version || "–", "next"), sub(min ? `app on main · oldest allowed ${min}` : "app on main")));
+    }
+    const failing = r.ci.filter((c) => c.status === "completed" && !["success", "skipped", "cancelled"].includes(c.conclusion));
+    const running = r.ci.filter((c) => c.status !== "completed");
+    const ci = el("div", "chips");
+    if (failing.length) ci.append(...failing.map((c) => (c.url ? link(c.url, ciBadge(c)) : ciBadge(c))));
+    if (running.length) ci.append(badge("busy", `CI running: ${running.map((c) => c.workflow).join(", ")}`));
+    if (!failing.length && !running.length && r.ci.length) ci.append(badge("ok", "CI green", r.ci.map((c) => c.workflow).join(", ")));
+    out.push(ci);
+  }
+  return out;
+}
+const CELL = {
+  ios: iosCell,
+  android: androidCell,
+  railprod: (a) => railCell(a, "production"),
+  prodbranch: (a) => branchCell(a, "production"),
+  railstage: (a) => railCell(a, "staging"),
+  main: (a) => branchCell(a, "main"),
+};
+
+function appHead(a) {
+  const head = el("div", "m-app");
   const h = el("h2");
   const dot = el("span", "dot");
   dot.style.background = a.color;
-  h.append(dot, r ? link(`https://github.com/${r.repo}`, el("span", "", a.name)) : el("span", "", a.name));
-  const issuesHere = problems(a);
-  const right = el("span", "muted");
-  right.title = issuesHere.join("\n");
-  right.append(issuesHere.length ? badge("bad", plural(issuesHere.length, "issue"))
-    : a.services !== undefined && a.repo !== undefined && a.stores !== undefined ? badge("ok", "All good") : badge("", "checking"));
-  head.append(h, right);
-  panel.append(head);
-
-  const tiers = el("div", "tiers");
-  // Stores
-  if (a.mobile) {
-    const body = a.stores === undefined
-      ? [slotSkel("App Store"), slotSkel("Google Play")]
-      : a.stores && (a.stores.iosConfigured || a.stores.androidConfigured)
-        ? [iosSlot(a.stores.ios), androidSlot(a.stores.android)]
-        : [slot("Stores", line(sub("not connected: the store keys are not set")))];
-    tiers.append(tier("Stores", "on people's phones", "store", body));
-    // what waits for a release
-    const m = r && r.mobile;
-    if (m) {
-      const s = m.sinceRelease;
-      const rel = m.release;
-      const relBadge = rel && (rel.status !== "completed" ? badge("busy", "release running") : rel.conclusion !== "success" ? badge("bad", `release ${rel.conclusion}`) : null);
-      tiers.append(s && s.ahead && s.appChanged
-        ? bridge("warn", `${plural(s.ahead, "commit")} on main since ${m.public}, the app changed:`, el("code", "", "make release"), relBadge)
-        : bridge("ok", `Last release ${m.public || "–"}${s ? ` · ${ago(s.releasedAt)}` : ""} · nothing new for the app since`, relBadge));
-    }
-  }
-  // Railway environments, production first
-  if (a.services === undefined) {
-    tiers.append(tier("production", "", "prod", [slotSkel("Railway runs"), slotSkel("branch"), slotSkel("Services")]));
-    tiers.append(tier("staging", "", "stage", [slotSkel("Railway runs"), slotSkel("branch"), slotSkel("Services")]));
-  } else {
-    const envs = [...new Set(a.services.map((s) => s.environment))].sort((x, y) => (ENV_ORDER[x] ?? 9) - (ENV_ORDER[y] ?? 9) || x.localeCompare(y));
-    envs.forEach((env, i) => {
-      if (i === 1 && env === "staging" && r && r.promote) {
-        const p = r.promote;
-        tiers.append(p.ahead
-          ? bridge(p.backendChanged ? "warn" : "", `${plural(p.ahead, "commit")} on main not on production${p.backendChanged ? ", the backend changed:" : " (no backend change)"}`, p.backendChanged ? el("code", "", "make promote") : null)
-          : bridge("ok", "production = main"));
-      }
-      tiers.append(envTier(a, env, a.services.filter((s) => s.environment === env)));
-    });
-  }
-  panel.append(tiers);
-
-  // CI on main, and every service in full on demand
-  if (r === undefined) {
-    const ci = el("div", "st-ci");
-    ci.append(skel("130px"), skel("120px"), skel("130px"));
-    panel.append(ci);
-  } else if (r && r.ci.length) {
-    const ci = el("div", "st-ci");
-    ci.append(el("span", "muted ci-k", "CI on main"), ...r.ci.map((c) => (c.url ? link(c.url, ciBadge(c)) : ciBadge(c))));
-    panel.append(ci);
-  }
-  if (a.services && a.services.length) {
-    const more = el("details", "st-more");
-    more.append(el("summary", "", "All services"), servicesTable(a.services));
-    panel.append(more);
-  }
-  return panel;
+  h.append(dot, a.repo ? link(`https://github.com/${a.repo.repo}`, el("span", "", a.name)) : el("span", "", a.name));
+  const issues = problems(a);
+  const state = issues.length ? badge("bad", plural(issues.length, "issue"))
+    : a.services !== undefined && a.repo !== undefined && a.stores !== undefined ? badge("ok", "All good") : badge("", "checking");
+  state.title = issues.join("\n");
+  head.append(h, state);
+  return head;
 }
 
 function renderStatus() {
-  const apps = (ONLY ? stApps.filter((a) => a.slug === ONLY) : stApps).map(stApp);
-  const all = ST_PARTS.every((p) => st[p]);
+  const ordered = [...stApps.filter((a) => a.mobile), ...stApps.filter((a) => !a.mobile)];
+  const apps = (ONLY ? ordered.filter((a) => a.slug === ONLY) : ordered).map(stApp);
 
-  const kpis = $("#st-kpis");
-  const issues = apps.flatMap(problems);
-  const tiles = [];
-  if (st.services) {
-    const svcs = apps.flatMap((a) => a.services || []);
-    const pinged = svcs.filter((s) => s.health);
-    tiles.push(kpi("Up", `${pinged.filter((s) => s.health.up).length} / ${pinged.length}`, "services with a domain"));
-    tiles.push(kpi("Needs a look", String(issues.length), (issues.length ? issues.slice(0, 2).join(" · ") + (issues.length > 2 ? " …" : "") : "all clear") + (all ? "" : " so far")));
-  } else tiles.push(kpiSkel("Up"), kpiSkel("Needs a look"));
-  if (st.stores) {
-    const waiting = apps.filter((a) => a.stores && a.stores.ios && a.stores.ios.latest && a.stores.ios.latest.version !== a.stores.ios.live);
-    tiles.push(kpi("With Apple", String(waiting.length), waiting.length ? waiting.map((a) => `${a.name} ${a.stores.ios.latest.version}`).join(" · ") : "nothing waiting"));
-  } else tiles.push(kpiSkel("With Apple"));
-  if (st.repos) {
-    const promote = apps.filter((a) => a.repo && a.repo.promote && a.repo.promote.ahead && a.repo.promote.backendChanged);
-    tiles.push(kpi("To promote", String(promote.length), promote.length ? promote.map((a) => a.name).join(" · ") : "no backend change waiting"));
-  } else tiles.push(kpiSkel("To promote"));
-  kpis.replaceChildren(...tiles);
+  // The grid, row by row; on a phone `order` regroups it per app (style.css).
+  const m = el("div", "matrix");
+  m.style.setProperty("--apps", apps.length);
+  const corner = el("div", "m-corner");
+  corner.style.order = -1;
+  m.append(corner);
+  apps.forEach((a, i) => {
+    const h = appHead(a);
+    h.style.setProperty("--o", i * 100);
+    m.append(h);
+  });
+  ROWS.forEach((row, r) => {
+    const label = el("div", `m-row g-${row.group}`);
+    label.append(el("h3", "", row.label), el("p", "", row.note));
+    m.append(label);
+    apps.forEach((a, i) => {
+      const cell = el("div", `m-cell g-${row.group}`);
+      cell.dataset.row = row.label;
+      cell.style.setProperty("--o", i * 100 + r + 1);
+      cell.append(...CELL[row.key](a));
+      m.append(cell);
+    });
+  });
+  $("#st-apps").replaceChildren(m);
 
-  $("#st-apps").replaceChildren(...apps.map(appCard));
   const errors = ST_PARTS.flatMap((p) => (st[p] && st[p].errors) || []);
   $("#error").textContent = errors.length ? `Not everything could be read: ${errors.join("; ")}` : "";
   $("#error").hidden = !errors.length;

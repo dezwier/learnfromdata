@@ -116,14 +116,14 @@
   </section>
 
   <section id="status" class="provider" hidden>
-    <section class="kpis" id="st-kpis"></section>
     <div id="st-apps"></div>
-    <p class="note">Each app in tiers, from what people have down to <code>main</code>. <b>Stores</b>: the version
-      live on the App Store and Google Play, and what comes next (with Apple, in testing). <b>Production</b> and
-      <b>Staging</b>: the commit Railway runs there, against the branch it deploys (<code>production</code>,
-      <code>main</code>); “up to date” when the branch moved on only outside the services' folders. Between tiers:
-      what waits to go up (<code>make promote</code>, <code>make release</code>). Up: a service's domain answered below
-      500 within 8 seconds. Stores are read every 5 minutes, GitHub every 3, Railway every minute.</p>
+    <p class="note">Apps across, tiers down: from what people have on their phones to <code>main</code>. Store
+      versions are traced to their release tag and its commit. Each cell is checked against the tier it comes from
+      (Railway production against the <code>production</code> branch, staging against <code>main</code>, the
+      <code>production</code> branch and store builds against <code>main</code>): “= main” is the same commit, “4 behind”
+      counts the commits it lacks, amber when those change its part (the app, the backend, the service's folder).
+      Up: a service's domain answered below 500 within 8 seconds. Stores are read every 5 minutes, GitHub every 3,
+      Railway every minute.</p>
   </section>
 
   <p class="note" id="fx-note" hidden></p>

@@ -209,3 +209,30 @@ def test_drift_when_history_was_rewritten_compares_the_folder():
     row = {"repo": "o/r", "branch": "main", "sha": OLD, "folder": "api"}
     assert status.drift(Rewritten(), row, heads) == {"behind": None, "changed": True, "rewritten": True}
     assert status.drift(Rewritten(), {**row, "folder": "web"}, heads) == {"behind": None, "changed": False, "rewritten": True}
+
+
+def test_store_builds_get_their_tag_commit_and_how_far_main_is():
+    class Tags:
+        def get(self, path, ttl=None, raw=False):
+            if path.endswith("/branches/main"):
+                return {"commit": {"sha": MAIN, "commit": {"committer": {"date": "x"}, "message": "m"}}}
+            if "matching-refs/tags/v1.4.8" in path:
+                return [{"ref": "refs/tags/v1.4.8", "object": {"sha": "t" * 40, "type": "tag"}},
+                        {"ref": "refs/tags/v1.4.8-ios", "object": {"sha": PROD, "type": "commit"}}]
+            if "matching-refs/tags/v1.4.9" in path:
+                return [{"ref": "refs/tags/v1.4.9-beta", "object": {"sha": OLD, "type": "commit"}}]
+            if "/git/tags/" in path:
+                return {"object": {"sha": MAIN}}
+            if "/compare/" in path:
+                return {"ahead_by": 4, "files": [{"filename": "app/lib/x.dart"}]}
+            raise AssertionError(path)
+
+    stores = {"ios": {"live": "1.4.8", "latest": {"version": "1.4.9", "state": "IN_REVIEW"}, "build": None},
+              "android": {"production": {"name": "1.4.8"}, "internal": {"name": "53 (1.4.9)"}, "old": {"name": "x"}}}
+    status.store_commits(Tags(), BY_SLUG["talivo"], stores)
+    # iOS prefers its own tag; the annotated v1.4.8 leads to main itself
+    assert stores["ios"]["liveCommit"] == {"tag": "v1.4.8-ios", "sha": PROD[:7], "behind": 4, "changed": True}
+    assert stores["ios"]["latest"]["commit"] is None  # no public v1.4.9 tag for the App Store
+    assert stores["android"]["production"]["commit"] == {"tag": "v1.4.8", "sha": MAIN[:7], "behind": 0, "changed": False}
+    assert stores["android"]["internal"]["commit"]["tag"] == "v1.4.9-beta"
+    assert stores["android"]["old"]["commit"] is None

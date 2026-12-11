@@ -10,12 +10,13 @@
 /* VOICE everyday learning: a curious friend who knows dogs and conv nets, honest about what the model can't do
    IDEA the vet's lightbox: your photo pinned up, the model's ten guesses beside it, and a warm glow where it looked
    PICTURE your own dog photo with the class-activation heatmap over it, next to the top-10 breeds as bars
-   COLOUR white or ink-blue night ground, black ink; ultramarine for scores and the chosen breed; the inferno ramp only for the heatmap
+   COLOUR white or ink-blue night ground, black ink; the site's gold for scores and the chosen breed; the inferno ramp only for the heatmap
    TYPE Spectral 500 for headings and big figures, Inter for text and every number
-   LAYOUT laptop: inputs row, samples, then photo left and top 10 right; 900px and below: stacked
+   LAYOUT laptop: photo left (the inputs live inside its frame), model menu and top 10 right; 900px and below: stacked
    BELOW Training (gallery, two model cards, curves as two small multiples, mistakes), Architecture (scratch blocks
          as columns with your photo's feature maps, EfficientNet stages, CAM figure), Code (tabs); 700px: one column */
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0d0e18);--ink:light-dark(#14110f,#eeeef4);--mut:light-dark(#5f5b57,#9a9cb0);--rule:light-dark(#e6e3df,#262838);--soft:light-dark(#f5f3f0,#161826);--pos:light-dark(#1d2bd8,#7f8cff);--neg:light-dark(#e2521d,#ff8a50);--posw:light-dark(#e8eafc,#1d2142)}
+:root{--acc:light-dark(#8d5e12,#e8c37a);--accw:light-dark(#f8f0e2,#221e1a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -40,26 +41,40 @@ button:focus-visible,select:focus-visible,input:focus-visible,.btn:focus-within{
 .pri:hover{background:var(--ink);opacity:.88}
 select{font-size:16px;padding-right:30px;-webkit-appearance:none;appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--mut) 50%),linear-gradient(135deg,var(--mut) 50%,transparent 50%);background-position:calc(100% - 17px) 55%,calc(100% - 12px) 55%;background-size:5px 5px;background-repeat:no-repeat}
 input[type=url]{font-size:16px;width:100%;cursor:text}
-.ctl{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end;padding-bottom:16px;border-bottom:1px solid var(--rule)}
 .f{display:grid;gap:3px;font-size:13px;color:var(--mut)}
 .btn{display:inline-flex;align-items:center;gap:8px}
 .btn input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
-#url-form{display:flex;gap:8px;flex:1 1 22em;align-items:end}
-#url-form label{flex:1}
-.samp{display:flex;align-items:center;gap:4px 12px;padding-top:12px}
-.samp>span{flex:none;font-size:13px;color:var(--mut);white-space:nowrap}
-.samples{display:flex;gap:10px;align-items:center;overflow-x:auto;padding:2px 2px 4px;scrollbar-width:thin}
-.samples button{flex:none;display:grid;gap:4px;justify-items:center;padding:4px;min-height:0;border-radius:8px;font-size:12px;color:var(--mut);width:84px}
-.samples img{width:74px;height:56px;object-fit:cover;border-radius:5px;display:block;background:var(--soft)}
+.btn svg,.tool svg,.pick .ico svg{width:18px;height:18px;flex:none}
+#url-form{display:flex;gap:8px;flex:1 1 17em}
+#url-form input{flex:1}
+.samp{display:grid;gap:8px;justify-items:center;width:100%}
+.samp>span{font-size:13px;color:var(--mut)}
+.samples{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-width:440px;padding:2px 2px 6px}
+.samples button{flex:none;display:grid;gap:4px;justify-items:center;padding:4px;min-height:0;border-radius:10px;border-color:transparent;background:transparent;font-size:12px;color:var(--mut);width:82px;transition:background .15s,transform .15s}
+.samples button:hover{background:var(--bg);transform:translateY(-2px)}
+.samples img{width:72px;height:54px;object-fit:cover;border-radius:7px;display:block;background:var(--rule)}
 .samples b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 #error{margin:14px 0 0;padding:10px 14px;border-left:3px solid var(--neg);background:var(--soft);border-radius:0 6px 6px 0;max-width:none}
 .cls{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);margin-top:18px;align-items:start}
-#drop{position:relative;height:clamp(300px,40vw,500px);background:var(--soft);border-radius:8px;display:flex;align-items:center;justify-content:center;overflow:hidden}
-#drop.over{outline:2px dashed var(--pos);outline-offset:-8px}
+#drop{position:relative;width:100%;aspect-ratio:var(--ar,3/2);max-height:min(74vh,580px);background:var(--soft);border-radius:12px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#drop.over{outline:2px dashed var(--acc);outline-offset:-8px}
+#drop:has(.pick.float){min-height:min(440px,90vw)}
 #photo{display:block;max-width:100%;max-height:100%;width:auto;height:auto}
 #overlay{position:absolute;pointer-events:none}
-.empty{display:grid;justify-items:center;gap:8px;text-align:center;color:var(--mut);padding:24px;font-size:15px;max-width:26em}
-.empty .big{font-size:24px;color:var(--ink)}
+.pick{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:clamp(14px,3vw,30px);text-align:center;color:var(--mut);font-size:14px;overflow:auto}
+.pick.float{background:color-mix(in srgb,var(--bg) 80%,transparent);-webkit-backdrop-filter:blur(16px) saturate(1.2);backdrop-filter:blur(16px) saturate(1.2);animation:rise .2s ease-out}
+.pick-head{display:grid;justify-items:center;gap:6px}
+.pick .ico{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:var(--bg);color:var(--acc);box-shadow:0 1px 4px rgb(0 0 0/.1);margin-bottom:4px}
+.pick .ico svg{width:24px;height:24px}
+.pick .big{font-size:24px;color:var(--ink)}
+.pick-row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;width:100%;max-width:580px}
+#pick-close{position:absolute;top:10px;right:10px;width:38px;height:38px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center;font-size:22px;line-height:1;color:var(--mut)}
+.tools{position:absolute;left:12px;bottom:12px;display:flex;gap:4px;padding:4px;border-radius:999px;background:color-mix(in srgb,var(--bg) 76%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 2px 12px rgb(0 0 0/.16);animation:rise .25s ease-out}
+.tool{width:40px;height:40px;min-height:0;padding:0;border:0;border-radius:50%;display:grid;place-items:center;background:transparent;color:var(--ink);transition:background .15s,color .15s,transform .15s}
+.tool:hover{background:var(--bg);color:var(--acc);transform:scale(1.08)}
+.tool:focus-visible{outline-offset:0}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.pick.float,.tools{animation:none}.tool,.samples button{transition:none}}
 .heat{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;margin-top:10px;font-size:14px;color:var(--mut)}
 .chk{display:flex;align-items:center;gap:8px;min-height:40px;cursor:pointer}
 .chk input{width:18px;height:18px;accent-color:var(--ink)}
@@ -72,27 +87,29 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;bac
 input[type=range]:disabled{opacity:.4}
 .ramp{display:inline-flex;align-items:center;gap:6px;font-size:13px}
 .ramp i{display:inline-block;width:84px;height:8px;border-radius:4px;background:linear-gradient(90deg,#000004,#1f0c48,#550f6d,#88226a,#ba3655,#e35933,#f98c0a,#f9c932,#fcffa4)}
+.res-top{display:flex;justify-content:flex-end;margin-bottom:12px}
+.res-top .f{display:flex;align-items:center;gap:10px}
 .res h3{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 .res h3 span{font-weight:400;font-size:13px;color:var(--mut)}
 #loadbox{display:grid;gap:4px;font-size:13px;color:var(--mut);margin-bottom:12px}
-#loading{width:100%;height:6px;-webkit-appearance:none;appearance:none;border:0;border-radius:3px;background:var(--rule);color:var(--pos);accent-color:var(--pos)}
+#loading{width:100%;height:6px;-webkit-appearance:none;appearance:none;border:0;border-radius:3px;background:var(--rule);color:var(--acc);accent-color:var(--acc)}
 #loading::-webkit-progress-bar{background:var(--rule);border-radius:3px}
-#loading::-webkit-progress-value{background:var(--pos);border-radius:3px}
-#loading::-moz-progress-bar{background:var(--pos);border-radius:3px}
+#loading::-webkit-progress-value{background:var(--acc);border-radius:3px}
+#loading::-moz-progress-bar{background:var(--acc);border-radius:3px}
 #top10{list-style:none;margin:0;padding:0;border-top:2px solid var(--ink);counter-reset:r}
 #top10.busy{opacity:.45}
 #top10 li{border-bottom:1px solid var(--rule)}
 #top10 button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:1.6em minmax(0,1fr) auto;column-gap:8px;row-gap:5px;align-items:baseline;width:100%;padding:8px 6px;cursor:pointer;border-radius:4px}
 #top10 button:hover{background:var(--soft)}
-#top10 button:focus-visible{outline:2px solid var(--pos);outline-offset:-2px}
+#top10 button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 #top10 .rk{font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums}
 #top10 .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #top10 .pct{font-variant-numeric:tabular-nums;font-size:15px}
-#top10 .bar{grid-column:2/4;height:6px;border-radius:3px;background:var(--rule);overflow:hidden}
-#top10 .bar i{display:block;height:100%;background:var(--mut);border-radius:3px}
-#top10 button[aria-pressed=true]{background:var(--posw)}
+#top10 .bar{grid-column:2/4;align-self:center;position:relative;display:block;height:6px;border-radius:3px;background:var(--rule);overflow:hidden}
+#top10 .bar i{position:absolute;left:0;top:0;bottom:0;width:var(--w,0);min-width:6px;background:color-mix(in srgb,var(--acc) 50%,var(--rule));border-radius:3px}
+#top10 button[aria-pressed=true]{background:var(--accw)}
 #top10 button[aria-pressed=true] .name{font-weight:600}
-#top10 button[aria-pressed=true] .bar i{background:var(--pos)}
+#top10 button[aria-pressed=true] .bar i{background:var(--acc)}
 #top10 li:first-child .pct{font:500 20px/1 Spectral,Georgia,serif}
 .placeholder{color:var(--mut);font-size:14px;padding:14px 0}
 #unsure{margin:0 0 14px;padding:10px 14px;background:var(--soft);border-radius:6px;font-size:14px}
@@ -157,8 +174,8 @@ details.tv summary{cursor:pointer;color:var(--mut);min-height:32px;display:flex;
 .bars{list-style:none;margin:0;padding:0}
 .bars li{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:14px;padding:4px 0}
 .bars .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.bars .tr{height:8px}
-.bars .tr i{display:block;height:100%;background:var(--s1);border-radius:0 4px 4px 0;min-width:2px}
+.bars .tr{position:relative;display:block;height:8px;border-radius:4px;background:var(--rule);overflow:hidden}
+.bars .tr i{position:absolute;left:0;top:0;bottom:0;width:var(--w,0);min-width:8px;background:var(--acc);border-radius:4px}
 .bars .v{font-variant-numeric:tabular-nums;text-align:right}
 /* architecture */
 .net{display:grid;grid-template-columns:minmax(0,.9fr) repeat(5,minmax(0,1fr)) minmax(0,.9fr);gap:12px;margin-top:14px;align-items:start}
@@ -211,8 +228,8 @@ footer p{margin:0}
   .tiles{grid-template-columns:repeat(4,1fr)}
   .pairs{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 14px}.pair{font-size:12px}
   .bars li{grid-template-columns:minmax(0,9em) minmax(0,1fr) 3em}}
-@media(max-width:900px){.cls{grid-template-columns:minmax(0,1fr)}#drop{height:min(78vw,460px)}}
-@media(max-width:600px){#url-form{flex-basis:100%}.samp{flex-direction:column;align-items:stretch}.ctl>.btn,.ctl>.f{flex:1 1 auto}}
+@media(max-width:900px){.cls{grid-template-columns:minmax(0,1fr)}.res-top{justify-content:flex-start}}
+@media(max-width:600px){.samples{flex-wrap:nowrap;justify-content:flex-start;max-width:100%;overflow-x:auto;scrollbar-width:thin}#drop{aspect-ratio:auto;min-height:min(120vw,520px)}#drop.has-photo{aspect-ratio:var(--ar,3/2);min-height:0}.pick-row>.btn{flex:1 1 100%;justify-content:center}.pick .big{font-size:20px}}
 </style>
 </head>
 <body>
@@ -222,22 +239,29 @@ footer p{margin:0}
 </div></header>
 
 <section class="band" id="classify" style="padding-top:8px"><div class="wrap">
-<div class="ctl">
-  <label class="btn pri">Choose a photo<input type="file" id="file" accept="image/*"></label>
-  <form id="url-form" novalidate>
-    <label class="f">Or a link to a photo<input type="url" id="url" placeholder="https://…" autocomplete="off" spellcheck="false"></label>
-    <button type="submit">Classify</button>
-  </form>
-  <label class="f">Model<select id="model-switch"><option value="finetuned">Fine-tuned (EfficientNet-B0)</option><option value="scratch">From scratch (small CNN)</option></select></label>
-</div>
-<div class="samp"><span>Or try a sample:</span><div class="samples" id="samples"></div></div>
 <p id="error" role="alert" hidden></p>
 <div class="cls">
   <div>
     <div id="drop">
-      <div class="empty" id="empty"><span class="big">Drop a dog photo here</span><span>or paste one from the clipboard, choose a file, give a link, or pick a sample above.</span></div>
       <img id="photo" alt="" hidden>
       <canvas id="overlay" aria-hidden="true"></canvas>
+      <div class="pick" id="pick" role="group" aria-label="Choose a dog photo">
+        <button type="button" id="pick-close" aria-label="Close" hidden>×</button>
+        <div class="pick-head"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4m0 0-4.5 4.5M12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></span><span class="big">Drop a dog photo here</span><span>or paste one from the clipboard</span></div>
+        <div class="pick-row">
+          <label class="btn pri"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4m0 0-4.5 4.5M12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>Choose a photo<input type="file" id="file" accept="image/*"></label>
+          <form id="url-form" novalidate>
+            <input type="url" id="url" placeholder="Or paste a link to a photo" aria-label="Link to a photo" autocomplete="off" spellcheck="false">
+            <button type="submit">Classify</button>
+          </form>
+        </div>
+        <div class="samp"><span>Or try a sample</span><div class="samples" id="samples"></div></div>
+      </div>
+      <div class="tools" id="tools" hidden>
+        <button type="button" class="tool" id="tool-file" title="Upload a photo" aria-label="Upload a photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4m0 0-4.5 4.5M12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></button>
+        <button type="button" class="tool" id="tool-link" title="Classify a photo from a link" aria-label="Classify a photo from a link"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/></svg></button>
+        <button type="button" class="tool" id="tool-samples" title="Try a sample photo" aria-label="Try a sample photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg></button>
+      </div>
     </div>
     <div class="heat">
       <label class="chk"><input type="checkbox" id="heat-toggle" checked> Heatmap</label>
@@ -247,6 +271,7 @@ footer p{margin:0}
     <p class="cap">The glow shows which parts of the photo pushed the score for the chosen breed up the most (a class activation map). Click a breed on the list to see what made the network think of it.</p>
   </div>
   <div class="res">
+    <div class="res-top"><label class="f">Model<select id="model-switch"><option value="finetuned">Fine-tuned (EfficientNet-B0)</option><option value="scratch">From scratch (small CNN)</option></select></label></div>
     <div id="loadbox"><progress id="loading" max="1" hidden></progress><span id="status" aria-live="polite"></span></div>
     <p id="unsure" hidden><b>Not sure.</b> No breed scores above 30%. The photo may show a mixed breed, a breed outside these 120, several dogs, or no dog at all.</p>
     <h3>Top 10 of 120 breeds <span id="which"></span></h3>
@@ -357,7 +382,7 @@ footer p{margin:0}
 <p>Photos: Stanford Dogs dataset (Khosla et al., 2011), from ImageNet, for non-commercial research and education.</p>
 </div></footer>
 
-<!-- ?v=1 must match the import of dogs-core.js in dogs-page.js; bump both when either file changes. -->
-<script type="module" src="dogs-page.js?v=1"></script>
+<!-- ?v=N must match the import of dogs-core.js in dogs-page.js; bump both when either file changes. -->
+<script type="module" src="dogs-page.js?v=2"></script>
 </body>
 </html>

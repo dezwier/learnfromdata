@@ -122,10 +122,41 @@ def pubspec_version(text: str | None) -> str | None:
     return m[1] if m else None
 
 
-def _under(files: list[dict], folder: str | None) -> bool:
-    """Any of the changed files in the folder (no folder: the whole repo)."""
+def _under(files: list[dict], folder: str | None, watch: list[str] | None = None) -> bool:
+    """Any of the changed files that would redeploy the service: one its watch patterns match (Railway's,
+    from the repo root), else one in its folder (no folder: the whole repo)."""
+    if watch:
+        return any(_watched(f["filename"], watch) for f in files)
     folder = (folder or "").strip("/")
     return any(not folder or f["filename"].startswith(folder + "/") for f in files)
+
+
+def _watched(path: str, patterns: list[str]) -> bool:
+    """A gitignore-style match of a repo path against watch patterns ("/website/**", "*.md", "!x")."""
+    hit = False
+    for raw in patterns:
+        neg = raw.startswith("!")
+        pat = raw[1:] if neg else raw
+        pat = pat.strip()
+        rx = re.escape(pat.lstrip("/")).replace(r"\*\*/", "(?:.*/)?").replace(r"\*\*", ".*").replace(r"\*", "[^/]*").replace(r"\?", "[^/]")
+        if not pat.startswith("/") and "/" not in pat.rstrip("/"):
+            rx = f"(?:.*/)?{rx}"  # a bare name matches at any depth
+        if re.fullmatch(rx + "(?:/.*)?", path):
+            hit = not neg
+    return hit
+
+
+def _watch_dirs(patterns: list[str]) -> list[str] | None:
+    """The folders a set of watch patterns covers (their part before a wildcard); None: not just folders."""
+    out = []
+    for p in patterns:
+        if p.startswith("!"):
+            continue
+        head = re.split(r"[*?\[]", p.lstrip("/"), maxsplit=1)[0].rstrip("/")
+        if not head or head != p.lstrip("/").split("/*")[0].rstrip("/"):
+            return None
+        out.append(head)
+    return out or None
 
 
 def compare(gh: GitHub, repo: str, base: str, head: str) -> dict | None:
@@ -272,6 +303,7 @@ def service_row(env: dict, inst: dict) -> dict:
         "repo": source.get("repo"),
         "image": bool(source.get("image")) and not source.get("repo"),
         "folder": (inst.get("rootDirectory") or "").strip("/") or None,
+        "watch": [p for p in inst.get("watchPatterns") or [] if p.strip()],
         "branch": meta.get("branch"),
         "sha": meta.get("commitHash"),
         "message": first_line(meta.get("commitMessage")),
@@ -293,11 +325,12 @@ def drift(gh: GitHub, row: dict, heads: dict[tuple[str, str], dict | None]) -> d
     if not c:
         # The commit is no longer in the branch's history (it was rewritten since that deploy):
         # whether the service's folder holds the same code says whether it is behind.
-        mine, theirs = (folder_tree(gh, row["repo"], sha, row["folder"]) for sha in (row["sha"], head["sha"]))
-        if not (mine and theirs):
+        folders = _watch_dirs(row.get("watch") or []) or [row["folder"]]
+        trees = [(folder_tree(gh, row["repo"], row["sha"], f), folder_tree(gh, row["repo"], head["sha"], f)) for f in folders]
+        if not all(mine and theirs for mine, theirs in trees):
             return None
-        return {"behind": None, "changed": mine != theirs, "rewritten": True}
-    changed = _under(c.get("files") or [], row["folder"])
+        return {"behind": None, "changed": any(mine != theirs for mine, theirs in trees), "rewritten": True}
+    changed = _under(c.get("files") or [], row["folder"], row.get("watch"))
     return {"behind": c["ahead_by"], "changed": changed}
 
 

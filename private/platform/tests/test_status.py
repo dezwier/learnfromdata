@@ -211,6 +211,32 @@ def test_drift_when_history_was_rewritten_compares_the_folder():
     assert status.drift(Rewritten(), {**row, "folder": "web"}, heads) == {"behind": None, "changed": False, "rewritten": True}
 
 
+def test_watch_patterns_decide_what_counts_as_behind():
+    """A service with Railway watch patterns (the site at the repo root) lags only on files they match."""
+    class Compare:
+        def __init__(self, files):
+            self.files = files
+
+        def get(self, path, ttl=None, raw=False):
+            assert "/compare/" in path
+            return {"ahead_by": 3, "files": [{"filename": f} for f in self.files]}
+
+    heads = {("o/r", "main"): {"sha": MAIN}}
+    site = {"repo": "o/r", "branch": "main", "sha": OLD, "folder": None, "watch": ["/website/**", "/artifacts/**"]}
+    assert status.drift(Compare(["private/platform/app.py"]), site, heads) == {"behind": 3, "changed": False}
+    assert status.drift(Compare(["website/src/x.astro"]), site, heads) == {"behind": 3, "changed": True}
+    assert status.drift(Compare(["private/platform/app.py"]), {**site, "watch": []}, heads)["changed"] is True
+
+
+def test_watch_pattern_matching():
+    assert status._watched("api/app/main.py", ["/api/**", "!/api/tests/**"])
+    assert not status._watched("api/tests/t.py", ["/api/**", "!/api/tests/**"])
+    assert status._watched("docs/a/README.md", ["*.md"])
+    assert not status._watched("websites/x", ["/website/**"])
+    assert status._watch_dirs(["/website/**", "/artifacts/**"]) == ["website", "artifacts"]
+    assert status._watch_dirs(["*.md"]) is None
+
+
 def test_store_builds_get_their_tag_commit_and_how_far_main_is():
     class Tags:
         def get(self, path, ttl=None, raw=False):

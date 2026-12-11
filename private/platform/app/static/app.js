@@ -1009,7 +1009,7 @@ function servicesBadge(a, services) {
   const n = services.length;
   const lagging = services.filter((s) => synced(a, s.drift) && synced(a, s.drift).changed);
   const deploying = services.some((s) => s.state === "deploying");
-  const cls = up < n ? (services.some(isBad) ? "bad" : deploying ? "busy" : "warn") : lagging.length ? "warn" : "ok";
+  const cls = up < n ? (services.some(isBad) ? "bad" : deploying ? "busy" : "warn") : "ok";
   const text = up === n ? `all up (${up}/${n})` : deploying && !services.some(isBad) ? `deploying (${up}/${n} up)` : `${up}/${n} up`;
   const detail = services.map((s) => {
     const state = isBad(s) && s.health && !s.health.up ? "down" : (STATE[s.state]?.[1] || s.state).toLowerCase();
@@ -1017,6 +1017,13 @@ function servicesBadge(a, services) {
       lagging.includes(s) && `behind ${s.branch}`, s.pending && `latest deploy ${s.pending.toLowerCase()}`].filter(Boolean).join(", ");
   });
   return badge(cls, text, detail.join("\n"));
+}
+// "deployed": every service runs its branch's head (learnfromdata: its folder there); else "3/5 deployed"
+function deployedBadge(a, withCode, branch) {
+  const behind = withCode.filter((s) => synced(a, s.drift) && synced(a, s.drift).changed);
+  if (!behind.length) return badge("ok", "deployed", `runs the head of ${branch}`);
+  return badge("warn", `${withCode.length - behind.length}/${withCode.length} deployed`,
+    `behind ${branch}: ${behind.map((s) => s.service).join(", ")}`);
 }
 function railCell(a, env) {
   if (a.services === undefined) return skelCell();
@@ -1031,12 +1038,12 @@ function railCell(a, env) {
     const check = !d ? null
       : d.rewritten ? (a.mobile ? badge("warn", `not on ${newest.branch}`, `its commit is no longer in ${newest.branch}'s history`)
         : badge(d.changed ? "warn" : "", d.changed ? `older than ${newest.branch}` : `same code as ${newest.branch}`, `its commit is no longer in ${newest.branch}'s history`))
-        : d.behind === 0 ? badge("ok", "deployed", `runs the head of ${newest.branch}`) : behindBadge(d, ref, a.mobile ? "code" : "service's folder");
+        : d.behind === 0 ? deployedBadge(a, withCode, newest.branch) : behindBadge(d, ref, a.mobile ? "code" : "service's folder");
     const commit = commitLink(newest.repo, newest.sha);
     commit.title = newest.message || "";
-    out.push(line(commit, check, sub(ago(newest.deployedAt))));
-  } else out.push(line(sub("nothing deployed from git")));
-  out.push(line(servicesBadge(a, services)));
+    out.push(line(commit, sub(ago(newest.deployedAt))));
+    out.push(line(check, servicesBadge(a, services)));
+  } else out.push(line(sub("nothing deployed from git")), line(servicesBadge(a, services)));
   return out;
 }
 function branchCell(a, name) {
@@ -1063,7 +1070,7 @@ function branchCell(a, name) {
     const running = r.ci.filter((c) => c.status !== "completed");
     const ci = el("div", "chips");
     if (failing.length) ci.append(...failing.map((c) => (c.url ? link(c.url, ciBadge(c)) : ciBadge(c))));
-    if (running.length) ci.append(badge("busy", `CI running: ${running.map((c) => c.workflow).join(", ")}`));
+    if (running.length) ci.append(badge("busy", "CI running", running.map((c) => c.workflow).join(", ")));
     if (!failing.length && !running.length && r.ci.length) ci.append(badge("ok", "CI green", r.ci.map((c) => c.workflow).join(", ")));
     out.push(ci);
   }

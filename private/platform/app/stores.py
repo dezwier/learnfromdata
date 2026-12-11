@@ -11,6 +11,7 @@ Only reads. Each app's bundle id and package name come from its release workflow
 """
 import base64
 import json
+import logging
 import os
 import re
 import threading
@@ -23,6 +24,8 @@ ASC = "https://api.appstoreconnect.apple.com/v1"
 PLAY = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications"
 PLAY_SCOPE = "https://www.googleapis.com/auth/androidpublisher"
 STORE_TTL = 300
+KEEP_LAST = 3600  # a failed read serves the last good one for up to an hour
+log = logging.getLogger(__name__)
 TRACKS = ["production", "beta", "alpha", "internal"]
 
 
@@ -58,7 +61,14 @@ def _cached(key: str, fn):
         hit = _cache.get(key)
         if hit and time.time() - hit[0] < STORE_TTL:
             return hit[1]
-    value = fn()
+    try:
+        value = fn()
+    except Exception as e:
+        # a store hiccup (Play invalidates an edit when another one opens) keeps the last good read
+        if hit and time.time() - hit[0] < KEEP_LAST:
+            log.warning("%s: %s; serving the read from %d s ago", key, e, time.time() - hit[0])
+            return hit[1]
+        raise
     with _lock:
         _cache[key] = (time.time(), value)
     return value
@@ -137,24 +147,44 @@ def _play_session():
 
 def android_status(package: str) -> dict | None:
     """{track: {name, codes, status, fraction}} with each track's newest release; None: no such app."""
-    def read():
-        s = _play_session()
+    def once(s):
         base = f"{PLAY}/{package}/edits"
         r = s.post(base, json={}, timeout=20)
         if r.status_code == 404:
             return None
         if not r.ok:
-            raise StoreError(f"Google Play: HTTP {r.status_code}")
+            raise StoreError(f"Google Play: HTTP {r.status_code} opening an edit{_why(r)}")
         edit = r.json()["id"]
         try:
             t = s.get(f"{base}/{edit}/tracks", timeout=20)
             if not t.ok:
-                raise StoreError(f"Google Play: HTTP {t.status_code} for tracks")
+                raise StoreError(f"Google Play: HTTP {t.status_code} for tracks{_why(t)}")
             tracks = t.json().get("tracks", [])
         finally:
             s.delete(f"{base}/{edit}", timeout=20)  # never committed
         return play_tracks(tracks)
+
+    def read():
+        # An edit is dropped when another one opens for the same app (a second instance during a
+        # deploy, a release running): a 400 or 409 then, so open a fresh one and try again.
+        s = _play_session()
+        for attempt in range(3):
+            try:
+                return once(s)
+            except StoreError as e:
+                if attempt == 2 or not any(f"HTTP {c}" in str(e) for c in (400, 409)):
+                    raise
+                time.sleep(1.5 * (attempt + 1))
     return _cached(f"android:{package}", read)
+
+
+def _why(res) -> str:
+    """Play's own reason, if it gave one."""
+    try:
+        msg = res.json().get("error", {}).get("message")
+    except Exception:  # noqa: BLE001 - no JSON body
+        msg = None
+    return f" ({msg[:160]})" if msg else ""
 
 
 def play_tracks(tracks: list[dict]) -> dict:

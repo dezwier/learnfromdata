@@ -1,5 +1,6 @@
 import shutil
 
+import numpy as np
 import pytest
 from PIL import Image
 
@@ -60,3 +61,26 @@ def test_make_loaders_rejects_mismatched_breed_folders(tiny_dogs, tmp_path, spli
         data.make_loaders(copy, batch_size=4, workers=0)
     msg = str(e.value)
     assert split in msg and "Pug" in msg and "Poodle" in msg
+
+
+def pa_image():
+    """A PA image (palette + alpha); Pillow cannot save one, so tests hand it over in memory."""
+    rgba = Image.new("RGBA", (4, 4), (255, 0, 0, 255))
+    rgba.putpixel((0, 0), (0, 0, 0, 0))
+    return rgba.convert("PA")
+
+
+def test_load_rgb_pa_composites_on_white(monkeypatch):
+    pa = pa_image()
+    assert pa.mode == "PA"
+    monkeypatch.setattr(data.Image, "open", lambda f: pa)
+    img = data.load_rgb("ignored.png")
+    assert img.mode == "RGB"
+    assert img.getpixel((0, 0)) == (255, 255, 255)
+    assert img.getpixel((1, 1)) == (255, 0, 0)
+
+
+def test_load_rgb_16bit_grey_is_scaled_not_clipped(tmp_path):
+    Image.fromarray(np.full((4, 4), 257 * 100, dtype=np.uint16)).save(tmp_path / "g16.png")
+    assert Image.open(tmp_path / "g16.png").mode.startswith("I")
+    assert data.load_rgb(tmp_path / "g16.png").getpixel((2, 2)) == (100, 100, 100)

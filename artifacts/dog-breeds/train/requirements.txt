@@ -1,9 +1,9 @@
-torch>=2.2
+torch>=2.3
 torchvision>=0.17
 onnx>=1.15
 onnxruntime>=1.17
 onnxconverter-common>=1.14
 onnxscript>=0.1
-pillow>=10.0
+pillow>=13.0
 numpy>=1.26
 pytest>=8.0

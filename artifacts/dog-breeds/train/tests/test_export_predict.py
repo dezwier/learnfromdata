@@ -12,6 +12,7 @@ TRAIN_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TRAIN_DIR))
 
 import predict  # noqa: E402
+import data  # noqa: E402
 from data import eval_transform, load_rgb  # noqa: E402
 
 
@@ -51,6 +52,21 @@ def test_preprocess_alpha_and_grey(tmp_path):
         got = predict.preprocess(Image.open(tmp_path / name))
         assert got.shape == (1, 3, 224, 224)
         assert np.allclose(got[0], eval_transform()(load_rgb(tmp_path / name)).numpy(), atol=1e-5)
+
+
+def test_preprocess_pa_and_16bit_match_data_load_rgb(tmp_path, monkeypatch):
+    rgba = Image.new("RGBA", (30, 20), (255, 0, 0, 255))
+    rgba.putpixel((0, 0), (0, 0, 0, 0))
+    pa = rgba.convert("PA")  # Pillow cannot save PA, so data.load_rgb gets it through a patched open
+    Image.fromarray(np.full((20, 30), 257 * 100, dtype=np.uint16)).save(tmp_path / "g16.png")
+    with monkeypatch.context() as m:
+        m.setattr(data.Image, "open", lambda f: pa)
+        expected_pa = eval_transform()(load_rgb("ignored.png")).numpy()
+    assert np.allclose(predict.preprocess(pa)[0], expected_pa, atol=1e-5)
+    assert predict.load_rgb(pa).getpixel((0, 0)) == (255, 255, 255)
+    got = predict.preprocess(Image.open(tmp_path / "g16.png"))
+    assert np.allclose(got[0], eval_transform()(load_rgb(tmp_path / "g16.png")).numpy(), atol=1e-5)
+    assert predict.load_rgb(Image.open(tmp_path / "g16.png")).getpixel((3, 3)) == (100, 100, 100)
 
 
 def test_predict_respects_exif(trained_scratch, tiny_dogs, tmp_path, breeds_json):

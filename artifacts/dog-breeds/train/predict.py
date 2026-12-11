@@ -25,7 +25,9 @@ ALPHA = 0.45
 def load_rgb(img):
     """EXIF orientation applied, then RGB with any transparency composited on white."""
     img = ImageOps.exif_transpose(img)
-    if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
+    if img.mode in ("I", "I;16", "I;16L", "I;16B"):  # 16-bit greyscale: scale to 8 bits (convert would clip)
+        img = Image.fromarray(np.clip(np.round(np.asarray(img, dtype=np.float64) / 257), 0, 255).astype(np.uint8))
+    if img.mode in ("RGBA", "LA", "PA") or (img.mode == "P" and "transparency" in img.info):
         img = img.convert("RGBA")
         img = Image.alpha_composite(Image.new("RGBA", img.size, (255, 255, 255, 255)), img)
     return img.convert("RGB")

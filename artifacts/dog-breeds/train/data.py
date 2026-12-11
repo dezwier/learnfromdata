@@ -1,6 +1,7 @@
 """Image loading, transforms and loaders for the Dog Breeds data."""
 from pathlib import Path
 
+import numpy as np
 from PIL import Image, ImageOps
 from torch.utils.data import DataLoader
 from torchvision import transforms as T
@@ -15,7 +16,9 @@ def load_rgb(path_or_file):
     """Open an image, apply EXIF orientation, return RGB with alpha on white."""
     img = Image.open(path_or_file)
     img = ImageOps.exif_transpose(img)
-    if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
+    if img.mode in ("I", "I;16", "I;16L", "I;16B"):  # 16-bit greyscale: scale to 8 bits (convert would clip)
+        img = Image.fromarray(np.clip(np.round(np.asarray(img, dtype=np.float64) / 257), 0, 255).astype(np.uint8))
+    if img.mode in ("RGBA", "LA", "PA") or (img.mode == "P" and "transparency" in img.info):
         img = img.convert("RGBA")
         background = Image.new("RGBA", img.size, (255, 255, 255, 255))
         img = Image.alpha_composite(background, img)

@@ -52,7 +52,9 @@ after(async () => {
   if (dir) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-async function open(query = '') {
+// Pages open with an empty frame (?sample=none) unless a test asks for the first photo the page fills in.
+async function open(query = '', { prefill = false } = {}) {
+  if (!prefill && !query.includes('sample=')) query += (query ? '&' : '?') + 'sample=none';
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -532,7 +534,7 @@ async function openMocked({ m = metrics, breeds, asked = [] } = {}) {
   page.on('request', r => { if (/\/model\//.test(r.url())) asked.push({ url: r.url(), cache: r.headers()['cache-control'] }); });
   await page.route('**/model/metrics.json*', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify(m) }));
   if (breeds) await page.route('**/model/breeds.json*', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify(breeds) }));
-  await page.goto(base + 'index.html');
+  await page.goto(base + 'index.html?sample=none');
   await page.waitForFunction(() => window.dogs);
   return page;
 }
@@ -606,5 +608,52 @@ test('sample buttons fall back to other breeds when preferred names are missing'
   await page.locator('#samples button[data-index]').first().waitFor();
   assert.deepEqual(await page.locator('#samples button[data-index]').evaluateAll(bs => bs.map(b => b.dataset.index)),
     ['60', '50', '0', '1', '2', '3', '4', '5', '6', '7']);
+  await page.done();
+});
+
+test('the page opens with a sample photo classified, in a frame of its shape', T, async () => {
+  const page = await open('', { prefill: true });
+  await page.locator('#top10 li').first().waitFor({ timeout: 60_000 });
+  await page.locator('#loading').waitFor({ state: 'hidden' });
+  assert.ok(await page.locator('#pick').isHidden(), 'the picker folds away over a photo');
+  assert.ok(await page.locator('#tools').isVisible(), 'the round buttons show');
+  const [, , dw, dh] = await box(page.locator('#drop'));
+  const [, , pw, ph] = await box(page.locator('#photo'));
+  assert.ok(Math.abs(dw - pw) <= 2 && Math.abs(dh - ph) <= 2, `photo ${pw}x${ph} fills the frame ${dw}x${dh}`);
+  await page.done();
+});
+
+test('over a photo, the round buttons float the picker, and Escape or a sample folds it again', T, async () => {
+  const page = await open();
+  assert.ok(await page.locator('#pick').isVisible(), 'empty frame shows the picker');
+  assert.ok(await page.locator('#tools').isHidden());
+  await nextResult(page, () => page.locator('#samples button[data-index]').first().click());
+  assert.ok(await page.locator('#pick').isHidden());
+  await page.locator('#tool-samples').click();
+  assert.ok(await page.locator('#pick').isVisible());
+  assert.ok(await page.locator('#pick-close').isVisible());
+  await page.keyboard.press('Escape');
+  assert.ok(await page.locator('#pick').isHidden());
+  await page.locator('#tool-link').click();
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'url');
+  await page.locator('#pick-close').click();
+  assert.ok(await page.locator('#pick').isHidden());
+  await page.locator('#tool-samples').click();
+  await nextResult(page, () => page.locator('#samples button[data-index]').nth(1).click());
+  assert.ok(await page.locator('#pick').isHidden());
+  assert.ok(await page.locator('#tools').isVisible());
+  await page.done();
+});
+
+test('score bars fill from the left edge of their track, in the site gold', T, async () => {
+  const page = await open();
+  await nextResult(page, () => page.locator('#samples button[data-index]').first().click());
+  for (const li of await page.locator('#top10 li').all()) {
+    const [tx] = await box(li.locator('.bar'));
+    const [fx] = await box(li.locator('.bar i'));
+    assert.ok(Math.abs(tx - fx) < 0.5, `fill starts at ${fx}, track at ${tx}`);
+  }
+  const gold = await page.locator('#top10 li button[aria-pressed=true] .bar i').evaluate(i => getComputedStyle(i).backgroundColor);
+  assert.equal(gold, 'rgb(141, 94, 18)');
   await page.done();
 });

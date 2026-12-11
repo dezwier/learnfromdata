@@ -3,9 +3,9 @@
 // current photo) and Code (the training files as tabs).
 // Pure maths lives in dogs-core.js; this file owns the DOM. Sections below Classify listen for
 // the `dogs:result` event on document (detail = window.dogs.current).
-// The ?v=1 below and the one on this file's <script> tag in index.html must be the same: bump both
+// The ?v=N below and the one on this file's <script> tag in index.html must be the same: bump both
 // whenever dogs-page.js or dogs-core.js changes, so browsers do not keep the old JS (nginx caches .js for 7 days).
-import { SIZE, MEAN, STD, toTensor, softmax, topK, camFor, colormap, isUnsure, compositeOnWhite, resizeBilinear } from './dogs-core.js?v=1';
+import { SIZE, MEAN, STD, toTensor, softmax, topK, camFor, colormap, isUnsure, compositeOnWhite, resizeBilinear } from './dogs-core.js?v=2';
 
 const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
 const params = new URLSearchParams(location.search);
@@ -23,13 +23,16 @@ const MODEL_NAME = { finetuned: 'fine-tuned model', scratch: 'from-scratch model
 const SAMPLE_BREEDS = ['Golden Retriever', 'Pug', 'Siberian Husky', 'Border Collie', 'Beagle',
   'German Shepherd', 'French Bulldog', 'Pembroke', 'Chihuahua', 'Samoyed'];
 const SAMPLE_COUNT = 10;
+// The photo on screen when the page opens (?sample=<breed> picks another, ?sample=none leaves the frame empty).
+const PREFILL = params.get('sample') ?? 'Golden Retriever';
 const DISPLAY_MAX = 1600; // long side of the photo as shown; the model always sees the whole photo at 224x224
 const READ_MAX = 16_777_216; // pixels read back at full size (Safari's canvas limit); only bigger photos are pre-shrunk
 
 const $ = id => document.getElementById(id);
 const el = {
   drop: $('drop'), file: $('file'), urlForm: $('url-form'), url: $('url'), samples: $('samples'),
-  photo: $('photo'), overlay: $('overlay'), empty: $('empty'), strength: $('strength'), heat: $('heat-toggle'),
+  photo: $('photo'), overlay: $('overlay'), pick: $('pick'), pickClose: $('pick-close'), tools: $('tools'),
+  strength: $('strength'), heat: $('heat-toggle'),
   top10: $('top10'), nothing: $('nothing'), which: $('which'), unsure: $('unsure'), error: $('error'),
   model: $('model-switch'), loading: $('loading'), status: $('status'),
 };
@@ -250,8 +253,12 @@ async function setPhoto(id, blob, tensor) {
   el.photo.alt = 'The photo being classified';
   el.photo.src = photoUrl;
   el.photo.hidden = false;
-  el.empty.hidden = true;
   await el.photo.decode().catch(() => {});
+  // The frame takes the photo's shape (within reason), so the photo fills it.
+  const ar = el.photo.naturalWidth / el.photo.naturalHeight || 1.5;
+  el.drop.style.setProperty('--ar', String(Math.min(2, Math.max(0.75, ar))));
+  el.drop.classList.add('has-photo');
+  closePick();
   syncOverlay();
 }
 
@@ -294,7 +301,7 @@ function renderTop10() {
     b.querySelector('.rk').textContent = rank + 1;
     b.querySelector('.name').textContent = breeds[index] ?? `Breed ${index}`;
     b.querySelector('.pct').textContent = pct;
-    b.querySelector('.bar i').style.width = `max(2px, ${(100 * p).toFixed(2)}%)`;
+    b.querySelector('.bar i').style.setProperty('--w', `${(100 * p).toFixed(2)}%`);
     b.setAttribute('aria-label', `${breeds[index] ?? 'Breed ' + index}, ${pct}. Show its heatmap`);
     li.append(b);
     return li;
@@ -409,6 +416,33 @@ function preload(model) {
 function isLink(text) {
   return /^https?:\/\/\S+$/i.test(text.trim());
 }
+
+// The ways in (file, link, samples) sit in the frame while it is empty. Over a photo they fold
+// into three round buttons; the link and sample buttons float the same panel over the photo.
+function openPick(focus) {
+  el.pick.hidden = false;
+  el.pick.classList.add('float');
+  el.pickClose.hidden = false;
+  el.tools.hidden = true;
+  (focus === 'link' ? el.url : el.samples.querySelector('button') ?? el.url).focus({ preventScroll: true });
+}
+
+function closePick() {
+  if (el.photo.hidden) return; // nothing on screen: the panel is the frame's content
+  const had = el.pick.contains(document.activeElement);
+  el.pick.hidden = true;
+  el.pick.classList.remove('float');
+  el.pickClose.hidden = true;
+  el.tools.hidden = false;
+  if (had) $('tool-samples').focus({ preventScroll: true });
+}
+
+$('tool-file').addEventListener('click', () => el.file.click());
+$('tool-link').addEventListener('click', () => openPick('link'));
+$('tool-samples').addEventListener('click', () => openPick('samples'));
+el.pickClose.addEventListener('click', closePick);
+el.pick.addEventListener('click', e => { if (e.target === el.pick) closePick(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !el.pick.hidden) closePick(); });
 
 el.file.addEventListener('change', () => {
   const f = el.file.files[0];
@@ -747,7 +781,7 @@ function renderMistakes(r) {
   const order = r.per_breed_acc.map((acc, i) => ({ acc, i })).sort((a, b) => b.acc - a.acc || a.i - b.i);
   const bars = list => list.map(({ acc, i }) => h('li', {},
     h('span', { class: 'nm', text: breedName(i), title: breedName(i) }),
-    h('span', { class: 'tr' }, h('i', { style: `width:${(100 * acc).toFixed(1)}%` })),
+    h('span', { class: 'tr' }, h('i', { style: `--w:${(100 * acc).toFixed(1)}%` })),
     h('span', { class: 'v', text: pct0(acc) })));
   $('best').replaceChildren(...bars(order.slice(0, 5)));
   $('worst').replaceChildren(...bars(order.slice(-5).reverse()));
@@ -1035,6 +1069,9 @@ const breedsReady = versionReady
     breeds = list;
     renderSamples();
     if (current) renderTop10();
+    // A first photo, unless the reader got in first.
+    const first = breeds.indexOf(PREFILL);
+    if (first >= 0 && inputRun === 0) quiet(classify(samplePath(first)));
   })
   .catch(() => setError("Couldn't load the list of breeds. Try reloading the page."));
 

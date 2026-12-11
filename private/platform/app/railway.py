@@ -93,7 +93,7 @@ class Railway:
               id name
               environments { edges { node { id name isEphemeral
                 serviceInstances { edges { node {
-                  serviceId serviceName rootDirectory healthcheckPath cronSchedule
+                  serviceId serviceName rootDirectory watchPatterns healthcheckPath cronSchedule
                   source { repo image }
                   domains { serviceDomains { domain } customDomains { domain } }
                   latestDeployment { status createdAt meta }

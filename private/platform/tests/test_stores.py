@@ -124,3 +124,44 @@ def test_store_status_one_store_failing_leaves_the_other(monkeypatch):
     out, errors = stores.store_status("bundle-id: a.b\npackage-name: a.b\n")
     assert out["ios"] is None and out["android"] == {"production": {"name": "1.0"}}
     assert errors == ["App Store (a.b): HTTP 401"]
+
+
+def test_android_retries_an_edit_another_one_dropped(monkeypatch):
+    calls = []
+
+    class Res:
+        def __init__(self, code, body):
+            self.status_code, self._body, self.ok = code, body, code < 400
+
+        def json(self):
+            return self._body
+
+    class Session:
+        def post(self, url, json=None, timeout=None):
+            calls.append("POST")
+            return Res(200, {"id": f"e{len(calls)}"})
+
+        def get(self, url, timeout=None):
+            if calls.count("POST") == 1:
+                return Res(400, {"error": {"message": "This Edit has been deleted."}})
+            return Res(200, {"tracks": [{"track": "production", "releases": [{"name": "1.0.7", "versionCodes": ["14"], "status": "completed"}]}]})
+
+        def delete(self, url, timeout=None):
+            calls.append("DELETE")
+
+    monkeypatch.setattr(stores, "_play_session", lambda: Session())
+    monkeypatch.setattr(stores.time, "sleep", lambda s: None)
+    assert stores.android_status("ai.retry")["production"]["name"] == "1.0.7"
+    assert calls == ["POST", "DELETE", "POST", "DELETE"]
+
+
+def test_a_failed_read_serves_the_last_good_one(monkeypatch):
+    stores._cache["k"] = (stores.time.time() - stores.STORE_TTL - 5, {"old": True})
+
+    def boom():
+        raise stores.StoreError("Google Play: HTTP 400 for tracks")
+
+    assert stores._cached("k", boom) == {"old": True}
+    stores._cache["k"] = (stores.time.time() - stores.KEEP_LAST - 5, {"old": True})
+    with pytest.raises(stores.StoreError):
+        stores._cached("k", boom)

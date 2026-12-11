@@ -117,13 +117,10 @@
 
   <section id="status" class="provider" hidden>
     <div id="st-apps"></div>
-    <p class="note">Apps across, tiers down: from what people have on their phones to <code>main</code>. Store
-      versions are traced to their release tag and its commit. Each cell is checked against the tier it comes from
-      (Railway production against the <code>production</code> branch, staging against <code>main</code>, the
-      <code>production</code> branch and store builds against <code>main</code>): “= main” is the same commit, “4 behind”
-      counts the commits it lacks, amber when those change its part (the app, the backend, the service's folder). The mobile apps' Railway services deploy every push, so for them any commit behind is amber; learnfromdata.ai keeps watch paths, so only its folder counts.
-      Up: a service's domain answered below 500 within 8 seconds. Stores are read every 5 minutes, GitHub every 3,
-      Railway every minute.</p>
+    <p class="note">Store builds are traced to their release tag's commit and checked against <code>main</code>;
+      Railway against the branch it deploys (“deployed”: it runs that branch's head). Amber: behind in code that
+      matters. Hover a commit for its message, the services badge for each service. Stores refresh every 5 minutes,
+      GitHub every 3, Railway every minute.</p>
   </section>
 
   <p class="note" id="fx-note" hidden></p>

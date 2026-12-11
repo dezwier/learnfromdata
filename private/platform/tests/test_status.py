@@ -211,10 +211,37 @@ def test_drift_when_history_was_rewritten_compares_the_folder():
     assert status.drift(Rewritten(), {**row, "folder": "web"}, heads) == {"behind": None, "changed": False, "rewritten": True}
 
 
-def test_store_builds_get_their_tag_commit_and_how_far_main_is():
+def test_watch_patterns_decide_what_counts_as_behind():
+    """A service with Railway watch patterns (the site at the repo root) lags only on files they match."""
+    class Compare:
+        def __init__(self, files):
+            self.files = files
+
+        def get(self, path, ttl=None, raw=False):
+            assert "/compare/" in path
+            return {"ahead_by": 3, "files": [{"filename": f} for f in self.files]}
+
+    heads = {("o/r", "main"): {"sha": MAIN}}
+    site = {"repo": "o/r", "branch": "main", "sha": OLD, "folder": None, "watch": ["/website/**", "/artifacts/**"]}
+    assert status.drift(Compare(["private/platform/app.py"]), site, heads) == {"behind": 3, "changed": False}
+    assert status.drift(Compare(["website/src/x.astro"]), site, heads) == {"behind": 3, "changed": True}
+    assert status.drift(Compare(["private/platform/app.py"]), {**site, "watch": []}, heads)["changed"] is True
+
+
+def test_watch_pattern_matching():
+    assert status._watched("api/app/main.py", ["/api/**", "!/api/tests/**"])
+    assert not status._watched("api/tests/t.py", ["/api/**", "!/api/tests/**"])
+    assert status._watched("docs/a/README.md", ["*.md"])
+    assert not status._watched("websites/x", ["/website/**"])
+    assert status._watch_dirs(["/website/**", "/artifacts/**"]) == ["website", "artifacts"]
+    assert status._watch_dirs(["*.md"]) is None
+
+
+def test_store_builds_get_their_tag_commit_and_how_far_their_branch_is():
+    """Live builds against production (a release ships what production holds), test builds against main."""
     class Tags:
         def get(self, path, ttl=None, raw=False):
-            if path.endswith("/branches/main"):
+            if path.endswith("/branches/main") or path.endswith("/branches/production"):
                 return {"commit": {"sha": MAIN, "commit": {"committer": {"date": "x"}, "message": "m"}}}
             if "matching-refs/tags/v1.4.8" in path:
                 return [{"ref": "refs/tags/v1.4.8", "object": {"sha": "t" * 40, "type": "tag"}},
@@ -231,8 +258,9 @@ def test_store_builds_get_their_tag_commit_and_how_far_main_is():
               "android": {"production": {"name": "1.4.8"}, "internal": {"name": "53 (1.4.9)"}, "old": {"name": "x"}}}
     status.store_commits(Tags(), BY_SLUG["talivo"], stores)
     # iOS prefers its own tag; the annotated v1.4.8 leads to main itself
-    assert stores["ios"]["liveCommit"] == {"tag": "v1.4.8-ios", "sha": PROD[:7], "behind": 4, "changed": True}
+    assert stores["ios"]["liveCommit"] == {"tag": "v1.4.8-ios", "sha": PROD[:7], "ref": "production", "behind": 4, "changed": True}
     assert stores["ios"]["latest"]["commit"] is None  # no public v1.4.9 tag for the App Store
-    assert stores["android"]["production"]["commit"] == {"tag": "v1.4.8", "sha": MAIN[:7], "behind": 0, "changed": False}
+    assert stores["android"]["production"]["commit"] == {"tag": "v1.4.8", "sha": MAIN[:7], "ref": "production", "behind": 0, "changed": False}
     assert stores["android"]["internal"]["commit"]["tag"] == "v1.4.9-beta"
+    assert stores["android"]["internal"]["commit"]["ref"] == "main"
     assert stores["android"]["old"]["commit"] is None

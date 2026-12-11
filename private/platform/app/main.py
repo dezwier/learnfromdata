@@ -29,7 +29,8 @@ from .llm import collect_llm
 from .railway import Railway, RailwayError
 from .status import collect_status, github
 
-log = logging.getLogger(__name__)
+# uvicorn's own logger: it is the one that reaches the service's log in production.
+log = logging.getLogger("uvicorn.error")
 ROOT = Path(__file__).resolve().parent
 GATE_SECRET = os.getenv("PRIVATE_GATE_SECRET", "")
 CACHE_SECONDS = 300
@@ -78,6 +79,17 @@ app.include_router(feedback_router(), prefix="/api")
 
 
 _image_rate = RateLimit(limit=20, window=60)
+_image_slots = threading.BoundedSemaphore(8)  # fetches in flight, whoever asks
+
+
+class _HideImageProxy(logging.Filter):
+    """The pasted URL is in the query string: keep it out of uvicorn's access log."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        return "/api/image-proxy" not in record.getMessage()
+
+
+logging.getLogger("uvicorn.access").addFilter(_HideImageProxy())
 
 
 @app.get("/api/image-proxy")
@@ -85,13 +97,20 @@ def image_proxy(request: Request, url: str = "") -> Response:
     """A pasted photo URL fetched for the browser (app/image_proxy.py); public through nginx.
     Logs only the host and the resulting status."""
     host = host_of(url)
-    client = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip() or (
-        request.client.host if request.client else "unknown"
-    )
+    # nginx sets X-Client-IP from the last (edge-added, unforgeable) X-Forwarded-For entry.
+    client = (request.headers.get("x-client-ip") or "").strip() or (
+        (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+    ) or (request.client.host if request.client else "unknown")
     try:
+        busy = ProxyError("Too many links at once, try again in a minute.", 429)
         if not _image_rate.allow(client):
-            raise ProxyError("Too many links at once, try again in a minute.", 429)
-        jpeg = fetch_image(url)
+            raise busy
+        if not _image_slots.acquire(blocking=False):
+            raise busy
+        try:
+            jpeg = fetch_image(url)
+        finally:
+            _image_slots.release()
     except ProxyError as e:
         log.info("image-proxy host=%s status=%s", host, e.status)
         return JSONResponse({"error": e.message}, status_code=e.status, headers={"Cache-Control": "no-store"})

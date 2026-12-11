@@ -3,12 +3,14 @@
 Browsers cannot read most cross-origin images, so a pasted URL is fetched here. This faces the
 public internet, so every hop is checked: http/https on the default ports only, every resolved
 address must be public, the connection goes to the checked address (no second DNS lookup), at most
-3 redirects (each checked again), 10 s timeout, 8 MB cap. The body must decode as JPEG, PNG, WebP or
+3 redirects (each checked again), 10 s for the whole fetch, 8 MB cap. The body must decode as JPEG, PNG, WebP or
 GIF and is returned as a JPEG of at most 1024 px. Nothing is stored; errors carry no detail.
 """
 import ipaddress
 import socket
+import time
 import warnings
+from functools import partial
 from io import BytesIO
 from urllib.parse import urljoin, urlsplit
 
@@ -17,16 +19,14 @@ from PIL import Image, ImageOps
 
 MAX_BYTES = 8 * 1024 * 1024
 MAX_REDIRECTS = 3
-TIMEOUT = 10.0
+TIMEOUT = 10.0  # one deadline for the whole fetch: connect, every redirect and the body
+READ_TIMEOUT = 3.0  # longest wait for one chunk
+CHUNK = 64 * 1024
 MAX_PIXELS = 40_000_000
 MAX_SIDE = 1024
 FORMATS = {"JPEG", "PNG", "WEBP", "GIF"}
 REDIRECTS = {301, 302, 303, 307, 308}
 DEFAULT_PORTS = {"http": 80, "https": 443}
-
-# Decompression bombs: Pillow raises above 2x this and warns above 1x; the warning is an error too.
-Image.MAX_IMAGE_PIXELS = MAX_PIXELS
-warnings.filterwarnings("error", category=Image.DecompressionBombWarning)
 
 BAD_URL = "That doesn't look like a web address."
 REFUSED = "That address can't be fetched."
@@ -86,33 +86,65 @@ def _parse(url: str) -> tuple[str, str, int, str]:
     return scheme, host, DEFAULT_PORTS[scheme], path
 
 
-def default_opener(ip: str, port: int, scheme: str, host: str, path: str):
-    """One GET to the checked `ip`; TLS and the Host header use the real host name."""
+def default_opener(ip: str, port: int, scheme: str, host: str, path: str, *, deadline: float | None = None):
+    """One GET to the checked `ip`; TLS and the Host header use the real host name. `deadline` is a
+    time.monotonic() instant. The body is not decoded (no gzip/deflate) and the pool goes with the response."""
+    left = TIMEOUT if deadline is None else deadline - time.monotonic()
+    if left <= 0:
+        raise TimeoutError
+    timeout = urllib3.Timeout(connect=left, read=min(left, READ_TIMEOUT))
     if scheme == "https":
-        pool = urllib3.HTTPSConnectionPool(ip, port, server_hostname=host, assert_hostname=host, cert_reqs="CERT_REQUIRED")
+        pool = urllib3.HTTPSConnectionPool(
+            ip, port, server_hostname=host, assert_hostname=host, cert_reqs="CERT_REQUIRED", timeout=timeout)
     else:
-        pool = urllib3.HTTPConnectionPool(ip, port)
+        pool = urllib3.HTTPConnectionPool(ip, port, timeout=timeout)
     shown = f"[{host}]" if ":" in host else host
-    return pool.urlopen(
-        "GET", path, headers={"Host": shown, "Accept": "image/*", "User-Agent": "learnfromdata-image-proxy"},
-        redirect=False, retries=False, preload_content=False, timeout=urllib3.Timeout(total=TIMEOUT),
-    )
+    try:
+        response = pool.urlopen(
+            "GET", path,
+            headers={"Host": shown, "Accept": "image/*", "Accept-Encoding": "identity", "User-Agent": "learnfromdata-image-proxy"},
+            redirect=False, retries=False, preload_content=False, decode_content=False, timeout=timeout,
+        )
+    except Exception:
+        pool.close()
+        raise
+    response.lfd_pool = pool
+    return response
 
 
 def _release(response) -> None:
-    for name in ("drain_conn", "release_conn"):
+    """Close without reading: a server must not be able to keep us downloading."""
+    for target in (response, getattr(response, "lfd_pool", None)):
         try:
-            getattr(response, name)()
-        except Exception:  # noqa: BLE001 - best effort; fakes may not have these
+            if target is not None:
+                target.close()
+        except Exception:  # noqa: BLE001 - best effort; fakes may not have close()
             pass
-    try:
-        response.close()
-    except Exception:  # noqa: BLE001
-        pass
 
 
-def _download(url: str, resolve, opener) -> bytes:
+def _read_body(response, deadline: float) -> bytes:
+    read = getattr(response, "read1", None) or response.read  # read1 returns what has arrived
+    chunks, size = [], 0
+    while True:
+        if time.monotonic() > deadline:
+            raise ProxyError(UNREACHABLE, 502)
+        try:
+            chunk = read(min(CHUNK, MAX_BYTES + 1 - size))
+        except Exception as e:  # noqa: BLE001
+            raise ProxyError(UNREACHABLE, 502) from e
+        if not chunk:
+            return b"".join(chunks)
+        chunks.append(chunk)
+        size += len(chunk)
+        if size > MAX_BYTES:
+            raise ProxyError(TOO_BIG, 413)
+
+
+def _download(url: str, resolve, opener, deadline: float) -> bytes:
+    opener = opener or partial(default_opener, deadline=deadline)
     for hop in range(MAX_REDIRECTS + 1):
+        if time.monotonic() > deadline:
+            raise ProxyError(UNREACHABLE, 502)
         scheme, host, port, path = _parse(url)
         ip = _public_ips(host, port, resolve)[0]
         try:
@@ -125,7 +157,7 @@ def _download(url: str, resolve, opener) -> bytes:
                 location = response.headers.get("Location")
                 if not location or hop == MAX_REDIRECTS:
                     raise ProxyError(UNREACHABLE, 502)
-                url = urljoin(f"{scheme}://{host if ':' not in host else f'[{host}]'}{path}", location)
+                url = urljoin(f"{scheme}://{f'[{host}]' if ':' in host else host}{path}", location)
                 continue
             if not 200 <= status < 300:
                 raise ProxyError(UNREACHABLE, 502)
@@ -134,13 +166,7 @@ def _download(url: str, resolve, opener) -> bytes:
                     raise ProxyError(TOO_BIG, 413)
             except ValueError:
                 pass
-            try:
-                body = response.read(MAX_BYTES + 1)
-            except Exception as e:  # noqa: BLE001
-                raise ProxyError(UNREACHABLE, 502) from e
-            if len(body) > MAX_BYTES:
-                raise ProxyError(TOO_BIG, 413)
-            return body
+            return _read_body(response, deadline)
         finally:
             _release(response)
     raise ProxyError(UNREACHABLE, 502)  # unreachable: the loop returns or raises
@@ -148,16 +174,20 @@ def _download(url: str, resolve, opener) -> bytes:
 
 def _to_jpeg(body: bytes) -> bytes:
     try:
-        im = Image.open(BytesIO(body))
-        if im.format not in FORMATS or im.width * im.height > MAX_PIXELS:
-            raise ProxyError(NOT_IMAGE, 415)
-        im.seek(0)  # the first frame of a GIF
-        im.load()
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            im = Image.open(BytesIO(body))
+            if im.format not in FORMATS or im.width * im.height > MAX_PIXELS:
+                raise ProxyError(NOT_IMAGE, 415)
+            if im.format == "JPEG":
+                im.draft("RGB", (2 * MAX_SIDE, 2 * MAX_SIDE))  # decode at a reduced size
+            im.seek(0)  # the first frame of a GIF
+            im.load()
         im = ImageOps.exif_transpose(im)
         rgba = im.convert("RGBA")
+        rgba.thumbnail((MAX_SIDE, MAX_SIDE))
         out = Image.new("RGB", rgba.size, (255, 255, 255))
         out.paste(rgba, mask=rgba.getchannel("A"))
-        out.thumbnail((MAX_SIDE, MAX_SIDE))
         buf = BytesIO()
         out.save(buf, "JPEG", quality=88)
         return buf.getvalue()
@@ -167,9 +197,10 @@ def _to_jpeg(body: bytes) -> bytes:
         raise ProxyError(NOT_IMAGE, 415) from e
 
 
-def fetch_image(url: str, *, resolve=socket.getaddrinfo, opener=None) -> bytes:
-    """The image at `url` as JPEG bytes; raises ProxyError(message, status)."""
-    return _to_jpeg(_download(url, resolve, opener or default_opener))
+def fetch_image(url: str, *, resolve=socket.getaddrinfo, opener=None, deadline_s: float = TIMEOUT) -> bytes:
+    """The image at `url` as JPEG bytes; raises ProxyError(message, status). `deadline_s` covers
+    the whole fetch (connect, redirects, body)."""
+    return _to_jpeg(_download(url, resolve, opener, time.monotonic() + deadline_s))
 
 
 def host_of(url: str) -> str:

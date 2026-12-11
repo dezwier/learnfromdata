@@ -1,4 +1,8 @@
 import logging
+import socket
+import threading
+import time
+from functools import partial
 from io import BytesIO
 
 import pytest
@@ -71,11 +75,9 @@ def test_every_resolved_address_must_be_public():
 
 @pytest.mark.parametrize("url", ["http://[::1]/a.jpg", "http://127.0.0.1/a.jpg", "http://[::ffff:10.0.0.1]/a.jpg"])
 def test_ip_literals_use_the_same_checks(url):
-    import socket
     with pytest.raises(ProxyError) as e:
         fetch_image(url, opener=never)  # the real resolver: literals need no network
     assert e.value.status == 403
-    assert socket  # real getaddrinfo used
 
 
 def test_unresolvable_host_is_502():
@@ -125,7 +127,7 @@ def test_redirect_without_location_is_502():
     assert e.value.status == 502
 
 
-@pytest.mark.parametrize("status", [404, 500, 204 + 100])
+@pytest.mark.parametrize("status", [404, 500, 304])
 def test_non_2xx_is_502(status):
     with pytest.raises(ProxyError) as e:
         fetch_image("http://x.com/a", resolve=public, opener=serving(Resp(b"x", status=status)))
@@ -249,6 +251,159 @@ def test_route_rate_limit(client, monkeypatch):
 
 def test_route_logs_only_host_and_status(client, monkeypatch, caplog):
     monkeypatch.setattr(main, "fetch_image", lambda url: b"j")
-    with caplog.at_level(logging.INFO, logger="app.main"):
+    with caplog.at_level(logging.INFO, logger="uvicorn.error"):
         client.get("/api/image-proxy", params={"url": "https://pics.example.com/secret/path.png?token=abc"})
     assert [r.getMessage() for r in caplog.records] == ["image-proxy host=pics.example.com status=200"]
+
+
+def test_busy_proxy_answers_429(client, monkeypatch):
+    monkeypatch.setattr(main, "fetch_image", lambda url: b"j")
+    monkeypatch.setattr(main, "_image_slots", threading.BoundedSemaphore(0))
+    r = client.get("/api/image-proxy", params={"url": "http://x.com/a"})
+    assert (r.status_code, r.json()) == (429, {"error": "Too many links at once, try again in a minute."})
+
+
+def test_slot_is_released_after_each_fetch(client, monkeypatch):
+    def fail(url):
+        raise ProxyError("Couldn't reach that site.", 502)
+
+    monkeypatch.setattr(main, "fetch_image", fail)
+    monkeypatch.setattr(main, "_image_slots", threading.BoundedSemaphore(1))
+    for _ in range(3):
+        assert client.get("/api/image-proxy", params={"url": "http://x.com/a"}).status_code == 502
+
+
+def test_rate_limit_keys_on_x_client_ip(client, monkeypatch):
+    monkeypatch.setattr(main, "fetch_image", lambda url: b"j")
+    forged = lambda n: {"X-Client-IP": "9.9.9.9", "X-Forwarded-For": f"10.0.0.{n}"}  # noqa: E731
+    codes = [client.get("/api/image-proxy", params={"url": "http://x.com/a"}, headers=forged(n)).status_code
+             for n in range(21)]
+    assert codes[-1] == 429  # a forged X-Forwarded-For does not get a fresh allowance
+
+
+def test_uvicorn_access_log_drops_the_proxy_url():
+    f = next(f for f in logging.getLogger("uvicorn.access").filters if isinstance(f, main._HideImageProxy))
+
+    def record(path):
+        return logging.LogRecord("uvicorn.access", logging.INFO, "", 0, '%s - "%s %s HTTP/%s" %d',
+                                 ("1.2.3.4:1", "GET", path, "1.1", 200), None)
+
+    assert not f.filter(record("/api/image-proxy?url=http%3A%2F%2Fx.com%2Fa.png"))
+    assert f.filter(record("/api/usage?range=7d"))
+
+
+# ---- the real opener against local sockets (the proxy's own checks are bypassed: it is the
+# time and size limits and the request itself that are tested) ----
+
+def local_server(handler):
+    srv = socket.socket()
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(5)
+    srv.settimeout(0.2)
+    stop = threading.Event()
+
+    def loop():
+        while not stop.is_set():
+            try:
+                conn, _ = srv.accept()
+            except OSError:
+                continue
+            threading.Thread(target=handler, args=(conn,), daemon=True).start()
+
+    threading.Thread(target=loop, daemon=True).start()
+    return srv.getsockname()[1], lambda: (stop.set(), srv.close())
+
+
+def real_fetch(port, deadline_s):
+    deadline = time.monotonic() + deadline_s
+    opener = lambda ip, p, scheme, host, path: image_proxy.default_opener(  # noqa: E731
+        "127.0.0.1", port, scheme, host, path, deadline=deadline)
+    return fetch_image("http://pics.example.com/a.png", resolve=public, opener=opener, deadline_s=deadline_s)
+
+
+def read_request(conn):
+    data = b""
+    while b"\r\n\r\n" not in data:
+        data += conn.recv(4096)
+    return data
+
+
+def test_default_opener_sends_real_host_and_no_credentials():
+    seen = []
+
+    def handler(conn):
+        seen.append(read_request(conn).decode().lower())
+        body = image_bytes()
+        conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: %d\r\nConnection: close\r\n\r\n" % len(body) + body)
+        conn.close()
+
+    port, stop = local_server(handler)
+    try:
+        assert Image.open(BytesIO(real_fetch(port, 5))).format == "JPEG"
+    finally:
+        stop()
+    head = seen[0]
+    assert "host: pics.example.com\r\n" in head
+    assert "cookie" not in head and "authorization" not in head
+    assert "accept-encoding: identity" in head
+
+
+def timed(port, deadline_s, limit):
+    start = time.monotonic()
+    with pytest.raises(ProxyError) as e:
+        real_fetch(port, deadline_s)
+    assert time.monotonic() - start < limit
+    return e.value
+
+
+def test_endless_404_body_does_not_hold_the_proxy():
+    def handler(conn):
+        read_request(conn)
+        try:
+            conn.sendall(b"HTTP/1.1 404 Not Found\r\n\r\n")
+            while True:
+                conn.sendall(b"x" * 65536)
+        except OSError:
+            pass
+
+    port, stop = local_server(handler)
+    try:
+        assert timed(port, 5, 3).status == 502
+    finally:
+        stop()
+
+
+def test_huge_content_length_streaming_is_413_at_once():
+    def handler(conn):
+        read_request(conn)
+        try:
+            conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 999999999\r\n\r\n")
+            while True:
+                conn.sendall(b"x" * 65536)
+        except OSError:
+            pass
+
+    port, stop = local_server(handler)
+    try:
+        assert timed(port, 5, 3).status == 413
+    finally:
+        stop()
+
+
+def test_slow_drip_hits_the_deadline():
+    def handler(conn):
+        read_request(conn)
+        try:
+            conn.sendall(b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n")
+            while True:
+                conn.sendall(b"x")
+                time.sleep(0.2)
+        except OSError:
+            pass
+
+    port, stop = local_server(handler)
+    try:
+        err = timed(port, 1, 3)
+        assert (err.status, err.message) == (502, "Couldn't reach that site.")
+    finally:
+        stop()

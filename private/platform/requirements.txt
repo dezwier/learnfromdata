@@ -1,4 +1,5 @@
 fastapi>=0.110
 uvicorn[standard]>=0.29
 google-auth[requests]>=2.29
+PyJWT[crypto]>=2.8
 lfd-feedback @ https://github.com/dezwier/learnfromdata/archive/1b43acbc2f3cd5ef15925cd7f4d0449db41db7a7.tar.gz#subdirectory=shared/feedback/python

@@ -22,6 +22,12 @@ translation; see `AI_SERVICE` in `app/gcp.py`). Each view lists only the provide
   shown), commits since the release that touch the app's folder, and `GET {api}/api/v1/config/app-version`.
   Cached a minute (the page asks again every minute); GitHub branch heads and runs 3 minutes,
   comparisons between two commits for good. No domains in the answer.
+- **Stores** in the Status view (`app/stores.py`): the App Store's live version, the one waiting for
+  Apple (or rejected) and the newest TestFlight build; each Google Play track's newest release (read
+  in a Play edit that is deleted again, never committed). Same keys and names as the releases:
+  `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `PLAY_SERVICE_ACCOUNT_JSON` (raw or base64), set from
+  the Mac with `shared/deploy/deploy monitoring-secrets`. Bundle id and package name: each app's
+  release workflow. Cached 5 minutes.
 
 - Railway service `private-platform` (root `/private/platform`), no public domain. The website's
   nginx proxies `learnfromdata.ai/monitoring/app/` to it, with `X-Private-Gate`.

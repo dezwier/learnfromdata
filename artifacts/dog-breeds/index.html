@@ -88,12 +88,12 @@ input[type=range]:disabled{opacity:.4}
 #top10 .pct{font-variant-numeric:tabular-nums;font-size:15px}
 #top10 .bar{grid-column:2/4;height:6px;border-radius:3px;background:var(--rule);overflow:hidden}
 #top10 .bar i{display:block;height:100%;background:var(--mut);border-radius:3px}
-#top10 li[aria-current=true] button{background:var(--posw)}
-#top10 li[aria-current=true] .name{font-weight:600}
-#top10 li[aria-current=true] .bar i{background:var(--pos)}
+#top10 button[aria-pressed=true]{background:var(--posw)}
+#top10 button[aria-pressed=true] .name{font-weight:600}
+#top10 button[aria-pressed=true] .bar i{background:var(--pos)}
 #top10 li:first-child .pct{font:500 20px/1 Spectral,Georgia,serif}
 .placeholder{color:var(--mut);font-size:14px;padding:14px 0}
-#unsure{margin:14px 0 0;padding:10px 14px;background:var(--soft);border-radius:6px;font-size:14px}
+#unsure{margin:0 0 14px;padding:10px 14px;background:var(--soft);border-radius:6px;font-size:14px}
 #unsure b{font-weight:600}
 @media(max-width:900px){.cls{grid-template-columns:minmax(0,1fr)}#drop{height:min(78vw,460px)}}
 @media(max-width:600px){#url-form{flex-basis:100%}.samp{flex-direction:column;align-items:stretch}.ctl>.btn,.ctl>.f{flex:1 1 auto}}
@@ -132,10 +132,10 @@ input[type=range]:disabled{opacity:.4}
   </div>
   <div class="res">
     <div id="loadbox"><progress id="loading" max="1" hidden></progress><span id="status" aria-live="polite"></span></div>
+    <p id="unsure" hidden><b>Not sure.</b> No breed scores above 30%. The photo may show a mixed breed, a breed outside these 120, several dogs, or no dog at all.</p>
     <h3>Top 10 of 120 breeds <span id="which"></span></h3>
     <ol id="top10"></ol>
     <p class="placeholder" id="nothing">The ten most likely breeds will appear here.</p>
-    <p id="unsure" hidden><b>Not sure.</b> No breed scores above 30%. The photo may show a mixed breed, a breed outside these 120, several dogs, or no dog at all.</p>
   </div>
 </div>
 </div></section>

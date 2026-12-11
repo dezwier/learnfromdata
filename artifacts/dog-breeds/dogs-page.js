@@ -1,7 +1,7 @@
 // Dog Breeds page: inputs, ONNX Runtime sessions and the Classify section.
 // Pure maths lives in dogs-core.js; this file owns the DOM. Later sections listen for
 // the `dogs:result` event on document (detail = window.dogs.current).
-import { SIZE, toTensor, softmax, topK, camFor, colormap, isUnsure } from './dogs-core.js';
+import { SIZE, toTensor, softmax, topK, camFor, colormap, isUnsure, compositeOnWhite, resizeBilinear } from './dogs-core.js';
 
 const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
 const params = new URLSearchParams(location.search);
@@ -19,6 +19,7 @@ const MODEL_NAME = { finetuned: 'fine-tuned model', scratch: 'from-scratch model
 const SAMPLE_BREEDS = ['Golden Retriever', 'Pug', 'Siberian Husky', 'Border Collie', 'Beagle',
   'German Shepherd', 'French Bulldog', 'Pembroke', 'Chihuahua', 'Samoyed'];
 const DISPLAY_MAX = 1600; // long side of the photo as shown; the model always sees the whole photo at 224x224
+const READ_MAX = 16_777_216; // pixels read back at full size (Safari's canvas limit); only bigger photos are pre-shrunk
 
 const $ = id => document.getElementById(id);
 const el = {
@@ -191,15 +192,18 @@ async function decode(blob) {
   }
 }
 
-// The whole photo squeezed to 224x224 (no crop), transparent parts on white.
+// The whole photo squeezed to 224x224 (no crop) exactly as predict.py does it: transparent parts
+// composited on white at full size, then Pillow's bilinear resize (dogs-core.js), not the canvas's.
 function pixels224(bitmap) {
+  const k = Math.min(1, Math.sqrt(READ_MAX / (bitmap.width * bitmap.height)));
+  const w = Math.max(1, Math.round(bitmap.width * k)), h = Math.max(1, Math.round(bitmap.height * k));
   const c = document.createElement('canvas');
-  c.width = c.height = SIZE;
+  c.width = w;
+  c.height = h;
   const ctx = c.getContext('2d', { willReadFrequently: true });
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, SIZE, SIZE);
-  ctx.drawImage(bitmap, 0, 0, SIZE, SIZE);
-  return ctx.getImageData(0, 0, SIZE, SIZE).data;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(bitmap, 0, 0, w, h);
+  return resizeBilinear(compositeOnWhite(ctx.getImageData(0, 0, w, h).data), w, h);
 }
 
 // The decoded (upright) photo re-encoded for display, so what you see is what the model saw.
@@ -209,6 +213,7 @@ function photoBlob(bitmap) {
   c.width = Math.max(1, Math.round(bitmap.width * k));
   c.height = Math.max(1, Math.round(bitmap.height * k));
   const ctx = c.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, c.width, c.height);
   ctx.drawImage(bitmap, 0, 0, c.width, c.height);
@@ -262,9 +267,9 @@ function renderTop10() {
   el.top10.replaceChildren(...current.top.map(({ index, p }, rank) => {
     const li = document.createElement('li');
     li.dataset.index = index;
-    if (index === current.selected) li.setAttribute('aria-current', 'true');
     const b = document.createElement('button');
     b.type = 'button';
+    b.setAttribute('aria-pressed', String(index === current.selected));
     const pct = (100 * p).toFixed(1) + '%';
     b.innerHTML = '<span class="rk"></span><span class="name"></span><span class="pct"></span><span class="bar"><i></i></span>';
     b.querySelector('.rk').textContent = rank + 1;
@@ -281,8 +286,7 @@ function selectBreed(index) {
   if (!current) return;
   current.selected = index;
   for (const li of el.top10.children) {
-    if (Number(li.dataset.index) === index) li.setAttribute('aria-current', 'true');
-    else li.removeAttribute('aria-current');
+    li.firstChild.setAttribute('aria-pressed', String(Number(li.dataset.index) === index));
   }
   drawHeat();
 }
@@ -315,15 +319,18 @@ function syncOverlay() {
 
 const LUT = Array.from({ length: 256 }, (_, i) => colormap(i / 255));
 
-// The selected breed's 7x7 map, upsampled bilinearly over the photo and coloured.
+// The selected breed's 7x7 map, upsampled bilinearly over the photo and coloured. It is drawn
+// once per (result, breed, size); the strength slider only sets the canvas's opacity.
+let drawn = null;
 function drawHeat() {
   const o = el.overlay;
-  const ctx = o.getContext('2d');
   const placed = syncOverlay();
+  const key = current && placed ? [o.width, o.height, current.selected] : null;
+  if (drawn && key && drawn.result === current && drawn.key.join() === key.join()) return;
+  drawn = key && { result: current, key };
+  const ctx = o.getContext('2d');
   ctx.clearRect(0, 0, o.width, o.height);
-  if (!current || !placed) return;
-  const s = Number(el.strength.value) / 100;
-  if (s <= 0) return;
+  if (!key) return;
   const cam = camFor(current.cams, current.selected);
   const W = o.width, H = o.height, n = 7;
   const img = ctx.createImageData(W, H);
@@ -344,7 +351,7 @@ function drawHeat() {
       const v = top + (bot - top) * fy;
       const c = LUT[(v * 255 + 0.5) | 0];
       d[o4] = c[0]; d[o4 + 1] = c[1]; d[o4 + 2] = c[2];
-      d[o4 + 3] = 255 * s * (0.2 + 0.8 * v);
+      d[o4 + 3] = 255 * (0.2 + 0.8 * v);
     }
   }
   ctx.putImageData(img, 0, 0);
@@ -409,9 +416,16 @@ document.addEventListener('paste', e => {
 });
 
 // Drops anywhere on the page count, so a near miss doesn't open the photo in the tab.
-document.addEventListener('dragover', e => { e.preventDefault(); el.drop.classList.add('over'); });
+// Text dragged into a field (no files) keeps its normal behaviour.
+const intoField = e => e.target.closest?.('input, textarea') && !e.dataTransfer?.types.includes('Files');
+document.addEventListener('dragover', e => {
+  if (intoField(e)) return;
+  e.preventDefault();
+  el.drop.classList.add('over');
+});
 document.addEventListener('dragleave', e => { if (!e.relatedTarget) el.drop.classList.remove('over'); });
 document.addEventListener('drop', e => {
+  if (intoField(e)) return;
   e.preventDefault();
   el.drop.classList.remove('over');
   const dt = e.dataTransfer;
@@ -432,7 +446,9 @@ el.top10.addEventListener('click', e => {
   if (li) selectBreed(Number(li.dataset.index));
 });
 
-el.strength.addEventListener('input', drawHeat);
+const applyStrength = () => { el.overlay.style.opacity = String(Number(el.strength.value) / 100); };
+el.strength.addEventListener('input', applyStrength);
+applyStrength();
 el.heat.addEventListener('change', () => {
   el.overlay.hidden = !el.heat.checked;
   el.strength.disabled = !el.heat.checked;

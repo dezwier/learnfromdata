@@ -15,7 +15,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PY = '/home/user/.venvs/dogs/bin/python';
+const PY = process.env.DOGS_PY ?? 'python3'; // needs Pillow
 const T = { timeout: 60_000 };
 
 let server, browser, context, base, dir;
@@ -142,13 +142,16 @@ test('upload a JPEG through the file picker', T, async () => {
   await page.done();
 });
 
-test('strength 0 makes the overlay transparent, and the switch hides it', T, async () => {
+test('strength sets the overlay opacity (0 is transparent), and the switch hides it', T, async () => {
   const page = await open();
   await nextResult(page, () => page.locator('#samples button[data-index]').first().click());
   assert.equal(await page.locator('#strength').inputValue(), '55');
+  const opacity = () => page.locator('#overlay').evaluate(c => getComputedStyle(c).opacity);
+  assert.equal(await opacity(), '0.55');
   await page.locator('#strength').fill('0');
-  assert.equal(await overlayAlpha(page), 0);
+  assert.equal(await opacity(), '0');
   await page.locator('#strength').fill('80');
+  assert.equal(await opacity(), '0.8');
   assert.ok(await overlayAlpha(page) > 0);
   await page.locator('#heat-toggle').uncheck();
   assert.ok(await page.locator('#overlay').isHidden());
@@ -161,9 +164,10 @@ test('clicking the second row marks it and redraws the heatmap', T, async () => 
   await nextResult(page, () => page.locator('#samples button[data-index]').first().click());
   const before = await overlayPixels(page);
   const second = page.locator('#top10 li').nth(1);
+  assert.equal(await page.locator('#top10 li button').first().getAttribute('aria-pressed'), 'true');
   await second.click();
-  assert.equal(await second.getAttribute('aria-current'), 'true');
-  assert.equal(await page.locator('#top10 li').first().getAttribute('aria-current'), null);
+  assert.equal(await second.locator('button').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('#top10 li button').first().getAttribute('aria-pressed'), 'false');
   const after = await overlayPixels(page);
   assert.notDeepEqual(after, before);
   await page.done();
@@ -328,6 +332,19 @@ test('paste and drop are accepted', T, async () => {
   await page.done();
 });
 
+test('text dragged into the link field is left to the browser', T, async () => {
+  const page = await open();
+  const prevented = await page.evaluate(() => {
+    const dt = new DataTransfer();
+    dt.setData('text/plain', 'https://dogs.example/dog.jpg');
+    const ev = new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true });
+    document.getElementById('url').dispatchEvent(ev);
+    return ev.defaultPrevented;
+  });
+  assert.equal(prevented, false);
+  await page.done();
+});
+
 test('unsure note follows the top probability', T, async () => {
   const page = await open();
   const show = top => page.evaluate(top => {
@@ -337,6 +354,8 @@ test('unsure note follows the top probability', T, async () => {
   }, top);
   await show(0.2);
   assert.ok(await page.locator('#unsure').isVisible());
+  assert.ok(await page.evaluate(() => // above the list, so it sits next to the photo on phones
+    document.getElementById('unsure').compareDocumentPosition(document.getElementById('top10')) & Node.DOCUMENT_POSITION_FOLLOWING));
   assert.equal(await page.locator('#top10 li').first().getAttribute('data-index'), '7');
   await show(0.9);
   assert.ok(await page.locator('#unsure').isHidden());

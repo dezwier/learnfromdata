@@ -18,6 +18,7 @@ const { app } = Astro.props;
 const slug = app?.slug ?? "all";
 const title = app ? app.name : "All apps";
 const frameSrc = `/monitoring/app/?embed=1${app ? `&app=${app.slug}` : ""}`;
+const allSrc = "/monitoring/app/?embed=1";
 // Generic line icons, drawn in the text colour.
 const views = [
   { view: "status", label: "Status", icon: "M3 12h4l3-8 4 16 3-8h4" },
@@ -43,7 +44,8 @@ const views = [
 <div class="mon-body">
   {views.map((v) => (
     <div class="mon-pane" data-pane={v.view} hidden>
-      <iframe class="artifact-app" data-frame data-src={`${frameSrc}&view=${v.view}`} title={`${title}: ${v.label}`}></iframe>
+      {/* Status shows every app side by side: one app's view of it adds nothing */}
+      <iframe class="artifact-app" data-frame data-src={`${v.view === "status" ? allSrc : frameSrc}&view=${v.view}`} title={`${v.view === "status" ? "All apps" : title}: ${v.label}`}></iframe>
     </div>
   ))}
 </div>
@@ -80,6 +82,9 @@ const views = [
     const view = pane.dataset.pane;
     for (const p of panes) p.hidden = p !== pane;
     for (const t of tabs) t.setAttribute("aria-selected", String(t.dataset.view === view));
+    // Status is always every app: no app to pick there.
+    const strip = document.querySelector<HTMLElement>(".app-strip-apps");
+    if (strip) strip.style.visibility = view === "status" ? "hidden" : "";
     // Switching app keeps the view; Status, the default, needs no hash.
     for (const a of document.querySelectorAll<HTMLAnchorElement>("[data-app-link]")) {
       a.hash = view === "status" ? "" : view ?? "";

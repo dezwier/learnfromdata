@@ -1013,12 +1013,12 @@ function line(...parts) {
 }
 const skelCell = () => [line(skel("70px")), line(skel("120px")), line(skel("90px"))];
 const none = (text = "–") => [line(sub(text))];
-// "= main", or "4 behind main" (amber when those commits change the part this cell is about)
+// "= main", or "4 behind" (its branch on hover; amber when those commits change the part this cell is about)
 function behindBadge(info, ref, what) {
   if (!info || info.behind == null) return null;
   if (info.behind === 0) return badge("ok", `= ${ref}`);
-  return badge(info.changed ? "warn" : "", `${info.behind} behind ${ref}`,
-    info.changed ? `${ref} has changed the ${what} since` : `${ref} moved on, but not in the ${what}`);
+  return badge(info.changed ? "warn" : "", `${info.behind} behind`,
+    `${info.behind} behind ${ref}: ` + (info.changed ? `${ref} has changed the ${what} since` : `${ref} moved on, but not in the ${what}`));
 }
 // a store build: its release tag, its commit, and how far its branch (main, or development for a test build) is ahead of it
 function buildLine(repo, c) {
@@ -1184,12 +1184,23 @@ const CELL = {
   devbranch: (a) => branchCell(a, "development"),
 };
 
+// The app's logo, as the website has it (the page is framed at learnfromdata.ai); its colour dot
+// where there is none.
+function appLogo(a) {
+  const img = el("img", "app-logo");
+  img.alt = "";
+  img.src = `/work/logos/${a.slug === "learnfromdata" ? "lfd" : a.slug}-mark.png`;
+  img.addEventListener("error", () => {
+    const dot = el("span", "dot");
+    dot.style.background = a.color;
+    img.replaceWith(dot);
+  });
+  return img;
+}
 function appHead(a) {
   const head = el("div", "m-app");
   const h = el("h2");
-  const dot = el("span", "dot");
-  dot.style.background = a.color;
-  h.append(dot, a.repo ? link(`https://github.com/${a.repo.repo}`, el("span", "", a.name)) : el("span", "", a.name));
+  h.append(appLogo(a), a.repo ? link(`https://github.com/${a.repo.repo}`, el("span", "", a.name)) : el("span", "", a.name));
   const issues = problems(a);
   const state = issues.length ? badge("bad", plural(issues.length, "issue"))
     : a.services !== undefined && a.repo !== undefined && a.stores !== undefined ? badge("ok", "All good") : badge("", "checking");

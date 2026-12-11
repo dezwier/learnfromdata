@@ -103,6 +103,7 @@ td.num, th:nth-child(n+3) { text-align: right; font-variant-numeric: tabular-num
 .m-app { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; padding: 6px 10px 10px; }
 .m-app h2 { display: flex; align-items: center; font-size: 16px; }
 .m-app h2 a { color: inherit; text-decoration: none; }
+.m-app h2 .app-logo { width: 22px; height: 22px; object-fit: contain; margin-right: 8px; flex-shrink: 0; }
 .m-row { padding: 10px 10px 10px 14px; border-left: 10px solid var(--g, var(--line)); border-radius: 8px 0 0 8px; }
 .m-row h3 { margin: 0; font-size: 14px; font-weight: 600; }
 .m-row p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }

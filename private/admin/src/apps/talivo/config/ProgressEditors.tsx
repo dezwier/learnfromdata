@@ -75,22 +75,6 @@ export function XpRewardsEditor({ value: current, onChange }: ConfigEditorProps)
             }
           />
         </label>
-        <label className="config-xp-cell">
-          <span>Talks word sent</span>
-          <input
-            className="config-input"
-            type="number"
-            min={0}
-            step={1}
-            value={value.talks.word_sent}
-            onChange={(e) =>
-              onDraftChange({
-                ...value,
-                talks: { word_sent: parseInt(e.target.value, 10) || 0 },
-              })
-            }
-          />
-        </label>
       </div>
   )
 }
@@ -113,7 +97,6 @@ export function CefrMilestonesEditor({ value: current, onChange }: ConfigEditorP
               <th>All words</th>
               <th>All lessons</th>
               <th>Exercises</th>
-              <th>Talks words</th>
             </tr>
           </thead>
           <tbody>
@@ -155,21 +138,6 @@ export function CefrMilestonesEditor({ value: current, onChange }: ConfigEditorP
                         })
                       }
                       aria-label={`${band} exercises`}
-                    />
-                  </td>
-                  <td>
-                    <input
-                      className="config-input config-input--compact"
-                      type="number"
-                      min={0}
-                      step={1}
-                      value={row.talks_words}
-                      onChange={(e) =>
-                        patchBand(band, {
-                          talks_words: parseInt(e.target.value, 10) || 0,
-                        })
-                      }
-                      aria-label={`${band} talks words`}
                     />
                   </td>
                 </tr>

@@ -13,14 +13,12 @@ export type XpRewardsDraft = {
     complete_lesson: number
     standalone_exercise_success: number
   }
-  talks: { word_sent: number }
 }
 
 export type CefrBandDraft = {
   complete_all_words: boolean
   complete_all_lessons: boolean
   successful_exercises: number
-  talks_words: number
 }
 
 export type CefrMilestonesDraft = Record<(typeof CEFR_BANDS)[number], CefrBandDraft>
@@ -46,7 +44,6 @@ export function xpRewardsFrom(value: unknown): XpRewardsDraft {
   const raw = asRecord(value)
   const vocab = asRecord(raw.vocabulary)
   const ling = asRecord(raw.linguistics)
-  const talks = asRecord(raw.talks)
   return {
     vocabulary: {
       learn_word_card: num(vocab.learn_word_card, 20),
@@ -57,7 +54,6 @@ export function xpRewardsFrom(value: unknown): XpRewardsDraft {
       complete_lesson: num(ling.complete_lesson, 50),
       standalone_exercise_success: num(ling.standalone_exercise_success, 10),
     },
-    talks: { word_sent: num(talks.word_sent, 10) },
   }
 }
 
@@ -70,7 +66,6 @@ export function cefrMilestonesFrom(value: unknown): CefrMilestonesDraft {
       complete_all_words: Boolean(row.complete_all_words ?? true),
       complete_all_lessons: Boolean(row.complete_all_lessons ?? true),
       successful_exercises: num(row.successful_exercises, 1000),
-      talks_words: num(row.talks_words, 1000),
     }
   }
   return out

@@ -9,7 +9,6 @@ describe('ProgressEditors parsers', () => {
     expect(draft.vocabulary.graduate_word).toBe(40)
     expect(draft.linguistics.complete_lesson).toBe(50)
     expect(draft.linguistics.standalone_exercise_success).toBe(10)
-    expect(draft.talks.word_sent).toBe(10)
   })
 
   it('keeps stored XP rewards', () => {
@@ -17,14 +16,12 @@ describe('ProgressEditors parsers', () => {
       {
         vocabulary: { learn_word_card: 5, graduate_word: 99 },
         linguistics: { complete_lesson: 7 },
-        talks: { word_sent: 3 },
       },
     )
     expect(draft.vocabulary.learn_word_card).toBe(5)
     expect(draft.vocabulary.graduate_word).toBe(99)
     expect(draft.vocabulary.word_bin_advance).toBe(5)
     expect(draft.linguistics.complete_lesson).toBe(7)
-    expect(draft.talks.word_sent).toBe(3)
   })
 
   it('fills CEFR milestone defaults for every band', () => {
@@ -34,7 +31,6 @@ describe('ProgressEditors parsers', () => {
       complete_all_words: true,
       complete_all_lessons: true,
       successful_exercises: 1000,
-      talks_words: 1000,
     })
   })
 
@@ -44,14 +40,12 @@ describe('ProgressEditors parsers', () => {
         A1: {
           complete_all_words: false,
           successful_exercises: 12,
-          talks_words: 40,
         },
       },
     )
     expect(draft.A1.complete_all_words).toBe(false)
     expect(draft.A1.complete_all_lessons).toBe(true)
     expect(draft.A1.successful_exercises).toBe(12)
-    expect(draft.A1.talks_words).toBe(40)
     expect(draft.B1.successful_exercises).toBe(1000)
   })
 })

@@ -161,7 +161,7 @@ def play_tracks(tracks: list[dict]) -> dict:
     """Each track's release that matters: the one rolling out (or halted), else the newest completed."""
     out = {}
     for t in tracks:
-        releases = t.get("releases") or []
+        releases = [r for r in t.get("releases") or [] if r.get("versionCodes")]  # an empty draft is nothing yet
         rank = {"inProgress": 0, "halted": 1, "completed": 2, "draft": 3}
         live = sorted(releases, key=lambda r: (rank.get(r.get("status"), 9),
                                                -max((int(c) for c in r.get("versionCodes") or ["0"]), default=0)))

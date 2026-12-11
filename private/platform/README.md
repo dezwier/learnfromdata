@@ -56,6 +56,16 @@ translation; see `AI_SERVICE` in `app/gcp.py`). Each view lists only the provide
   media bucket and its `-staging` twin (`r2_bucket` in `app/apps.py`, see `shared/media/SPEC.md`):
   storage, objects, Class A and Class B requests, and the month's cost at R2's list prices, the
   account's free tier taken off the account's total only. Buckets that are no app's show as one row.
+- **Image proxy** (`GET /api/image-proxy?url=...`, `app/image_proxy.py`): fetches a photo URL pasted on
+  the Dog Breeds page, because browsers cannot read most cross-origin images. Public through
+  nginx (`location = /api/image-proxy`), so it is built to be safe: `http`/`https` on the default ports
+  only; every address the host resolves to must be public (private, loopback, link-local, multicast,
+  reserved, carrier-grade NAT and IPv4-mapped forms are refused, 403) and the connection goes to the
+  checked address; at most 3 redirects, each checked again; 10 s timeout; 8 MB cap (413); the body
+  must decode as JPEG, PNG, WebP or GIF (415) and comes back as a JPEG of at most 1024 px, EXIF
+  turned upright, transparency on white; 20 requests a minute per client (first `X-Forwarded-For`
+  address, 429). Errors are `{"error": "..."}` without detail; nothing is stored; the log has only the
+  host and the status. Responses are `Cache-Control: no-store`.
 - Charts: Chart.js 4.5.1 (MIT), vendored in `app/static/` so the private origin loads no third-party script.
 
 Variables: `RAILWAY_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` (an account API token

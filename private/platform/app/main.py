@@ -8,24 +8,28 @@ and every service by name, no provider ids, always from a cache of a few minutes
 a fetch, so visitors cannot drive calls to the providers), errors without detail (logged here).
 """
 import hmac
+import logging
 import os
 import threading
 import time
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
+from lfd_feedback import RateLimit
 from lfd_feedback import router as feedback_router
 
 from .cloudflare import collect_cloudflare
 from .data import RANGES, collect, public_view
 from .fx import eur_per_usd
 from .gcp import KINDS, collect_google
+from .image_proxy import ProxyError, fetch_image, host_of
 from .llm import collect_llm
 from .railway import Railway, RailwayError
 from .status import collect_status, github
 
+log = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parent
 GATE_SECRET = os.getenv("PRIVATE_GATE_SECRET", "")
 CACHE_SECONDS = 300
@@ -71,6 +75,28 @@ async def require_gate(request: Request, call_next):
 
 # Feedback from the website and the apps, mailed with the FEEDBACK_* variables (shared/feedback).
 app.include_router(feedback_router(), prefix="/api")
+
+
+_image_rate = RateLimit(limit=20, window=60)
+
+
+@app.get("/api/image-proxy")
+def image_proxy(request: Request, url: str = "") -> Response:
+    """A pasted photo URL fetched for the browser (app/image_proxy.py); public through nginx.
+    Logs only the host and the resulting status."""
+    host = host_of(url)
+    client = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip() or (
+        request.client.host if request.client else "unknown"
+    )
+    try:
+        if not _image_rate.allow(client):
+            raise ProxyError("Too many links at once, try again in a minute.", 429)
+        jpeg = fetch_image(url)
+    except ProxyError as e:
+        log.info("image-proxy host=%s status=%s", host, e.status)
+        return JSONResponse({"error": e.message}, status_code=e.status, headers={"Cache-Control": "no-store"})
+    log.info("image-proxy host=%s status=200", host)
+    return Response(jpeg, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
 
 
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")

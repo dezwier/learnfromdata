@@ -51,13 +51,13 @@ A release build runs without a cable or a debugger and stays on the phone. Free-
 
 ## Release
 
-A public release ships what `main` holds. `make release` refuses while `development` has commits `main` lacks ("make promote first"), so nothing reaches the stores that wasn't promoted; its release commit, which only changes the version, then moves `main` along with `development`, so the release tag, `main` and the store builds are one commit. A beta needs no promote: it goes to testers against staging, which runs `development`, and leaves `main` alone.
+A release is a tag and nothing else. `make release` tags what `main` holds on GitHub (what is live) and the stores get exactly that commit, whatever `development` has meanwhile; nothing is committed and no branch moves. A beta tags `development` instead: it goes to testers against staging, which runs `development`.
 
-`make release` runs `deploy bump`: on a clean `development` that is in sync with GitHub, it raises `version:` in `pubspec.yaml` (and its `+build` number by one), commits `Release 1.4.2`, tags `v1.4.2` (`v1.4.2-beta` for a beta) and pushes both. GitHub then releases Android, and the same command goes on to release iOS on your Mac. With `ios` or `android` the tag gets that store in it (`v1.4.2-ios`, `v1.4.2-android-beta`) and only that store gets it; the version still goes up for the app as a whole, so the other store simply skips that number. Ordinary pushes to `development` never release anything; only the tag does.
+`make release` runs `deploy bump`, from any checkout of the app repo: it fetches the branch and the tags, picks the next version after the highest one released (`v1.4.1` → `v1.4.2`) and the next build number after the highest one any tag has had, and pushes the tag `v1.4.2` (`v1.4.2-beta` for a beta) with `build: 46` in its message. The builds take the version and build number from the tag (`--build-name`, `--build-number`), so `version:` in `pubspec.yaml` is never changed by a release: it only sets a floor (and local builds use it). Older tags, from before this, carry no `build:` line; their build number is the one in their `pubspec.yaml`. GitHub then releases Android, and the same command goes on to release iOS on your Mac. With `ios` or `android` the tag gets that store in it (`v1.4.2-ios`, `v1.4.2-android-beta`) and only that store gets it; the version still goes up for the app as a whole, so the other store simply skips that number. Ordinary pushes to `development` never release anything; only the tag does.
 
 The tag starts the app's `release.yml`, which runs the shared workflow on GitHub (Linux):
 
-1. **Check:** the tag matches `pubspec.yaml`; picks production or beta (a beta is built against the app's `staging-api`, [Which API](#which-api-a-build-talks-to)); reads the release notes.
+1. **Check:** reads the tag's version and build number (`deploy tag-facts`); picks production or beta (a beta is built against the app's `staging-api`, [Which API](#which-api-a-build-talks-to)); reads the release notes.
 2. **Google Play:** builds the App Bundle and uploads it to production at 100%, or to internal testing for a beta. Follow it in the app repo's **Actions** tab.
 
 The App Store half runs on your Mac (`deploy ios-release <tag>`, which `make release` calls right after the push), because GitHub's macOS runners use Actions minutes ten times faster ([Cost](#cost)):
@@ -102,7 +102,7 @@ Each app has a Railway **`staging`** environment that deploys `development`, so 
 
 New tables that hold anything reaching a person (tokens, webhooks, outgoing messages) belong in the app's scrub.
 
-Promote first, then `make release` (which refuses otherwise): the new app finds its API live, and the apps already on phones keep working because a promoted change only adds (new endpoints, new optional fields; removing something waits until the minimum version in `app_update` is past the apps that used it).
+Promote first, then `make release` (it releases what `main` holds): the new app finds its API live, and the apps already on phones keep working because a promoted change only adds (new endpoints, new optional fields; removing something waits until the minimum version in `app_update` is past the apps that used it).
 
 ## In each app
 

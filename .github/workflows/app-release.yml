@@ -87,9 +87,9 @@ jobs:
           [[ "$tag" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-(ios|android))?(-beta)?$ ]] \
             || { echo "::error::$tag is not vX.Y.Z[-ios|-android][-beta]"; exit 1; }
           want="${BASH_REMATCH[1]}"; only="${BASH_REMATCH[3]}"; track=production; [ -n "${BASH_REMATCH[4]}" ] && track=beta
-          pubspec="$(sed -n 's/^version: *//p' "$DIRECTORY/pubspec.yaml" | tr -d ' ')"
-          [ "${pubspec%%+*}" = "$want" ] || { echo "::error::$tag doesn't match pubspec.yaml version $pubspec"; exit 1; }
-          build="${pubspec#*+}"; [ "$build" != "$pubspec" ] || { echo "::error::pubspec.yaml version $pubspec has no +build number"; exit 1; }
+          # The version and build number are the tag's (deploy bump wrote them), not pubspec.yaml's.
+          facts="$(../learnfromdata/shared/deploy/deploy tag-facts "$tag")" || { echo "::error::can't read $tag's build number"; exit 1; }
+          build="$(sed -n 's/^build=//p' <<< "$facts")"
           android=false; [ -n "$PACKAGE_NAME" ] && [ "$HAS_PLAY" = true ] && [ "$only" != ios ] && android=true
           if [ "$android" = false ] && [ "$only" != ios ]; then
             echo "::error::Google Play isn't set up: see learnfromdata shared/deploy/README.md for the secrets"; exit 1
@@ -170,6 +170,8 @@ jobs:
         working-directory: ${{ env.APP_DIR }}
         env:
           API_BASE_URL: ${{ needs.check.outputs.api }}
+          VERSION: ${{ needs.check.outputs.version }}
+          BUILD_NUMBER: ${{ needs.check.outputs.build }}
         run: $GITHUB_WORKSPACE/learnfromdata/shared/deploy/deploy android
       - name: Upload
         working-directory: learnfromdata/shared/deploy

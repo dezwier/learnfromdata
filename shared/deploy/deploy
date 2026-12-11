@@ -6,8 +6,8 @@
 #   deploy ios [flutter args]         IPA for the App Store            -> build/ios/ipa/
 #   deploy android [flutter args]     App Bundle for Google Play       -> build/app/outputs/bundle/release/
 #   deploy bump [patch|minor|major] [ios|android] [beta]
-#                                     raise the version, commit, tag and push: CI then releases it; a public
-#                                     release needs main = development (promote first) and moves main along
+#                                     tag main on GitHub with the next version and push the tag: CI
+#                                     releases it; nothing is committed (a beta tags development instead)
 #                                     (vX.Y.Z goes to everyone, vX.Y.Z-beta to testers only;
 #                                     ios or android: that store only, tag vX.Y.Z-ios[-beta])
 #   deploy ios-release <tag>          App Store part of a release, on this Mac: builds the tag, uploads it,
@@ -66,6 +66,19 @@ cmd_notes() {
   if [ -n "${text//[[:space:]]/}" ]; then printf '%s\n' "$text"; else echo "$DEFAULT_NOTES"; fi
 }
 
+# A release is a tag and nothing else (README.md, "Release"): no commit, no branch moves. The version
+# and build number go in the tag (its name, and a "build: N" line in its message), and the builds take
+# them from there (--build-name, --build-number), so pubspec.yaml's version is only a floor.
+tag_build() { # tag -> its build number: the "build:" line of its message, else (older tags) its pubspec.yaml
+  local tag="$1" sub b
+  b="$(git for-each-ref --format='%(contents)' "refs/tags/$tag" | sed -n 's/^build: *\([0-9][0-9]*\)$/\1/p' | head -1)"
+  if [ -z "$b" ]; then
+    sub="$(flutter_dir)"; sub="${sub#"$(git rev-parse --show-toplevel)"}"; sub="${sub#/}"
+    b="$(git show "$tag:${sub:+$sub/}pubspec.yaml" 2>/dev/null | sed -n 's/^version: *[^+]*+\([0-9][0-9]*\).*/\1/p' | head -1)"
+  fi
+  echo "${b:-0}"
+}
+
 cmd_bump() {
   local part=patch beta="" store=""
   for a in "$@"; do
@@ -76,51 +89,43 @@ cmd_bump() {
       *) die "bump: unknown '$a' (patch, minor, major, ios, android, beta)" ;;
     esac
   done
-  local dir pubspec current version build major minor patch next tag
-  dir="$(flutter_dir)"; pubspec="$dir/pubspec.yaml"
+  local dir sub pubspec ref sha t v b version build major minor patch tag
+  dir="$(flutter_dir)"
   cd "$(git rev-parse --show-toplevel)"
-  [ "$(git symbolic-ref --short HEAD 2>/dev/null)" = "$DEV" ] || die "bump runs on $DEV"
-  [ -z "$(git status --porcelain)" ] || die "commit or stash your changes first"
-  git fetch -q origin "$DEV" --tags
-  [ "$(git rev-parse HEAD)" = "$(git rev-parse "origin/$DEV")" ] || die "$DEV is not in sync with origin/$DEV: pull or push first"
-  # A public release ships what is live (README.md, "Release"): development promoted to main, so the
-  # stores get no app work main lacks. The release commit (the version only) then moves main too.
-  # A beta goes to testers against staging, which runs development: main needn't have it.
-  local live=""
-  if [ -z "$beta" ] && git fetch -q origin "$LIVE" 2>/dev/null; then
-    live="$(git rev-parse "origin/$LIVE")"
-    if [ "$live" != "$(git rev-parse "origin/$DEV")" ]; then
-      echo "deploy: $LIVE lacks $(git rev-list --count "origin/$LIVE..origin/$DEV") commit(s) of $DEV:" >&2
-      git log --format='  %h %s' "origin/$LIVE..origin/$DEV" >&2
-      die "make promote first: a release ships what $LIVE holds"
-    fi
-  fi
+  sub="${dir#"$PWD"}"; sub="${sub#/}"
+  # A public release takes what is live, main; a beta goes to testers against staging, which runs
+  # development. Both as they are on GitHub, whatever this checkout holds.
+  ref="$LIVE"; [ -z "$beta" ] || ref="$DEV"
+  git fetch -q --force origin "$ref" '+refs/tags/*:refs/tags/*' || die "can't fetch $ref and the tags from GitHub"
+  sha="$(git rev-parse -q --verify "origin/$ref^{commit}")" || die "no $ref branch on GitHub"
 
-  current="$(sed -n 's/^version: *//p' "$pubspec" | tr -d ' ')"
-  [[ "$current" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(\+([0-9]+))?$ ]] || die "can't read version '$current' in $pubspec"
-  major="${BASH_REMATCH[1]}"; minor="${BASH_REMATCH[2]}"; patch="${BASH_REMATCH[3]}"; build="${BASH_REMATCH[5]:-0}"
+  # The next version after the highest one released (or in pubspec.yaml), and the next build number
+  # after the highest one any store has had: the stores refuse a number they've seen.
+  pubspec="$(git show "$sha:${sub:+$sub/}pubspec.yaml" 2>/dev/null | sed -n 's/^version: *//p' | tr -d ' ')"
+  [[ "$pubspec" =~ ^([0-9]+\.[0-9]+\.[0-9]+)(\+([0-9]+))?$ ]] || die "can't read version '$pubspec' in pubspec.yaml on $ref"
+  version="${BASH_REMATCH[1]}"; build="${BASH_REMATCH[3]:-0}"
+  while IFS= read -r t; do
+    [[ "$t" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-(ios|android))?(-beta)?$ ]] || continue
+    v="${BASH_REMATCH[1]}"
+    [ "$(printf '%s\n%s\n' "$version" "$v" | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)" = "$v" ] && version="$v"
+    b="$(tag_build "$t")"; [ "$b" -gt "$build" ] && build="$b"
+  done < <(git tag --list 'v*')
+  IFS=. read -r major minor patch <<< "$version"
   case "$part" in
     major) major=$((major + 1)); minor=0; patch=0 ;;
     minor) minor=$((minor + 1)); patch=0 ;;
     patch) patch=$((patch + 1)) ;;
   esac
-  version="$major.$minor.$patch"; next="$version+$((build + 1))"; tag="v$version${store:+-$store}$beta"
+  version="$major.$minor.$patch"; build=$((build + 1)); tag="v$version${store:+-$store}$beta"
   git rev-parse -q --verify "refs/tags/$tag" >/dev/null && die "tag $tag already exists"
 
-  sed -i.bak "s/^version: *.*/version: $next/" "$pubspec" && rm -f "$pubspec.bak"
-  local what="Release $version${store:+ ($store only)}"
-  git commit -q -m "$what" -- "$pubspec"
-  git tag -a "$tag" -m "$what${beta:+, testers}"
-  if [ -n "$live" ]; then
-    # main fast-forwards to the release commit: it changes pubspec.yaml's version only
-    git push -q --atomic origin "$DEV" "$tag" "HEAD:refs/heads/$LIVE"
-  else
-    git push -q --atomic origin "$DEV" "$tag"
-  fi
+  echo "deploy: $tag ($version, build $build) from $ref at $(git log -1 --format='%h %s' "$sha")"
+  git tag -a "$tag" "$sha" -m "Release $version${store:+ ($store only)}${beta:+, testers}" -m "build: $build"
+  git push -q origin "refs/tags/$tag" || { git tag -d "$tag" >/dev/null; die "pushing $tag failed"; }
   if [ "$store" = ios ]; then
-    echo "deploy: $tag pushed ($next). Building the App Store release on this Mac."
+    echo "deploy: $tag pushed. Building the App Store release on this Mac."
   else
-    echo "deploy: $tag pushed ($next). GitHub Actions now releases it to Google Play."
+    echo "deploy: $tag pushed. GitHub Actions now releases it to Google Play."
   fi
   # iOS builds on this Mac (README.md, "Release"): GitHub's macOS runners cost ten times the minutes.
   if [ "$store" != android ] && [ -n "$(release_input bundle-id)" ]; then
@@ -155,18 +160,29 @@ ios_lane_env() {
   bundle check >/dev/null 2>&1 || bundle install --quiet || die "bundle install failed"
 }
 
-# What a version tag holds: the version and build number of its pubspec.yaml, and its release notes.
+# What a version tag holds: its version (from its name), build number (tag_build) and release notes.
 tag_facts() { # tag -> sets version, build, track, notes
-  local tag="$1" sub pubspec
+  local tag="$1"
   [[ "$tag" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-(ios|android))?(-beta)?$ ]] || die "$tag is not vX.Y.Z[-ios][-beta]"
   [ "${BASH_REMATCH[3]}" != android ] || die "$tag is for Google Play only"
+  version="${BASH_REMATCH[1]}"
   track=production; [ -n "${BASH_REMATCH[4]}" ] && track=beta
-  sub="$(flutter_dir)"; sub="${sub#"$(git rev-parse --show-toplevel)"}"; sub="${sub#/}"
-  pubspec="$(git show "$tag:${sub:+$sub/}pubspec.yaml" 2>/dev/null)" || die "no tag $tag here (git fetch --tags?)"
-  pubspec="$(sed -n 's/^version: *//p' <<< "$pubspec" | tr -d ' ')"
-  version="${pubspec%%+*}"; build="${pubspec#*+}"
-  [ "v$version" = "${tag%%-*}" ] || die "$tag doesn't match its pubspec.yaml version $pubspec"
+  # The annotated tag itself (a checkout of the tag can leave a plain one in its place).
+  git fetch -q --force origin "refs/tags/$tag:refs/tags/$tag" 2>/dev/null || true
+  git rev-parse -q --verify "refs/tags/$tag" >/dev/null || die "no tag $tag here (git fetch --tags?)"
+  build="$(tag_build "$tag")"
+  [ "$build" -gt 0 ] || die "$tag has no build number"
   notes="$(cmd_notes "$tag")"
+}
+
+# For the release workflow: the version and build number a tag releases, as name=value lines.
+cmd_tag_facts() {
+  local tag="${1:-}" build
+  [[ "$tag" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-(ios|android))?(-beta)?$ ]] || die "$tag is not vX.Y.Z[-ios|-android][-beta]"
+  git rev-parse --show-toplevel >/dev/null 2>&1 || die "not inside a git repo"
+  git fetch -q --force origin "refs/tags/$tag:refs/tags/$tag" 2>/dev/null || true
+  build="$(tag_build "$tag")"; [ "$build" -gt 0 ] || die "$tag has no build number"
+  printf 'version=%s\nbuild=%s\n' "${BASH_REMATCH[1]}" "$build"
 }
 
 # The App Store half of a release, on this Mac: the tag built in a temporary checkout (with this
@@ -197,7 +213,7 @@ cmd_ios_release() {
   echo "deploy: App Store $version ($build), $track, from $tag; API: ${api:-production}"
   (
     cd "$DEPLOY_DIR"
-    export APP_DIR="$tmp/$sub" BUNDLE_ID="$bundle_id" API_BASE_URL="$api"
+    export APP_DIR="$tmp/$sub" BUNDLE_ID="$bundle_id" API_BASE_URL="$api" VERSION="$version" BUILD_NUMBER="$build"
     bundle exec fastlane ios build && bundle exec fastlane ios upload
   ) || die "the App Store build or upload failed; run again with: $DEPLOY_DIR/deploy ios-release $tag"
   if [ "$track" = beta ]; then
@@ -546,6 +562,7 @@ case "$cmd" in
   ios-release) shift; cmd_ios_release "$@"; exit ;;
   ios-submit) shift; cmd_ios_submit "$@"; exit ;;
   notes) shift; cmd_notes "$@"; exit ;;
+  tag-facts) shift; cmd_tag_facts "$@"; exit ;;
   secrets) shift; cmd_secrets "$@"; exit ;;
   monitoring-secrets) shift; cmd_monitoring_secrets "$@"; exit ;;
   shared) shift; cmd_shared "$@"; exit ;;
@@ -581,6 +598,12 @@ if [ -n "${API_BASE_URL:-}" ]; then
 fi
 
 version="$(sed -n 's/^version: *//p' pubspec.yaml | tr -d ' ')"
+# A release build takes its version and build number from its tag (cmd_bump), not pubspec.yaml.
+if [ -n "${VERSION:-}" ] && [ -n "${BUILD_NUMBER:-}" ] && [[ "$cmd" =~ ^(ios|android)$ ]]; then
+  args+=(--build-name="$VERSION" --build-number="$BUILD_NUMBER")
+  version="$VERSION+$BUILD_NUMBER"
+  echo "deploy: version $version (from the tag)"
+fi
 
 # iOS builds start from an empty build/ios: frameworks left there by an earlier build make Xcode fail with
 # "'FLTFirebaseAuthPlugin' has different definitions in different modules". It costs a full Xcode build.

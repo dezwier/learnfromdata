@@ -111,6 +111,7 @@ td.num, th:nth-child(n+3) { text-align: right; font-variant-numeric: tabular-num
 .g-store.m-row { border-left-color: #7c5cc4; }
 .g-prod.m-row { border-left-color: #2f7d4a; }
 .g-stage.m-row { border-left-color: #c9962f; }
+.m-row.g-start, .m-cell.g-start { margin-top: 14px; }
 .c-line { margin: 0 0 4px; display: flex; flex-wrap: wrap; gap: 5px; align-items: center; min-width: 0; }
 .c-line .muted { font-size: 12px; overflow-wrap: anywhere; }
 .c-line .msg { flex-basis: 100%; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

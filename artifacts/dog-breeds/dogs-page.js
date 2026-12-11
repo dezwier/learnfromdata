@@ -5,7 +5,7 @@
 // the `dogs:result` event on document (detail = window.dogs.current).
 // The ?v=N below and the one on this file's <script> tag in index.html must be the same: bump both
 // whenever dogs-page.js or dogs-core.js changes, so browsers do not keep the old JS (nginx caches .js for 7 days).
-import { SIZE, MEAN, STD, toTensor, softmax, topK, camFor, colormap, isUnsure, compositeOnWhite, resizeBilinear } from './dogs-core.js?v=3';
+import { SIZE, MEAN, STD, toTensor, softmax, topK, camFor, colormap, isUnsure, compositeOnWhite, resizeBilinear } from './dogs-core.js?v=4';
 
 const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
 const params = new URLSearchParams(location.search);
@@ -23,8 +23,9 @@ const MODEL_NAME = { finetuned: 'fine-tuned model', scratch: 'from-scratch model
 const SAMPLE_BREEDS = ['Golden Retriever', 'Pug', 'Siberian Husky', 'Border Collie', 'Beagle',
   'German Shepherd', 'French Bulldog', 'Pembroke', 'Chihuahua', 'Samoyed'];
 const SAMPLE_COUNT = 10;
-// The photo on screen when the page opens (?sample=<breed> picks another, ?sample=none leaves the frame empty).
-const PREFILL = params.get('sample') ?? 'Golden Retriever';
+// The photo on screen when the page opens: one of the sample buttons at random (?sample=<breed> picks one,
+// ?sample=none leaves the frame empty).
+const PREFILL = params.get('sample');
 const DISPLAY_MAX = 1600; // long side of the photo as shown; the model always sees the whole photo at 224x224
 const READ_MAX = 16_777_216; // pixels read back at full size (Safari's canvas limit); only bigger photos are pre-shrunk
 
@@ -1074,7 +1075,8 @@ const breedsReady = versionReady
     if (current) renderTop10();
     // A first photo, unless the reader got in first. Until it is on screen the frame shimmers instead
     // of showing the picker (the .prefill class, set before first paint in index.html).
-    const first = breeds.indexOf(PREFILL);
+    const choices = sampleBreeds();
+    const first = breeds.indexOf(PREFILL ?? choices[Math.floor(Math.random() * choices.length)]);
     if (first >= 0 && inputRun === 0) quiet(classify(samplePath(first)).finally(endPrefill));
     else endPrefill();
   })

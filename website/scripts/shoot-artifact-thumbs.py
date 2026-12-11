@@ -33,7 +33,7 @@ SHOTS = {
     "pregnancy": (1100, "#art", "#w24"),
     "architecture": (1300, ".sys"),
     "health": (1000, "#grid"),
-    "dog-breeds": (1000, ".cls", "", "", "#top10 li"),  # the page opens with a sample classified
+    "dog-breeds": (1000, ".cls", "&sample=Golden%20Retriever", "", "#top10 li"),  # opens with that sample classified
 }
 # sticky bars that would cover the shot, and text that would peek in at its edges
 HIDE = ".nav,.tl-ctl,#sources,#land .wrap > p,.fanhint{visibility:hidden!important}"

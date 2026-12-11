@@ -612,7 +612,7 @@ test('sample buttons fall back to other breeds when preferred names are missing'
 });
 
 test('the page opens with a sample photo classified, in a frame of its shape', T, async () => {
-  const page = await open('', { prefill: true });
+  const page = await open('?sample=Golden%20Retriever', { prefill: true });
   await page.locator('#top10 li').first().waitFor({ timeout: 60_000 });
   await page.locator('#loading').waitFor({ state: 'hidden' });
   assert.ok(await page.locator('#pick').isHidden(), 'the picker folds away over a photo');
@@ -675,4 +675,26 @@ test('on first visit the empty picker never flashes before the sample photo', T,
   await page.locator('#top10 li').first().waitFor({ timeout: 60_000 });
   assert.equal(await page.evaluate(() => document.documentElement.classList.contains('prefill')), false);
   await page.close();
+});
+
+test('the first photo is a random one of the sample buttons', T, async () => {
+  for (const [r, pick] of [[0, 0], [0.999, -1]]) {
+    const page = await context.newPage();
+    await page.addInitScript(r => {
+      Math.random = () => r;
+      const real = window.fetch;
+      window.__samples = [];
+      window.fetch = (input, init) => {
+        if (/\/samples\//.test(String(input))) window.__samples.push(String(input));
+        return real(input, init);
+      };
+    }, r);
+    await page.goto(base + 'index.html');
+    await page.locator('#top10 li').first().waitFor({ timeout: 60_000 });
+    const buttons = await page.locator('#samples button[data-index]').evaluateAll(bs => bs.map(b => Number(b.dataset.index)));
+    const want = buttons.at(pick);
+    const got = await page.evaluate(() => window.__samples[0]);
+    assert.match(got, new RegExp(`/samples/${String(want).padStart(3, '0')}\\.jpg`), got);
+    await page.close();
+  }
 });

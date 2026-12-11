@@ -109,23 +109,9 @@ a {
   white-space: nowrap;
 }
 
-.brand-by {
-  align-self: flex-end;
-  margin-bottom: 0.2rem;
-  padding-left: 0.7rem;
-  border-left: 1px solid var(--line);
-  color: color-mix(in srgb, var(--muted) 75%, transparent);
-  font-size: 0.8rem;
-  white-space: nowrap;
-}
-
 @media (max-width: 520px) {
   .brand-title {
     font-size: 1.5rem;
-  }
-
-  .brand-by {
-    display: none;
   }
 }
 

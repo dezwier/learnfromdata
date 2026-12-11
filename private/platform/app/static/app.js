@@ -1156,8 +1156,10 @@ function branchCell(a, name) {
     const running = r.ci.filter((c) => c.status !== "completed");
     const ci = el("div", "chips");
     if (failing.length) ci.append(...failing.map((c) => (c.url ? link(c.url, ciBadge(c)) : ciBadge(c))));
-    if (running.length) ci.append(badge("busy", "CI running", running.map((c) => c.workflow).join(", ")));
-    if (!failing.length && !running.length && r.ci.length) ci.append(badge("ok", "CI green", r.ci.map((c) => c.workflow).join(", ")));
+    // "running" and "green" open main's runs on GitHub Actions (one running run: that run)
+    const runs = `https://github.com/${r.repo}/actions?query=branch%3Amain`;
+    if (running.length) ci.append(link(running.length === 1 && running[0].url || runs, badge("busy", "CI running", running.map((c) => c.workflow).join(", "))));
+    if (!failing.length && !running.length && r.ci.length) ci.append(link(runs, badge("ok", "CI green", r.ci.map((c) => c.workflow).join(", "))));
     out.push(ci);
   }
   return out;

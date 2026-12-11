@@ -5,12 +5,15 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 
 import 'card_slab.dart';
+import 'turning_card_lift.dart';
 
 /// A card with two faces that turns around its vertical axis.
 ///
 /// Tap the left or right half to turn it that way; a horizontal drag turns it
 /// with the finger and springs to the nearest face. The app gives the faces
-/// and, when it wants its own look, [decoration] and [faceOverlay].
+/// and, when it wants its own look, [decoration] and [faceOverlay]. While it
+/// turns it is drawn in front of everything but floating buttons
+/// ([TurningCardLift]).
 class TurnableCard extends StatefulWidget {
   const TurnableCard({
     super.key,
@@ -316,39 +319,44 @@ class _TurnableCardState extends State<TurnableCard>
               : withOverlay(widget.front);
         }
 
-        return CardSlab(
-          angle: angle,
-          tilt: sideTilt,
-          scale: _isDraggingHorizontally ? 0.992 : 1.0,
-          thickness: widget.thickness,
-          edgeColor: widget.edgeColor,
-          borderRadius: r,
-          decoration: (widget.decoration ?? _defaultDecoration)(context, angle),
-          child: fixedH != null && fixedH > 0 && measurementWidth > 0
-              ? SizedBox(
-                  width: measurementWidth,
-                  height: fixedH,
-                  child: faceLayer(),
-                )
-              : !widget.prelayoutFacesForHeight
-                  // Intrinsic height from the visible face (ListView-safe).
-                  ? faceLayer()
-                  : Stack(
-                      alignment: Alignment.topCenter,
-                      children: [
-                        ExcludeSemantics(
-                          child: IgnorePointer(
-                            child: Opacity(opacity: 0, child: widget.front),
+        // Mid-turn it is drawn in front of everything but floating buttons.
+        return TurningCardLift(
+          lifted: _flipController.isAnimating || sideTilt.abs() > 1e-4,
+          child: CardSlab(
+            angle: angle,
+            tilt: sideTilt,
+            scale: _isDraggingHorizontally ? 0.992 : 1.0,
+            thickness: widget.thickness,
+            edgeColor: widget.edgeColor,
+            borderRadius: r,
+            decoration:
+                (widget.decoration ?? _defaultDecoration)(context, angle),
+            child: fixedH != null && fixedH > 0 && measurementWidth > 0
+                ? SizedBox(
+                    width: measurementWidth,
+                    height: fixedH,
+                    child: faceLayer(),
+                  )
+                : !widget.prelayoutFacesForHeight
+                    // Intrinsic height from the visible face (ListView-safe).
+                    ? faceLayer()
+                    : Stack(
+                        alignment: Alignment.topCenter,
+                        children: [
+                          ExcludeSemantics(
+                            child: IgnorePointer(
+                              child: Opacity(opacity: 0, child: widget.front),
+                            ),
                           ),
-                        ),
-                        ExcludeSemantics(
-                          child: IgnorePointer(
-                            child: Opacity(opacity: 0, child: widget.back),
+                          ExcludeSemantics(
+                            child: IgnorePointer(
+                              child: Opacity(opacity: 0, child: widget.back),
+                            ),
                           ),
-                        ),
-                        Positioned.fill(child: faceLayer()),
-                      ],
-                    ),
+                          Positioned.fill(child: faceLayer()),
+                        ],
+                      ),
+          ),
         );
       },
     );

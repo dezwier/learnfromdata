@@ -61,7 +61,7 @@ const PH_SHAPE = {
   cloudflare: { tiles: 4, bars: 0, charts: 3 },
   llm: { tiles: 4, bars: 0, charts: 1 },
   google: { tiles: 4, bars: 0, charts: 1 },
-  status: { tiles: 4, bars: 0, charts: 0 },
+  status: { tiles: 0, bars: 0, charts: 0 },
 };
 function placeholder(id) {
   const shape = PH_SHAPE[id];
@@ -913,15 +913,6 @@ const factSkel = (label) => {
   box.append(k, v, s);
   return box;
 };
-const kpiSkel = (label) => {
-  const box = el("div", "kpi");
-  const value = el("p", "kpi-value");
-  value.append(skel("40%"));
-  const sub = el("p", "kpi-sub");
-  sub.append(skel("70%"));
-  box.append(el("p", "kpi-label", label), value, sub);
-  return box;
-};
 
 // ---- The matrix: one column per app (the mobile apps first), one row per tier, from what people
 // have down to main. Every cell says which version or commit it is, checks it against the tier it
@@ -1090,24 +1081,6 @@ function appHead(a) {
 function renderStatus() {
   const ordered = [...stApps.filter((a) => a.mobile), ...stApps.filter((a) => !a.mobile)];
   const apps = (ONLY ? ordered.filter((a) => a.slug === ONLY) : ordered).map(stApp);
-  const all = ST_PARTS.every((p) => st[p]);
-
-  const issues = apps.flatMap(problems);
-  const tiles = [];
-  if (st.services) {
-    const pinged = apps.flatMap((a) => a.services || []).filter((s) => s.health);
-    tiles.push(kpi("Up", `${pinged.filter((s) => s.health.up).length} / ${pinged.length}`, "services with a domain"));
-    tiles.push(kpi("Needs a look", String(issues.length), (issues.length ? issues.slice(0, 2).join(" · ") + (issues.length > 2 ? " …" : "") : "all clear") + (all ? "" : " so far")));
-  } else tiles.push(kpiSkel("Up"), kpiSkel("Needs a look"));
-  if (st.stores) {
-    const waiting = apps.filter((a) => a.stores && a.stores.ios && a.stores.ios.latest && a.stores.ios.latest.version !== a.stores.ios.live);
-    tiles.push(kpi("With Apple", String(waiting.length), waiting.length ? waiting.map((a) => `${a.name} ${a.stores.ios.latest.version}`).join(" · ") : "nothing waiting"));
-  } else tiles.push(kpiSkel("With Apple"));
-  if (st.repos) {
-    const promote = apps.filter((a) => a.repo && a.repo.promote && a.repo.promote.ahead && a.repo.promote.backendChanged);
-    tiles.push(kpi("To promote", String(promote.length), promote.length ? promote.map((a) => a.name).join(" · ") : "no backend change waiting"));
-  } else tiles.push(kpiSkel("To promote"));
-  $("#st-kpis").replaceChildren(...tiles);
 
   // The grid, row by row; on a phone `order` regroups it per app (style.css).
   const m = el("div", "matrix");

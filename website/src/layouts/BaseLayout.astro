@@ -37,7 +37,7 @@ const canonicalUrl = privatePath ? PRIVATE_ORIGIN + privatePath : new URL(Astro.
 // Pages on the private origin link back to the public site.
 const home = privatePath ? site.origin : "";
 const ogImageByProduct = {
-  studio: { path: "/og/studio.jpg", alt: "Learn from Data" },
+  studio: { path: "/og/studio.jpg?v=2", alt: "Learn from Data" },
   talivo: { path: "/og/talivo.jpg", alt: "Talivo" },
   mesozoica: { path: "/og/mesozoica.jpg", alt: "Mesozoica" },
 } as const;

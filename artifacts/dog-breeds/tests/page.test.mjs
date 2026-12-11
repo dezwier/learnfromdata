@@ -361,3 +361,143 @@ test('unsure note follows the top probability', T, async () => {
   assert.ok(await page.locator('#unsure').isHidden());
   await page.done();
 });
+
+/* ---------- Training, Architecture and Code (Task 8) ---------- */
+
+const metrics = JSON.parse(fs.readFileSync(path.join(root, 'model/metrics.json'), 'utf8'));
+const CREDIT = 'Photos: Stanford Dogs dataset (Khosla et al., 2011), from ImageNet, for non-commercial research and education.';
+
+test('Training cards show Test top-1 from metrics.json as a percentage', T, async () => {
+  const page = await open();
+  for (const m of ['finetuned', 'scratch']) {
+    const top1 = page.locator(`#cards [data-model=${m}] .top1`);
+    await top1.waitFor();
+    assert.equal((await top1.textContent()).trim(), `${Math.round(100 * metrics.models[m].test_top1)}%`);
+  }
+  await page.done();
+});
+
+test('learning curves have one path per model per series', T, async () => {
+  const page = await open();
+  await page.locator('#curves svg').first().waitFor();
+  for (const m of ['finetuned', 'scratch']) {
+    for (const s of ['train_acc', 'valid_acc', 'train_loss', 'valid_loss']) {
+      const p = page.locator(`#curves path.line[data-model=${m}][data-series=${s}]`);
+      assert.equal(await p.count(), 1, `${m} ${s}`);
+      const points = (await p.getAttribute('d')).match(/[ML]/g).length;
+      assert.equal(points, metrics.models[m].epochs.length, `${m} ${s} has a point per epoch`);
+    }
+  }
+  await page.done();
+});
+
+test('placeholder banner shows with the placeholder metrics', T, async () => {
+  assert.equal(metrics.placeholder, true, 'this test runs against the placeholder metrics');
+  const page = await open();
+  const banner = page.locator('#placeholder-banner');
+  await banner.waitFor({ state: 'visible' });
+  assert.equal((await banner.textContent()).trim(), 'Placeholder model: real training results coming');
+  await page.done();
+});
+
+test('placeholder banner is hidden for real metrics', T, async () => {
+  const page = await context.newPage();
+  await page.route('**/model/metrics.json', route => route.fulfill({
+    contentType: 'application/json', body: JSON.stringify({ ...metrics, placeholder: undefined }),
+  }));
+  await page.goto(base + 'index.html');
+  await page.locator('#cards [data-model=finetuned] .top1').waitFor();
+  assert.ok(await page.locator('#placeholder-banner').isHidden());
+  await page.close();
+});
+
+const tiles = page => page.locator('#fmaps canvas.tile[data-drawn]');
+const tilePixels = page => page.evaluate(() => [...document.querySelectorAll('#fmaps canvas.tile')]
+  .map(c => Array.from(c.getContext('2d').getImageData(0, 0, c.width, c.height).data.filter((_, i) => i % 4 === 0))));
+
+test('after classifying a sample, Architecture draws 40 feature tiles', T, async () => {
+  const page = await open();
+  await nextResult(page, () => page.locator('#samples button[data-index]').first().click());
+  assert.equal(await page.evaluate(() => window.dogs.current.model), 'finetuned');
+  await page.locator('#architecture').scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => document.querySelectorAll('#fmaps canvas.tile[data-drawn]').length === 40);
+  const sizes = await tiles(page).evaluateAll(cs => cs.map(c => c.width));
+  assert.deepEqual(sizes, [112, 56, 28, 14, 7].flatMap(s => Array(8).fill(s)));
+  await page.done();
+});
+
+test('feature tiles for a fine-tuned result come from the photo on screen', T, async () => {
+  const page = await open();
+  await page.locator('#architecture').scrollIntoViewIfNeeded();
+  const pano = await fileAsBlob(page, fx['pano.jpg'], 'p.jpg');
+  const sample = await fileAsBlob(page, fx.sample, 's.jpg');
+  await page.evaluate(([a, b]) => { window.dogs.classify(a); return window.dogs.classify(b); }, [sample, pano]);
+  await page.waitForFunction(() => document.querySelectorAll('#fmaps canvas.tile[data-drawn]').length === 40);
+  await page.waitForTimeout(300);
+  const fromFinetuned = await tilePixels(page);
+  // The scratch model's own result for the same photo carries its blocks directly.
+  await nextResult(page, () => page.locator('#model-switch').selectOption('scratch'));
+  await page.waitForFunction(() => document.querySelectorAll('#fmaps canvas.tile[data-drawn]').length === 40);
+  assert.deepEqual(await tilePixels(page), fromFinetuned);
+  await page.done();
+});
+
+// The visible panel's file has arrived (its copy button is enabled once the text is in).
+const codeLoaded = page => page.waitForFunction(() =>
+  document.querySelector('#code [role=tabpanel]:not([hidden]) button.copy')?.disabled === false);
+
+test('code is fetched only near the Code section', T, async () => {
+  const page = await context.newPage();
+  const asked = [];
+  page.on('request', r => { if (/\/train\/\w+\.py$/.test(r.url())) asked.push(r.url()); });
+  await page.goto(base + 'index.html');
+  await page.waitForFunction(() => window.dogs);
+  await page.waitForTimeout(500);
+  assert.deepEqual(asked, []);
+  await page.locator('#code').scrollIntoViewIfNeeded();
+  await page.locator('#code pre code').first().waitFor();
+  await codeLoaded(page);
+  assert.ok(asked.length > 0);
+  await page.close();
+});
+
+test('Code tab predict.py shows the file and copies it', T, async () => {
+  const file = fs.readFileSync(path.join(root, 'train/predict.py'), 'utf8');
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(base).origin });
+  const page = await open();
+  const tab = page.getByRole('tab', { name: 'predict.py' });
+  await tab.click();
+  assert.equal(await tab.getAttribute('aria-selected'), 'true');
+  const panel = page.locator('#code [role=tabpanel]:not([hidden])');
+  await codeLoaded(page);
+  const text = await panel.locator('pre code').textContent();
+  assert.equal(text.split('\n')[0], file.split('\n')[0]);
+  assert.equal(await panel.locator('a[href*=github]').getAttribute('href'),
+    'https://github.com/dezwier/learnfromdata/blob/main/artifacts/dog-breeds/train/predict.py');
+  await panel.locator('button.copy').click();
+  await page.waitForFunction(() => document.querySelector('#code [role=tabpanel]:not([hidden]) button.copy').textContent.includes('Copied'));
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), file);
+  await page.done();
+});
+
+test('Code tabs follow the arrow keys', T, async () => {
+  const page = await open();
+  const tabs = page.getByRole('tab');
+  assert.equal(await tabs.count(), 4);
+  await tabs.first().focus();
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await tabs.nth(1).getAttribute('aria-selected'), 'true');
+  assert.equal(await page.evaluate(() => document.activeElement.getAttribute('role')), 'tab');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(await tabs.nth(3).getAttribute('aria-selected'), 'true');
+  assert.ok(await page.locator(`#${await tabs.nth(3).getAttribute('aria-controls')}`).isVisible());
+  await page.done();
+});
+
+test('credit line is on the page verbatim', T, async () => {
+  const page = await open();
+  const footer = (await page.locator('footer').textContent()).replace(/\s+/g, ' ');
+  assert.ok(footer.includes(CREDIT), footer);
+  await page.done();
+});

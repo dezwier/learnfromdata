@@ -1,7 +1,9 @@
-// Dog Breeds page: inputs, ONNX Runtime sessions and the Classify section.
-// Pure maths lives in dogs-core.js; this file owns the DOM. Later sections listen for
+// Dog Breeds page: inputs, ONNX Runtime sessions, the Classify section, and below it
+// Training (metrics.json as cards, curves and mistakes), Architecture (feature maps of the
+// current photo) and Code (the training files as tabs).
+// Pure maths lives in dogs-core.js; this file owns the DOM. Sections below Classify listen for
 // the `dogs:result` event on document (detail = window.dogs.current).
-import { SIZE, toTensor, softmax, topK, camFor, colormap, isUnsure, compositeOnWhite, resizeBilinear } from './dogs-core.js';
+import { SIZE, MEAN, STD, toTensor, softmax, topK, camFor, colormap, isUnsure, compositeOnWhite, resizeBilinear } from './dogs-core.js';
 
 const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
 const params = new URLSearchParams(location.search);
@@ -228,6 +230,7 @@ async function setPhoto(id, blob, tensor) {
   photoInput = id;
   shownTensor = tensor;
   clearResults();
+  mapsPending();
   el.photo.alt = 'The photo being classified';
   el.photo.src = photoUrl;
   el.photo.hidden = false;
@@ -457,12 +460,18 @@ el.heat.addEventListener('change', () => {
 new ResizeObserver(drawHeat).observe(el.photo);
 new ResizeObserver(drawHeat).observe(el.drop);
 
-// Models load when their section comes into view: fine-tuned for Classify, scratch for Architecture.
+// Models load when their section comes into view: fine-tuned for Classify, scratch for Architecture
+// (which then shows the feature maps of the photo on screen).
 const lazy = new IntersectionObserver(entries => {
   for (const e of entries) {
     if (!e.isIntersecting) continue;
     lazy.unobserve(e.target);
-    preload(e.target.id === 'architecture' ? 'scratch' : 'finetuned');
+    if (e.target.id === 'architecture') {
+      archSeen = true;
+      if (shownTensor) updateMaps(); else preload('scratch');
+    } else {
+      preload('finetuned');
+    }
   }
 }, { rootMargin: '200px' });
 lazy.observe($('classify'));
@@ -485,13 +494,510 @@ function renderSamples() {
   }
 }
 
+/* ---------- Shared helpers for the sections below ---------- */
+
+const MODELS = [
+  { key: 'finetuned', name: 'Fine-tuned', long: 'Fine-tuned EfficientNet-B0', slot: 's1' },
+  { key: 'scratch', name: 'From scratch', long: 'From-scratch CNN', slot: 's2' },
+];
+const SVGNS = 'http://www.w3.org/2000/svg';
+const pct0 = v => `${Math.round(100 * v)}%`;
+const int = v => Math.round(v).toLocaleString('en-US');
+const breedName = i => breeds[i] ?? `Breed ${i}`;
+const samplePath = i => `model/samples/${String(i).padStart(3, '0')}.jpg`;
+
+function h(tag, attrs = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'text') n.textContent = v; else n.setAttribute(k, v);
+  }
+  n.append(...kids);
+  return n;
+}
+
+function svgEl(tag, attrs = {}, text) {
+  const n = document.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  if (text != null) n.textContent = text;
+  return n;
+}
+
+/* ---------- Training ---------- */
+
+function renderGallery() {
+  $('gallery').replaceChildren(...breeds.map((name, i) => {
+    const img = h('img', { alt: name, loading: 'lazy', decoding: 'async', width: 64, height: 64 });
+    img.src = samplePath(i);
+    // tabindex -1: a tap focuses it (and shows the name) without 120 extra Tab stops.
+    return h('figure', { tabindex: '-1', title: name }, img, h('figcaption', { text: name }));
+  }));
+}
+
+function renderTraining(m) {
+  $('placeholder-banner').hidden = !m.placeholder;
+  const n = m.dataset, sum = a => a.reduce((x, y) => x + y, 0);
+  const [tr, va, te] = [sum(n.train), sum(n.valid), sum(n.test)];
+  $('dataset').textContent = `Stanford Dogs: ${n.train.length} breeds and ${int(tr + va + te)} photos. `
+    + `${int(tr)} to train on (Train), ${int(va)} to pick the best epoch (Valid) `
+    + `and ${int(te)} kept aside for the final score (Test).`;
+  renderCards(m.models);
+  curveModels = m.models;
+  renderCurves();
+  new ResizeObserver(() => renderCurves()).observe($('curves'));
+  renderCurveTable(m.models);
+  renderMistakes(m.models.finetuned);
+  const p = m.models.finetuned.params, head = 1280 * 120 + 120;
+  $('effnet-total').textContent = `${int(p)} parameters: ${int(p - head)} pretrained on ImageNet, `
+    + `and ${int(head)} in the new last layer (1,280 × 120 weights plus 120 biases).`;
+}
+
+function trainingTime(sec) {
+  return sec < 60 ? 'under a minute' : `${int(sec / 60)} min`;
+}
+
+function renderCards(models) {
+  const device = d => ({ cuda: 'a GPU', cpu: 'a CPU' })[d] ?? d;
+  $('cards').replaceChildren(...MODELS.map(({ key, long, slot }) => {
+    const r = models[key];
+    const best = r.epochs.reduce((b, e) => e.valid_acc > b.valid_acc ? e : b, r.epochs[0]);
+    const dl = h('dl', {},
+      h('dt', { text: 'Parameters' }), h('dd', { text: `${(r.params / 1e6).toFixed(1)} million` }),
+      h('dt', { text: 'File size' }), h('dd', { text: `${(r.onnx_bytes / 1e6).toFixed(1)} MB (${r.variant} weights)` }),
+      h('dt', { text: 'Training' }), h('dd', { text: `${trainingTime(r.train_seconds)} on ${device(r.device)}` }),
+      h('dt', { text: 'Epochs' }), h('dd', { text: `${r.epochs.length}, best Valid at epoch ${best.epoch}` }));
+    const card = h('article', { class: 'card', 'data-model': key },
+      h('h3', {}, h('i', { class: `key ${slot}` }), long),
+      h('div', { class: 'figs' },
+        h('div', {}, h('span', { class: 'top1 big', text: pct0(r.test_top1) }), h('span', { class: 'l', text: 'Test top-1' })),
+        h('div', {}, h('span', { class: 'top5', text: pct0(r.test_top5) }), h('span', { class: 'l', text: 'Test top-5' }))),
+      dl);
+    if (key === 'finetuned') {
+      const a = h('a', { href: '#overlap', text: 'Somewhat flattering' });
+      card.append(h('p', { class: 'note' }, a, ': its pretraining on ImageNet may have included these Test photos.'));
+    }
+    return card;
+  }));
+}
+
+// Learning curves: two small multiples (accuracy, loss), x = epoch, one path per model and split.
+let curveModels = null, curveWidth = 0;
+const PANELS = [
+  { key: 'acc', title: 'Accuracy', fmt: pct0 },
+  { key: 'loss', title: 'Loss (cross-entropy)', fmt: v => v.toFixed(2) },
+];
+
+function niceStep(raw) {
+  const p = 10 ** Math.floor(Math.log10(raw)), f = raw / p;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
+}
+
+function renderCurves() {
+  const box = $('curves');
+  if (!curveModels) return;
+  const width = box.clientWidth;
+  if (width === curveWidth && box.childElementCount) return;
+  curveWidth = width;
+  const wraps = PANELS.map(() => h('div', { class: 'panel' }));
+  box.replaceChildren(...wraps);
+  PANELS.forEach((panel, i) => curvePanel(wraps[i], panel, curveModels));
+}
+
+// Drawn at the panel's own width (viewBox = pixels), so text stays 12px on a phone too.
+function curvePanel(wrap, panel, models) {
+  const W = Math.max(240, wrap.clientWidth);
+  const H = Math.round(Math.min(300, Math.max(210, W * 0.58)));
+  const m = { l: 46, r: 14, t: 26, b: 40 };
+  const pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const N = Math.max(2, ...MODELS.map(({ key }) => models[key].epochs.length));
+  const series = split => `${split}_${panel.key}`;
+  let top = 1, yticks = [0, 0.25, 0.5, 0.75, 1];
+  if (panel.key === 'loss') {
+    const max = Math.max(...MODELS.flatMap(({ key }) => models[key].epochs.flatMap(e => [e.train_loss, e.valid_loss])));
+    const step = niceStep(max / 4);
+    top = Math.ceil(max / step) * step;
+    yticks = Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step);
+  }
+  const x = e => m.l + (e - 1) / (N - 1) * pw;
+  const y = v => m.t + ph - (v / top) * ph;
+  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, tabindex: '0', role: 'img',
+    'aria-label': `${panel.title} per epoch, train and valid, for both models. Use the arrow keys to read the values.` });
+  svg.append(svgEl('text', { class: 'title', x: 0, y: 14 }, panel.title));
+  const grid = svgEl('g', { class: 'grid' }), axis = svgEl('g', { class: 'axis' });
+  for (const t of yticks) {
+    grid.append(svgEl('line', { x1: m.l, x2: W - m.r, y1: y(t), y2: y(t) }));
+    axis.append(svgEl('text', { x: m.l - 8, y: y(t) + 4, 'text-anchor': 'end' }, panel.key === 'acc' ? pct0(t) : +t.toFixed(3)));
+  }
+  const xstep = [1, 2, 5, 10, 20, 50, 100].find(k => N / k <= Math.max(3, Math.floor(pw / 56))) ?? 100;
+  const xticks = [1];
+  for (let e = xstep; e <= N; e += xstep) if (e > 1) xticks.push(e);
+  for (const e of xticks) axis.append(svgEl('text', { x: x(e), y: H - m.b + 18, 'text-anchor': 'middle' }, e));
+  axis.append(svgEl('text', { x: m.l + pw / 2, y: H - 4, 'text-anchor': 'middle' }, 'Epoch'));
+  svg.append(grid, axis);
+  const lines = svgEl('g');
+  for (const split of ['train', 'valid']) {
+    for (const { key, slot } of MODELS) {
+      const ep = models[key].epochs;
+      const d = ep.map((e, i) => `${i ? 'L' : 'M'}${x(e.epoch).toFixed(1)},${y(e[series(split)]).toFixed(1)}`).join('');
+      lines.append(svgEl('path', { class: `line ${slot} ${split}`, d, style: `stroke:var(--${slot})`,
+        'data-model': key, 'data-series': series(split) }));
+      if (split === 'valid' && ep.length) {
+        const last = ep[ep.length - 1];
+        lines.append(svgEl('circle', { class: 'dot', r: 4, cx: x(last.epoch), cy: y(last[series(split)]), style: `fill:var(--${slot})` }));
+      }
+    }
+  }
+  const cross = svgEl('line', { class: 'cross', y1: m.t, y2: m.t + ph, visibility: 'hidden' });
+  const hit = svgEl('rect', { x: m.l - 10, y: m.t, width: pw + 20, height: ph, fill: 'transparent' });
+  svg.append(cross, lines, hit);
+  const tip = h('div', { class: 'tip', hidden: '' });
+  wrap.append(svg, tip);
+
+  // One tooltip lists every series at the epoch under the pointer (or chosen with the arrow keys).
+  let at = null;
+  const showAt = e => {
+    at = Math.min(N, Math.max(1, e));
+    cross.setAttribute('x1', x(at));
+    cross.setAttribute('x2', x(at));
+    cross.setAttribute('visibility', 'visible');
+    const rows = [h('div', { class: 'h', text: `Epoch ${at}` })];
+    for (const split of ['valid', 'train']) {
+      for (const { key, name, slot } of MODELS) {
+        const row = models[key].epochs.find(r => r.epoch === at);
+        if (!row) continue;
+        const keyLine = h('i', { style: `border-top-color:var(--${slot});border-top-style:${slot === 's2' ? 'dashed' : 'solid'};opacity:${split === 'train' ? 0.38 : 1}` });
+        rows.push(h('div', {}, keyLine, h('b', { text: panel.fmt(row[series(split)]) }), ` ${name}, ${split === 'valid' ? 'Valid' : 'Train'}`));
+      }
+    }
+    tip.replaceChildren(...rows);
+    tip.hidden = false;
+    const scale = svg.getBoundingClientRect().width / W || 1;
+    const px = x(at) * scale, right = px > wrap.clientWidth / 2;
+    tip.style.top = `${m.t * scale}px`;
+    tip.style.left = right ? '' : `${px + 12}px`;
+    tip.style.right = right ? `${wrap.clientWidth - px + 12}px` : '';
+  };
+  const hide = () => { at = null; tip.hidden = true; cross.setAttribute('visibility', 'hidden'); };
+  svg.addEventListener('pointermove', ev => {
+    const r = svg.getBoundingClientRect();
+    const sx = (ev.clientX - r.left) * W / r.width;
+    showAt(Math.round(1 + (sx - m.l) / pw * (N - 1)));
+  });
+  svg.addEventListener('pointerleave', hide);
+  svg.addEventListener('blur', hide);
+  svg.addEventListener('focus', () => showAt(N));
+  svg.addEventListener('keydown', ev => {
+    const step = { ArrowLeft: -1, ArrowRight: 1, Home: -N, End: N }[ev.key];
+    if (!step) return;
+    ev.preventDefault();
+    showAt((at ?? N) + step);
+  });
+}
+
+function renderCurveTable(models) {
+  $('curve-table').replaceChildren(...MODELS.map(({ key, long }) => {
+    const head = h('tr', {}, ...['Epoch', 'Train acc', 'Valid acc', 'Train loss', 'Valid loss'].map(t => h('th', { scope: 'col', text: t })));
+    const rows = models[key].epochs.map(e => h('tr', {},
+      h('td', { text: e.epoch }), h('td', { text: pct0(e.train_acc) }), h('td', { text: pct0(e.valid_acc) }),
+      h('td', { text: e.train_loss.toFixed(3) }), h('td', { text: e.valid_loss.toFixed(3) })));
+    return h('table', {}, h('caption', { text: long }), h('thead', {}, head), h('tbody', {}, ...rows));
+  }));
+}
+
+function renderMistakes(r) {
+  const pairs = [...r.confusions].sort((a, b) => b.count - a.count).slice(0, 8);
+  const fig = i => {
+    const img = h('img', { alt: '', loading: 'lazy', decoding: 'async' });
+    img.src = samplePath(i);
+    return h('figure', {}, img, h('figcaption', { text: breedName(i) }));
+  };
+  $('confusions').replaceChildren(...pairs.map(c => h('li', { class: 'pair' },
+    fig(c.true), h('span', { class: 'to', 'aria-label': 'taken for', text: '→' }), fig(c.pred),
+    h('p', { class: 'n', text: `mistaken ${c.count} ${c.count === 1 ? 'time' : 'times'}` }))));
+  const order = r.per_breed_acc.map((acc, i) => ({ acc, i })).sort((a, b) => b.acc - a.acc || a.i - b.i);
+  const bars = list => list.map(({ acc, i }) => h('li', {},
+    h('span', { class: 'nm', text: breedName(i), title: breedName(i) }),
+    h('span', { class: 'tr' }, h('i', { style: `width:${(100 * acc).toFixed(1)}%` })),
+    h('span', { class: 'v', text: pct0(acc) })));
+  $('best').replaceChildren(...bars(order.slice(0, 5)));
+  $('worst').replaceChildren(...bars(order.slice(-5).reverse()));
+}
+
+/* ---------- Architecture ---------- */
+
+// ScratchCNN (train/model.py): five blocks of two 3x3 convs (no bias) with batch norm, then a 2x2 max pool.
+const WIDTHS = [3, 32, 64, 128, 256, 512];
+const blockParams = (cin, cout) => 9 * cin * cout + 9 * cout * cout + 2 * 2 * cout; // + BN scale and shift
+const HEAD_PARAMS = 512 * 120 + 120;
+
+let archSeen = false;
+let mapsInput = 0; // the input whose feature maps are drawn
+let mapsRun = 0;   // every scratch run made for the maps takes the next number
+
+function buildScratchNet() {
+  const slab = (spatial, ch) => h('div', { class: 'slabs' }, h('div', { class: 'slab',
+    style: `height:${Math.round(7 * Math.sqrt(spatial))}px;width:${Math.round(3 * Math.sqrt(ch))}px` }));
+  const cols = [h('div', { class: 'col' },
+    slab(224, 3), h('span', { class: 'nm', text: 'Input' }), h('span', { class: 'shape', text: '3 × 224 × 224' }),
+    h('span', { class: 'what', text: 'Your photo, as the network sees it' }), h('canvas', { id: 'seen', width: 224, height: 224 }))];
+  let total = HEAD_PARAMS;
+  for (let b = 1; b <= 5; b++) {
+    const [cin, cout, size] = [WIDTHS[b - 1], WIDTHS[b], 224 >> b];
+    const params = blockParams(cin, cout);
+    total += params;
+    const tiles = h('div', { class: 'tiles', role: 'img', 'aria-label': `8 of block ${b}'s ${cout} feature maps for your photo, ${size} by ${size}` });
+    for (let c = 0; c < 8; c++) tiles.append(h('canvas', { class: 'tile', width: size, height: size }));
+    cols.push(h('div', { class: 'col' }, slab(size, cout),
+      h('span', { class: 'nm', text: `Block ${b}` }), h('span', { class: 'shape', text: `${cout} × ${size} × ${size}` }),
+      h('span', { class: 'pc', text: `${int(params)} parameters` }), tiles));
+  }
+  cols.push(h('div', { class: 'col head' }, h('div', { class: 'slabs' }),
+    h('span', { class: 'nm', text: 'Head' }), h('span', { class: 'shape', text: '512 → 120' }),
+    h('span', { class: 'pc', text: `${int(HEAD_PARAMS)} parameters` }),
+    h('span', { class: 'what', text: 'Global average pooling: each 7 × 7 map becomes one number. One linear layer: 120 breed scores.' })));
+  $('fmaps').replaceChildren(...cols);
+  const b5 = blockParams(256, 512);
+  $('scratch-total').textContent = `${int(total)} parameters in all. Block 5 alone holds ${Math.round(100 * b5 / total)}% of them: `
+    + 'a 3×3 filter over 512 channels has 4,608 weights.';
+}
+
+function mapsPending() {
+  $('fmaps').classList.toggle('busy', mapsInput !== 0);
+}
+
+function setMapsStatus(text) {
+  $('fmaps-status').textContent = text;
+}
+
+// The current photo's feature maps: from the scratch result itself, or by running the scratch
+// model on the photo on screen once Architecture is in view. A newer photo wins.
+function updateMaps() {
+  if (current?.blocks) {
+    mapsRun++;
+    drawMaps(current.blocks, photoInput);
+    return;
+  }
+  if (!archSeen || !shownTensor || mapsInput === photoInput) return;
+  const input = photoInput, tensor = shownTensor, id = ++mapsRun;
+  const stale = () => id !== mapsRun || input !== photoInput;
+  setMapsStatus('Running the from-scratch network on your photo…');
+  $('fmaps').classList.add('busy');
+  run('scratch', tensor, stale).then(r => {
+    if (r && !stale()) drawMaps(r.blocks, input);
+  }).catch(() => {
+    if (!stale()) setMapsStatus("Couldn't run the from-scratch network for the feature maps.");
+  });
+}
+
+function drawMaps(blocks, input) {
+  mapsInput = input;
+  if (shownTensor) drawSeen(shownTensor);
+  const tiles = $('fmaps').querySelectorAll('canvas.tile');
+  blocks.forEach(({ dims, data }, b) => {
+    const [ch, hh, ww] = dims, n = hh * ww;
+    for (let c = 0; c < Math.min(8, ch); c++) {
+      const cv = tiles[b * 8 + c];
+      cv.width = ww;
+      cv.height = hh;
+      const ctx = cv.getContext('2d');
+      const img = ctx.createImageData(ww, hh);
+      let lo = Infinity, hi = -Infinity;
+      for (let i = c * n; i < (c + 1) * n; i++) { if (data[i] < lo) lo = data[i]; if (data[i] > hi) hi = data[i]; }
+      const k = hi - lo > 1e-12 ? 255 / (hi - lo) : 0;
+      for (let i = 0; i < n; i++) {
+        const v = Math.round((data[c * n + i] - lo) * k);
+        img.data[4 * i] = img.data[4 * i + 1] = img.data[4 * i + 2] = v;
+        img.data[4 * i + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+      cv.dataset.drawn = '';
+    }
+  });
+  $('fmaps').classList.remove('busy');
+  setMapsStatus('');
+}
+
+// The normalised 224x224 tensor turned back into a picture.
+function drawSeen(tensor) {
+  const cv = $('seen'), ctx = cv.getContext('2d'), n = SIZE * SIZE;
+  const img = ctx.createImageData(SIZE, SIZE);
+  for (let i = 0; i < n; i++) {
+    for (let c = 0; c < 3; c++) img.data[4 * i + c] = Math.round((tensor[c * n + i] * STD[c] + MEAN[c]) * 255);
+    img.data[4 * i + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+document.addEventListener('dogs:result', updateMaps);
+
+// EfficientNet-B0 (torchvision) at the level of its stages: [name, repeats, kernel, output shape].
+const EFFNET = [
+  ['Stem', 'conv 3×3, stride 2', '32 × 112 × 112'],
+  ['MBConv1 ×1', '3×3', '16 × 112 × 112'],
+  ['MBConv6 ×2', '3×3', '24 × 56 × 56'],
+  ['MBConv6 ×2', '5×5', '40 × 28 × 28'],
+  ['MBConv6 ×3', '3×3', '80 × 14 × 14'],
+  ['MBConv6 ×3', '5×5', '112 × 14 × 14'],
+  ['MBConv6 ×4', '5×5', '192 × 7 × 7'],
+  ['MBConv6 ×1', '3×3', '320 × 7 × 7'],
+  ['Head', 'conv 1×1', '1280 × 7 × 7'],
+];
+
+function buildEffnet() {
+  const chips = EFFNET.map(([name, k, shape]) => h('div', { class: 'stage' },
+    h('b', { text: name }), h('span', { text: k }), h('span', { text: shape })));
+  chips.push(h('div', { class: 'stage new' }, h('b', { text: 'New last layer' }),
+    h('span', { text: 'average pool, linear' }), h('span', { text: '1280 → 120' })));
+  $('effnet').replaceChildren(...chips);
+}
+
+// How CAM is made, on three made-up 7x7 maps: weighted sum, then the colour map.
+function buildCamFigure() {
+  const blob = (cx, cy, r) => Float32Array.from({ length: 49 }, (_, i) =>
+    Math.exp(-(((i % 7) - cx) ** 2 + (Math.floor(i / 7) - cy) ** 2) / (2 * r * r)));
+  const maps = [blob(2, 2, 1.3), blob(5, 1, 1.0), blob(3.5, 4.5, 1.6)];
+  const w = [0.9, -0.5, 0.7];
+  const heat = new Float32Array(49);
+  maps.forEach((m, k) => m.forEach((v, i) => { heat[i] += w[k] * v; }));
+  const paint = (values, colour, cls = '') => {
+    const cv = h('canvas', { width: 7, height: 7, class: cls });
+    const ctx = cv.getContext('2d'), img = ctx.createImageData(7, 7);
+    const lo = Math.min(...values), hi = Math.max(...values);
+    values.forEach((v, i) => {
+      const t = hi > lo ? (v - lo) / (hi - lo) : 0;
+      const [r, g, b] = colour ? colormap(t) : [255 * t, 255 * t, 255 * t];
+      img.data.set([r, g, b, 255], 4 * i);
+    });
+    ctx.putImageData(img, 0, 0);
+    return cv;
+  };
+  const op = t => h('span', { class: 'op', 'aria-hidden': 'true', text: t });
+  const terms = [];
+  maps.forEach((m, k) => {
+    if (k) terms.push(op('+'));
+    terms.push(h('figure', {}, paint(m, false), h('figcaption', { text: `map ${k + 1} × ${String(w[k]).replace('-', '−')}` })));
+  });
+  terms.push(op('+'), op('…'));
+  $('camfig').replaceChildren(h('div', { class: 'maps' }, ...terms), op('='),
+    h('figure', {}, paint(heat, true, 'heatbig'), h('figcaption', { text: "one breed's heatmap" })));
+}
+
+buildScratchNet();
+buildEffnet();
+buildCamFigure();
+
+/* ---------- Code ---------- */
+
+const BROWSER_SNIPPET = `// How this page classifies a photo, condensed from dogs-page.js (maths in dogs-core.js).
+import { toTensor, compositeOnWhite, resizeBilinear, softmax, topK, camFor } from './dogs-core.js';
+
+const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
+const ort = await import(ORT + 'ort.wasm.min.mjs');
+ort.env.wasm.wasmPaths = ORT;
+
+// 1. Load the model once: the .onnx file as bytes, run by WebAssembly.
+const bytes = new Uint8Array(await (await fetch('model/finetuned.onnx')).arrayBuffer());
+const session = await ort.InferenceSession.create(bytes, { executionProviders: ['wasm'] });
+
+// 2. The whole photo, upright, squeezed to 224x224 (no crop) with Pillow's bilinear filter,
+//    scaled to [0, 1], normalised with ImageNet's mean and std, channels first.
+const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image', colorSpaceConversion: 'none' });
+const canvas = document.createElement('canvas');
+canvas.width = bitmap.width;
+canvas.height = bitmap.height;
+const ctx = canvas.getContext('2d', { willReadFrequently: true });
+ctx.drawImage(bitmap, 0, 0);
+const rgba = ctx.getImageData(0, 0, bitmap.width, bitmap.height).data;
+const tensor = toTensor(resizeBilinear(compositeOnWhite(rgba), bitmap.width, bitmap.height));
+
+// 3. Run it: 120 breed scores, and a 7x7 map per breed.
+const out = await session.run({ image: new ort.Tensor('float32', tensor, [1, 3, 224, 224]) });
+const probs = softmax(out.logits.data);
+const top10 = topK(probs, 10); // [{ index, p }, ...], best first
+
+// 4. The top breed's 7x7 map scaled to [0, 1]; the page stretches it over the photo
+//    with bilinear smoothing and colours it.
+const heat = camFor(out.cams.data, top10[0].index);
+`;
+
+const tabs = [...document.querySelectorAll('#code-tabs [role=tab]')];
+let codeLoading = null;
+
+function loadCode() {
+  codeLoading ??= Promise.all(tabs.map(async tab => {
+    const panel = $(tab.getAttribute('aria-controls'));
+    const code = panel.querySelector('code'), copy = panel.querySelector('button.copy');
+    const file = panel.dataset.file;
+    if (!file) {
+      code.textContent = BROWSER_SNIPPET;
+      copy.disabled = false;
+      return;
+    }
+    code.textContent = 'Loading…';
+    try {
+      const res = await fetch(file);
+      if (!res.ok) throw new Error(`${file}: HTTP ${res.status}`);
+      code.textContent = await res.text();
+      copy.disabled = false;
+    } catch {
+      code.textContent = `Couldn't load ${file.split('/').pop()}. Follow the GitHub link above to read it.`;
+    }
+  }));
+  return codeLoading;
+}
+
+function selectTab(tab, focus) {
+  for (const t of tabs) {
+    const on = t === tab;
+    t.setAttribute('aria-selected', String(on));
+    t.tabIndex = on ? 0 : -1;
+    $(t.getAttribute('aria-controls')).hidden = !on;
+  }
+  if (focus) tab.focus();
+  loadCode();
+}
+
+$('code-tabs').addEventListener('click', e => {
+  const tab = e.target.closest('[role=tab]');
+  if (tab) selectTab(tab, false);
+});
+$('code-tabs').addEventListener('keydown', e => {
+  const i = tabs.indexOf(document.activeElement);
+  if (i < 0) return;
+  const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+  if (next === undefined) return;
+  e.preventDefault();
+  selectTab(tabs[(next + tabs.length) % tabs.length], true);
+});
+
+$('code').addEventListener('click', async e => {
+  const copy = e.target.closest('button.copy');
+  if (!copy) return;
+  const text = copy.closest('[role=tabpanel]').querySelector('code').textContent;
+  try {
+    await navigator.clipboard.writeText(text);
+    copy.textContent = 'Copied';
+  } catch {
+    copy.textContent = "Couldn't copy";
+  }
+  clearTimeout(copy.timer);
+  copy.timer = setTimeout(() => { copy.textContent = 'Copy'; }, 2000);
+});
+
+// The three files are fetched once the Code section is near.
+const nearCode = new IntersectionObserver(entries => {
+  if (!entries.some(e => e.isIntersecting)) return;
+  nearCode.disconnect();
+  loadCode();
+}, { rootMargin: '600px' });
+nearCode.observe($('code'));
+
 window.dogs = {
   classify,
   show,
   get current() { return current; },
 };
 
-fetch('model/breeds.json')
+const breedsReady = fetch('model/breeds.json')
   .then(r => r.json())
   .then(list => {
     breeds = list;
@@ -499,3 +1005,17 @@ fetch('model/breeds.json')
     if (current) renderTop10();
   })
   .catch(() => setError("Couldn't load the list of breeds. Try reloading the page."));
+
+const metricsReady = fetch('model/metrics.json').then(r => {
+  if (!r.ok) throw new Error(`metrics.json: HTTP ${r.status}`);
+  return r.json();
+});
+breedsReady.then(renderGallery);
+Promise.all([metricsReady, breedsReady])
+  .then(([m]) => renderTraining(m))
+  .catch(() => {
+    const p = document.createElement('p');
+    p.className = 'cap';
+    p.textContent = "Couldn't load the training results. Try reloading the page.";
+    $('training').querySelector('h2').after(p);
+  });

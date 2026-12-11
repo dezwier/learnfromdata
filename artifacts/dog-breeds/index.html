@@ -12,7 +12,9 @@
    PICTURE your own dog photo with the class-activation heatmap over it, next to the top-10 breeds as bars
    COLOUR white or ink-blue night ground, black ink; ultramarine for scores and the chosen breed; the inferno ramp only for the heatmap
    TYPE Spectral 500 for headings and big figures, Inter for text and every number
-   LAYOUT laptop: inputs row, samples, then photo left and top 10 right; 900px and below: stacked */
+   LAYOUT laptop: inputs row, samples, then photo left and top 10 right; 900px and below: stacked
+   BELOW Training (gallery, two model cards, curves as two small multiples, mistakes), Architecture (scratch blocks
+         as columns with your photo's feature maps, EfficientNet stages, CAM figure), Code (tabs); 700px: one column */
 :root{color-scheme:light dark;--bg:light-dark(#fff,#0d0e18);--ink:light-dark(#14110f,#eeeef4);--mut:light-dark(#5f5b57,#9a9cb0);--rule:light-dark(#e6e3df,#262838);--soft:light-dark(#f5f3f0,#161826);--pos:light-dark(#1d2bd8,#7f8cff);--neg:light-dark(#e2521d,#ff8a50);--posw:light-dark(#e8eafc,#1d2142)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -95,6 +97,120 @@ input[type=range]:disabled{opacity:.4}
 .placeholder{color:var(--mut);font-size:14px;padding:14px 0}
 #unsure{margin:0 0 14px;padding:10px 14px;background:var(--soft);border-radius:6px;font-size:14px}
 #unsure b{font-weight:600}
+/* ---------- Training, Architecture, Code ---------- */
+/* chart series: slot 1 fine-tuned, slot 2 from scratch (validated light on #fff and dark on #0d0e18) */
+:root{--s1:light-dark(#1d2bd8,#7f8cff);--s2:light-dark(#e2521d,#e8703a);--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.sub{margin:34px 0 10px;font:500 21px/1.2 Spectral,Georgia,serif;letter-spacing:-.01em}
+h4{font:600 13px/1.3 Inter,sans-serif;margin:0 0 6px;color:var(--mut)}
+#placeholder-banner{margin:8px 0 16px;padding:10px 14px;border-left:3px solid var(--neg);background:var(--soft);border-radius:0 6px 6px 0;font-weight:600;max-width:none}
+.gallery{display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:3px;margin-top:12px}
+.gallery figure{position:relative;margin:0;aspect-ratio:1;border-radius:4px;overflow:hidden;background:var(--soft);cursor:default}
+.gallery img{width:100%;height:100%;object-fit:cover;display:block}
+.gallery figcaption{position:absolute;inset:auto 0 0;padding:3px 5px;font-size:11px;line-height:1.25;color:#fff;background:rgba(0,0,0,.72);opacity:0;transition:opacity .12s}
+.gallery figure:hover figcaption,.gallery figure:focus figcaption{opacity:1}
+.gallery figure:focus{outline:2px solid var(--pos);outline-offset:1px}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(14px,2.4vw,28px)}
+.card{border-top:2px solid var(--ink);padding-top:12px}
+.card h3{display:flex;align-items:center;gap:8px;font-size:15px}
+.key{flex:none;display:inline-block;width:22px;height:0;border-top:2px solid currentColor}
+.key.s1{color:var(--s1)}.key.s2{color:var(--s2);border-top-style:dashed}
+.key.valid{color:var(--ink)}.key.train{color:var(--ink);opacity:.38}
+.figs{display:flex;gap:28px;align-items:baseline;margin:6px 0 10px}
+.figs .big{font-size:clamp(40px,5vw,56px)}
+.figs .top5{font:500 26px/1 Spectral,Georgia,serif}
+.figs span.l{display:block;font-size:13px;color:var(--mut);margin-top:4px}
+.card dl{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:0;font-size:14px}
+.card dt{color:var(--mut)}.card dd{margin:0;font-variant-numeric:tabular-nums}
+.card .note{font-size:13px;color:var(--mut);margin:10px 0 0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:13px;color:var(--mut);margin:4px 0 8px}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.curves{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,3vw,36px)}
+.panel{position:relative}
+.panel svg{display:block;width:100%;height:auto;overflow:visible;font:12px Inter,sans-serif}
+.panel svg:focus-visible{outline:2px solid var(--pos);outline-offset:4px}
+.panel .grid line{stroke:var(--rule);stroke-width:1}
+.panel .axis text{fill:var(--mut);font-variant-numeric:tabular-nums}
+.panel .title{fill:var(--ink);font-weight:600;font-size:13px}
+.panel .line{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.panel .line.s2{stroke-dasharray:6 4}
+.panel .line.train{opacity:.38}
+.panel .dot{stroke:var(--bg);stroke-width:2}
+.panel .cross{stroke:var(--mut);stroke-width:1}
+.tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:7px 10px;font-size:12px;line-height:1.5;box-shadow:0 4px 14px rgba(0,0,0,.12);white-space:nowrap;z-index:2}
+.tip b{font-weight:600;font-variant-numeric:tabular-nums;display:inline-block;min-width:3.6em}
+.tip .h{color:var(--mut)}
+.tip i{display:inline-block;width:14px;margin-right:6px;vertical-align:middle;border-top:2px solid}
+details.tv{margin-top:12px;font-size:14px}
+details.tv summary{cursor:pointer;color:var(--mut);min-height:32px;display:flex;align-items:center}
+.tv table{border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13px;margin:6px 24px 10px 0;display:inline-table}
+.tv th,.tv td{padding:3px 10px 3px 0;text-align:right;border-bottom:1px solid var(--rule)}
+.tv caption{text-align:left;font-weight:600;padding-bottom:4px}
+.why{max-width:72ch}
+.pairs{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px 24px}
+.pair{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:start;font-size:13px}
+.pair figure{margin:0}
+.pair img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:5px;display:block;background:var(--soft)}
+.pair figcaption{margin-top:4px;line-height:1.3}
+.pair .to{align-self:center;color:var(--mut);padding-bottom:20px}
+.pair .n{grid-column:1/4;margin:0;color:var(--mut);font-variant-numeric:tabular-nums}
+.perbreed{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,3vw,40px);margin-top:26px}
+.bars{list-style:none;margin:0;padding:0}
+.bars li{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr) 3em;gap:10px;align-items:center;font-size:14px;padding:4px 0}
+.bars .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bars .tr{height:8px}
+.bars .tr i{display:block;height:100%;background:var(--s1);border-radius:0 4px 4px 0;min-width:2px}
+.bars .v{font-variant-numeric:tabular-nums;text-align:right}
+/* architecture */
+.net{display:grid;grid-template-columns:minmax(0,.9fr) repeat(5,minmax(0,1fr)) minmax(0,.9fr);gap:12px;margin-top:14px;align-items:start}
+.col{display:grid;gap:4px;align-content:start;font-size:13px}
+.col .nm{font-weight:600;font-size:14px}
+.col .what,.col .pc{color:var(--mut)}
+.col .shape{font-variant-numeric:tabular-nums}
+.slabs{height:112px;display:flex;align-items:flex-end;margin-bottom:4px}
+.slab{background:var(--posw);border:1px solid var(--pos);border-radius:2px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;margin-top:6px}
+.tiles canvas,#seen{width:100%;aspect-ratio:1;display:block;background:var(--soft);border-radius:2px;image-rendering:pixelated}
+#fmaps.busy .tiles,#fmaps.busy #seen{opacity:.45}
+#fmaps-status{min-height:1.5em}
+.strip{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch;margin-top:12px}
+.stage{flex:0 1 auto;display:grid;align-content:start;gap:2px;padding:8px 9px;border:1px solid var(--rule);border-radius:6px;font-size:13px}
+.stage b{font-weight:600}
+.stage span{color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
+.stage.new{border-color:var(--pos);background:var(--posw)}
+.camfig{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:14px 0 8px}
+.camfig .maps{display:flex;align-items:center;gap:8px}
+.camfig figure{margin:0;display:grid;gap:4px;justify-items:center;font-size:12px;color:var(--mut)}
+.camfig canvas{width:64px;height:64px;image-rendering:pixelated;border-radius:2px;display:block}
+.camfig canvas.heatbig{width:96px;height:96px}
+.camfig .op{font:500 22px/1 Spectral,Georgia,serif;color:var(--mut)}
+/* code */
+[role=tablist]{display:flex;gap:2px;border-bottom:1px solid var(--rule);overflow-x:auto;margin-top:12px}
+[role=tab]{border:0;border-bottom:2px solid transparent;border-radius:6px 6px 0 0;background:none;font-family:var(--mono);font-size:14px;color:var(--mut);white-space:nowrap}
+[role=tab][aria-selected=true]{color:var(--ink);border-bottom-color:var(--ink);font-weight:600}
+[role=tab]:focus-visible{outline-offset:-2px}
+[role=tabpanel]{padding-top:10px}
+[role=tabpanel]:focus-visible{outline:2px solid var(--pos);outline-offset:2px}
+.codebar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;font-size:14px;margin-bottom:8px}
+.codebar .what{flex:1 1 16em;color:var(--mut)}
+.codebar button{min-height:36px}
+pre{margin:0;background:var(--soft);border-radius:8px;padding:14px 16px;overflow:auto;max-height:min(70vh,640px);font:13px/1.55 var(--mono);tab-size:4;-webkit-overflow-scrolling:touch}
+pre code{font:inherit;white-space:pre}
+.steps{padding-left:1.4em;max-width:72ch}
+.steps li{margin-bottom:6px}
+code.i{font-family:var(--mono);font-size:.9em;background:var(--soft);padding:1px 5px;border-radius:4px}
+footer{font-size:14px;color:var(--mut)}
+footer p{margin:0}
+@media(max-width:900px){.gallery{grid-template-columns:repeat(12,minmax(0,1fr))}}
+@media(max-width:600px){.gallery{grid-template-columns:repeat(10,minmax(0,1fr));gap:2px}[role=tab]{padding:0 8px;font-size:13px}}
+@media(max-width:1000px){.net{grid-template-columns:repeat(4,minmax(0,1fr))}.net .slabs{display:none}}
+@media(max-width:700px){.cards,.curves,.perbreed{grid-template-columns:minmax(0,1fr)}
+  .net{grid-template-columns:minmax(0,1fr);gap:16px}
+  .col{grid-template-columns:8.6em minmax(0,1fr);column-gap:12px}.col>*{grid-column:1}.col .tiles,.col #seen{grid-column:2;grid-row:1/span 5;margin-top:0}
+  .col.head .what{grid-column:1/-1}
+  .col #seen{width:96px}
+  .tiles{grid-template-columns:repeat(4,1fr)}
+  .pairs{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 14px}.pair{font-size:12px}
+  .bars li{grid-template-columns:minmax(0,9em) minmax(0,1fr) 3em}}
 @media(max-width:900px){.cls{grid-template-columns:minmax(0,1fr)}#drop{height:min(78vw,460px)}}
 @media(max-width:600px){#url-form{flex-basis:100%}.samp{flex-direction:column;align-items:stretch}.ctl>.btn,.ctl>.f{flex:1 1 auto}}
 </style>
@@ -142,15 +258,102 @@ input[type=range]:disabled{opacity:.4}
 
 <section class="band rule" id="training"><div class="wrap">
 <h2>How it was trained</h2>
+<p id="placeholder-banner" role="status" hidden>Placeholder model: real training results coming</p>
+<p>Two networks learned the same task from the same photos. One started from random weights. The other started from EfficientNet-B0, a network already trained on the 1.3 million photos of ImageNet, and was fine-tuned: its last layer replaced by a new one for 120 breeds, trained alone for a few epochs while the rest stayed frozen, then all of it trained a little further on dogs, slowly.</p>
+
+<h3 class="sub">The data</h3>
+<p id="dataset">Stanford Dogs: 120 breeds.</p>
+<p class="cap">One photo of each breed. Hover over or tap a photo for its name.</p>
+<div class="gallery" id="gallery"></div>
+
+<h3 class="sub">Two models</h3>
+<div class="cards" id="cards"></div>
+<p class="cap">Top-1: the first guess is the right breed. Top-5: the right breed is among the first five guesses. Both on the Test photos, which neither model saw while training.</p>
+
+<h3 class="sub">Learning curves</h3>
+<p>Each epoch is one pass over the training photos. After each, both models were scored on the training photos (Train) and on the Valid photos they never learn from; the epoch with the best Valid accuracy was kept.</p>
+<div class="legend" id="curve-legend">
+  <span><i class="key s1"></i>Fine-tuned</span><span><i class="key s2"></i>From scratch</span>
+  <span><i class="key valid"></i>Valid</span><span><i class="key train"></i>Train</span>
+</div>
+<div class="curves" id="curves"></div>
+<details class="tv"><summary>Show the numbers as a table</summary><div id="curve-table"></div></details>
+
+<div class="why">
+<h3 class="sub">Why fine-tuning wins</h3>
+<p>The from-scratch network has to learn everything from the training photos alone: what an edge is, what fur looks like, where an ear ends and the background begins. That is a lot to learn from so few photos, so it learns the training photos better than it learns dogs, which shows as the gap between its Train and Valid curves.</p>
+<p>The fine-tuned network starts from filters that already respond to edges, textures, eyes, noses and fur, learned from ImageNet's million-plus photos. Training only has to point those features at 120 breeds, so it is better after one epoch than the scratch network is after all of them.</p>
+<p id="overlap"><b>A caveat on its score.</b> Stanford Dogs was drawn from ImageNet, and EfficientNet-B0 was pretrained on ImageNet, so during pretraining it may have seen some of the very photos it is tested on here. Its Test score is somewhat flattering: on dog photos it has never seen, such as yours, expect it to do a little worse.</p>
+</div>
+
+<h3 class="sub">Where it goes wrong</h3>
+<p>The fine-tuned model's most frequent mistakes on the Test photos. Each pair shows a sample photo of the true breed and of the breed it was taken for.</p>
+<ol class="pairs" id="confusions"></ol>
+<div class="perbreed">
+  <div><h4>Best 5 breeds (Test top-1, fine-tuned)</h4><ol class="bars" id="best"></ol></div>
+  <div><h4>Worst 5 breeds (Test top-1, fine-tuned)</h4><ol class="bars" id="worst"></ol></div>
+</div>
 </div></section>
 
 <section class="band rule" id="architecture"><div class="wrap">
 <h2>Inside the network</h2>
+<p>A conv net is a stack of small filters. Each block looks at the output of the one before, so the maps shrink while their number grows: early blocks respond to edges and colours, later ones to fur, eyes and ears.</p>
+
+<h3 class="sub">The from-scratch CNN, block by block</h3>
+<p>Each block is two 3×3 convolutions (each followed by batch norm and ReLU) and a 2×2 max pool that halves the width and height. Under each block: 8 of its feature maps for your photo, light where the filter responds strongly, each tile scaled to its own range.</p>
+<p class="cap" id="fmaps-status" aria-live="polite">Classify a photo above to see its feature maps.</p>
+<div class="net" id="fmaps"></div>
+<p class="cap" id="scratch-total"></p>
+
+<h3 class="sub">EfficientNet-B0, stage by stage</h3>
+<p>The fine-tuned model is much deeper: 16 MBConv blocks in seven stages. An MBConv block widens the channels with a 1×1 convolution (6 times for MBConv6), filters each channel on its own with a 3×3 or 5×5 depthwise convolution, reweights the channels (squeeze and excitation), and narrows them again with another 1×1 convolution, with a shortcut around the block when the shapes match.</p>
+<div class="strip" id="effnet"></div>
+<p class="cap" id="effnet-total"></p>
+
+<h3 class="sub">Where the heatmap comes from</h3>
+<p>Both networks end the same way. The last block gives a stack of 7×7 feature maps (512 for the scratch network, 1,280 for EfficientNet). Global average pooling turns each map into one number, and one linear layer weighs those numbers into a score per breed. Weigh the maps first and average afterwards, and the score comes out the same, but you also keep the 7×7 map it is the average of. That map, stretched over your photo, is the heatmap (a class activation map).</p>
+<div class="camfig" id="camfig" role="img" aria-label="Feature maps times one breed's weights, summed, give that breed's 7 by 7 heatmap; its average plus a bias is the breed's score."></div>
+<p class="cap">Feature maps × one breed's weights, summed = that breed's heatmap. Its average, plus a bias, is the breed's score. (Illustrative maps.)</p>
 </div></section>
 
 <section class="band rule" id="code"><div class="wrap">
 <h2>The code</h2>
+<p>All of it, as it is in the repository: the two networks, the training loop, a command-line classifier, and how this page runs the model.</p>
+<div role="tablist" aria-label="Source files" id="code-tabs">
+  <button type="button" role="tab" id="tab-model" aria-controls="panel-model" aria-selected="true">model.py</button>
+  <button type="button" role="tab" id="tab-train" aria-controls="panel-train" aria-selected="false" tabindex="-1">train.py</button>
+  <button type="button" role="tab" id="tab-predict" aria-controls="panel-predict" aria-selected="false" tabindex="-1">predict.py</button>
+  <button type="button" role="tab" id="tab-browser" aria-controls="panel-browser" aria-selected="false" tabindex="-1">In the browser</button>
+</div>
+<div role="tabpanel" id="panel-model" aria-labelledby="tab-model" tabindex="0" data-file="train/model.py">
+  <div class="codebar"><span class="what">The scratch CNN, EfficientNet-B0 with a new last layer, and the wrappers that export the heatmaps.</span><a href="https://github.com/dezwier/learnfromdata/blob/main/artifacts/dog-breeds/train/model.py">model.py on GitHub</a><button type="button" class="copy" aria-live="polite" disabled>Copy</button></div>
+  <pre><code></code></pre>
+</div>
+<div role="tabpanel" id="panel-train" aria-labelledby="tab-train" tabindex="0" data-file="train/train.py" hidden>
+  <div class="codebar"><span class="what">The training loop: AdamW with a one-cycle learning rate, the frozen-then-unfrozen phases for fine-tuning, the best epoch by Valid accuracy, then one Test score.</span><a href="https://github.com/dezwier/learnfromdata/blob/main/artifacts/dog-breeds/train/train.py">train.py on GitHub</a><button type="button" class="copy" aria-live="polite" disabled>Copy</button></div>
+  <pre><code></code></pre>
+</div>
+<div role="tabpanel" id="panel-predict" aria-labelledby="tab-predict" tabindex="0" data-file="train/predict.py" hidden>
+  <div class="codebar"><span class="what">Classify a photo on your own computer and save its heatmap, with only numpy, Pillow and ONNX Runtime.</span><a href="https://github.com/dezwier/learnfromdata/blob/main/artifacts/dog-breeds/train/predict.py">predict.py on GitHub</a><button type="button" class="copy" aria-live="polite" disabled>Copy</button></div>
+  <pre><code></code></pre>
+</div>
+<div role="tabpanel" id="panel-browser" aria-labelledby="tab-browser" tabindex="0" hidden>
+  <div class="codebar"><span class="what">The core of this page's inference, from dogs-page.js and dogs-core.js, with ONNX Runtime Web.</span><a href="https://github.com/dezwier/learnfromdata/blob/main/artifacts/dog-breeds/dogs-page.js">dogs-page.js on GitHub</a><button type="button" class="copy" aria-live="polite" disabled>Copy</button></div>
+  <pre><code></code></pre>
+</div>
+
+<h3 class="sub">Reproduce it</h3>
+<ol class="steps">
+  <li>Get the <a href="http://vision.stanford.edu/aditya86/ImageNetDogs/">Stanford Dogs dataset</a> and put it in your Google Drive as three folders, <code class="i">Train</code>, <code class="i">Valid</code> and <code class="i">Test</code>, with one subfolder per breed in each.</li>
+  <li>Open <a href="https://colab.research.google.com/github/dezwier/learnfromdata/blob/main/artifacts/dog-breeds/train/train_dogs.ipynb">train_dogs.ipynb in Colab</a>, choose a GPU runtime, and set the path to your folders in the first cell.</li>
+  <li>Run all. It trains both models, exports them to ONNX and copies the results to your Drive.</li>
+  <li>Classify your own photo: <code class="i">python predict.py your-dog.jpg</code></li>
+</ol>
 </div></section>
+
+<footer class="band rule"><div class="wrap">
+<p>Photos: Stanford Dogs dataset (Khosla et al., 2011), from ImageNet, for non-commercial research and education.</p>
+</div></footer>
 
 <script type="module" src="dogs-page.js"></script>
 </body>

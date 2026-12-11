@@ -191,6 +191,17 @@ def _run(r: dict) -> dict:
     }
 
 
+def _latest_runs(res: dict | None, sha: str | None = None) -> list[dict]:
+    """The latest run of each workflow (of one commit, given its sha), by workflow name."""
+    seen, out = set(), []
+    for r in (res or {}).get("workflow_runs", []):  # newest first
+        if r.get("name") in seen or (sha and r.get("head_sha") != sha):
+            continue
+        seen.add(r.get("name"))
+        out.append(_run(r))
+    return sorted(out, key=lambda r: r["workflow"] or "")
+
+
 def branches(gh: GitHub, repo: str) -> tuple[dict | None, dict | None, str]:
     """(development, main, the branch work lands on): a repo with no development works on main."""
     dev = _branch(gh, repo, DEV)
@@ -202,7 +213,7 @@ def repo_status(gh: GitHub, app: App) -> dict:
     """Branches, CI, promotion and (for a mobile app) releases of the app's repo."""
     repo = app.github
     dev, live, work = branches(gh, repo)
-    out: dict = {"repo": repo, "development": dev, "main": live, "work": work, "promote": None, "ci": [], "mobile": None}
+    out: dict = {"repo": repo, "development": dev, "main": live, "work": work, "promote": None, "ci": [], "mainCi": [], "mobile": None}
 
     if dev and live:
         c = compare(gh, repo, live["sha"], dev["sha"])
@@ -211,14 +222,14 @@ def repo_status(gh: GitHub, app: App) -> dict:
                               "backendChanged": _under(c.get("files") or [], app.backend_dir) if c["ahead_by"] else False}
 
     head = dev or live
-    runs = (gh.get(f"repos/{repo}/actions/runs?branch={work}&event=push&per_page=40") or {}).get("workflow_runs", [])
-    seen = set()
-    for r in runs:  # newest first: the latest run of each workflow
-        if r.get("name") in seen:
-            continue
-        seen.add(r.get("name"))
-        out["ci"].append(_run(r))
-    out["ci"].sort(key=lambda r: r["workflow"] or "")
+    out["ci"] = _latest_runs(gh.get(f"repos/{repo}/actions/runs?branch={work}&event=push&per_page=40"))
+    # main has no CI of its own (it only takes development's commits): the branch pushes of its commit
+    # (not a release tag's run)
+    if live and work != LIVE:
+        sha = live["sha"]
+        res = gh.get(f"repos/{repo}/actions/runs?head_sha={sha}&event=push&per_page=40") or {}
+        pushes = [r for r in res.get("workflow_runs", []) if not (r.get("head_branch") or "").startswith("v")]
+        out["mainCi"] = _latest_runs({"workflow_runs": pushes}, sha)
 
     if app.flutter_dir and head:
         pubspec = gh.get(f"repos/{repo}/contents/{app.flutter_dir}/pubspec.yaml?ref={head['sha']}", ttl=None, raw=True)

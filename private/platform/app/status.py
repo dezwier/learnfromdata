@@ -37,6 +37,7 @@ from .stores import store_status
 
 GITHUB = "https://api.github.com"
 GITHUB_TTL = 180
+CI_EVENTS = ("push", "workflow_dispatch")
 IN_FLIGHT = {"QUEUED", "WAITING", "INITIALIZING", "BUILDING", "DEPLOYING", "NEEDS_APPROVAL"}
 BROKEN = {"FAILED", "CRASHED"}
 IGNORED = {"SKIPPED", "REMOVED", "REMOVING"}  # a skipped deploy (watch paths) changes nothing
@@ -222,7 +223,9 @@ def repo_status(gh: GitHub, app: App) -> dict:
                               "backendChanged": _under(c.get("files") or [], app.backend_dir) if c["ahead_by"] else False}
 
     head = dev or live
-    out["ci"] = _latest_runs(gh.get(f"repos/{repo}/actions/runs?branch={work}&event=push&per_page=40"))
+    # pushes and manual reruns (a push touching no watched path runs nothing; a dispatch fixes that)
+    runs = (gh.get(f"repos/{repo}/actions/runs?branch={work}&per_page=40") or {}).get("workflow_runs", [])
+    out["ci"] = _latest_runs({"workflow_runs": [r for r in runs if r.get("event") in CI_EVENTS]})
     # main has no CI of its own (it only takes development's commits): the branch pushes of its commit
     # (not a release tag's run)
     if live and work != LIVE:

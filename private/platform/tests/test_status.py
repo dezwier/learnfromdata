@@ -78,10 +78,11 @@ class FakeGitHub:
                     "base_commit": {"commit": {"committer": {"date": "2026-12-09T09:00:00Z"}}}}
         if "/actions/runs?" in path:
             return {"workflow_runs": [
-                {"name": "Backend", "status": "completed", "conclusion": "failure", "head_branch": "development", "head_sha": MAIN},
-                {"name": "Backend", "status": "completed", "conclusion": "success", "head_branch": "development", "head_sha": OLD},
-                {"name": "Flutter", "status": "in_progress", "conclusion": None, "head_branch": "development", "head_sha": MAIN},
-                {"name": "Backend", "status": "completed", "conclusion": "success", "head_branch": "development", "head_sha": PROD},
+                {"name": "Backend", "status": "completed", "conclusion": "cancelled", "head_branch": "development", "head_sha": MAIN, "event": "pull_request"},
+                {"name": "Backend", "status": "completed", "conclusion": "failure", "head_branch": "development", "head_sha": MAIN, "event": "workflow_dispatch"},
+                {"name": "Backend", "status": "completed", "conclusion": "success", "head_branch": "development", "head_sha": OLD, "event": "push"},
+                {"name": "Flutter", "status": "in_progress", "conclusion": None, "head_branch": "development", "head_sha": MAIN, "event": "push"},
+                {"name": "Backend", "status": "completed", "conclusion": "success", "head_branch": "development", "head_sha": PROD, "event": "push"},
             ]}
         if "release.yml/runs" in path:
             return {"workflow_runs": [{"name": "Release", "status": "completed", "conclusion": "success", "head_branch": "v1.4.8"}]}

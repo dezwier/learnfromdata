@@ -1155,24 +1155,27 @@ function branchCell(a, name) {
   const head = r && r[name];
   // learnfromdata has main alone: live, and where its work lands
   if (!head) return none(name === "development" && r && r.main ? "none: work lands on main" : "–");
-  const out = [line(commitLink(r.repo, head.sha), name === "main" && r.promote
-    ? behindBadge({ behind: r.promote.ahead, changed: r.promote.backendChanged }, "development", "backend") : null, sub(ago(head.date)))];
+  // like every cell: commit and time, its message, then the badges
+  const out = [line(commitLink(r.repo, head.sha), sub(ago(head.date)))];
   if (head.message) {
     const m = el("span", "msg one muted", head.message);
     m.title = head.message;
     out.push(line(m));
   }
+  const ci = el("div", "chips");
+  const behind = name === "main" && r.promote
+    ? behindBadge({ behind: r.promote.ahead, changed: r.promote.backendChanged }, "development", "backend") : null;
+  if (behind) ci.append(behind);
   if (name === r.work) {
     const failing = r.ci.filter((c) => c.status === "completed" && !["success", "skipped", "cancelled"].includes(c.conclusion));
     const running = r.ci.filter((c) => c.status !== "completed");
-    const ci = el("div", "chips");
     if (failing.length) ci.append(...failing.map((c) => (c.url ? link(c.url, ciBadge(c)) : ciBadge(c))));
     // "running" and "green" open the branch's runs on GitHub Actions (one running run: that run)
     const runs = `https://github.com/${r.repo}/actions?query=branch%3A${name}`;
     if (running.length) ci.append(link(running.length === 1 && running[0].url || runs, badge("busy", "CI running", running.map((c) => c.workflow).join(", "))));
     if (!failing.length && !running.length && r.ci.length) ci.append(link(runs, badge("ok", "CI green", r.ci.map((c) => c.workflow).join(", "))));
-    out.push(ci);
   }
+  if (ci.childNodes.length) out.push(ci);
   return out;
 }
 const CELL = {

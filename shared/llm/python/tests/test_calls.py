@@ -8,7 +8,7 @@ from types import SimpleNamespace as NS
 import openai
 import pytest
 from lfd_llm import LLM, LLMError, LLMUnavailable, Usage, UsageStore, UserLimitReached
-from lfd_llm.client import parse_json
+from lfd_llm.client import DEFAULT_MODEL, parse_json
 from lfd_llm.pricing import UNKNOWN_IMAGE, audio_cost, cost_usd, image_cost, text_cost
 from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
@@ -157,6 +157,14 @@ def test_reasoning_models_get_no_temperature_and_max_completion_tokens():
     assert call["max_completion_tokens"] == 10 and call["reasoning_effort"] == "high"
 
 
+def test_gpt6_models_are_reasoning_models():
+    fake = FakeOpenAI([chat_response("ok")])
+    LLM(app="t", client=fake).text("hi", feature="f", model="gpt-6.1-terra", max_output_tokens=50,
+                                    temperature=0.2)
+    assert fake.calls[0]["max_completion_tokens"] == 50
+    assert "temperature" not in fake.calls[0] and "max_tokens" not in fake.calls[0]
+
+
 def test_older_models_get_no_reasoning_effort():
     fake = FakeOpenAI([chat_response("ok")])
     LLM(app="t", client=fake).text("hi", feature="f", model="gpt-4.1", reasoning="high")
@@ -171,7 +179,7 @@ def test_invalid_then_valid_json_bills_both_attempts(store):
     result = LLM(app="t", client=fake, store=store).json("x", feature="f", user_id=3)
     assert result.value == {"ok": True}
     assert result.usage.input_tokens == 200 and result.usage.output_tokens == 20
-    assert result.usage.cost_usd == pytest.approx(2 * text_cost("gpt-5-mini", 100, 0, 10))
+    assert result.usage.cost_usd == pytest.approx(2 * text_cost(DEFAULT_MODEL, 100, 0, 10))
     assert store.daily(1)[0]["calls"] == 2
     assert store.tokens(SINCE, user_id=3) == 220
 
@@ -380,7 +388,7 @@ def test_from_env_blank_means_no_cap_and_defaults(env):
     env.setenv("OPENAI_MODEL", "")
     llm = LLM.from_env("talivo")
     assert llm.daily_limit_usd is None and llm.user_daily_limit_usd is None
-    assert llm.model == "gpt-5-mini" and not llm.configured
+    assert llm.model == DEFAULT_MODEL == "gpt-6.1-terra" and not llm.configured
 
 
 def test_from_env_overrides_win(env):

@@ -12,6 +12,10 @@ from dataclasses import dataclass, field
 
 # USD per 1M tokens: (input, cached input, output)
 TEXT: dict[str, tuple[float, float, float]] = {
+    "gpt-6.1-terra": (1.00, 0.05, 5.00),
+    "gpt-5.6-terra": (2.00, 0.20, 12.00),
+    "gpt-6-luna": (0.10, 0.01, 0.50),
+    "gpt-5.6-luna": (0.20, 0.02, 1.20),
     "gpt-5": (1.25, 0.125, 10.00),
     "gpt-5.1": (1.25, 0.125, 10.00),
     "gpt-5.2": (1.75, 0.175, 14.00),

@@ -21,7 +21,7 @@ from .usage import UsageStore, day_start
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_MODEL = "gpt-5-mini"
+DEFAULT_MODEL = "gpt-6.1-terra"  # gpt-5-mini was shut down on 2026-12-11
 DEFAULT_IMAGE_MODEL = "gpt-image-2.5-flare"  # gpt-image-1 was shut down in Oct 2026
 DEFAULT_TRANSCRIBE_MODEL = "gpt-4o-mini-transcribe"
 DEFAULT_EMBEDDING_MODEL = "text-embedding-3-small"
@@ -72,7 +72,7 @@ class Result:
 
 def _is_reasoning_model(model: str) -> bool:
     key = model.strip().lower()
-    return key.startswith(("gpt-5", "o1", "o3", "o4"))
+    return key.startswith(("gpt-5", "gpt-6", "o1", "o3", "o4"))
 
 
 def _mime(data: bytes) -> str:

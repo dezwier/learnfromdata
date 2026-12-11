@@ -49,7 +49,7 @@ In the API, `lfd_llm.router.add_limit_handler(app)` answers any `LimitReached` w
 | Variable | Default |
 | --- | --- |
 | `OPENAI_API_KEY` | required; one key for all apps |
-| `OPENAI_MODEL` | `gpt-5-mini` |
+| `OPENAI_MODEL` | `gpt-6.1-terra` |
 | `OPENAI_IMAGE_MODEL`, `OPENAI_IMAGE_SIZE`, `OPENAI_IMAGE_QUALITY` | `gpt-image-2.5-flare`, `1024x1024`, `low` |
 | `OPENAI_TRANSCRIBE_MODEL` | `gpt-4o-mini-transcribe` |
 | `OPENAI_EMBEDDING_MODEL` | `text-embedding-3-small` |

@@ -4,6 +4,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 from lfd_llm import LLM, LLMError, SpendLimitReached, Usage, UsageStore, cost_usd
+from lfd_llm.client import DEFAULT_MODEL
 from lfd_llm.pricing import text_cost
 from sqlalchemy import create_engine
 from sqlalchemy.pool import StaticPool
@@ -73,7 +74,7 @@ def test_json_parses_bills_and_records(store):
     result = llm.json("Give JSON", feature="lemma", user_id=7)
     assert result.value == {"a": 1}
     assert result.usage.cached_tokens == 500
-    assert result.usage.cost_usd == pytest.approx(text_cost("gpt-5-mini", 1000, 500, 200))
+    assert result.usage.cost_usd == pytest.approx(text_cost(DEFAULT_MODEL, 1000, 500, 200))
     call = fake.calls[0]
     assert call["response_format"] == {"type": "json_object"}
     assert "temperature" not in call  # gpt-5 models take no temperature

@@ -25,7 +25,7 @@ from `platform/`. First **All apps**, then learnfromdata.ai itself and each app;
 of cost, each listing only the providers that app uses: **Hosting** (the default, `#hosting`:
 Railway, and Google Cloud's non-AI services), **Storage** (`#storage`: Cloudflare R2, the apps' media) and **AI Models** (`#ai`: OpenAI, and Google's AI
 services such as Gemini and Vertex AI). Every amount is in euros. Old links (`#railway`,
-`#google`, `#openai`) land on the tab that holds them now. A fourth view, **Status** (`#status`), shows what
+`#google`, `#openai`) land on the tab that holds them now. The first view, and the default, **Status** (`#status`), shows what
 each app runs where: Railway deployments per environment against their branch, whether each service
 answers, CI on main, what waits for `make promote`, and the mobile app's version and release tags.
 

@@ -1,9 +1,9 @@
 ---
-// App Monitoring: what the studio's apps use and cost, for "All apps" or one app, in views by
-// kind of cost, each listing only the providers that app uses: Hosting (default, #hosting:
-// Railway, Google Cloud's non-AI services), Storage (#storage: Cloudflare R2, the apps' media) and
-// AI Models (#ai: OpenAI, Google's AI services); and Status (#status: what runs where, releases,
-// CI, and whether each service answers).
+// App Monitoring, for "All apps" or one app: first Status (the default, #status: what runs where,
+// releases, the stores, CI, and whether each service answers), then what the apps use and cost, by
+// kind of cost, each view listing only the providers that app uses: Hosting (#hosting: Railway,
+// Google Cloud's non-AI services), Storage (#storage: Cloudflare R2, the apps' media) and AI Models
+// (#ai: OpenAI, Google's AI services).
 // Each view is private/platform with ?view=, in its own frame (loaded when first shown), proxied at
 // /monitoring/app/. Public, at learnfromdata.ai/monitoring/<slug>/ (src/pages/monitoring/[app].astro).
 // The apps' admin is a separate app (src/components/AdminView.astro).
@@ -20,10 +20,10 @@ const title = app ? app.name : "All apps";
 const frameSrc = `/monitoring/app/?embed=1${app ? `&app=${app.slug}` : ""}`;
 // Generic line icons, drawn in the text colour.
 const views = [
+  { view: "status", label: "Status", icon: "M3 12h4l3-8 4 16 3-8h4" },
   { view: "hosting", label: "Hosting", icon: "M4 4h16v6H4zM4 14h16v6H4zM8 7h.01M8 17h.01" },
   { view: "storage", label: "Storage", icon: "M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 7v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" },
   { view: "ai", label: "AI Models", icon: "M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" },
-  { view: "status", label: "Status", icon: "M3 12h4l3-8 4 16 3-8h4" },
 ];
 ---
 
@@ -80,9 +80,9 @@ const views = [
     const view = pane.dataset.pane;
     for (const p of panes) p.hidden = p !== pane;
     for (const t of tabs) t.setAttribute("aria-selected", String(t.dataset.view === view));
-    // Switching app keeps the view; Hosting, the default, needs no hash.
+    // Switching app keeps the view; Status, the default, needs no hash.
     for (const a of document.querySelectorAll<HTMLAnchorElement>("[data-app-link]")) {
-      a.hash = view === "hosting" ? "" : view ?? "";
+      a.hash = view === "status" ? "" : view ?? "";
     }
     loadFrame(pane.querySelector<HTMLIFrameElement>("iframe[data-frame]"));
   };

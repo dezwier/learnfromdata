@@ -780,30 +780,35 @@ function drawLlmChart() {
   });
 }
 
-// ---- Status: what each app runs where (Railway, GitHub release tags) and whether it answers.
-let st = null;
-async function loadStatus() {
-  $("#error").hidden = true;
-  busy(true);
+// ---- Status: what each app runs where (Railway, GitHub release tags, the stores) and whether it
+// answers. Three parts, asked for at once, each drawn as it comes: services (Railway, health),
+// repos (GitHub) and stores (App Store, Google Play). Until a part is in, its places pulse.
+const ST_PARTS = ["services", "repos", "stores"];
+const st = { services: null, repos: null, stores: null };
+let stApps = null; // [{slug, name, color, mobile}], from whichever part comes first
+function loadStatus() {
+  return Promise.all(ST_PARTS.map(loadStatusPart));
+}
+async function loadStatusPart(part) {
   try {
-    const res = await fetch("api/status", { redirect: "manual" });
+    const res = await fetch(`api/status/${part}`, { redirect: "manual" });
     if (res.type === "opaqueredirect") {
       (window.top || window).location.reload();
       return;
     }
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(body.detail || `HTTP ${res.status}`);
-    st = body;
+    st[part] = body;
+    if (!stApps) stApps = body.apps.map(({ slug, name, color, mobile }) => ({ slug, name, color, mobile }));
     learnName(body.apps);
-    $("#status").hidden = false;
-    renderStatus();
   } catch (err) {
-    $("#error").textContent = `Could not load the status: ${err.message}`;
-    $("#error").hidden = false;
-  } finally {
-    settle("status");
-    busy(false);
+    // A part that cannot be read stops pulsing; the others still show.
+    if (!st[part]) st[part] = { apps: [], errors: [`${part}: ${err.message}`] };
   }
+  if (!stApps) return;
+  $("#status").hidden = false;
+  settle("status");
+  renderStatus();
 }
 
 const ago = (iso) => {
@@ -858,10 +863,15 @@ const ciBadge = (r) => {
   const text = r.status !== "completed" ? "running" : r.conclusion;
   return badge(cls, `${r.workflow}: ${text}`, `${r.sha} · ${ago(r.at)}`);
 };
-// What needs a look, per app: services down or broken, red CI, a failed release.
+// One app, from the parts in so far: undefined while its part is coming, null when there is none.
+function stApp(a) {
+  const from = (part, key) => (st[part] ? ((st[part].apps.find((x) => x.slug === a.slug) || {})[key] ?? null) : undefined);
+  return { ...a, services: from("services", "services"), repo: from("repos", "repo"), stores: from("stores", "stores") };
+}
+// What needs a look, per app: services down or broken, red CI, a failed release, the stores.
 function problems(a) {
   const out = [];
-  for (const s of a.services) {
+  for (const s of a.services || []) {
     if (["failed", "crashed"].includes(s.state)) out.push(`${s.service} (${s.environment}): ${STATE[s.state][1].toLowerCase()}`);
     if (s.health && !s.health.up) out.push(`${s.service} (${s.environment}) is not answering`);
   }
@@ -870,10 +880,10 @@ function problems(a) {
     for (const c of r.ci) if (c.status === "completed" && !["success", "skipped", "cancelled"].includes(c.conclusion)) out.push(`CI ${c.workflow}: ${c.conclusion}`);
     const rel = r.mobile && r.mobile.release;
     if (rel && rel.status === "completed" && rel.conclusion !== "success") out.push(`Release ${rel.branch}: ${rel.conclusion}`);
-    const ss = (r.mobile && r.mobile.stores) || {};
-    if (ss.ios && ss.ios.latest && ASC_STATE[ss.ios.latest.state]?.[0] === "bad") out.push(`App Store ${ss.ios.latest.version}: ${ASC_STATE[ss.ios.latest.state][1]}`);
-    if (ss.android && ss.android.production && ss.android.production.status === "halted") out.push("Google Play: rollout halted");
   }
+  const ss = a.stores || {};
+  if (ss.ios && ss.ios.latest && ASC_STATE[ss.ios.latest.state]?.[0] === "bad") out.push(`App Store ${ss.ios.latest.version}: ${ASC_STATE[ss.ios.latest.state][1]}`);
+  if (ss.android && ss.android.production && ss.android.production.status === "halted") out.push("Google Play: rollout halted");
   return out;
 }
 
@@ -885,25 +895,124 @@ function fact(k, v, sub) {
   if (sub) box.append(el("p", "s", sub));
   return box;
 }
+// Placeholders, the size of what is coming.
+const skel = (width, tag = "span") => {
+  const n = el(tag, "skel-text skel", " ");
+  n.style.width = width;
+  n.style.display = "inline-block";
+  return n;
+};
+const factSkel = (label) => {
+  const box = el("div", "st-fact");
+  const k = el("p", "k");
+  k.append(label ? document.createTextNode(label) : skel("45%"));
+  const v = el("p", "v");
+  v.append(skel("70%"));
+  const s = el("p", "s");
+  s.append(skel("50%"));
+  box.append(k, v, s);
+  return box;
+};
+const kpiSkel = (label) => {
+  const box = el("div", "kpi");
+  const value = el("p", "kpi-value");
+  value.append(skel("40%"));
+  const sub = el("p", "kpi-sub");
+  sub.append(skel("70%"));
+  box.append(el("p", "kpi-label", label), value, sub);
+  return box;
+};
+
+function storeFacts(ss) {
+  const out = [];
+  if (ss.ios) {
+    const i = ss.ios;
+    const v = [i.live || "not live"];
+    if (i.latest && i.latest.version !== i.live) v.push(badge(ASC_STATE[i.latest.state]?.[0] ?? "", `${i.latest.version}: ${ASC_STATE[i.latest.state]?.[1] ?? pretty(i.latest.state)}`));
+    out.push(fact("App Store", v, i.build ? `TestFlight ${i.build.version || ""} (${i.build.build})${i.build.state && i.build.state !== "VALID" ? `, ${pretty(i.build.state)}` : ""} · ${ago(i.build.at)}` : ""));
+  }
+  if (ss.android) {
+    const tr = ss.android;
+    const prod = tr.production;
+    const v = [prod ? `${prod.name || prod.codes.join(", ")}` : "not live"];
+    if (prod && prod.status !== "completed") v.push(badge(prod.status === "halted" ? "bad" : "busy", prod.status === "inProgress" ? `rolling out ${Math.round((prod.fraction || 0) * 100)}%` : prod.status));
+    const test = ["internal", "alpha", "beta"].filter((k) => tr[k]).map((k) => `${k} ${tr[k].name || tr[k].codes.join(", ")}`);
+    out.push(fact("Google Play", v, test.join(" · ")));
+  }
+  if (!ss.iosConfigured || !ss.androidConfigured) {
+    const missing = [!ss.iosConfigured && "App Store", !ss.androidConfigured && "Google Play"].filter(Boolean).join(" and ");
+    out.push(fact("Stores", el("span", "muted", "not connected"), `${missing}: keys not set`));
+  }
+  return out;
+}
+
+function servicesTable(services) {
+  const table = el("table");
+  const thead = el("thead");
+  const hr = el("tr");
+  for (const t of ["Service", "Environment", "State", "Runs", "Up"]) hr.append(el("th", "", t));
+  thead.append(hr);
+  const body = el("tbody");
+  if (services === undefined) {
+    for (let i = 0; i < 3; i++) {
+      const tr = el("tr");
+      for (const w of ["60%", "50%", "55%", "70%", "40%"]) {
+        const td = el("td");
+        td.append(skel(w));
+        tr.append(td);
+      }
+      body.append(tr);
+    }
+  }
+  for (const s of services || []) {
+    const tr = el("tr");
+    const [cls, label] = STATE[s.state] || ["", s.state];
+    const state = el("td");
+    state.append(badge(cls, label, s.pending ? `latest deployment: ${s.pending.toLowerCase()}` : ""));
+    const runs = el("td");
+    if (s.image) runs.append(el("span", "muted", "image"));
+    else if (s.sha) {
+      const code = el("code", "", s.sha);
+      runs.append(s.repo ? link(`https://github.com/${s.repo}/commit/${s.sha}`, code) : code, el("span", "muted", ` ${s.branch || ""} · ${ago(s.deployedAt)} `));
+      const d = s.drift;
+      if (d && d.behind && d.changed) runs.append(badge("warn", `${plural(d.behind, "commit")} behind`, `${s.branch} has changed ${s.folder || "the repo"} since`));
+      else if (d) runs.append(badge("ok", "latest", d.behind ? `${s.branch} moved on, but not in ${s.folder || "this service"}` : ""));
+    } else runs.append(el("span", "muted", s.deployedAt ? ago(s.deployedAt) : "–"));
+    const upTd = el("td");
+    if (s.health) upTd.append(s.health.up ? badge("ok", `${s.health.ms} ms`, `HTTP ${s.health.code}`) : badge("bad", s.health.code ? `HTTP ${s.health.code}` : "no answer"));
+    else upTd.append(el("span", "muted", s.cron ? "cron" : s.image ? "–" : "private"));
+    tr.append(el("td", "", s.service), el("td", "muted", s.environment), state, runs, upTd);
+    body.append(tr);
+  }
+  table.append(thead, body);
+  const wrap = el("div", "table-wrap");
+  wrap.append(table);
+  return wrap;
+}
 
 function renderStatus() {
-  const apps = ONLY ? st.apps.filter((a) => a.slug === ONLY) : st.apps;
-  // tiles
-  const svcs = apps.flatMap((a) => a.services);
-  const pinged = svcs.filter((s) => s.health);
-  const up = pinged.filter((s) => s.health.up).length;
-  const deploying = svcs.filter((s) => s.state === "deploying").length;
-  const issues = apps.flatMap(problems);
-  const promote = apps.filter((a) => a.repo && a.repo.promote && a.repo.promote.ahead);
+  const apps = (ONLY ? stApps.filter((a) => a.slug === ONLY) : stApps).map(stApp);
+  const all = ST_PARTS.every((p) => st[p]);
+
+  // tiles: each from its part, a placeholder until then
   const kpis = $("#st-kpis");
-  kpis.replaceChildren(
-    kpi("Up", `${up} / ${pinged.length}`, "services with a domain"),
-    kpi("Needs a look", String(issues.length), issues.length ? issues.slice(0, 2).join(" · ") + (issues.length > 2 ? " …" : "") : "all clear"),
-    kpi("Deploying", String(deploying), deploying ? "on Railway now" : "nothing in progress"),
-    ONLY
+  const issues = apps.flatMap(problems);
+  const tiles = [];
+  if (st.services) {
+    const svcs = apps.flatMap((a) => a.services || []);
+    const pinged = svcs.filter((s) => s.health);
+    const deploying = svcs.filter((s) => s.state === "deploying").length;
+    tiles.push(kpi("Up", `${pinged.filter((s) => s.health.up).length} / ${pinged.length}`, "services with a domain"));
+    tiles.push(kpi("Needs a look", String(issues.length), (issues.length ? issues.slice(0, 2).join(" · ") + (issues.length > 2 ? " …" : "") : "all clear") + (all ? "" : " so far")));
+    tiles.push(kpi("Deploying", String(deploying), deploying ? "on Railway now" : "nothing in progress"));
+  } else tiles.push(kpiSkel("Up"), kpiSkel("Needs a look"), kpiSkel("Deploying"));
+  if (st.repos) {
+    const promote = apps.filter((a) => a.repo && a.repo.promote && a.repo.promote.ahead);
+    tiles.push(ONLY
       ? kpi("To promote", promote.length ? plural(promote[0].repo.promote.ahead, "commit") : "0", "on main, not on production")
-      : kpi("To promote", String(promote.length), `app${promote.length === 1 ? "" : "s"} with main ahead of production`),
-  );
+      : kpi("To promote", String(promote.length), `app${promote.length === 1 ? "" : "s"} with main ahead of production`));
+  } else tiles.push(kpiSkel("To promote"));
+  kpis.replaceChildren(...tiles);
 
   const box = $("#st-apps");
   box.replaceChildren();
@@ -917,15 +1026,17 @@ function renderStatus() {
     h.append(dot, r ? link(`https://github.com/${r.repo}`, el("span", "", a.name)) : el("span", "", a.name));
     const issuesHere = problems(a);
     const right = el("span", "muted");
-    right.append(issuesHere.length ? badge("bad", plural(issuesHere.length, "issue")) : badge("ok", "All good"));
+    right.append(issuesHere.length ? badge("bad", plural(issuesHere.length, "issue"))
+      : a.services !== undefined && a.repo !== undefined && a.stores !== undefined ? badge("ok", "All good") : badge("", "checking"));
     head.append(h, right);
     panel.append(head);
 
-    if (r) {
-      const facts = el("div", "st-facts");
-      if (r.main) {
-        facts.append(fact("main", link(`https://github.com/${r.repo}/commit/${r.main.sha}`, el("code", "", r.main.sha.slice(0, 7))), ago(r.main.date)));
-      }
+    const facts = el("div", "st-facts");
+    if (r === undefined) {
+      facts.append(factSkel("main"), factSkel("Waiting to promote"));
+      if (a.mobile) facts.append(factSkel("App on main"), factSkel("Released"), factSkel("Since the release"));
+    } else if (r) {
+      if (r.main) facts.append(fact("main", link(`https://github.com/${r.repo}/commit/${r.main.sha}`, el("code", "", r.main.sha.slice(0, 7))), ago(r.main.date)));
       if (r.promote) {
         const p = r.promote;
         facts.append(fact(
@@ -936,7 +1047,8 @@ function renderStatus() {
       }
       const m = r.mobile;
       if (m) {
-        facts.append(fact("App on main", m.version || "–", m.minAppVersion ? `oldest allowed: ${m.minAppVersion}` : ""));
+        const min = a.stores && a.stores.minAppVersion;
+        facts.append(fact("App on main", m.version || "–", min ? `oldest allowed: ${min}` : ""));
         const rel = m.release;
         const relBadge = rel ? (rel.status !== "completed" ? badge("busy", "releasing") : rel.conclusion === "success" ? badge("ok", "workflow ✓") : badge("bad", rel.conclusion)) : null;
         const relVal = [m.public || "none"];
@@ -950,72 +1062,30 @@ function renderStatus() {
           ));
         }
         if (m.beta) facts.append(fact("Latest beta", m.beta));
-        const ss = m.stores || {};
-        if (ss.ios) {
-          const i = ss.ios;
-          const v = [i.live || "not live"];
-          if (i.latest && i.latest.version !== i.live) v.push(badge(ASC_STATE[i.latest.state]?.[0] ?? "", `${i.latest.version}: ${ASC_STATE[i.latest.state]?.[1] ?? pretty(i.latest.state)}`));
-          facts.append(fact("App Store", v, i.build ? `TestFlight ${i.build.version || ""} (${i.build.build})${i.build.state && i.build.state !== "VALID" ? `, ${pretty(i.build.state)}` : ""} · ${ago(i.build.at)}` : ""));
-        }
-        if (ss.android) {
-          const tr = ss.android;
-          const prod = tr.production;
-          const v = [prod ? `${prod.name || prod.codes.join(", ")}` : "not live"];
-          if (prod && prod.status !== "completed") v.push(badge(prod.status === "halted" ? "bad" : "busy", prod.status === "inProgress" ? `rolling out ${Math.round((prod.fraction || 0) * 100)}%` : prod.status));
-          const test = ["internal", "alpha", "beta"].filter((k) => tr[k]).map((k) => `${k} ${tr[k].name || tr[k].codes.join(", ")}`);
-          facts.append(fact("Google Play", v, test.join(" · ")));
-        }
-        if (!ss.iosConfigured || !ss.androidConfigured) {
-          const missing = [!ss.iosConfigured && "App Store", !ss.androidConfigured && "Google Play"].filter(Boolean).join(" and ");
-          facts.append(fact("Stores", el("span", "muted", "not connected"), `${missing}: keys not set`));
-        }
       }
-      panel.append(facts);
-      if (r.ci.length) {
-        const ci = el("div", "st-ci");
-        ci.append(...r.ci.map((c) => (c.url ? link(c.url, ciBadge(c)) : ciBadge(c))));
-        panel.append(ci);
-      }
+    }
+    if (a.mobile) {
+      if (a.stores === undefined) facts.append(factSkel("App Store"), factSkel("Google Play"));
+      else if (a.stores) facts.append(...storeFacts(a.stores));
+    }
+    if (facts.childElementCount) panel.append(facts);
+
+    if (r === undefined) {
+      const ci = el("div", "st-ci");
+      ci.append(skel("130px"), skel("120px"), skel("130px"));
+      panel.append(ci);
+    } else if (r && r.ci.length) {
+      const ci = el("div", "st-ci");
+      ci.append(...r.ci.map((c) => (c.url ? link(c.url, ciBadge(c)) : ciBadge(c))));
+      panel.append(ci);
     }
 
-    if (a.services.length) {
-      const table = el("table");
-      const thead = el("thead");
-      const hr = el("tr");
-      for (const t of ["Service", "Environment", "State", "Runs", "Up"]) hr.append(el("th", "", t));
-      thead.append(hr);
-      const body = el("tbody");
-      for (const s of a.services) {
-        const tr = el("tr");
-        const [cls, label] = STATE[s.state] || ["", s.state];
-        const state = el("td");
-        state.append(badge(cls, label, s.pending ? `latest deployment: ${s.pending.toLowerCase()}` : ""));
-        const runs = el("td");
-        if (s.image) runs.append(el("span", "muted", "image"));
-        else if (s.sha) {
-          const code = el("code", "", s.sha);
-          runs.append(s.repo ? link(`https://github.com/${s.repo}/commit/${s.sha}`, code) : code, el("span", "muted", ` ${s.branch || ""} · ${ago(s.deployedAt)} `));
-          const d = s.drift;
-          if (d && d.behind && d.changed) runs.append(badge("warn", `${plural(d.behind, "commit")} behind`, `${s.branch} has changed ${s.folder || "the repo"} since`));
-          else if (d) runs.append(badge("ok", "latest", d.behind ? `${s.branch} moved on, but not in ${s.folder || "this service"}` : ""));
-        } else runs.append(el("span", "muted", s.deployedAt ? ago(s.deployedAt) : "–"));
-        const upTd = el("td");
-        if (s.health) upTd.append(s.health.up ? badge("ok", `${s.health.ms} ms`, `HTTP ${s.health.code}`) : badge("bad", s.health.code ? `HTTP ${s.health.code}` : "no answer"));
-        else upTd.append(el("span", "muted", s.cron ? "cron" : s.image ? "–" : "private"));
-        tr.append(el("td", "", s.service), el("td", "muted", s.environment), state, runs, upTd);
-        body.append(tr);
-      }
-      table.append(thead, body);
-      const wrap = el("div", "table-wrap");
-      wrap.append(table);
-      panel.append(wrap);
-    }
+    if (a.services === undefined || a.services.length) panel.append(servicesTable(a.services));
     box.append(panel);
   }
-  if (st.errors && st.errors.length) {
-    $("#error").textContent = `Not everything could be read: ${st.errors.join("; ")}`;
-    $("#error").hidden = false;
-  }
+  const errors = ST_PARTS.flatMap((p) => (st[p] && st[p].errors) || []);
+  $("#error").textContent = errors.length ? `Not everything could be read: ${errors.join("; ")}` : "";
+  $("#error").hidden = !errors.length;
 }
 // Is it up: checked again every minute while the tab is shown (the server keeps it a minute).
 if (VIEW === "status") {

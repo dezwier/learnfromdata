@@ -11,6 +11,7 @@ import hmac
 import os
 import threading
 import time
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
@@ -24,14 +25,22 @@ from .fx import eur_per_usd
 from .gcp import KINDS, collect_google
 from .llm import collect_llm
 from .railway import Railway, RailwayError
-from .status import collect_status, github
+from .status import collect_repos, collect_services, collect_stores, github
 
 ROOT = Path(__file__).resolve().parent
 GATE_SECRET = os.getenv("PRIVATE_GATE_SECRET", "")
 CACHE_SECONDS = 300
 RETRY_SECONDS = 30  # a partial result (a project failed) is kept only briefly
 
-app = FastAPI(title="Platform", docs_url=None, redoc_url=None, openapi_url=None)
+@asynccontextmanager
+async def lifespan(_app):
+    """Fetch every Status part once at start, so the first visitor after a deploy need not wait."""
+    for part in STATUS_PARTS.values():
+        part.refresh_later()
+    yield
+
+
+app = FastAPI(title="Platform", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 
 
 FEEDBACK_PATH = "/api/feedback"
@@ -189,19 +198,68 @@ def cloudflare_usage(range: str = "7d") -> JSONResponse:
     return JSONResponse({**data, "errors": _hidden(data["errors"], "Cloudflare could not be read"), "fx": eur_per_usd()})
 
 
-_status_cache: dict[str, tuple[float, dict]] = {}
-STATUS_SECONDS = 60  # is it up: fresher than the costs
+
+class Fresh:
+    """Status parts: the last result at once, refreshed in the background once it is older than
+    `ttl` (`retry` when it had errors), one refresh at a time. Nobody waits for the providers
+    except the very first request after a start, and nobody can make them be called more often."""
+
+    def __init__(self, fetch, ttl: float, retry: float = RETRY_SECONDS):
+        self.fetch, self.ttl, self.retry = fetch, ttl, retry
+        self.value: dict | None = None
+        self.at = 0.0
+        self.busy = False
+        self.lock = threading.Lock()
+        self.first = threading.Lock()  # the first fetch: concurrent requests wait for the same one
+
+    def _refresh(self) -> None:
+        try:
+            value = self.fetch()
+        except Exception as e:  # noqa: BLE001 - keep the last result; the log says why
+            print(f"WARNING status refresh: {e!r}", flush=True)
+            value = None
+        with self.lock:
+            if value is not None:
+                self.value, self.at = value, time.time()
+            self.busy = False
+
+    def refresh_later(self) -> None:
+        with self.lock:
+            if self.busy:
+                return
+            self.busy = True
+        threading.Thread(target=self._refresh, daemon=True).start()
+
+    def get(self) -> dict | None:
+        with self.lock:
+            value, age = self.value, time.time() - self.at
+        if value is None:
+            with self.first:
+                if self.value is None:
+                    with self.lock:
+                        self.busy = True
+                    self._refresh()
+                return self.value
+        if age >= (self.retry if value["errors"] else self.ttl):
+            self.refresh_later()
+        return value
 
 
-@app.get("/api/status")
-def status() -> JSONResponse:
-    """What each app runs where (Railway, GitHub, the stores' release tags) and whether it answers."""
-    with _lock:
-        hit = _status_cache.get("all")
-        ttl = RETRY_SECONDS if hit and hit[1]["errors"] else STATUS_SECONDS
-        cached = hit[1] if hit and time.time() - hit[0] < ttl else None
-    data = cached or collect_status(railway(), github())
-    if cached is None:
-        with _lock:
-            _status_cache["all"] = (time.time(), data)
+# Status (the Status view), in three parts the page asks for at once and shows as each comes:
+# services (Railway, health) every minute, repos (GitHub) every 3 minutes, stores every 5.
+STATUS_PARTS = {
+    "services": Fresh(lambda: collect_services(railway(), github()), 60),
+    "repos": Fresh(lambda: collect_repos(github()), 180),
+    "stores": Fresh(lambda: collect_stores(github()), 300),
+}
+
+
+@app.get("/api/status/{part}")
+def status(part: str) -> JSONResponse:
+    """One part of the Status view: services, repos or stores."""
+    if part not in STATUS_PARTS:
+        raise HTTPException(404, "part must be one of " + ", ".join(STATUS_PARTS))
+    data = STATUS_PARTS[part].get()
+    if data is None:
+        raise HTTPException(502, "could not be read")
     return JSONResponse({**data, "errors": _hidden(data["errors"], "some sources could not be read")})

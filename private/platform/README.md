@@ -20,8 +20,12 @@ translation; see `AI_SERVICE` in `app/gcp.py`). Each view lists only the provide
   each workflow on main; for a mobile app the version in `pubspec.yaml` on main, the newest public
   and beta tags, the last Release run (Google Play; the App Store half runs on the Mac and is not
   shown), commits since the release that touch the app's folder, and `GET {api}/api/v1/config/app-version`.
-  Cached a minute (the page asks again every minute); GitHub branch heads and runs 3 minutes,
-  comparisons between two commits for good. No domains in the answer.
+  In three parts the page asks for at once and draws as each comes, its places pulsing until then:
+  `GET /api/status/services` (Railway and health, every minute), `/repos` (GitHub, every 3 minutes)
+  and `/stores` (every 5). Each is answered from its cache at once and refreshed in the background
+  once it is old (`Fresh` in `app/main.py`), so nobody waits for the providers except the first
+  request after a start, which the service fetches itself as it starts. GitHub comparisons between
+  two commits are kept for good. No domains in the answer.
 - **Stores** in the Status view (`app/stores.py`): the App Store's live version, the one waiting for
   Apple (or rejected) and the newest TestFlight build; each Google Play track's newest release (read
   in a Play edit that is deleted again, never committed). Same keys and names as the releases:

@@ -190,3 +190,22 @@ def test_status_endpoint_parts_and_hidden_errors(monkeypatch):
     assert c.get("/api/status/repos").json()["errors"] == ["some sources could not be read"]
     assert c.get("/api/status/other").status_code == 404
     assert c.post("/api/status/repos").status_code == 405
+
+
+def test_drift_when_history_was_rewritten_compares_the_folder():
+    class Rewritten:
+        """main no longer holds the deployed commit; api/ differs, web/ does not."""
+
+        def get(self, path, ttl=None, raw=False):
+            if "/compare/" in path:
+                return None  # no common ancestor
+            ref = path.split("ref=")[1]
+            if path.startswith("repos/o/r/contents?"):
+                return [{"name": "api", "type": "dir", "sha": f"api-{ref[:1]}"},
+                        {"name": "web", "type": "dir", "sha": "web-same"}]
+            raise AssertionError(path)
+
+    heads = {("o/r", "main"): {"sha": MAIN}}
+    row = {"repo": "o/r", "branch": "main", "sha": OLD, "folder": "api"}
+    assert status.drift(Rewritten(), row, heads) == {"behind": None, "changed": True, "rewritten": True}
+    assert status.drift(Rewritten(), {**row, "folder": "web"}, heads) == {"behind": None, "changed": False, "rewritten": True}

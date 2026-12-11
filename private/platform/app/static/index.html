@@ -118,12 +118,12 @@
   <section id="status" class="provider" hidden>
     <section class="kpis" id="st-kpis"></section>
     <div id="st-apps"></div>
-    <p class="note">Backend: each Railway service in each environment, the commit it runs and whether its branch
-      has changed its folder since (staging runs <code>main</code>, production the <code>production</code> branch).
-      Up: its domain answered below 500 within 8 seconds. App: the version in <code>pubspec.yaml</code> on main and the
-      latest release tags. Stores: the version live on the App Store and what waits for Apple, the newest TestFlight build,
-      and the newest release on each Google Play track, read with the release keys every 5 minutes. The rest is checked
-      every minute.</p>
+    <p class="note">Each app in tiers, from what people have down to <code>main</code>. <b>Stores</b>: the version
+      live on the App Store and Google Play, and what comes next (with Apple, in testing). <b>Production</b> and
+      <b>Staging</b>: the commit Railway runs there, against the branch it deploys (<code>production</code>,
+      <code>main</code>); “up to date” when the branch moved on only outside the services' folders. Between tiers:
+      what waits to go up (<code>make promote</code>, <code>make release</code>). Up: a service's domain answered below
+      500 within 8 seconds. Stores are read every 5 minutes, GitHub every 3, Railway every minute.</p>
   </section>
 
   <p class="note" id="fx-note" hidden></p>

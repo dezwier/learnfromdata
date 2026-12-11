@@ -139,7 +139,14 @@ def _branch(gh: GitHub, repo: str, name: str) -> dict | None:
     if not b:
         return None
     c = b["commit"]
-    return {"name": name, "sha": c["sha"], "date": c["commit"]["committer"]["date"]}
+    return {"name": name, "sha": c["sha"], "date": c["commit"]["committer"]["date"],
+            "message": first_line(c["commit"].get("message"))}
+
+
+def first_line(message: str | None, limit: int = 90) -> str | None:
+    """A commit's subject, cut to fit one line."""
+    line = (message or "").strip().split("\n", 1)[0].strip()
+    return (line[: limit - 1] + "…" if len(line) > limit else line) or None
 
 
 def _run(r: dict) -> dict:
@@ -267,6 +274,7 @@ def service_row(env: dict, inst: dict) -> dict:
         "folder": (inst.get("rootDirectory") or "").strip("/") or None,
         "branch": meta.get("branch"),
         "sha": meta.get("commitHash"),
+        "message": first_line(meta.get("commitMessage")),
         "cron": bool(inst.get("cronSchedule")),
         "_url": f"https://{domain}{inst.get('healthcheckPath') or '/'}" if domain and not inst.get("cronSchedule") else None,
     }
@@ -283,9 +291,29 @@ def drift(gh: GitHub, row: dict, heads: dict[tuple[str, str], dict | None]) -> d
         return {"behind": 0, "changed": False}
     c = compare(gh, row["repo"], row["sha"], head["sha"])
     if not c:
-        return None
+        # The commit is no longer in the branch's history (it was rewritten since that deploy):
+        # whether the service's folder holds the same code says whether it is behind.
+        mine, theirs = (folder_tree(gh, row["repo"], sha, row["folder"]) for sha in (row["sha"], head["sha"]))
+        if not (mine and theirs):
+            return None
+        return {"behind": None, "changed": mine != theirs, "rewritten": True}
     changed = _under(c.get("files") or [], row["folder"])
     return {"behind": c["ahead_by"], "changed": changed}
+
+
+def folder_tree(gh: GitHub, repo: str, sha: str, folder: str | None) -> str | None:
+    """The git tree id of a folder at a commit (the whole repo without a folder): equal ids, equal code."""
+    if not re.fullmatch(r"[0-9a-f]{40}", sha):
+        commit = gh.get(f"repos/{repo}/commits/{sha}", ttl=None)
+        if not commit:
+            return None
+        sha = commit["sha"]
+    if not folder:
+        commit = gh.get(f"repos/{repo}/git/commits/{sha}", ttl=None)
+        return commit["tree"]["sha"] if commit else None
+    parent, _, name = folder.rpartition("/")
+    entries = gh.get(f"repos/{repo}/contents/{parent}?ref={sha}" if parent else f"repos/{repo}/contents?ref={sha}", ttl=None)
+    return next((e["sha"] for e in entries or [] if e.get("name") == name and e.get("type") == "dir"), None)
 
 
 # ---- the three parts, each fetched and cached on its own (the page shows each as it comes)

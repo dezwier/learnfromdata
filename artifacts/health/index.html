@@ -620,6 +620,7 @@ try { Object.assign(yoy, JSON.parse(localStorage.getItem("lfd-health-yoy") || "{
 const YOY = {
   n: { name: "Workouts", fmt: (v) => num(v), unit: "workouts", axis: ax },
   h: { name: "Time", fmt: (v) => num(v), unit: "h", axis: ax },
+  km: { name: "Distance", fmt: (v) => num(v), unit: "km", axis: ax },
   kcal: { name: "Energy", fmt: (v) => num(v), unit: "kcal", axis: (v) => (v >= 1000 ? num(v / 1000) + "k" : num(v)) },
 };
 if (!YOY[yoy.metric]) yoy.metric = "h";
@@ -628,13 +629,16 @@ const doy = (d) => (Date.UTC(2024, +d.slice(5, 7) - 1, +d.slice(8, 10)) - Date.U
 const DOY_LABEL = Array.from({ length: 366 }, (_, i) => { const t = new Date(Date.UTC(2024, 0, 1) + i * 864e5); return `${t.getUTCDate()} ${MON[t.getUTCMonth()]}`; });
 function yearCard() {
   if (!D.workouts.length) return null;
-  const M = YOY[yoy.metric];
   const lastDate = D.dates[D.lastIdx], curY = +lastDate.slice(0, 4), firstY = +D.first.slice(0, 4);
   const byTime = new Map();
   for (const w of D.workouts) byTime.set(w[1], (byTime.get(w[1]) || 0) + w[2]);
   const sports = [...byTime].sort((a, b) => b[1] - a[1]).map((e) => e[0]);
   if (yoy.sport && !byTime.has(yoy.sport)) yoy.sport = "";
-  const val = (w) => (yoy.metric === "n" ? 1 : yoy.metric === "h" ? w[2] / 60 : w[3]);
+  // Distance only for workouts that record one (not strength training, say).
+  const hasKm = D.workouts.some((w) => w[4] > 0 && (!yoy.sport || w[1] === yoy.sport));
+  const metric = yoy.metric === "km" && !hasKm ? "h" : yoy.metric;
+  const M = YOY[metric];
+  const val = (w) => (metric === "n" ? 1 : metric === "h" ? w[2] / 60 : metric === "km" ? w[4] : w[3]);
   const daily = new Map();
   for (const w of D.workouts) {
     if ((yoy.sport && w[1] !== yoy.sport) || w[0] > lastDate) continue;
@@ -675,9 +679,9 @@ function yearCard() {
   if (cur) figs.push({ l: `${cur.y}${best === cur ? ", best year" : ""}, so far`, v: cur.total, c: COL.cur });
   const months = MON.map((m, k) => ({ i: doy(`2024-${pad(k + 1)}-01`), text: m }));
   const sportOpts = [`<option value="">All workouts</option>`, ...sports.map((t) => `<option value="${esc(t)}"${t === yoy.sport ? " selected" : ""}>${esc(pretty(t))}</option>`)].join("");
-  const segs = Object.entries(YOY).map(([k, m]) => `<button data-yoy-m="${k}" aria-pressed="${k === yoy.metric}">${m.name}</button>`).join("");
+  const segs = Object.entries(YOY).filter(([k]) => k !== "km" || hasKm).map(([k, m]) => `<button data-yoy-m="${k}" aria-pressed="${k === metric}">${m.name}</button>`).join("");
   return {
-    html: `<section class="card wide" data-id="years"><div class="yoyhead"><div><h3>Year by year</h3><p class="cap">${esc(yoy.sport ? pretty(yoy.sport) : "All workouts")}, ${{ n: "number of workouts", h: "hours", kcal: "calories" }[yoy.metric]} added up from 1 January, a line per year. The range above doesn't change it.</p></div><div class="yoyctl"><select data-yoy-sport aria-label="Kind of workout">${sportOpts}</select><div class="seg" role="group" aria-label="What to add up">${segs}</div></div></div>`
+    html: `<section class="card wide" data-id="years"><div class="yoyhead"><div><h3>Year by year</h3><p class="cap">${esc(yoy.sport ? pretty(yoy.sport) : "All workouts")}, ${{ n: "number of workouts", h: "hours", km: "kilometres", kcal: "calories" }[metric]} added up from 1 January, a line per year. The range above doesn't change it.</p></div><div class="yoyctl"><select data-yoy-sport aria-label="Kind of workout">${sportOpts}</select><div class="seg" role="group" aria-label="What to add up">${segs}</div></div></div>`
       + `<div class="yfigs">${figs.map((f) => `<div class="yfig"><div class="big">${big(f.v)}</div><div class="l"><i style="background:${f.c}"></i>${esc(f.l)}</div></div>`).join("")}</div>`
       + `<div class="legend">${legend}</div><div class="plot tall"></div><div class="tip" hidden></div></section>`,
     spec: lines.length ? {

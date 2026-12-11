@@ -1017,7 +1017,8 @@ const none = (text = "–") => [line(sub(text))];
 function behindBadge(info, ref, what) {
   if (!info || info.behind == null) return null;
   if (info.behind === 0) return badge("ok", `= ${ref}`);
-  return badge(info.changed ? "warn" : "", `${info.behind} behind`,
+  // out of sync: orange, whatever changed (the tooltip says what)
+  return badge("drift", `${info.behind} behind`,
     `${info.behind} behind ${ref}: ` + (info.changed ? `${ref} has changed the ${what} since` : `${ref} moved on, but not in the ${what}`));
 }
 // a store build: its release tag, its commit, and how far its branch (main, or development for a test build) is ahead of it
@@ -1163,7 +1164,7 @@ function branchCell(a, name) {
   const r = a.repo;
   const head = r && r[name];
   // learnfromdata has main alone: live, and where its work lands
-  if (!head) return none(name === "development" && r && r.main ? "none: work lands on main" : "–");
+  if (!head) return none(name === "development" && r && r.main ? "no development" : "–");
   // like every cell: commit and time, its message, then the badges
   const out = [line(commitLink(r.repo, head.sha), sub(ago(head.date)))];
   if (head.message) {
@@ -1177,7 +1178,7 @@ function branchCell(a, name) {
   if (behind) ci.append(behind);
   // development is ahead of main by what promote would take live
   if (name === "development" && r.promote && r.promote.ahead) {
-    ci.append(badge(r.promote.backendChanged ? "warn" : "", `${r.promote.ahead} ahead`,
+    ci.append(badge("drift", `${r.promote.ahead} ahead`,
       `${r.promote.ahead} ahead of main: ` + (r.promote.backendChanged ? "the backend changed (make promote takes it live)" : "no backend change")));
   }
   if (name === r.work) ci.append(...ciBadges(r.ci, `https://github.com/${r.repo}/actions?query=branch%3A${name}`));
@@ -1211,11 +1212,14 @@ function appHead(a) {
   const head = el("div", "m-app");
   const h = el("h2");
   h.append(appLogo(a), a.repo ? link(`https://github.com/${a.repo.repo}`, el("span", "", a.name)) : el("span", "", a.name));
+  // only trouble gets a badge here
   const issues = problems(a);
-  const state = issues.length ? badge("bad", plural(issues.length, "issue"))
-    : a.services !== undefined && a.repo !== undefined && a.stores !== undefined ? badge("ok", "All good") : badge("", "checking");
-  state.title = issues.join("\n");
-  head.append(h, state);
+  head.append(h);
+  if (issues.length) {
+    const state = badge("bad", plural(issues.length, "issue"));
+    state.title = issues.join("\n");
+    head.append(state);
+  }
   return head;
 }
 

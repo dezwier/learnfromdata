@@ -80,11 +80,13 @@ td.num, th:nth-child(n+3) { text-align: right; font-variant-numeric: tabular-num
 .badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .badge.ok { color: #2f7d4a; background: rgb(47 125 74 / 0.12); }
 .badge.warn { color: #9a6a00; background: rgb(201 150 47 / 0.16); }
+.badge.drift { color: #b85a10; background: rgb(214 110 30 / 0.16); }
 .badge.bad { color: var(--error); background: rgb(180 35 24 / 0.1); }
 .badge.busy { color: #3d6fb0; background: rgb(61 111 176 / 0.12); }
 .badge.busy::before { animation: skel-pulse 1s ease-in-out infinite; }
 :root[data-theme="dark"] .badge.ok { color: #6fcf8f; }
 :root[data-theme="dark"] .badge.warn { color: #e8c37a; }
+:root[data-theme="dark"] .badge.drift { color: #f0a466; }
 :root[data-theme="dark"] .badge.busy { color: #8fb4e8; }
 .st-app .panel-head h2 { display: flex; align-items: center; }
 .st-app .panel-head h2 a { color: inherit; text-decoration: none; }

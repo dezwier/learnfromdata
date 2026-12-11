@@ -1,4 +1,4 @@
-# App Monitoring (platform): hosting and AI model usage and cost
+# App Monitoring (platform): hosting and AI model usage and cost, and status
 
 What every app uses and what it costs, shown in the **App Monitoring** app, public at
 `learnfromdata.ai/monitoring/<app>/` (and `/monitoring/all/`; page
@@ -10,6 +10,18 @@ translation; see `AI_SERVICE` in `app/gcp.py`). Each view lists only the provide
 - Every amount is in **euros**. Railway and OpenAI report dollars; `app/fx.py` reads the ECB's daily
   reference rate (at most every 12 hours, the last rate kept if the ECB cannot be read) and every
   API response carries it as `fx`; the page converts. Google's billing account is in euros already.
+
+- **Status** (`?view=status`, `GET /api/status`, `app/status.py`): what each app runs where and
+  whether it is up. Per Railway service and environment (PR environments left out): the commit its
+  active deployment runs, a deploy in progress or a failed one, whether its branch has changed the
+  service's folder since (a skipped deploy changes nothing), and a request to its domain's health
+  check path (else `/`; below 500 within 8 s is up). Per repo (GitHub): `main`, what `main` has that
+  `production` lacks (`make promote`, and whether the backend folder changed), the latest run of
+  each workflow on main; for a mobile app the version in `pubspec.yaml` on main, the newest public
+  and beta tags, the last Release run (Google Play; the App Store half runs on the Mac and is not
+  shown), commits since the release that touch the app's folder, and `GET {api}/api/v1/config/app-version`.
+  Cached a minute (the page asks again every minute); GitHub branch heads and runs 3 minutes,
+  comparisons between two commits for good. No domains in the answer.
 
 - Railway service `private-platform` (root `/private/platform`), no public domain. The website's
   nginx proxies `learnfromdata.ai/monitoring/app/` to it, with `X-Private-Gate`.
@@ -43,7 +55,8 @@ translation; see `AI_SERVICE` in `app/gcp.py`). Each view lists only the provide
 Variables: `RAILWAY_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` (an account API token
 with only Account Analytics: Read), `LFD_USAGE_KEY` (same value as on each app's API), `GOOGLE_BILLING_TABLE`
 (`talivo-367f8.billing_export.gcp_billing_export_v1_0129CC_3B3A18_0EEA76`), `GOOGLE_BILLING_CREDENTIALS` (the service
-account's JSON key, raw or base64), `PRIVATE_GATE_SECRET` (references `private-accounting`'s), `PORT=8080`.
+account's JSON key, raw or base64), `PRIVATE_GATE_SECRET` (references `private-accounting`'s), `GITHUB_TOKEN` (Status: a fine-grained
+token, public repositories, no permissions; without it GitHub allows 60 requests an hour, too few), `PORT=8080`.
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt pytest httpx

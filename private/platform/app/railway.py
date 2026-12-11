@@ -84,3 +84,21 @@ class Railway:
               name plan customer { currentUsage billingPeriod { start end } }
             } }""", {"w": workspace_id})
         return data["workspace"]
+
+    def instances(self, ids: list[str]) -> list[dict]:
+        """Every service in every environment of the projects: what it runs (its active deployment),
+        what it is doing now (its latest deployment), where it answers (domains), its folder in the repo."""
+        data = self.query("""
+            query($ids: [String!]!) { projectsByIds(ids: $ids) {
+              id name
+              environments { edges { node { id name isEphemeral
+                serviceInstances { edges { node {
+                  serviceId serviceName rootDirectory healthcheckPath cronSchedule
+                  source { repo image }
+                  domains { serviceDomains { domain } customDomains { domain } }
+                  latestDeployment { status createdAt meta }
+                  activeDeployments { status createdAt meta }
+                } } }
+              } } }
+            } }""", {"ids": ids})
+        return data["projectsByIds"]

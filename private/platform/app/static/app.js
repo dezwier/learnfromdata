@@ -5,8 +5,8 @@
 const params = new URLSearchParams(location.search);
 const ONLY = params.get("app");
 // Old view names (railway, openai, google) still land on their tab.
-const VIEW = { ai: "ai", openai: "ai", storage: "storage", cloudflare: "storage" }[params.get("view")] || "hosting";
-const VIEW_LABEL = { ai: "AI models", storage: "Storage" }[VIEW] || "Hosting";
+const VIEW = { ai: "ai", openai: "ai", storage: "storage", cloudflare: "storage", status: "status" }[params.get("view")] || "hosting";
+const VIEW_LABEL = { ai: "AI models", storage: "Storage", status: "Status" }[VIEW] || "Hosting";
 const SERIES = ["CPU_USAGE", "MEMORY_USAGE_GB", "DISK_USAGE_GB", "NETWORK_TX_GB"];
 const SERVICE_COLORS = ["#c9962f", "#d0574b", "#5f9e6e", "#6f95c4", "#a77bc2", "#c27b4f", "#4fa3a5", "#9a8f5a", "#b5667f", "#7c8a99"];
 // app.js runs before Chart.js (index.html): placeholders and data requests need not wait for it,
@@ -61,6 +61,7 @@ const PH_SHAPE = {
   cloudflare: { tiles: 4, bars: 0, charts: 3 },
   llm: { tiles: 4, bars: 0, charts: 1 },
   google: { tiles: 4, bars: 0, charts: 1 },
+  status: { tiles: 4, bars: 0, charts: 0 },
 };
 function placeholder(id) {
   const shape = PH_SHAPE[id];
@@ -124,7 +125,7 @@ function placeholder(id) {
   $(`#${id}`).before(ph);
 }
 // The tab's providers, except one that was not shown last time (an app without it).
-for (const id of { hosting: ["railway", "google"], storage: ["cloudflare"], ai: ["llm", "google"] }[VIEW]) {
+for (const id of { hosting: ["railway", "google"], storage: ["cloudflare"], ai: ["llm", "google"], status: ["status"] }[VIEW]) {
   if (phSizes[id] !== 0) placeholder(id);
 }
 // A provider is in (or failed): its placeholder goes, and its height is kept for next time.
@@ -154,7 +155,8 @@ const busy = (on) => {
 let appName = null;
 function header() {
   $("#kicker").textContent = `${VIEW_LABEL} · ${ONLY ? appName || ONLY : "all apps"}`;
-  $("#title").textContent = ONLY && appName ? `${appName}: usage and cost` : "Usage and cost";
+  const what = VIEW === "status" ? "status and releases" : "usage and cost";
+  $("#title").textContent = ONLY && appName ? `${appName}: ${what}` : what[0].toUpperCase() + what.slice(1);
 }
 const learnName = (apps) => {
   const a = ONLY && apps && apps.find((x) => x.slug === ONLY);
@@ -173,10 +175,13 @@ function showEmpty() {
     ? `${ONLY ? appName || "This app" : "No app"} uses no AI models${ONLY ? "" : " yet"} in this range.`
     : VIEW === "storage"
       ? `${ONLY ? appName || "This app" : "No app"} keeps no media on Cloudflare R2${ONLY ? "" : " yet"}.`
-      : "Nothing to show in this range.";
+      : VIEW === "status"
+        ? "Nothing to show."
+        : "Nothing to show in this range.";
 }
 
 function load() {
+  if (VIEW === "status") return loadStatus();
   if (VIEW === "storage") return loadCloudflare();
   if (VIEW === "hosting") loadRailway();
   else loadLlm();
@@ -775,6 +780,212 @@ function drawLlmChart() {
   });
 }
 
+// ---- Status: what each app runs where (Railway, GitHub release tags) and whether it answers.
+let st = null;
+async function loadStatus() {
+  $("#error").hidden = true;
+  busy(true);
+  try {
+    const res = await fetch("api/status", { redirect: "manual" });
+    if (res.type === "opaqueredirect") {
+      (window.top || window).location.reload();
+      return;
+    }
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.detail || `HTTP ${res.status}`);
+    st = body;
+    learnName(body.apps);
+    $("#status").hidden = false;
+    renderStatus();
+  } catch (err) {
+    $("#error").textContent = `Could not load the status: ${err.message}`;
+    $("#error").hidden = false;
+  } finally {
+    settle("status");
+    busy(false);
+  }
+}
+
+const ago = (iso) => {
+  if (!iso) return "";
+  const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  if (s < 90) return "just now";
+  if (s < 5400) return `${Math.round(s / 60)} min ago`;
+  if (s < 129600) return `${Math.round(s / 3600)} h ago`;
+  return `${Math.round(s / 86400)} days ago`;
+};
+const badge = (cls, text, title) => {
+  const b = el("span", `badge ${cls}`, text);
+  if (title) b.title = title;
+  return b;
+};
+const link = (href, child) => {
+  const a = el("a");
+  a.href = href;
+  a.target = "_blank";
+  a.rel = "noopener";
+  a.append(child);
+  return a;
+};
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+const STATE = {
+  running: ["ok", "Running"],
+  deploying: ["busy", "Deploying"],
+  failed: ["bad", "Last deploy failed"],
+  crashed: ["bad", "Crashed"],
+  sleeping: ["", "Sleeping"],
+  none: ["", "Not deployed"],
+};
+const ciBadge = (r) => {
+  const cls = r.status !== "completed" ? "busy" : r.conclusion === "success" ? "ok" : r.conclusion === "skipped" || r.conclusion === "cancelled" ? "" : "bad";
+  const text = r.status !== "completed" ? "running" : r.conclusion;
+  return badge(cls, `${r.workflow}: ${text}`, `${r.sha} · ${ago(r.at)}`);
+};
+// What needs a look, per app: services down or broken, red CI, a failed release.
+function problems(a) {
+  const out = [];
+  for (const s of a.services) {
+    if (["failed", "crashed"].includes(s.state)) out.push(`${s.service} (${s.environment}): ${STATE[s.state][1].toLowerCase()}`);
+    if (s.health && !s.health.up) out.push(`${s.service} (${s.environment}) is not answering`);
+  }
+  const r = a.repo;
+  if (r) {
+    for (const c of r.ci) if (c.status === "completed" && !["success", "skipped", "cancelled"].includes(c.conclusion)) out.push(`CI ${c.workflow}: ${c.conclusion}`);
+    const rel = r.mobile && r.mobile.release;
+    if (rel && rel.status === "completed" && rel.conclusion !== "success") out.push(`Release ${rel.branch}: ${rel.conclusion}`);
+  }
+  return out;
+}
+
+function fact(k, v, sub) {
+  const box = el("div", "st-fact");
+  const val = el("p", "v");
+  val.append(...(Array.isArray(v) ? v : [v]).map((x) => (typeof x === "string" ? el("span", "", x) : x)));
+  box.append(el("p", "k", k), val);
+  if (sub) box.append(el("p", "s", sub));
+  return box;
+}
+
+function renderStatus() {
+  const apps = ONLY ? st.apps.filter((a) => a.slug === ONLY) : st.apps;
+  // tiles
+  const svcs = apps.flatMap((a) => a.services);
+  const pinged = svcs.filter((s) => s.health);
+  const up = pinged.filter((s) => s.health.up).length;
+  const deploying = svcs.filter((s) => s.state === "deploying").length;
+  const issues = apps.flatMap(problems);
+  const promote = apps.filter((a) => a.repo && a.repo.promote && a.repo.promote.ahead);
+  const kpis = $("#st-kpis");
+  kpis.replaceChildren(
+    kpi("Up", `${up} / ${pinged.length}`, "services with a domain"),
+    kpi("Needs a look", String(issues.length), issues.length ? issues.slice(0, 2).join(" · ") + (issues.length > 2 ? " …" : "") : "all clear"),
+    kpi("Deploying", String(deploying), deploying ? "on Railway now" : "nothing in progress"),
+    ONLY
+      ? kpi("To promote", promote.length ? plural(promote[0].repo.promote.ahead, "commit") : "0", "on main, not on production")
+      : kpi("To promote", String(promote.length), `app${promote.length === 1 ? "" : "s"} with main ahead of production`),
+  );
+
+  const box = $("#st-apps");
+  box.replaceChildren();
+  for (const a of apps) {
+    const r = a.repo;
+    const panel = el("section", "panel st-app");
+    const head = el("div", "panel-head");
+    const h = el("h2");
+    const dot = el("span", "dot");
+    dot.style.background = a.color;
+    h.append(dot, r ? link(`https://github.com/${r.repo}`, el("span", "", a.name)) : el("span", "", a.name));
+    const issuesHere = problems(a);
+    const right = el("span", "muted");
+    right.append(issuesHere.length ? badge("bad", plural(issuesHere.length, "issue")) : badge("ok", "All good"));
+    head.append(h, right);
+    panel.append(head);
+
+    if (r) {
+      const facts = el("div", "st-facts");
+      if (r.main) {
+        facts.append(fact("main", link(`https://github.com/${r.repo}/commit/${r.main.sha}`, el("code", "", r.main.sha.slice(0, 7))), ago(r.main.date)));
+      }
+      if (r.promote) {
+        const p = r.promote;
+        facts.append(fact(
+          "Waiting to promote",
+          p.ahead ? [plural(p.ahead, "commit"), p.backendChanged ? badge("warn", "backend changed") : badge("", "no backend change")] : [badge("ok", "production = main")],
+          p.ahead ? "make promote takes main to production" : "",
+        ));
+      }
+      const m = r.mobile;
+      if (m) {
+        facts.append(fact("App on main", m.version || "–", m.minAppVersion ? `oldest allowed: ${m.minAppVersion}` : ""));
+        const rel = m.release;
+        const relBadge = rel ? (rel.status !== "completed" ? badge("busy", "releasing") : rel.conclusion === "success" ? badge("ok", "Play ✓") : badge("bad", rel.conclusion)) : null;
+        const relVal = [m.public || "none"];
+        if (relBadge) relVal.push(rel.url ? link(rel.url, relBadge) : relBadge);
+        facts.append(fact("Released", relVal, m.sinceRelease ? ago(m.sinceRelease.releasedAt) : ""));
+        if (m.sinceRelease) {
+          const s = m.sinceRelease;
+          facts.append(fact(
+            "Since the release",
+            s.ahead ? [plural(s.ahead, "commit"), s.appChanged ? badge("warn", "app changed") : badge("", "app unchanged")] : [badge("ok", "nothing new")],
+          ));
+        }
+        if (m.beta) facts.append(fact("Latest beta", m.beta));
+      }
+      panel.append(facts);
+      if (r.ci.length) {
+        const ci = el("div", "st-ci");
+        ci.append(...r.ci.map((c) => (c.url ? link(c.url, ciBadge(c)) : ciBadge(c))));
+        panel.append(ci);
+      }
+    }
+
+    if (a.services.length) {
+      const table = el("table");
+      const thead = el("thead");
+      const hr = el("tr");
+      for (const t of ["Service", "Environment", "State", "Runs", "Up"]) hr.append(el("th", "", t));
+      thead.append(hr);
+      const body = el("tbody");
+      for (const s of a.services) {
+        const tr = el("tr");
+        const [cls, label] = STATE[s.state] || ["", s.state];
+        const state = el("td");
+        state.append(badge(cls, label, s.pending ? `latest deployment: ${s.pending.toLowerCase()}` : ""));
+        const runs = el("td");
+        if (s.image) runs.append(el("span", "muted", "image"));
+        else if (s.sha) {
+          const code = el("code", "", s.sha);
+          runs.append(s.repo ? link(`https://github.com/${s.repo}/commit/${s.sha}`, code) : code, el("span", "muted", ` ${s.branch || ""} · ${ago(s.deployedAt)} `));
+          const d = s.drift;
+          if (d && d.behind && d.changed) runs.append(badge("warn", `${plural(d.behind, "commit")} behind`, `${s.branch} has changed ${s.folder || "the repo"} since`));
+          else if (d) runs.append(badge("ok", "latest", d.behind ? `${s.branch} moved on, but not in ${s.folder || "this service"}` : ""));
+        } else runs.append(el("span", "muted", s.deployedAt ? ago(s.deployedAt) : "–"));
+        const upTd = el("td");
+        if (s.health) upTd.append(s.health.up ? badge("ok", `${s.health.ms} ms`, `HTTP ${s.health.code}`) : badge("bad", s.health.code ? `HTTP ${s.health.code}` : "no answer"));
+        else upTd.append(el("span", "muted", s.cron ? "cron" : s.image ? "–" : "private"));
+        tr.append(el("td", "", s.service), el("td", "muted", s.environment), state, runs, upTd);
+        body.append(tr);
+      }
+      table.append(thead, body);
+      const wrap = el("div", "table-wrap");
+      wrap.append(table);
+      panel.append(wrap);
+    }
+    box.append(panel);
+  }
+  if (st.errors && st.errors.length) {
+    $("#error").textContent = `Not everything could be read: ${st.errors.join("; ")}`;
+    $("#error").hidden = false;
+  }
+}
+// Is it up: checked again every minute while the tab is shown (the server keeps it a minute).
+if (VIEW === "status") {
+  setInterval(() => {
+    if (!document.hidden) loadStatus();
+  }, 60000);
+}
+
 for (const b of document.querySelectorAll("#ranges button")) {
   b.classList.toggle("active", b.dataset.range === range);
   b.addEventListener("click", () => {
@@ -784,6 +995,7 @@ for (const b of document.querySelectorAll("#ranges button")) {
     load();
   });
 }
+if (VIEW === "status") $("#ranges").hidden = true; // no range: it is about now
 header();
 window.addEventListener("lfd-theme", () => {
   if (data) drawCharts();

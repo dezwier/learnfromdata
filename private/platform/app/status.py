@@ -1,0 +1,358 @@
+"""Status (the Status view): what runs where, and is it up.
+
+For each app:
+- Backend: every Railway service in every environment (not PR environments), with the commit its
+  active deployment runs, a deploy in progress or a failed one, whether its branch has moved on
+  with changes in the service's folder since, and whether its domain answers (a request to its
+  health check path, else "/"; anything below 500 counts as up).
+- Promote: what `main` has that the `production` branch lacks (shared/deploy: Railway's
+  production environment deploys `production`, staging deploys `main`).
+- Mobile app: the version in pubspec.yaml on main, the latest public and beta release tags, the
+  last run of the Release workflow, commits on main since the public release that touch the app's
+  folder, and the oldest version the API lets in (`GET {api}/api/v1/config/app-version`).
+- CI: the latest run of each workflow on main.
+
+GitHub is read with GITHUB_TOKEN when set (a fine-grained token with no permissions is enough:
+the repos are public); without one GitHub allows 60 requests an hour, too few for every app.
+Branch heads and runs are cached for a few minutes, comparisons between two commits for good.
+"""
+import json
+import os
+import re
+import threading
+import time
+import urllib.error
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+
+from .apps import APPS, PROJECTS, App
+from .railway import Railway, RailwayError
+
+GITHUB = "https://api.github.com"
+GITHUB_TTL = 180
+IN_FLIGHT = {"QUEUED", "WAITING", "INITIALIZING", "BUILDING", "DEPLOYING", "NEEDS_APPROVAL"}
+BROKEN = {"FAILED", "CRASHED"}
+IGNORED = {"SKIPPED", "REMOVED", "REMOVING"}  # a skipped deploy (watch paths) changes nothing
+PING_TIMEOUT = 8
+
+
+class GitHubError(Exception):
+    pass
+
+
+class GitHub:
+    """Read-only GET client for GitHub's REST API, with a cache: `ttl` seconds, or for good (None)."""
+
+    def __init__(self, token: str = "", timeout: float = 15):
+        self.token = token
+        self.timeout = timeout
+
+    _cache: dict[str, tuple[float, object]] = {}
+    _lock = threading.Lock()
+
+    def get(self, path: str, ttl: float | None = GITHUB_TTL, raw: bool = False):
+        """The JSON (or text, raw=True) at path; None for a 404 or 422 (no such branch or commit)."""
+        key = f"{raw}:{path}"
+        with self._lock:
+            hit = self._cache.get(key)
+            if hit and (ttl is None or time.time() - hit[0] < ttl):
+                return hit[1]
+        headers = {
+            "Accept": "application/vnd.github.raw" if raw else "application/vnd.github+json",
+            "User-Agent": "learnfromdata-platform",
+            "X-GitHub-Api-Version": "2022-11-28",
+        }
+        if self.token:
+            headers["Authorization"] = f"Bearer {self.token}"
+        req = urllib.request.Request(f"{GITHUB}/{path}", headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as res:
+                body = res.read().decode()
+                value = body if raw else json.loads(body)
+        except urllib.error.HTTPError as e:
+            if e.code in (404, 422):
+                value = None
+            elif e.code in (403, 429):
+                raise GitHubError(f"GitHub: rate limited (HTTP {e.code})" + ("" if self.token else "; set GITHUB_TOKEN")) from e
+            else:
+                raise GitHubError(f"GitHub: HTTP {e.code} for {path}") from e
+        except (urllib.error.URLError, TimeoutError) as e:
+            raise GitHubError(f"GitHub unreachable: {e}") from e
+        with self._lock:
+            if len(self._cache) > 2000:
+                self._cache.clear()
+            self._cache[key] = (time.time(), value)
+        return value
+
+
+def github() -> GitHub:
+    return GitHub(os.getenv("GITHUB_TOKEN", "").strip())
+
+
+# ---- versions
+
+_TAG = re.compile(r"^v(\d+)\.(\d+)\.(\d+)(?:-(.+))?$")
+
+
+def parse_tag(name: str) -> tuple[tuple[int, int, int], set[str]] | None:
+    """v1.4.2-ios-beta -> ((1, 4, 2), {"ios", "beta"}); None for a tag that is no release."""
+    m = _TAG.match(name)
+    if not m:
+        return None
+    return (int(m[1]), int(m[2]), int(m[3])), set((m[4] or "").split("-")) - {""}
+
+
+def latest_tags(names: list[str]) -> dict[str, str | None]:
+    """The newest public release tag and the newest beta tag."""
+    public, beta = [], []
+    for name in names:
+        parsed = parse_tag(name)
+        if parsed:
+            (beta if "beta" in parsed[1] else public).append((parsed[0], name))
+    return {"public": max(public)[1] if public else None, "beta": max(beta)[1] if beta else None}
+
+
+def pubspec_version(text: str | None) -> str | None:
+    m = re.search(r"^version:\s*([^\s#]+)", text or "", re.M)
+    return m[1] if m else None
+
+
+def _under(files: list[dict], folder: str | None) -> bool:
+    """Any of the changed files in the folder (no folder: the whole repo)."""
+    folder = (folder or "").strip("/")
+    return any(not folder or f["filename"].startswith(folder + "/") for f in files)
+
+
+def compare(gh: GitHub, repo: str, base: str, head: str) -> dict | None:
+    """head against base. Kept for good when both are commit ids (they never change)."""
+    fixed = all(re.fullmatch(r"[0-9a-f]{40}", x) for x in (base, head))
+    return gh.get(f"repos/{repo}/compare/{base}...{head}", ttl=None if fixed else GITHUB_TTL)
+
+
+def _branch(gh: GitHub, repo: str, name: str) -> dict | None:
+    b = gh.get(f"repos/{repo}/branches/{name}")
+    if not b:
+        return None
+    c = b["commit"]
+    return {"name": name, "sha": c["sha"], "date": c["commit"]["committer"]["date"]}
+
+
+def _run(r: dict) -> dict:
+    return {
+        "workflow": r.get("name"), "status": r.get("status"), "conclusion": r.get("conclusion"),
+        "branch": r.get("head_branch"), "sha": (r.get("head_sha") or "")[:7], "at": r.get("created_at"),
+        "url": r.get("html_url"),
+    }
+
+
+def repo_status(gh: GitHub, app: App) -> dict:
+    """Branches, CI, promotion and (for a mobile app) releases of the app's repo."""
+    repo = app.github
+    main = _branch(gh, repo, "main")
+    production = _branch(gh, repo, "production")
+    out: dict = {"repo": repo, "main": main, "production": production, "promote": None, "ci": [], "mobile": None}
+
+    if main and production:
+        c = compare(gh, repo, production["sha"], main["sha"])
+        if c:
+            out["promote"] = {"ahead": c["ahead_by"], "behind": c["behind_by"],
+                              "backendChanged": _under(c.get("files") or [], app.backend_dir) if c["ahead_by"] else False}
+
+    runs = (gh.get(f"repos/{repo}/actions/runs?branch=main&event=push&per_page=40") or {}).get("workflow_runs", [])
+    seen = set()
+    for r in runs:  # newest first: the latest run of each workflow
+        if r.get("name") in seen:
+            continue
+        seen.add(r.get("name"))
+        out["ci"].append(_run(r))
+    out["ci"].sort(key=lambda r: r["workflow"] or "")
+
+    if app.flutter_dir and main:
+        pubspec = gh.get(f"repos/{repo}/contents/{app.flutter_dir}/pubspec.yaml?ref={main['sha']}", ttl=None, raw=True)
+        refs = gh.get(f"repos/{repo}/git/matching-refs/tags/v") or []
+        tags = latest_tags([r["ref"].removeprefix("refs/tags/") for r in refs])
+        since = None
+        if tags["public"]:
+            c = compare(gh, repo, tags["public"], main["sha"])
+            if c:
+                since = {
+                    "ahead": c["ahead_by"],
+                    "appChanged": _under(c.get("files") or [], app.flutter_dir) if c["ahead_by"] else False,
+                    "releasedAt": c["base_commit"]["commit"]["committer"]["date"],
+                }
+        release_runs = (gh.get(f"repos/{repo}/actions/workflows/release.yml/runs?per_page=1") or {}).get("workflow_runs", [])
+        out["mobile"] = {
+            "version": pubspec_version(pubspec),
+            "public": tags["public"],
+            "beta": tags["beta"],
+            "sinceRelease": since,
+            "release": _run(release_runs[0]) if release_runs else None,
+            "minAppVersion": None,
+        }
+    return out
+
+
+def min_app_version(app: App) -> str | None:
+    """The oldest app version the API lets in (shared/app_update); None when it cannot be read."""
+    if not app.base_api or not app.base_api.startswith("https://"):
+        return None
+    try:
+        req = urllib.request.Request(f"{app.base_api}/api/v1/config/app-version",
+                                     headers={"User-Agent": "learnfromdata-platform"})
+        with urllib.request.urlopen(req, timeout=PING_TIMEOUT) as res:
+            value = json.loads(res.read()).get("min_app_version")
+            return value if isinstance(value, str) else None
+    except Exception:  # noqa: BLE001 - a key-protected or unreachable API simply has none shown
+        return None
+
+
+# ---- services
+
+
+def ping(url: str) -> dict:
+    """Is it up: any answer below 500 within the timeout."""
+    start = time.monotonic()
+    req = urllib.request.Request(url, headers={"User-Agent": "learnfromdata-platform"})
+    try:
+        with urllib.request.urlopen(req, timeout=PING_TIMEOUT) as res:
+            code = res.status
+    except urllib.error.HTTPError as e:
+        code = e.code
+    except Exception:  # noqa: BLE001 - timeouts, DNS, TLS: down
+        return {"up": False, "code": None, "ms": None}
+    return {"up": code < 500, "code": code, "ms": round((time.monotonic() - start) * 1000)}
+
+
+def _newest(deployments: list[dict]) -> dict | None:
+    return max(deployments, key=lambda d: d.get("createdAt") or "") if deployments else None
+
+
+def service_row(env: dict, inst: dict) -> dict:
+    """One service in one environment, without its domain (the page is public)."""
+    active = _newest(inst.get("activeDeployments") or [])
+    latest = inst.get("latestDeployment")
+    meta = (active or {}).get("meta") or {}
+    pending = None
+    if latest and latest.get("status") not in IGNORED and latest.get("status") != "SUCCESS" and (
+            not active or (latest.get("createdAt") or "") > (active.get("createdAt") or "")):
+        pending = latest["status"]
+    if pending in IN_FLIGHT:
+        state = "deploying"
+    elif active and active.get("status") in BROKEN:
+        state = "crashed"
+    elif pending in BROKEN:
+        state = "failed"  # the last deploy failed; the one before it still runs
+    elif active and active.get("status") == "SLEEPING":
+        state = "sleeping"
+    elif active:
+        state = "running"
+    else:
+        state = "none"
+    source = inst.get("source") or {}
+    domains = inst.get("domains") or {}
+    domain = next((d["domain"] for d in (domains.get("customDomains") or []) + (domains.get("serviceDomains") or [])
+                   if d.get("domain")), None)
+    return {
+        "service": inst["serviceName"],
+        "environment": env["name"],
+        "state": state,
+        "pending": pending,
+        "deployedAt": (active or {}).get("createdAt"),
+        "repo": source.get("repo"),
+        "image": bool(source.get("image")) and not source.get("repo"),
+        "folder": (inst.get("rootDirectory") or "").strip("/") or None,
+        "branch": meta.get("branch"),
+        "sha": meta.get("commitHash"),
+        "cron": bool(inst.get("cronSchedule")),
+        "_url": f"https://{domain}{inst.get('healthcheckPath') or '/'}" if domain and not inst.get("cronSchedule") else None,
+    }
+
+
+def drift(gh: GitHub, row: dict, heads: dict[tuple[str, str], dict | None]) -> dict | None:
+    """How far the running commit is behind its branch, counting only changes in the service's folder."""
+    if not (row["repo"] and row["branch"] and row["sha"]):
+        return None
+    head = heads.get((row["repo"], row["branch"]))
+    if not head:
+        return None
+    if head["sha"] == row["sha"]:
+        return {"behind": 0, "changed": False}
+    c = compare(gh, row["repo"], row["sha"], head["sha"])
+    if not c:
+        return None
+    changed = _under(c.get("files") or [], row["folder"])
+    return {"behind": c["ahead_by"], "changed": changed}
+
+
+# ---- all together
+
+
+def collect_status(railway: Railway, gh: GitHub, now: datetime | None = None) -> dict:
+    now = now or datetime.now(timezone.utc)
+    errors: list[str] = []
+    try:
+        projects = {p["id"]: p for p in railway.instances(PROJECTS)}
+    except RailwayError as e:
+        errors.append(f"Railway: {e}")
+        projects = {}
+
+    rows: dict[str, list[dict]] = {a.slug: [] for a in APPS}
+    for app in APPS:
+        project = projects.get(app.project_id)
+        for e in (project or {}).get("environments", {}).get("edges", []):
+            env = e["node"]
+            if env.get("isEphemeral"):
+                continue
+            for i in env.get("serviceInstances", {}).get("edges", []):
+                rows[app.slug].append(service_row(env, i["node"]))
+
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        repos = {a.slug: pool.submit(repo_status, gh, a) for a in APPS if a.github}
+        mins = {a.slug: pool.submit(min_app_version, a) for a in APPS if a.flutter_dir}
+        all_rows = [r for rs in rows.values() for r in rs]
+        pings = [(r, pool.submit(ping, r["_url"])) for r in all_rows if r["_url"]]
+        # every branch a service runs from, read once
+        branches = {(r["repo"], r["branch"]) for r in all_rows if r["repo"] and r["branch"]}
+        head_futs = {k: pool.submit(_branch, gh, *k) for k in branches}
+        heads = {}
+        for k, f in head_futs.items():
+            try:
+                heads[k] = f.result()
+            except GitHubError as e:
+                errors.append(str(e))
+                heads[k] = None
+        drifts = [(r, pool.submit(drift, gh, r, heads)) for r in all_rows]
+        for r, f in pings:
+            r["health"] = f.result()
+        for r, f in drifts:
+            try:
+                r["drift"] = f.result()
+            except GitHubError as e:
+                errors.append(str(e))
+                r["drift"] = None
+        repo_out = {}
+        for slug, f in repos.items():
+            try:
+                repo_out[slug] = f.result()
+            except GitHubError as e:
+                errors.append(f"{slug}: {e}")
+                repo_out[slug] = None
+        for slug, f in mins.items():
+            if repo_out.get(slug) and repo_out[slug]["mobile"]:
+                repo_out[slug]["mobile"]["minAppVersion"] = f.result()
+
+    env_order = {"production": 0, "staging": 1}
+    apps_out = []
+    for app in APPS:
+        services = []
+        for r in rows[app.slug]:
+            r.pop("_url")
+            r.setdefault("health", None)
+            r["sha"] = (r["sha"] or "")[:7] or None
+            services.append(r)
+        services.sort(key=lambda r: (r["image"], r["service"].lower(), env_order.get(r["environment"], 9), r["environment"]))
+        apps_out.append({"slug": app.slug, "name": app.name, "color": app.color, "kind": "studio" if app.slug == "learnfromdata" else "app",
+                         "services": services, "repo": repo_out.get(app.slug)})
+    # one message per distinct error
+    return {"generatedAt": now.isoformat(), "apps": apps_out, "errors": list(dict.fromkeys(errors))}

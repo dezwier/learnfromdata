@@ -49,7 +49,7 @@ Edit [`src/lib/stores.ts`](src/lib/stores.ts):
 | `/mesozoica`, `/mesozoica/privacy`, `/terms`, `/delete-account`, `/delete-data`, `/mesozoica/contact` | this site |
 | `/artifacts/<slug>/` | standalone data pages from `../artifacts/<slug>/`, copied in at build time by `scripts/sync-artifacts.mjs` |
 | `/dino-tree/api/dinosaurs?offset=`, `/dino-tree/img/<w>/…` | Mesozoica's public catalogue and its art (scaled down by nginx's image filter on a loopback server), for the Tree of Dinosaurs artifact; cached in nginx, `MESOZOICA_API_UPSTREAM` in `start.sh` |
-| `/monitoring/<app>/`, `/monitoring/all/` | App Monitoring, public: hosting and AI model usage and cost per app; the page is this site, `/monitoring/app/` is proxied to `private-platform` (see `../private/README.md`). Old `/usage/...` links redirect here |
+| `/monitoring/<app>/`, `/monitoring/all/` | App Monitoring, public: hosting and AI model usage and cost per app, and their status (`#status`); the page is this site, `/monitoring/app/` is proxied to `private-platform` (see `../private/README.md`). Old `/usage/...` links redirect here |
 | `/talivo/admin/` | redirects to the private admin, `private.learnfromdata.ai/admin/talivo/` |
 | `/health` | nginx, returns `ok` |
 

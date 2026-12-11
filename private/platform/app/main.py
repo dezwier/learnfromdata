@@ -1,6 +1,6 @@
 """App Monitoring (service `private-platform`): what every app uses and what it costs, on Railway
 (CPU, memory, volumes, network), Cloudflare R2 (app/cloudflare.py), OpenAI (app/llm.py) and Google
-Cloud (app/gcp.py).
+Cloud (app/gcp.py); and the Status view: what each app runs where, and whether it is up (app/status.py).
 
 Runs as the private service `private-platform`: no public domain; the website's nginx shows it,
 public, at learnfromdata.ai/monitoring/app/, with X-Private-Gate. One view for everyone: the bill
@@ -24,6 +24,7 @@ from .fx import eur_per_usd
 from .gcp import KINDS, collect_google
 from .llm import collect_llm
 from .railway import Railway, RailwayError
+from .status import collect_status, github
 
 ROOT = Path(__file__).resolve().parent
 GATE_SECRET = os.getenv("PRIVATE_GATE_SECRET", "")
@@ -186,3 +187,21 @@ def cloudflare_usage(range: str = "7d") -> JSONResponse:
         with _lock:
             _cloudflare_cache[range] = (time.time(), data)
     return JSONResponse({**data, "errors": _hidden(data["errors"], "Cloudflare could not be read"), "fx": eur_per_usd()})
+
+
+_status_cache: dict[str, tuple[float, dict]] = {}
+STATUS_SECONDS = 60  # is it up: fresher than the costs
+
+
+@app.get("/api/status")
+def status() -> JSONResponse:
+    """What each app runs where (Railway, GitHub, the stores' release tags) and whether it answers."""
+    with _lock:
+        hit = _status_cache.get("all")
+        ttl = RETRY_SECONDS if hit and hit[1]["errors"] else STATUS_SECONDS
+        cached = hit[1] if hit and time.time() - hit[0] < ttl else None
+    data = cached or collect_status(railway(), github())
+    if cached is None:
+        with _lock:
+            _status_cache["all"] = (time.time(), data)
+    return JSONResponse({**data, "errors": _hidden(data["errors"], "some sources could not be read")})

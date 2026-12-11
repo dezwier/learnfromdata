@@ -33,7 +33,7 @@ class CardSlab extends StatelessWidget {
   });
 
   /// The edge's default width, in logical pixels.
-  static const double defaultThickness = 4.5;
+  static const double defaultThickness = 3.5;
 
   /// The perspective used for every turned card.
   static const double perspective = 0.0017;

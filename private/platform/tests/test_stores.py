@@ -75,7 +75,7 @@ def test_play_tracks_pick_the_release_that_matters():
         {"track": "production", "releases": [
             {"name": "1.4.7", "versionCodes": ["51"], "status": "completed"},
             {"name": "1.4.8", "versionCodes": ["52"], "status": "inProgress", "userFraction": 0.2}]},
-        {"track": "beta", "releases": []},
+        {"track": "beta", "releases": [{"status": "draft"}]},
     ]
     out = stores.play_tracks(tracks)
     assert list(out) == ["production", "internal"]

@@ -54,18 +54,20 @@ def test_service_states():
 
 
 class FakeGitHub:
-    """talivo: main is ahead of production with a backend change; app changed since v1.4.8."""
+    """talivo: development is ahead of main with a backend change; app changed since v1.4.8."""
 
     def __init__(self):
         self.calls = []
 
     def get(self, path, ttl=None, raw=False):
         self.calls.append(path)
-        if path.endswith("/branches/main"):
-            return {"commit": {"sha": MAIN, "commit": {"committer": {"date": "2026-12-11T09:00:00Z"}}}}
-        if path.endswith("/branches/production"):
+        if path.endswith("/branches/development"):
             if "talivo" not in path:
-                return None
+                return None  # learnfromdata: main alone
+            return {"commit": {"sha": MAIN, "commit": {"committer": {"date": "2026-12-11T09:00:00Z"}}}}
+        if path.endswith("/branches/main"):
+            if "talivo" not in path:
+                return {"commit": {"sha": MAIN, "commit": {"committer": {"date": "2026-12-11T09:00:00Z"}}}}
             return {"commit": {"sha": PROD, "commit": {"committer": {"date": "2026-12-10T09:00:00Z"}}}}
         if "/compare/" in path:
             base = path.split("/compare/")[1].split("...")[0]
@@ -76,9 +78,9 @@ class FakeGitHub:
                     "base_commit": {"commit": {"committer": {"date": "2026-12-09T09:00:00Z"}}}}
         if "/actions/runs?" in path:
             return {"workflow_runs": [
-                {"name": "Backend", "status": "completed", "conclusion": "failure", "head_branch": "main", "head_sha": MAIN},
-                {"name": "Backend", "status": "completed", "conclusion": "success", "head_branch": "main", "head_sha": OLD},
-                {"name": "Flutter", "status": "in_progress", "conclusion": None, "head_branch": "main", "head_sha": MAIN},
+                {"name": "Backend", "status": "completed", "conclusion": "failure", "head_branch": "development", "head_sha": MAIN},
+                {"name": "Backend", "status": "completed", "conclusion": "success", "head_branch": "development", "head_sha": OLD},
+                {"name": "Flutter", "status": "in_progress", "conclusion": None, "head_branch": "development", "head_sha": MAIN},
             ]}
         if "release.yml/runs" in path:
             return {"workflow_runs": [{"name": "Release", "status": "completed", "conclusion": "success", "head_branch": "v1.4.8"}]}
@@ -96,9 +98,9 @@ class FakeRailway:
         talivo = BY_SLUG["talivo"].project_id
         return [{"id": talivo, "name": "talivo", "environments": {"edges": [
             {"node": {"id": "p", "name": "production", "isEphemeral": False, "serviceInstances": {"edges": [
-                {"node": _inst(_dep("SUCCESS", "2026-12-10T10:00:00Z", PROD, "production"), None)}]}}},
+                {"node": _inst(_dep("SUCCESS", "2026-12-10T10:00:00Z", PROD, "main"), None)}]}}},
             {"node": {"id": "s", "name": "staging", "isEphemeral": False, "serviceInstances": {"edges": [
-                {"node": _inst(_dep("SUCCESS", "2026-12-10T10:00:00Z", OLD, "main"), None)},
+                {"node": _inst(_dep("SUCCESS", "2026-12-10T10:00:00Z", OLD, "development"), None)},
                 {"node": _inst(_dep("SUCCESS", "2026-12-10T10:00:00Z"), None, name="Postgres", source={"image": "pg"}, domains={})}]}}},
             {"node": {"id": "pr", "name": "pr-12", "isEphemeral": True, "serviceInstances": {"edges": [
                 {"node": _inst(None, None)}]}}},
@@ -130,6 +132,10 @@ def test_collect_status_parts(monkeypatch):
     [repo] = status.collect_repos(gh)["apps"]
     r = repo["repo"]
     assert r["promote"] == {"ahead": 3, "behind": 0, "backendChanged": True}
+    assert r["work"] == "development" and r["main"]["sha"] == PROD and r["development"]["sha"] == MAIN
+    # learnfromdata has main alone: work lands there, nothing to promote
+    lfd = status.repo_status(gh, BY_SLUG["learnfromdata"])
+    assert (lfd["work"], lfd["development"], lfd["promote"]) == ("main", None, None) and lfd["main"]["sha"] == MAIN
     assert [(c["workflow"], c["conclusion"]) for c in r["ci"]] == [("Backend", "failure"), ("Flutter", None)]
     m = r["mobile"]
     assert (m["version"], m["public"], m["beta"]) == ("1.4.9+53", "v1.4.8", "v1.4.9-beta")
@@ -242,7 +248,7 @@ def test_store_builds_get_their_tag_commit_and_how_far_their_branch_is():
     """Live builds against production (a release ships what production holds), test builds against main."""
     class Tags:
         def get(self, path, ttl=None, raw=False):
-            if path.endswith("/branches/main") or path.endswith("/branches/production"):
+            if path.endswith("/branches/main") or path.endswith("/branches/development"):
                 return {"commit": {"sha": MAIN, "commit": {"committer": {"date": "x"}, "message": "m"}}}
             if "matching-refs/tags/v1.4.8" in path:
                 return [{"ref": "refs/tags/v1.4.8", "object": {"sha": "t" * 40, "type": "tag"}},
@@ -258,10 +264,10 @@ def test_store_builds_get_their_tag_commit_and_how_far_their_branch_is():
     stores = {"ios": {"live": "1.4.8", "latest": {"version": "1.4.9", "state": "IN_REVIEW"}, "build": None},
               "android": {"production": {"name": "1.4.8"}, "internal": {"name": "53 (1.4.9)"}, "old": {"name": "x"}}}
     status.store_commits(Tags(), BY_SLUG["talivo"], stores)
-    # iOS prefers its own tag; the annotated v1.4.8 leads to main itself
-    assert stores["ios"]["liveCommit"] == {"tag": "v1.4.8-ios", "sha": PROD[:7], "ref": "production", "behind": 4, "changed": True}
+    # iOS prefers its own tag; the annotated v1.4.8 leads to the branch head itself
+    assert stores["ios"]["liveCommit"] == {"tag": "v1.4.8-ios", "sha": PROD[:7], "ref": "main", "behind": 4, "changed": True}
     assert stores["ios"]["latest"]["commit"] is None  # no public v1.4.9 tag for the App Store
-    assert stores["android"]["production"]["commit"] == {"tag": "v1.4.8", "sha": MAIN[:7], "ref": "production", "behind": 0, "changed": False}
+    assert stores["android"]["production"]["commit"] == {"tag": "v1.4.8", "sha": MAIN[:7], "ref": "main", "behind": 0, "changed": False}
     assert stores["android"]["internal"]["commit"]["tag"] == "v1.4.9-beta"
-    assert stores["android"]["internal"]["commit"]["ref"] == "main"
+    assert stores["android"]["internal"]["commit"]["ref"] == "development"
     assert stores["android"]["old"]["commit"] is None

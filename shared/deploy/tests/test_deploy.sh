@@ -20,13 +20,13 @@ out="$("$DEPLOY" 2>&1)"; code=$?
 new_repo() { # $1 = pubspec version line value; prints the repo path
   local root; root="$(mktemp -d)"
   git init -q --bare "$root/remote.git"
-  git init -q -b main "$root/app"
+  git init -q -b development "$root/app"
   (
     cd "$root/app"
     git config user.email t@t; git config user.name t
     mkdir app && printf 'name: x\nversion: %s\n' "$1" > app/pubspec.yaml
     git add -A && git commit -qm init
-    git remote add origin "$root/remote.git" && git push -q -u origin main
+    git remote add origin "$root/remote.git" && git push -q -u origin development
   )
   echo "$root"
 }
@@ -40,7 +40,7 @@ check_bump() { # name, start version, bump args, want version, want tag[, want c
   local got; got="$(version_of "$r")"
   local msg; msg="$(git -C "$r/app" log -1 --format=%s)"
   if [ $code -eq 0 ] && [ "$got" = "$want" ] && [[ " $(remote_tags "$r")" == *" $tag "* ]] \
-     && [ "$msg" = "$subject" ] && [ "$(git -C "$r/app" rev-parse HEAD)" = "$(git --git-dir="$r/remote.git" rev-parse main)" ]; then
+     && [ "$msg" = "$subject" ] && [ "$(git -C "$r/app" rev-parse HEAD)" = "$(git --git-dir="$r/remote.git" rev-parse development)" ]; then
     pass "$name"
   else
     fail "$name" "code $code, version $got, tags '$(remote_tags "$r")', commit '$msg': $out"
@@ -78,33 +78,33 @@ refuses_args() { # name, bump args
 refuses_args "refuses ios and android together" "ios android"
 
 refuses "refuses a dirty tree" "echo x > stray.txt && git add stray.txt"
-refuses "refuses off main" "git checkout -q -b feature"
+refuses "refuses off development" "git checkout -q -b feature"
 refuses "refuses an existing tag" "git tag v1.4.2 && git push -q origin v1.4.2"
-refuses "refuses when behind the remote" "git clone -q -b main ../remote.git ../other && cd ../other && git config user.email t@t && git config user.name t && echo y > y && git add y && git commit -qm y && git push -q"
+refuses "refuses when behind the remote" "git clone -q -b development ../remote.git ../other && cd ../other && git config user.email t@t && git config user.name t && echo y > y && git add y && git commit -qm y && git push -q"
 
-# ---- a public release ships what production holds
+# ---- a public release ships what main holds
 
-with_production() { # repo, setup run in the app repo before production is cut, after it
-  (cd "$1/app" && git push -q origin main:production && eval "$2") >/dev/null 2>&1
+with_main() { # repo, setup run in the app repo before main is cut, after it
+  (cd "$1/app" && git push -q origin development:main && eval "$2") >/dev/null 2>&1
 }
 remote_ref() { git --git-dir="$1/remote.git" rev-parse "$2"; }
 
-r="$(new_repo "1.4.1+45")"; with_production "$r" ""
+r="$(new_repo "1.4.1+45")"; with_main "$r" ""
 out="$(cd "$r/app" && "$DEPLOY" bump 2>&1)"; code=$?
-[ $code -eq 0 ] && [ "$(remote_ref "$r" production)" = "$(remote_ref "$r" main)" ] && [ "$(remote_ref "$r" production)" = "$(remote_ref "$r" 'v1.4.2^{commit}')" ] \
-  && pass "release moves production to the release commit" || fail "release moves production to the release commit" "code $code: $out"
+[ $code -eq 0 ] && [ "$(remote_ref "$r" main)" = "$(remote_ref "$r" development)" ] && [ "$(remote_ref "$r" main)" = "$(remote_ref "$r" 'v1.4.2^{commit}')" ] \
+  && pass "release moves main to the release commit" || fail "release moves main to the release commit" "code $code: $out"
 
-r="$(new_repo "1.4.1+45")"; with_production "$r" "echo y > y && git add y && git commit -qm 'app work' && git push -q origin main"
-before="$(remote_ref "$r" production)"
+r="$(new_repo "1.4.1+45")"; with_main "$r" "echo y > y && git add y && git commit -qm 'app work' && git push -q origin development"
+before="$(remote_ref "$r" main)"
 out="$(cd "$r/app" && "$DEPLOY" bump 2>&1)"; code=$?
-[ $code -ne 0 ] && grep -q "make promote first" <<<"$out" && [ "$(version_of "$r")" = "1.4.1+45" ] && [ "$(remote_ref "$r" production)" = "$before" ] \
-  && pass "release refuses while main is ahead of production" || fail "release refuses while main is ahead of production" "code $code: $out"
+[ $code -ne 0 ] && grep -q "make promote first" <<<"$out" && [ "$(version_of "$r")" = "1.4.1+45" ] && [ "$(remote_ref "$r" main)" = "$before" ] \
+  && pass "release refuses while development is ahead of main" || fail "release refuses while development is ahead of main" "code $code: $out"
 
-r="$(new_repo "1.4.1+45")"; with_production "$r" "echo y > y && git add y && git commit -qm 'app work' && git push -q origin main"
-before="$(remote_ref "$r" production)"
+r="$(new_repo "1.4.1+45")"; with_main "$r" "echo y > y && git add y && git commit -qm 'app work' && git push -q origin development"
+before="$(remote_ref "$r" main)"
 out="$(cd "$r/app" && "$DEPLOY" bump beta 2>&1)"; code=$?
-[ $code -eq 0 ] && [ "$(remote_ref "$r" production)" = "$before" ] && [[ " $(remote_tags "$r")" == *" v1.4.2-beta "* ]] \
-  && pass "a beta needs no promote and leaves production" || fail "a beta needs no promote and leaves production" "code $code: $out"
+[ $code -eq 0 ] && [ "$(remote_ref "$r" main)" = "$before" ] && [[ " $(remote_tags "$r")" == *" v1.4.2-beta "* ]] \
+  && pass "a beta needs no promote and leaves main" || fail "a beta needs no promote and leaves main" "code $code: $out"
 
 # ---- notes
 

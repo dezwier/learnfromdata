@@ -997,8 +997,8 @@ const factSkel = (label) => {
 };
 
 // ---- The matrix: one column per app (the mobile apps first), one row per tier, from what people
-// have down to main. Every cell says which version or commit it is, checks it against the tier it
-// comes from, and says how many commits it is behind. On a phone each app's column is one block.
+// have down to development. Every cell says which version or commit it is, checks it against the tier it
+// comes from, and says how many commits it is behind. On a narrow screen the apps come two by two.
 const short = (sha) => (sha || "").slice(0, 7);
 const commitLink = (repo, sha) => {
   const code = el("code", "", short(sha));
@@ -1020,7 +1020,7 @@ function behindBadge(info, ref, what) {
   return badge(info.changed ? "warn" : "", `${info.behind} behind ${ref}`,
     info.changed ? `${ref} has changed the ${what} since` : `${ref} moved on, but not in the ${what}`);
 }
-// a store build: its release tag, its commit, and how far main is ahead of it
+// a store build: its release tag, its commit, and how far its branch (main, or development for a test build) is ahead of it
 function buildLine(repo, c) {
   if (!c) return line(sub("no release tag found"));
   const commit = commitLink(repo, c.sha);
@@ -1031,9 +1031,9 @@ function buildLine(repo, c) {
 const ROWS = [
   { key: "ios", label: "App Store", group: "store" },
   { key: "android", label: "Google Play", group: "store" },
-  { key: "prodbranch", label: "production branch", group: "prod" },
+  { key: "livebranch", label: "main branch", group: "prod" },
   { key: "railprod", label: "Railway production", group: "prod" },
-  { key: "main", label: "main branch", group: "stage" },
+  { key: "devbranch", label: "development branch", group: "stage" },
   { key: "railstage", label: "Railway staging", group: "stage" },
 ];
 
@@ -1153,21 +1153,22 @@ function branchCell(a, name) {
   if (a.repo === undefined) return skelCell();
   const r = a.repo;
   const head = r && r[name];
-  if (!head) return none(name === "production" ? "none: production deploys main" : "–");
-  const out = [line(commitLink(r.repo, head.sha), name === "production" && r.promote
-    ? behindBadge({ behind: r.promote.ahead, changed: r.promote.backendChanged }, "main", "backend") : null, sub(ago(head.date)))];
+  // learnfromdata has main alone: live, and where its work lands
+  if (!head) return none(name === "development" && r && r.main ? "none: work lands on main" : "–");
+  const out = [line(commitLink(r.repo, head.sha), name === "main" && r.promote
+    ? behindBadge({ behind: r.promote.ahead, changed: r.promote.backendChanged }, "development", "backend") : null, sub(ago(head.date)))];
   if (head.message) {
     const m = el("span", "msg one muted", head.message);
     m.title = head.message;
     out.push(line(m));
   }
-  if (name === "main") {
+  if (name === r.work) {
     const failing = r.ci.filter((c) => c.status === "completed" && !["success", "skipped", "cancelled"].includes(c.conclusion));
     const running = r.ci.filter((c) => c.status !== "completed");
     const ci = el("div", "chips");
     if (failing.length) ci.append(...failing.map((c) => (c.url ? link(c.url, ciBadge(c)) : ciBadge(c))));
-    // "running" and "green" open main's runs on GitHub Actions (one running run: that run)
-    const runs = `https://github.com/${r.repo}/actions?query=branch%3Amain`;
+    // "running" and "green" open the branch's runs on GitHub Actions (one running run: that run)
+    const runs = `https://github.com/${r.repo}/actions?query=branch%3A${name}`;
     if (running.length) ci.append(link(running.length === 1 && running[0].url || runs, badge("busy", "CI running", running.map((c) => c.workflow).join(", "))));
     if (!failing.length && !running.length && r.ci.length) ci.append(link(runs, badge("ok", "CI green", r.ci.map((c) => c.workflow).join(", "))));
     out.push(ci);
@@ -1178,9 +1179,9 @@ const CELL = {
   ios: iosCell,
   android: androidCell,
   railprod: (a) => railCell(a, "production"),
-  prodbranch: (a) => branchCell(a, "production"),
+  livebranch: (a) => branchCell(a, "main"),
   railstage: (a) => railCell(a, "staging"),
-  main: (a) => branchCell(a, "main"),
+  devbranch: (a) => branchCell(a, "development"),
 };
 
 function appHead(a) {

@@ -2,22 +2,22 @@
 
 One script builds and releases every studio Flutter app the same way: [`deploy`](deploy), with the store steps in [`fastlane/Fastfile`](fastlane/Fastfile) the Google Play CI in [`app-release.yml`](../../.github/workflows/app-release.yml), and the App Store release on your Mac.
 
-Three tiers, each fed by the one before: **`main`** (work lands; staging runs it), **`production`** (what you promoted; Railway production runs it), **the stores** (what you released, always taken from `production`).
+Three tiers, each fed by the one before: **`development`** (work lands; staging runs it), **`main`** (what you promoted; Railway production runs it), **the stores** (what you released, always taken from `main`).
 
 ```
-make promote            # main -> production (once main's CI passed); Railway production deploys it
-make release            # production -> the stores, 1.4.1 -> 1.4.2 (Android at once, iOS once Apple approves)
+make promote            # development -> main (once development's CI passed); Railway production deploys it
+make release            # main -> the stores, 1.4.1 -> 1.4.2 (Android at once, iOS once Apple approves)
 make release beta       # 1.4.1 -> 1.4.2: TestFlight and Play internal testing only
 make release minor      # 1.4.1 -> 1.5.0   (also: major; combine with beta)
 make release ios        # App Store only   (or android: Google Play only; combine with beta)
 ../learnfromdata/shared/deploy/deploy ios-submit v1.4.2   # finish an App Store submission that was stopped
 
-make promote status     # what main has that production lacks
-make rollback SHA=abc123   # production branch back to an earlier commit
+make promote status     # what development has that main lacks
+make rollback SHA=abc123   # main (production) back to an earlier commit
 make staging-refresh    # staging gets a scrubbed copy of production's data
 
-make phone              # this checkout (main) as a release build against staging, on the connected phone
-make phone-prod         # the production branch against production: what users have
+make phone              # this checkout (development) as a release build against staging, on the connected phone
+make phone-prod         # the main branch against production: what users have
 make ios                # IPA for the App Store            -> build/ios/ipa/
 make android            # App Bundle for Google Play       -> build/app/outputs/bundle/release/
 ```
@@ -34,26 +34,26 @@ The app reads its own version at run time, `AppVersion` in [`app_update/`](../ap
 
 ## Which API a build talks to
 
-`main` runs on Railway's staging environment, the `production` branch on production ([Backend](#backend)). The builds follow:
+`development` runs on Railway's staging environment, the `main` branch on production ([Backend](#backend)). The builds follow:
 
 | Build | API | For |
 | --- | --- | --- |
-| `make run-app` (debug), `make phone`, `make release beta` (TestFlight, Play internal testing) | staging | you and the testers: what is on `main` |
-| `make phone-prod` (built from the `production` branch), `make release` (the stores), `make ios`, `make android` | production | everyone: what is promoted |
+| `make run-app` (debug), `make phone`, `make release beta` (TestFlight, Play internal testing) | staging | you and the testers: what is on `development` |
+| `make phone-prod` (built from the `main` branch), `make release` (the stores), `make ios`, `make android` | production | everyone: what is promoted |
 
 The app's `API_BASE_URL` define picks it: production by default, staging when the build gets `API_BASE_URL` (the Makefile passes `STAGING_API` for `make phone`; the release workflow passes the app's `staging-api` input for a beta). A beta build never becomes the public release: `make release` builds again, against production. So in the consoles, never promote a TestFlight or internal-testing build to the store by hand.
 
 ## Phone
 
-`make phone` builds this checkout against staging. `make phone-prod` builds the `production` branch from GitHub against production, in a temporary checkout (with this checkout's `.dart_defines.json`, Android signing and `ios/Flutter/*.xcconfig` secrets copied in) that is removed afterwards, so app and API match what users have. Either picks the first real iPhone or Android phone that `flutter devices` lists (USB, or Wi-Fi once paired), installs a release build, starts it and exits. iPhones get it through `xcrun devicectl`, because `flutter run` launches through the debugger, which often fails over Wi-Fi. A locked phone gets the app installed but not opened. iOS builds (`make phone` and `make ios`) first delete the app's `build/ios`: frameworks an earlier build left there make Xcode fail with "'FLTFirebaseAuthPlugin' has different definitions in different modules". Each build is then a full Xcode build. To choose a device, call the script from the Flutter folder: `../../learnfromdata/shared/deploy/deploy phone <device-id>`.
+`make phone` builds this checkout against staging. `make phone-prod` builds the `main` branch from GitHub against production, in a temporary checkout (with this checkout's `.dart_defines.json`, Android signing and `ios/Flutter/*.xcconfig` secrets copied in) that is removed afterwards, so app and API match what users have. Either picks the first real iPhone or Android phone that `flutter devices` lists (USB, or Wi-Fi once paired), installs a release build, starts it and exits. iPhones get it through `xcrun devicectl`, because `flutter run` launches through the debugger, which often fails over Wi-Fi. A locked phone gets the app installed but not opened. iOS builds (`make phone` and `make ios`) first delete the app's `build/ios`: frameworks an earlier build left there make Xcode fail with "'FLTFirebaseAuthPlugin' has different definitions in different modules". Each build is then a full Xcode build. To choose a device, call the script from the Flutter folder: `../../learnfromdata/shared/deploy/deploy phone <device-id>`.
 
 A release build runs without a cable or a debugger and stays on the phone. Free-provisioning iOS builds expire after 7 days; with the paid team they do not.
 
 ## Release
 
-A public release ships what `production` holds. `make release` refuses while `main` has commits `production` lacks ("make promote first"), so nothing reaches the stores that wasn't promoted; its release commit, which only changes the version, then moves `production` along with `main`, so the release tag, `production` and the store builds are one commit. A beta needs no promote: it goes to testers against staging, which runs `main`, and leaves `production` alone.
+A public release ships what `main` holds. `make release` refuses while `development` has commits `main` lacks ("make promote first"), so nothing reaches the stores that wasn't promoted; its release commit, which only changes the version, then moves `main` along with `development`, so the release tag, `main` and the store builds are one commit. A beta needs no promote: it goes to testers against staging, which runs `development`, and leaves `main` alone.
 
-`make release` runs `deploy bump`: on a clean `main` that is in sync with GitHub, it raises `version:` in `pubspec.yaml` (and its `+build` number by one), commits `Release 1.4.2`, tags `v1.4.2` (`v1.4.2-beta` for a beta) and pushes both. GitHub then releases Android, and the same command goes on to release iOS on your Mac. With `ios` or `android` the tag gets that store in it (`v1.4.2-ios`, `v1.4.2-android-beta`) and only that store gets it; the version still goes up for the app as a whole, so the other store simply skips that number. Ordinary pushes to `main` never release anything; only the tag does.
+`make release` runs `deploy bump`: on a clean `development` that is in sync with GitHub, it raises `version:` in `pubspec.yaml` (and its `+build` number by one), commits `Release 1.4.2`, tags `v1.4.2` (`v1.4.2-beta` for a beta) and pushes both. GitHub then releases Android, and the same command goes on to release iOS on your Mac. With `ios` or `android` the tag gets that store in it (`v1.4.2-ios`, `v1.4.2-android-beta`) and only that store gets it; the version still goes up for the app as a whole, so the other store simply skips that number. Ordinary pushes to `development` never release anything; only the tag does.
 
 The tag starts the app's `release.yml`, which runs the shared workflow on GitHub (Linux):
 
@@ -74,19 +74,19 @@ Screenshots and listing texts aren't touched: change those in the consoles.
 
 ## Backend
 
-Railway's production environment deploys each app's **`production`** branch, not `main`. A push to `main` runs CI and changes nothing users see; `make promote` takes it live:
+Railway's production environment deploys each app's **`main`** branch, not `development`. A push to `development` runs CI and changes nothing users see; `make promote` takes it live:
 
-1. Fetches `main` and `production` from GitHub.
-2. Refuses unless the CI that ran for the push of that commit to `main` finished green (a workflow its paths skip doesn't count), and unless it is a fast-forward of `production`.
-3. Lists the commits going out and pushes the commit to `production`. Every service in the project deploys it. The app services have no watch paths, so each deploys every push, whatever it touched: Railway then always runs the branch's own commit, which App Monitoring's Status checks.
+1. Fetches `development` and `main` from GitHub.
+2. Refuses unless the CI that ran for the push of that commit to `development` finished green (a workflow its paths skip doesn't count), and unless it is a fast-forward of `main`.
+3. Lists the commits going out and pushes the commit to `main`. Every service in the project deploys it. The app services have no watch paths, so each deploys every push, whatever it touched: Railway then always runs the branch's own commit, which App Monitoring's Status checks.
 
-`production` is never committed to: it only moves to commits already on `main`. Pass a commit to promote an older one than the tip (`deploy promote <sha>`). To go back, `make rollback SHA=<commit>` force-moves `production` to an earlier commit it held; Railway's "Redeploy" on an earlier deployment is quicker still. Then fix it on `main` and promote again.
+`main` is never committed to: it only moves to commits already on `development`. Pass a commit to promote an older one than the tip (`deploy promote <sha>`). To go back, `make rollback SHA=<commit>` force-moves `main` to an earlier commit it held; Railway's "Redeploy" on an earlier deployment is quicker still. Then fix it on `development` and promote again.
 
 ### Staging
 
-Each app has a Railway **`staging`** environment that deploys `main`, so a change runs against a real backend before it is promoted. It is a duplicate of production (Railway: new environment, duplicate from production) with these changes, all made in staging only:
+Each app has a Railway **`staging`** environment that deploys `development`, so a change runs against a real backend before it is promoted. It is a duplicate of production (Railway: new environment, duplicate from production) with these changes, all made in staging only:
 
-- every app service's source branch set to `main` (as a staged change scoped to staging: a live branch change applies to every environment);
+- every app service's source branch set to `development` (as a staged change scoped to staging: a live branch change applies to every environment);
 - its own Postgres, which `${{database.DATABASE_URL}}` resolves to on its own; check no variable hardcodes a production URL;
 - its own `SECRET_KEY` (a copied key would let a token staging issues sign in to production as whoever has that user id there);
 - its own media bucket, `<app>-media-staging`: private (no `MEDIA_PUBLIC_URL`, the API serves the files), with one R2 token (Object Read & Write, the `-staging` buckets only, no IP filter: Railway's outgoing addresses change). `python3 staging_media_keys.py` asks for that token and sets it on every staging service whose production twin has a bucket;
@@ -98,7 +98,7 @@ Each app has a Railway **`staging`** environment that deploys `main`, so a chang
 1. `pg_dump` in production's Postgres container and `pg_restore` in staging's, through `railway ssh` (no public database port); the dump sits in a private temp folder on this Mac and is deleted after.
 2. The app's `scripts/staging_scrub.sql` runs on the copy before anything uses it: device tokens (no push to real phones), third-party OAuth tokens (Cycle Travels' Strava accounts) and queued `lfd_jobs` go. Users, emails and Firebase ids stay, so you sign in as yourself. A failing scrub stops the refresh and says so.
 3. The media bucket is mirrored into the staging bucket ([`staging_media.py`](staging_media.py), each environment with its own token), and listed volume folders are copied (Mesozoica's `/data` images).
-4. The API redeploys, so the migrations on `main` run on the copy: the migration is tested on production's data before it reaches production.
+4. The API redeploys, so the migrations on `development` run on the copy: the migration is tested on production's data before it reaches production.
 
 New tables that hold anything reaching a person (tokens, webhooks, outgoing messages) belong in the app's scrub.
 

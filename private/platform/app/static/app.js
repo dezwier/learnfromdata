@@ -1049,13 +1049,25 @@ function iosCell(a) {
   const i = a.stores && a.stores.ios;
   if (!i) return none(a.stores && !a.stores.iosConfigured ? "keys not set" : "not read");
   const repo = a.repo && a.repo.repo;
-  const out = [line(i.live ? ver(i.live) : ver("not live", "none"), i.live ? storeBadge(badge("ok", "live"), i.appId && `https://apps.apple.com/app/id${i.appId}`, "App Store") : null)];
-  if (i.live) out.push(buildLine(repo, i.liveCommit));
+  // App Store Connect's page of the app, where a version in review or waiting is followed
+  const asc = i.appId && `https://appstoreconnect.apple.com/apps/${i.appId}/distribution`;
   const next = i.latest && i.latest.version !== i.live ? i.latest : null;
-  if (next) {
+  const nextBadge = () => {
     const [cls, label] = ASC_STATE[next.state] || ["", pretty(next.state)];
-    out.push(line(ver(next.version, "next"), badge(cls, label)), buildLine(repo, next.commit));
-  }
+    const nb = badge(cls, label);
+    if (!asc) return nb;
+    nb.title = "Open in App Store Connect ↗";
+    return link(asc, nb);
+  };
+  const out = [];
+  if (i.live) {
+    out.push(line(ver(i.live), storeBadge(badge("ok", "live"), i.appId && `https://apps.apple.com/app/id${i.appId}`, "App Store")),
+      buildLine(repo, i.liveCommit));
+    if (next) out.push(line(ver(next.version, "next"), nextBadge()), buildLine(repo, next.commit));
+  } else if (next) {
+    // nothing live yet: the version on its way takes the first line, as a live one would
+    out.push(line(ver(next.version), nextBadge()), buildLine(repo, next.commit));
+  } else out.push(line(ver("not live", "none")));
   const b = i.build;
   if (b && b.version !== i.live && (!next || b.version !== next.version)) {
     out.push(line(ver(`${b.version} (${b.build})`, "next"), badge("busy", "TestFlight")), buildLine(repo, b.commit));

@@ -929,17 +929,6 @@ function line(...parts) {
   p.append(...parts.filter(Boolean).map((x) => (typeof x === "string" ? el("span", "", x) : x)));
   return p;
 }
-// a commit's subject in at most two lines, all of it on hover, then how long ago
-function subject(message, at) {
-  const out = [];
-  if (message) {
-    const m = el("span", "msg muted", message);
-    m.title = message;
-    out.push(m);
-  }
-  out.push(sub(ago(at)));
-  return line(...out);
-}
 const skelCell = () => [line(skel("70px")), line(skel("120px")), line(skel("90px"))];
 const none = (text = "–") => [line(sub(text))];
 // "= main", or "4 behind main" (amber when those commits change the part this cell is about)
@@ -952,16 +941,18 @@ function behindBadge(info, ref, what) {
 // a store build: its release tag, its commit, and how far main is ahead of it
 function buildLine(repo, c) {
   if (!c) return line(sub("no release tag found"));
-  return line(sub(c.tag), commitLink(repo, c.sha), behindBadge(c, "main", "app"));
+  const commit = commitLink(repo, c.sha);
+  commit.title = `release tag ${c.tag}`;
+  return line(commit, behindBadge(c, "main", "app"));
 }
 
 const ROWS = [
-  { key: "ios", label: "App Store", note: "iPhone", group: "store" },
-  { key: "android", label: "Google Play", note: "Android", group: "store" },
-  { key: "prodbranch", label: "production branch", note: "make promote moves it", group: "prod" },
-  { key: "railprod", label: "Railway production", note: "what the apps talk to", group: "prod" },
-  { key: "main", label: "main branch", note: "where work lands", group: "stage" },
-  { key: "railstage", label: "Railway staging", note: "betas and make phone", group: "stage" },
+  { key: "ios", label: "App Store", group: "store" },
+  { key: "android", label: "Google Play", group: "store" },
+  { key: "prodbranch", label: "production branch", group: "prod" },
+  { key: "railprod", label: "Railway production", group: "prod" },
+  { key: "main", label: "main branch", group: "stage" },
+  { key: "railstage", label: "Railway staging", group: "stage" },
 ];
 
 function iosCell(a) {
@@ -980,7 +971,7 @@ function iosCell(a) {
   const b = i.build;
   if (b && b.version !== i.live && (!next || b.version !== next.version)) {
     out.push(line(ver(`${b.version} (${b.build})`, "next"), badge("busy", "TestFlight")), buildLine(repo, b.commit));
-  } else if (b) out.push(line(sub(`TestFlight build ${b.build} · ${ago(b.at)}${b.state && b.state !== "VALID" ? ` · ${pretty(b.state).toLowerCase()}` : ""}`)));
+  }
   return out;
 }
 function androidCell(a) {
@@ -1010,6 +1001,23 @@ function synced(a, d) {
   if (!d || !a.mobile) return d;
   return { ...d, changed: d.rewritten || d.behind > 0 || d.changed };
 }
+// One badge for an environment's services: "all up (5/5)", or how many are up, each on hover.
+function servicesBadge(a, services) {
+  const isBad = (s) => ["failed", "crashed"].includes(s.state) || (s.health && !s.health.up);
+  const isUp = (s) => !isBad(s) && !["deploying", "none"].includes(s.state);
+  const up = services.filter(isUp).length;
+  const n = services.length;
+  const lagging = services.filter((s) => synced(a, s.drift) && synced(a, s.drift).changed);
+  const deploying = services.some((s) => s.state === "deploying");
+  const cls = up < n ? (services.some(isBad) ? "bad" : deploying ? "busy" : "warn") : lagging.length ? "warn" : "ok";
+  const text = up === n ? `all up (${up}/${n})` : deploying && !services.some(isBad) ? `deploying (${up}/${n} up)` : `${up}/${n} up`;
+  const detail = services.map((s) => {
+    const state = isBad(s) && s.health && !s.health.up ? "down" : (STATE[s.state]?.[1] || s.state).toLowerCase();
+    return [`${s.service}: ${state}`, s.health && s.health.up && `${s.health.ms} ms`, s.sha && `runs ${short(s.sha)}`,
+      lagging.includes(s) && `behind ${s.branch}`, s.pending && `latest deploy ${s.pending.toLowerCase()}`].filter(Boolean).join(", ");
+  });
+  return badge(cls, text, detail.join("\n"));
+}
 function railCell(a, env) {
   if (a.services === undefined) return skelCell();
   const services = a.services.filter((s) => s.environment === env);
@@ -1023,19 +1031,12 @@ function railCell(a, env) {
     const check = !d ? null
       : d.rewritten ? (a.mobile ? badge("warn", `not on ${newest.branch}`, `its commit is no longer in ${newest.branch}'s history`)
         : badge(d.changed ? "warn" : "", d.changed ? `older than ${newest.branch}` : `same code as ${newest.branch}`, `its commit is no longer in ${newest.branch}'s history`))
-        : behindBadge(d, ref, a.mobile ? "code" : "service's folder");
-    out.push(line(commitLink(newest.repo, newest.sha), check));
-    out.push(subject(newest.message, newest.deployedAt));
+        : d.behind === 0 ? badge("ok", "deployed", `runs the head of ${newest.branch}`) : behindBadge(d, ref, a.mobile ? "code" : "service's folder");
+    const commit = commitLink(newest.repo, newest.sha);
+    commit.title = newest.message || "";
+    out.push(line(commit, check, sub(ago(newest.deployedAt))));
   } else out.push(line(sub("nothing deployed from git")));
-  const chips = el("div", "chips");
-  for (const s of services) {
-    const bad = ["failed", "crashed"].includes(s.state) || (s.health && !s.health.up);
-    const lag = synced(a, s.drift) && synced(a, s.drift).changed;
-    const cls = bad ? "bad" : s.state === "deploying" ? "busy" : s.state === "sleeping" || s.state === "none" ? "" : lag ? "warn" : "ok";
-    const text = s.health && s.health.up ? `${s.service} ${s.health.ms} ms` : s.state === "deploying" ? `${s.service} deploying` : bad ? `${s.service} ${s.health && !s.health.up ? "down" : s.state}` : s.service;
-    chips.append(badge(cls, text, [STATE[s.state]?.[1], s.sha && `runs ${short(s.sha)}`, lag && `behind ${s.branch} in its folder`, s.pending && `latest deploy ${s.pending.toLowerCase()}`].filter(Boolean).join(" · ")));
-  }
-  out.push(chips);
+  out.push(line(servicesBadge(a, services)));
   return out;
 }
 function branchCell(a, name) {
@@ -1044,13 +1045,19 @@ function branchCell(a, name) {
   const head = r && r[name];
   if (!head) return none(name === "production" ? "none: production deploys main" : "–");
   const out = [line(commitLink(r.repo, head.sha), name === "production" && r.promote
-    ? behindBadge({ behind: r.promote.ahead, changed: r.promote.backendChanged }, "main", "backend") : null)];
-  out.push(subject(head.message, head.date));
+    ? behindBadge({ behind: r.promote.ahead, changed: r.promote.backendChanged }, "main", "backend") : null, sub(ago(head.date)))];
+  if (head.message) {
+    const m = el("span", "msg one muted", head.message);
+    m.title = head.message;
+    out.push(line(m));
+  }
   if (name === "main") {
     const m = r.mobile;
     if (m) {
       const min = a.stores && a.stores.minAppVersion;
-      out.push(line(ver(m.version || "–", "next"), sub(min ? `app on main · oldest allowed ${min}` : "app on main")));
+      const v = line(ver(m.version || "–", "next"), sub("app"));
+      if (min) v.title = `oldest app version the API allows: ${min}`;
+      out.push(v);
     }
     const failing = r.ci.filter((c) => c.status === "completed" && !["success", "skipped", "cancelled"].includes(c.conclusion));
     const running = r.ci.filter((c) => c.status !== "completed");
@@ -1104,7 +1111,7 @@ function renderStatus() {
     // the first row of a tier (bar the first) gets space above it
     const gap = r > 0 && ROWS[r - 1].group !== row.group ? " g-start" : "";
     const label = el("div", `m-row g-${row.group}${gap}`);
-    label.append(el("h3", "", row.label), el("p", "", row.note));
+    label.append(el("h3", "", row.label));
     m.append(label);
     apps.forEach((a, i) => {
       const cell = el("div", `m-cell g-${row.group}${gap}`);

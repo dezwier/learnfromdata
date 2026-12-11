@@ -373,8 +373,10 @@ def collect_services(railway: Railway, gh: GitHub, now: datetime | None = None) 
             env = e["node"]
             if env.get("isEphemeral"):
                 continue
+            # the environment's canvas on Railway: what the Status badges link to
+            canvas = f"https://railway.com/project/{app.project_id}?environmentId={env.get('id')}"
             for i in env.get("serviceInstances", {}).get("edges", []):
-                rows[app.slug].append(service_row(env, i["node"]))
+                rows[app.slug].append({**service_row(env, i["node"]), "railway": canvas})
 
     all_rows = [r for rs in rows.values() for r in rs]
     with ThreadPoolExecutor(max_workers=16) as pool:

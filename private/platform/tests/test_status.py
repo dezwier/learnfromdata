@@ -125,6 +125,7 @@ def test_collect_status_parts(monkeypatch):
     assert stage["drift"] == {"behind": 3, "changed": False}
     assert prod["health"]["up"] and rows[("Postgres", "staging")]["health"] is None
     assert all("_url" not in s for s in talivo["services"])  # no domains on the public page
+    assert prod["railway"].startswith("https://railway.com/project/") and "environmentId=" in prod["railway"]
 
     [repo] = status.collect_repos(gh)["apps"]
     r = repo["repo"]

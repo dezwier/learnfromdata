@@ -1108,7 +1108,8 @@ function servicesBadge(a, services) {
     return [`${s.service}: ${state}`, s.health && s.health.up && `${s.health.ms} ms`, s.sha && `runs ${short(s.sha)}`,
       lagging.includes(s) && `behind ${s.branch}`, s.pending && `latest deploy ${s.pending.toLowerCase()}`].filter(Boolean).join(", ");
   });
-  return badge(cls, text, detail.join("\n"));
+  const b = badge(cls, text, detail.join("\n"));
+  return services[0] && services[0].railway ? link(services[0].railway, b) : b;
 }
 // "deployed": every service runs its branch's head (learnfromdata: its folder there); else "3/5 deployed"
 function deployedBadge(a, withCode, branch) {

@@ -32,6 +32,14 @@ export const artifacts: Artifact[] = [
     thumb: { light: "/work/artifacts/neural-net-light.jpg", dark: "/work/artifacts/neural-net-dark.jpg" },
   },
   {
+    slug: "dog-breeds",
+    topic: "Machine learning",
+    title: "Dog Breeds",
+    blurb:
+      "Show it a dog and a conv net names the breed, then shows you what gave it away. See how two networks were trained on 20,000 photos, one from scratch and one standing on ImageNet's shoulders, and get the code to train your own.",
+    thumb: { light: "/work/artifacts/dog-breeds-light.jpg", dark: "/work/artifacts/dog-breeds-dark.jpg" },
+  },
+  {
     slug: "llm",
     topic: "Machine learning",
     title: "Large Language Models",
@@ -117,7 +125,7 @@ export const sitePages: Artifact[] = [
 // is in exactly one group (checked at build). Private apps (signed in only, such as Admin) join
 // the group marked `private`.
 const groups: { title: string; note: string; slugs: string[]; private?: boolean }[] = [
-  { title: "Artificial intelligence", note: "How machines learn and write", slugs: ["neural-net", "llm"] },
+  { title: "Artificial intelligence", note: "How machines learn, see and write", slugs: ["neural-net", "dog-breeds", "llm"] },
   { title: "Society and history", note: "Money, borders and wars", slugs: ["budget", "israel-palestine"] },
   { title: "Life and nature", note: "From dinosaurs to a newborn to your own heartbeat", slugs: ["dino-tree", "pregnancy", "health"] },
   { title: "App building", note: "How apps are made, watched and kept in shape", slugs: ["architecture", "usage", "code"], private: true },

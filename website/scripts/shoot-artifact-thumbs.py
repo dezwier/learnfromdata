@@ -22,7 +22,8 @@ ONLY = set(sys.argv[2:])  # slugs to shoot; empty means all
 OUT = Path(__file__).resolve().parent.parent / "public" / "work" / "artifacts"
 ASPECT = 1.2  # card thumbnail width / height
 PAD = 22  # margin kept around the block
-# slug -> (page width to lay out at, selector of the block to shoot[, URL hash]); widths chosen so each block is about card-shaped
+# slug -> (page width to lay out at, selector of the block to shoot[, URL hash[, button to click first,
+# then the element to wait for]]); widths chosen so each block is about card-shaped
 SHOTS = {
     "budget": (880, "#cat-title, .charts"),
     "neural-net": (1000, ".pg"),
@@ -32,6 +33,7 @@ SHOTS = {
     "pregnancy": (1100, "#art", "#w24"),
     "architecture": (1300, ".sys"),
     "health": (1000, "#grid"),
+    "dog-breeds": (1000, ".cls", "", "#samples button", "#top10 li"),
 }
 # sticky bars that would cover the shot, and text that would peek in at its edges
 HIDE = ".nav,.tl-ctl,#sources,#land .wrap > p,.fanhint{visibility:hidden!important}"
@@ -48,6 +50,9 @@ async def main():
                 page = await browser.new_page(viewport={"width": width, "height": 1400}, device_scale_factor=1.5)
                 await page.goto(f"{BASE}/artifacts/{slug}/embed/index.html?theme={theme}{rest[0] if rest else ''}", wait_until="networkidle")
                 await page.add_style_tag(content=HIDE)
+                if len(rest) > 1:
+                    await page.locator(rest[1]).first.click()
+                    await page.locator(rest[2]).first.wait_for(timeout=120_000)
                 await page.wait_for_timeout(3000)
                 boxes = [await el.bounding_box() for el in await page.locator(selector).all()]
                 left = min(b["x"] for b in boxes) - PAD

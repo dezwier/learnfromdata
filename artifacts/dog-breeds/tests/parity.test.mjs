@@ -1,5 +1,6 @@
 // Browser vs Python: the page and train/predict.py must agree on the same photos, for both models.
-// The committed models are placeholders (finetuned ignores its input), so scratch is what really tests parity.
+// Checked with the trained models (2026-12-11): breaking the browser preprocessing on purpose (BGR channel
+// order, a 3% scale change, a horizontal flip) makes 6-7 of these 8 tests fail.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';

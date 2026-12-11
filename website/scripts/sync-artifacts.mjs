@@ -13,10 +13,10 @@ import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const srcRoot = path.resolve(here, "../../artifacts");
 const outRoot = path.resolve(here, "../public/artifacts");
-const ARTIFACTS = ["budget", "neural-net", "llm", "israel-palestine", "dino-tree", "pregnancy", "architecture", "health"];
+const ARTIFACTS = ["budget", "neural-net", "llm", "israel-palestine", "dino-tree", "pregnancy", "architecture", "health", "dog-breeds"];
 // Synced to /artifacts/<slug>/embed/ like ARTIFACTS, but with no card or site page until
 // they are listed in src/lib/artifacts.ts (the page comes only from there).
-const UNLISTED = ["dog-breeds"];
+const UNLISTED = [];
 const ASSETS = [".json", ".csv", ".png", ".svg", ".jpg", ".webp", ".js"];
 // Extra file types, only for the slugs that need them (all folder levels).
 const EXTRA_ASSETS = { "dog-breeds": [".onnx", ".py", ".ipynb"] };

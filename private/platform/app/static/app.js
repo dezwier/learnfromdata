@@ -1037,12 +1037,11 @@ const ROWS = [
   { key: "railstage", label: "Railway staging", group: "stage" },
 ];
 
-// The app's public store page, from the cell's first line.
-const storeLink = (href, store) => {
-  const a = link(href, el("span", "", "store ↗"));
-  a.classList.add("store-link");
-  a.title = `Open on ${store}`;
-  return a;
+// The live badge opens the app's public store page.
+const storeBadge = (b, href, store) => {
+  if (!href) return b;
+  b.title = `Open on ${store} ↗`;
+  return link(href, b);
 };
 function iosCell(a) {
   if (!a.mobile) return none("no app");
@@ -1050,8 +1049,7 @@ function iosCell(a) {
   const i = a.stores && a.stores.ios;
   if (!i) return none(a.stores && !a.stores.iosConfigured ? "keys not set" : "not read");
   const repo = a.repo && a.repo.repo;
-  const out = [line(i.live ? ver(i.live) : ver("not live", "none"), i.live ? badge("ok", "live") : null,
-    i.live && i.appId ? storeLink(`https://apps.apple.com/app/id${i.appId}`, "App Store") : null)];
+  const out = [line(i.live ? ver(i.live) : ver("not live", "none"), i.live ? storeBadge(badge("ok", "live"), i.appId && `https://apps.apple.com/app/id${i.appId}`, "App Store") : null)];
   if (i.live) out.push(buildLine(repo, i.liveCommit));
   const next = i.latest && i.latest.version !== i.live ? i.latest : null;
   if (next) {
@@ -1072,13 +1070,13 @@ function androidCell(a) {
   const repo = a.repo && a.repo.repo;
   const prod = tr.production;
   const pkg = a.stores.package;
-  const play = pkg ? storeLink(`https://play.google.com/store/apps/details?id=${pkg}`, "Google Play") : null;
+  const play = pkg && `https://play.google.com/store/apps/details?id=${pkg}`;
   const code = (r) => Math.max(0, ...(r.codes || []).map(Number));
   const out = [];
   if (prod) {
     const roll = prod.status === "inProgress" ? badge("busy", `${Math.round((prod.fraction || 0) * 100)}% rollout`)
       : prod.status === "halted" ? badge("bad", "halted") : badge("ok", "live");
-    out.push(line(ver(prod.name || prod.codes.join(", ")), roll, play), buildLine(repo, prod.commit));
+    out.push(line(ver(prod.name || prod.codes.join(", ")), storeBadge(roll, play, "Google Play")), buildLine(repo, prod.commit));
   } else out.push(line(ver("not live", "none")));
   for (const k of ["beta", "alpha", "internal"]) {
     const r = tr[k];

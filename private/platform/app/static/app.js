@@ -1200,7 +1200,8 @@ const CELL = {
 function appLogo(a) {
   const img = el("img", "app-logo");
   img.alt = "";
-  img.src = `/work/logos/${a.slug === "learnfromdata" ? "lfd" : a.slug}-mark.png`;
+  // ?v= as the site header has it: logos are cached a week, so a new one needs a new url
+  img.src = `/work/logos/${a.slug === "learnfromdata" ? "lfd" : a.slug}-mark.png?v=4`;
   img.addEventListener("error", () => {
     const dot = el("span", "dot");
     dot.style.background = a.color;

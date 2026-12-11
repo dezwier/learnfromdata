@@ -1184,36 +1184,42 @@ function appHead(a) {
   return head;
 }
 
+// Below this width the matrix shows two apps side by side (style.css .matrix.narrow).
+const NARROW = window.matchMedia("(max-width: 960px)");
+NARROW.addEventListener("change", () => {
+  if (VIEW === "status" && stApps) renderStatus();
+});
+
 function renderStatus() {
   const ordered = [...stApps.filter((a) => a.mobile), ...stApps.filter((a) => !a.mobile)];
   const apps = (ONLY ? ordered.filter((a) => a.slug === ONLY) : ordered).map(stApp);
 
-  // The grid, row by row; on a phone `order` regroups it per app (style.css).
-  const m = el("div", "matrix");
-  m.style.setProperty("--apps", apps.length);
-  const corner = el("div", "m-corner");
-  corner.style.order = -1;
-  m.append(corner);
-  apps.forEach((a, i) => {
-    const h = appHead(a);
-    h.style.setProperty("--o", i * 100);
-    m.append(h);
-  });
-  ROWS.forEach((row, r) => {
-    // the first row of a tier (bar the first) gets space above it
-    const gap = r > 0 && ROWS[r - 1].group !== row.group ? " g-start" : "";
-    const label = el("div", `m-row g-${row.group}${gap}`);
-    label.append(el("h3", "", row.label));
-    m.append(label);
-    apps.forEach((a, i) => {
-      const cell = el("div", `m-cell g-${row.group}${gap}`);
-      cell.dataset.row = row.label;
-      cell.style.setProperty("--o", i * 100 + r + 1);
-      cell.append(...CELL[row.key](a));
-      m.append(cell);
+  // The grid, row by row: apps across, tiers down. On a narrow screen the apps come two by two,
+  // each pair its own grid with the tier named in every cell (style.css .matrix.narrow).
+  const narrow = NARROW.matches && apps.length > 1;
+  const groups = narrow ? apps.reduce((g, a, i) => (i % 2 ? g[g.length - 1].push(a) : g.push([a]), g), []) : [apps];
+  $("#st-apps").replaceChildren(...groups.map((group) => {
+    const m = el("div", narrow ? `matrix narrow${group.length === 1 ? " lone" : ""}` : "matrix");
+    m.style.setProperty("--apps", narrow ? 2 : group.length); // a lone last app keeps its half
+    if (!narrow) m.append(el("div", "m-corner"));
+    m.append(...group.map(appHead));
+    ROWS.forEach((row, r) => {
+      // the first row of a tier (bar the first) gets space above it
+      const gap = r > 0 && ROWS[r - 1].group !== row.group ? " g-start" : "";
+      if (!narrow) {
+        const label = el("div", `m-row g-${row.group}${gap}`);
+        label.append(el("h3", "", row.label));
+        m.append(label);
+      }
+      for (const a of group) {
+        const cell = el("div", `m-cell g-${row.group}${gap}`);
+        cell.dataset.row = row.label;
+        cell.append(...CELL[row.key](a));
+        m.append(cell);
+      }
     });
-  });
-  $("#st-apps").replaceChildren(m);
+    return m;
+  }));
 
   const errors = ST_PARTS.flatMap((p) => (st[p] && st[p].errors) || []);
   $("#error").textContent = errors.length ? `Not everything could be read: ${errors.join("; ")}` : "";

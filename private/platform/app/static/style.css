@@ -128,7 +128,6 @@ td.num, th:nth-child(n+3) { text-align: right; font-variant-numeric: tabular-num
 .m-cell code { font-size: 14px; }
 .m-cell .c-line + .c-line .ver { margin-top: 6px; }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-/* phones: each app's column becomes one block, its tiers labelled in it */
 /* narrower screens: the tier names shrink before the apps do */
 @media (max-width: 1100px) {
   .matrix { grid-template-columns: 112px repeat(var(--apps), minmax(0, 1fr)); padding: 6px; }
@@ -136,13 +135,15 @@ td.num, th:nth-child(n+3) { text-align: right; font-variant-numeric: tabular-num
   .m-cell { padding: 8px 6px; }
   .ver { font-size: 17px; }
 }
-@media (max-width: 960px) {
-  .matrix { grid-template-columns: 1fr; gap: 0; padding: 0; background: none; border: 0; }
-  .m-corner, .m-row { display: none; }
-  .m-app { order: var(--o); margin-top: 14px; padding: 10px 2px 6px; flex-direction: row; justify-content: space-between; width: 100%; }
-  .m-cell { order: var(--o); border-left: 8px solid var(--g, var(--line)); border-radius: 0; margin-bottom: 2px; }
-  .m-cell::before { content: attr(data-row); display: block; color: var(--muted); font-size: 12px; margin-bottom: 4px; }
-  .m-cell.g-start { margin-top: 18px; }
+/* narrow screens: two apps side by side, each cell named after its tier (app.js renderStatus) */
+.matrix.narrow { grid-template-columns: repeat(var(--apps), minmax(0, 1fr)); padding: 6px; }
+.matrix.narrow .m-app { padding: 8px 6px; }
+.matrix.narrow.lone > * { grid-column: 1; }
+.matrix.narrow .m-app h2 { font-size: 15px; }
+.matrix.narrow .m-cell { border-left: 5px solid var(--g, var(--line)); padding: 8px 6px 8px 8px; }
+.matrix.narrow .m-cell::before { content: attr(data-row); display: block; color: var(--muted); font-size: 11px; margin-bottom: 4px; }
+.matrix.narrow .m-cell.g-start { margin-top: 14px; }
+.matrix.narrow .ver { font-size: 16px; }
 }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92em; }
 /* Loading placeholders: blocks the size of what is coming, pulsing until the first data is in. */

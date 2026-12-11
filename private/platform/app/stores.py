@@ -127,6 +127,7 @@ def ios_status(bundle_id: str) -> dict | None:
             build = {"version": marketing, "build": b["attributes"].get("version"),
                      "state": b["attributes"].get("processingState"), "at": b["attributes"].get("uploadedDate")}
         return {
+            "appId": app["id"],  # the App Store's numeric id: apps.apple.com/app/id<appId>
             "live": live,
             "latest": {"version": newest["versionString"], "state": newest.get("appStoreState") or newest.get("appVersionState")} if newest else None,
             "build": build,
@@ -215,9 +216,11 @@ def release_ids(workflow: str | None) -> tuple[str | None, str | None]:
 
 
 def store_status(workflow: str | None) -> tuple[dict, list[str]]:
-    """What both stores have of the app; errors apart. A store whose keys are not set is left out."""
+    """What both stores have of the app; errors apart. A store whose keys are not set is left out.
+    `package` gives the Google Play page (play.google.com/store/apps/details?id=<package>)."""
     bundle, package = release_ids(workflow)
-    out: dict = {"ios": None, "android": None, "iosConfigured": ios_configured(), "androidConfigured": android_configured()}
+    out: dict = {"ios": None, "android": None, "package": package,
+                 "iosConfigured": ios_configured(), "androidConfigured": android_configured()}
     errors = []
     if bundle and out["iosConfigured"]:
         try:

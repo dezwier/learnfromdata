@@ -61,6 +61,7 @@ def test_ios_status(monkeypatch):
 
     monkeypatch.setattr(stores, "_asc_get", get)
     assert stores.ios_status("ai.x") == {
+        "appId": "1",
         "live": "1.4.7",
         "latest": {"version": "1.4.8", "state": "WAITING_FOR_REVIEW"},
         "build": {"version": "1.4.8", "build": "52", "state": "VALID", "at": "2026-12-10"},

@@ -135,8 +135,8 @@ def test_collect_status_parts(monkeypatch):
     assert m["sinceRelease"]["appChanged"] is True and m["release"]["conclusion"] == "success"
 
     [stores] = status.collect_stores(gh)["apps"]
-    assert stores["stores"] == {"ios": None, "android": None, "iosConfigured": False, "androidConfigured": False,
-                                "minAppVersion": "1.3.0"}
+    assert stores["stores"] == {"ios": None, "android": None, "package": "ai.learnfromdata.talivo",
+                                "iosConfigured": False, "androidConfigured": False, "minAppVersion": "1.3.0"}
 
 
 def test_collect_status_survives_railway_and_github_failing(monkeypatch):

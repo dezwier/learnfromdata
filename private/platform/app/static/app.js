@@ -958,10 +958,10 @@ function buildLine(repo, c) {
 const ROWS = [
   { key: "ios", label: "App Store", note: "iPhone", group: "store" },
   { key: "android", label: "Google Play", note: "Android", group: "store" },
-  { key: "railprod", label: "Railway production", note: "what the apps talk to", group: "prod" },
   { key: "prodbranch", label: "production branch", note: "make promote moves it", group: "prod" },
-  { key: "railstage", label: "Railway staging", note: "betas and make phone", group: "stage" },
+  { key: "railprod", label: "Railway production", note: "what the apps talk to", group: "prod" },
   { key: "main", label: "main branch", note: "where work lands", group: "stage" },
+  { key: "railstage", label: "Railway staging", note: "betas and make phone", group: "stage" },
 ];
 
 function iosCell(a) {
@@ -1101,11 +1101,13 @@ function renderStatus() {
     m.append(h);
   });
   ROWS.forEach((row, r) => {
-    const label = el("div", `m-row g-${row.group}`);
+    // the first row of a tier (bar the first) gets space above it
+    const gap = r > 0 && ROWS[r - 1].group !== row.group ? " g-start" : "";
+    const label = el("div", `m-row g-${row.group}${gap}`);
     label.append(el("h3", "", row.label), el("p", "", row.note));
     m.append(label);
     apps.forEach((a, i) => {
-      const cell = el("div", `m-cell g-${row.group}`);
+      const cell = el("div", `m-cell g-${row.group}${gap}`);
       cell.dataset.row = row.label;
       cell.style.setProperty("--o", i * 100 + r + 1);
       cell.append(...CELL[row.key](a));

@@ -1,0 +1,327 @@
+// Playwright tests for the Dog Breeds page (Classify section).
+// Serves artifacts/dog-breeds/ with python's http.server and uses the committed model files.
+// The image proxy is mocked with page.route; ONNX Runtime Web itself comes from jsDelivr.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { spawn, execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PY = '/home/user/.venvs/dogs/bin/python';
+const T = { timeout: 60_000 };
+
+let server, browser, context, base, dir;
+const fx = {};
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const s = net.createServer();
+    s.once('error', reject);
+    s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); });
+  });
+}
+
+async function waitForServer(url) {
+  for (let i = 0; i < 100; i++) {
+    try { if ((await fetch(url)).ok) return; } catch {}
+    await new Promise(r => setTimeout(r, 100));
+  }
+  throw new Error(`server at ${url} did not start`);
+}
+
+before(async () => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dogs-page-'));
+  // 40x20 stored pixels with EXIF Orientation 6 (shown rotated: 20 wide, 40 tall); a 2000x300 panorama.
+  execFileSync(PY, ['-c', `
+import sys
+from PIL import Image
+d = sys.argv[1]
+im = Image.new('RGB', (40, 20), (200, 40, 40))
+im.paste((40, 40, 200), (20, 0, 40, 20))
+exif = Image.Exif()
+exif[0x0112] = 6
+im.save(d + '/exif6.jpg', exif=exif)
+pano = Image.linear_gradient('L').resize((2000, 300)).convert('RGB')
+pano.save(d + '/pano.jpg')
+`, dir]);
+  fs.writeFileSync(path.join(dir, 'text.jpg'), 'this is a text file, not a photo\n');
+  for (const f of ['exif6.jpg', 'pano.jpg', 'text.jpg']) fx[f] = path.join(dir, f);
+  fx.sample = path.join(root, 'model/samples/000.jpg');
+
+  const port = await freePort();
+  server = spawn('python3', ['-m', 'http.server', String(port), '--bind', '127.0.0.1', '--directory', root], { stdio: 'ignore' });
+  base = `http://127.0.0.1:${port}/`;
+  await waitForServer(base);
+  browser = await chromium.launch();
+  // One context for all tests so ONNX Runtime's wasm is fetched from jsDelivr once.
+  context = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 });
+});
+
+after(async () => {
+  await browser?.close();
+  server?.kill();
+  if (dir) fs.rmSync(dir, { recursive: true, force: true });
+});
+
+async function open() {
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.done = async () => { await page.close(); assert.deepEqual(errors, [], 'no uncaught page errors'); };
+  await page.goto(base + 'index.html');
+  await page.waitForFunction(() => window.dogs);
+  return page;
+}
+
+// Runs action and resolves with the detail of the next dogs:result event.
+async function nextResult(page, action) {
+  await page.evaluate(() => {
+    window.__next = new Promise(r => document.addEventListener('dogs:result', e => r({ model: e.detail.model }), { once: true }));
+  });
+  await action();
+  const r = await page.evaluate(() => window.__next);
+  await page.locator('#loading').waitFor({ state: 'hidden' });
+  return r;
+}
+
+const overlayAlpha = page => page.evaluate(() => {
+  const c = document.getElementById('overlay');
+  if (!c.width || !c.height) return 0;
+  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  let s = 0;
+  for (let i = 3; i < d.length; i += 4) s += d[i];
+  return s;
+});
+
+const overlayPixels = page => page.evaluate(() => {
+  const c = document.getElementById('overlay');
+  return Array.from(c.getContext('2d').getImageData(0, 0, c.width, c.height).data);
+});
+
+const fileAsBlob = (page, file, name) => page.evaluateHandle(([b64, name]) => {
+  const bytes = Uint8Array.from(atob(b64), ch => ch.charCodeAt(0));
+  return new File([bytes], name, { type: 'image/jpeg' });
+}, [fs.readFileSync(file).toString('base64'), name]);
+
+// The placeholder fine-tuned model ignores its input (flat heatmaps, the same scores for every photo),
+// so tests that need photo-dependent output use the from-scratch model.
+async function useScratch(page) {
+  await page.locator('#model-switch').selectOption('scratch');
+  await page.waitForFunction(() => document.getElementById('loading').hidden);
+}
+
+const box = async loc => loc.evaluate(el => { const r = el.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; });
+
+test('sample click gives the top 10 and draws the heatmap', T, async () => {
+  const page = await open();
+  await nextResult(page, () => page.locator('#samples button[data-index]').first().click());
+  const rows = page.locator('#top10 li');
+  assert.equal(await rows.count(), 10);
+  const pcts = await page.locator('#top10 li .pct').allTextContents();
+  const sum = pcts.map(t => parseFloat(t)).reduce((a, b) => a + b, 0);
+  assert.ok(sum > 0 && sum <= 100.5, `percentages sum to ${sum}`);
+  assert.ok((await page.locator('#top10 li .name').first().textContent()).trim().length > 0);
+  assert.ok(await overlayAlpha(page) > 0, 'overlay has non-transparent pixels');
+  assert.equal(await page.evaluate(() => window.dogs.current.model), 'finetuned');
+  await page.done();
+});
+
+test('upload a JPEG through the file picker', T, async () => {
+  const page = await open();
+  await nextResult(page, () => page.locator('#file').setInputFiles(fx.sample));
+  assert.equal(await page.locator('#top10 li').count(), 10);
+  assert.ok(await page.locator('#photo').evaluate(img => img.complete && img.naturalWidth > 0));
+  await page.done();
+});
+
+test('strength 0 makes the overlay transparent, and the switch hides it', T, async () => {
+  const page = await open();
+  await nextResult(page, () => page.locator('#samples button[data-index]').first().click());
+  assert.equal(await page.locator('#strength').inputValue(), '55');
+  await page.locator('#strength').fill('0');
+  assert.equal(await overlayAlpha(page), 0);
+  await page.locator('#strength').fill('80');
+  assert.ok(await overlayAlpha(page) > 0);
+  await page.locator('#heat-toggle').uncheck();
+  assert.ok(await page.locator('#overlay').isHidden());
+  await page.done();
+});
+
+test('clicking the second row marks it and redraws the heatmap', T, async () => {
+  const page = await open();
+  await useScratch(page);
+  await nextResult(page, () => page.locator('#samples button[data-index]').first().click());
+  const before = await overlayPixels(page);
+  const second = page.locator('#top10 li').nth(1);
+  await second.click();
+  assert.equal(await second.getAttribute('aria-current'), 'true');
+  assert.equal(await page.locator('#top10 li').first().getAttribute('aria-current'), null);
+  const after = await overlayPixels(page);
+  assert.notDeepEqual(after, before);
+  await page.done();
+});
+
+test('model switch to scratch gives a result from scratch', T, async () => {
+  const page = await open();
+  await nextResult(page, () => page.locator('#samples button[data-index]').first().click());
+  const r = await nextResult(page, () => page.locator('#model-switch').selectOption('scratch'));
+  assert.equal(r.model, 'scratch');
+  assert.equal(await page.evaluate(() => window.dogs.current.model), 'scratch');
+  assert.equal(await page.locator('#top10 li').count(), 10);
+  await page.done();
+});
+
+test('undecodable file shows error', T, async () => {
+  const page = await open();
+  await page.locator('#file').setInputFiles(fx['text.jpg']);
+  await page.locator('#error').waitFor({ state: 'visible' });
+  assert.match(await page.locator('#error').textContent(), /Couldn't read that image/);
+  await page.locator('#loading').waitFor({ state: 'hidden' });
+  assert.equal(await page.locator('#top10 li').count(), 0);
+  await page.done();
+});
+
+test('exif photo is upright', T, async () => {
+  const page = await open();
+  await nextResult(page, () => page.locator('#file').setInputFiles(fx['exif6.jpg']));
+  const [w, h] = await page.locator('#photo').evaluate(img => [img.naturalWidth, img.naturalHeight]);
+  assert.ok(h > w, `photo is ${w}x${h}, expected portrait`);
+  await page.done();
+});
+
+test('overlay matches image box for panorama', T, async () => {
+  const page = await open();
+  await nextResult(page, () => page.locator('#file').setInputFiles(fx['pano.jpg']));
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.waitForTimeout(150);
+    const p = await box(page.locator('#photo'));
+    const o = await box(page.locator('#overlay'));
+    assert.ok(p[2] > p[3] * 5, `photo box ${p} is a panorama`);
+    p.forEach((v, i) => assert.ok(Math.abs(v - o[i]) <= 1, `at ${width}px overlay ${o} vs photo ${p}`));
+  }
+  await page.done();
+});
+
+test('latest input wins', T, async () => {
+  const page = await open();
+  await useScratch(page);
+  // A arrives through the (mocked) proxy and is slow; B is a file that comes right after it.
+  await page.route('**/api/image-proxy**', async route => {
+    await new Promise(r => setTimeout(r, 1500));
+    await route.fulfill({ status: 200, contentType: 'image/jpeg', body: fs.readFileSync(fx['pano.jpg']) });
+  });
+  const b = await fileAsBlob(page, fx['exif6.jpg'], 'b.jpg');
+  const a = await fileAsBlob(page, fx['pano.jpg'], 'a.jpg');
+  const topOf = f => page.evaluate(async f => (await window.dogs.classify(f)).top, f);
+  const bAlone = await topOf(b);
+  const aAlone = await topOf(a);
+  assert.notDeepEqual(aAlone, bAlone, 'A and B give different results');
+
+  const [ra, rb] = await page.evaluate(async b => {
+    const pa = window.dogs.classify('https://dogs.example/a.jpg');
+    const pb = window.dogs.classify(b);
+    return Promise.all([pa, pb]);
+  }, b);
+  assert.equal(ra, null, 'the superseded run resolves to null');
+  assert.deepEqual(rb.top, bAlone);
+  await page.waitForTimeout(300);
+  assert.deepEqual(await page.evaluate(() => window.dogs.current.top), bAlone);
+  const [w, h] = await page.locator('#photo').evaluate(img => [img.naturalWidth, img.naturalHeight]);
+  assert.ok(h > w, `final photo is ${w}x${h}: B (portrait), not A (panorama)`);
+  await page.done();
+});
+
+test('switching the model mid-run shows only the latest model', T, async () => {
+  const page = await open();
+  const sample = await fileAsBlob(page, fx.sample, 's.jpg');
+  const pano = await fileAsBlob(page, fx['pano.jpg'], 'p.jpg');
+  await page.evaluate(s => window.dogs.classify(s), sample); // a fine-tuned result is on screen
+  // Classify the panorama with the fine-tuned model and switch to scratch while that run is in flight.
+  const first = await page.evaluate(async p => {
+    window.__models = [];
+    document.addEventListener('dogs:result', e => window.__models.push(e.detail.model));
+    const list = document.getElementById('top10'), sw = document.getElementById('model-switch');
+    const started = new Promise(r => new MutationObserver((_, o) => {
+      if (list.classList.contains('busy')) { o.disconnect(); r(); }
+    }).observe(list, { attributes: true, attributeFilter: ['class'] }));
+    const first = window.dogs.classify(p);
+    await started;
+    sw.value = 'scratch';
+    sw.dispatchEvent(new Event('change'));
+    return first;
+  }, pano);
+  assert.equal(first, null, 'the fine-tuned run was dropped');
+  await page.waitForFunction(() => window.dogs.current?.model === 'scratch' && document.getElementById('loading').hidden);
+  await page.waitForTimeout(300);
+  assert.deepEqual(await page.evaluate(() => window.__models), ['scratch'], 'only the scratch result was shown');
+  const mixed = await page.evaluate(() => window.dogs.current.top);
+  const alone = await page.evaluate(async p => (await window.dogs.classify(p)).top, pano);
+  assert.deepEqual(mixed, alone);
+  const [w, h] = await page.locator('#photo').evaluate(img => [img.naturalWidth, img.naturalHeight]);
+  assert.ok(w > h * 5, 'the panorama is on screen');
+  await page.done();
+});
+
+test('URL form shows proxy errors and classifies a proxied image', T, async () => {
+  const page = await open();
+  let status = 415;
+  await page.route('**/api/image-proxy**', route => status === 415
+    ? route.fulfill({ status: 415, contentType: 'application/json', body: JSON.stringify({ error: "That link isn't an image." }) })
+    : route.fulfill({ status: 200, contentType: 'image/jpeg', body: fs.readFileSync(fx.sample) }));
+  await page.locator('#url').fill('https://dogs.example/not-a-dog.txt');
+  await page.locator('#url-form button[type=submit]').click();
+  await page.locator('#error').waitFor({ state: 'visible' });
+  assert.equal((await page.locator('#error').textContent()).trim(), "That link isn't an image.");
+  await page.locator('#loading').waitFor({ state: 'hidden' });
+
+  status = 200;
+  await page.locator('#url').fill('https://dogs.example/dog.jpg');
+  await nextResult(page, () => page.locator('#url-form button[type=submit]').click());
+  assert.equal(await page.locator('#top10 li').count(), 10);
+  assert.ok(await page.locator('#error').isHidden());
+  await page.done();
+});
+
+test('paste and drop are accepted', T, async () => {
+  const page = await open();
+  const file = await fileAsBlob(page, fx.sample, 'pasted.jpg');
+  await nextResult(page, () => page.evaluate(f => {
+    const dt = new DataTransfer();
+    dt.items.add(f);
+    document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true }));
+  }, file));
+  assert.equal(await page.locator('#top10 li').count(), 10);
+  const pano = await fileAsBlob(page, fx['pano.jpg'], 'dropped.jpg');
+  await nextResult(page, () => page.evaluate(f => {
+    const dt = new DataTransfer();
+    dt.items.add(f);
+    document.getElementById('drop').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+  }, pano));
+  const [w, h] = await page.locator('#photo').evaluate(img => [img.naturalWidth, img.naturalHeight]);
+  assert.ok(w > h * 5, 'the dropped panorama is shown');
+  await page.done();
+});
+
+test('unsure note follows the top probability', T, async () => {
+  const page = await open();
+  const show = top => page.evaluate(top => {
+    const probs = new Float32Array(120).fill((1 - top) / 119);
+    probs[7] = top;
+    window.dogs.show({ model: 'finetuned', probs, cams: new Float32Array(120 * 49) });
+  }, top);
+  await show(0.2);
+  assert.ok(await page.locator('#unsure').isVisible());
+  assert.equal(await page.locator('#top10 li').first().getAttribute('data-index'), '7');
+  await show(0.9);
+  assert.ok(await page.locator('#unsure').isHidden());
+  await page.done();
+});

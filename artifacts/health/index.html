@@ -100,6 +100,15 @@ th:first-child,td:first-child{text-align:left;white-space:normal}
 thead th{font-weight:600;border-bottom:2px solid var(--ink)}
 td i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px;vertical-align:-1px}
 .scroll{overflow-x:auto}
+.plot.tall{height:280px}
+.yoyhead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 16px;align-items:flex-start}
+.yoyctl{display:flex;flex-wrap:wrap;gap:8px}
+.yoyctl select{min-height:40px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink);padding:0 10px;font:inherit;font-size:14px;max-width:100%}
+.yfigs{display:flex;flex-wrap:wrap;gap:6px 32px;margin-top:12px}
+.yfig .big{font-size:28px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.yfig .big small{font:400 13px Inter,system-ui,sans-serif;color:var(--mut);margin-left:3px}
+.yfig .l{font-size:12.5px;color:var(--mut)}
+.yfig .l i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:6px;vertical-align:3px}
 .foot{font-size:13px;color:var(--mut);max-width:80ch}
 </style>
 </head>
@@ -373,7 +382,8 @@ function draw(card, spec) {
       });
       if (l.kind === "goal") g += `<path d="${p}" fill="none" stroke="var(--mut)" stroke-width="1.5" stroke-dasharray="4 4"/>`;
       else {
-        g += `<path d="${p}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+        g += `<path d="${p}" fill="none" stroke="${col}" stroke-width="${l.w || 2}" stroke-linejoin="round" stroke-linecap="round"/>`;
+        if (l.end && pts.length) { const e = pts[pts.length - 1]; g += `<circle cx="${x(e)}" cy="${y(l.values[e])}" r="5" fill="var(--bg)" stroke="${col}" stroke-width="3"/>`; }
         // Points stand alone when they have no neighbour, and on short ranges.
         const r = n <= 40 ? 3 : 2;
         for (const i of pts) {
@@ -601,6 +611,94 @@ function workoutCards() {
   };
 }
 
+// ---------- year by year ----------
+// A running total from 1 January, one line per year, like the Fitness app's trend cards:
+// this year, last year and the best year in colour, the other years grey. Not tied to the
+// range bar: it always compares whole years.
+const yoy = { metric: "h", sport: "" };
+try { Object.assign(yoy, JSON.parse(localStorage.getItem("lfd-health-yoy") || "{}")); } catch (e) { /* defaults */ }
+const YOY = {
+  n: { name: "Workouts", fmt: (v) => num(v), unit: "workouts", axis: ax },
+  h: { name: "Time", fmt: (v) => num(v), unit: "h", axis: ax },
+  kcal: { name: "Energy", fmt: (v) => num(v), unit: "kcal", axis: (v) => (v >= 1000 ? num(v / 1000) + "k" : num(v)) },
+};
+if (!YOY[yoy.metric]) yoy.metric = "h";
+// Day of the year on a leap-year calendar, so 1 March is the same place every year.
+const doy = (d) => (Date.UTC(2024, +d.slice(5, 7) - 1, +d.slice(8, 10)) - Date.UTC(2024, 0, 1)) / 864e5;
+const DOY_LABEL = Array.from({ length: 366 }, (_, i) => { const t = new Date(Date.UTC(2024, 0, 1) + i * 864e5); return `${t.getUTCDate()} ${MON[t.getUTCMonth()]}`; });
+function yearCard() {
+  if (!D.workouts.length) return null;
+  const M = YOY[yoy.metric];
+  const lastDate = D.dates[D.lastIdx], curY = +lastDate.slice(0, 4), firstY = +D.first.slice(0, 4);
+  const byTime = new Map();
+  for (const w of D.workouts) byTime.set(w[1], (byTime.get(w[1]) || 0) + w[2]);
+  const sports = [...byTime].sort((a, b) => b[1] - a[1]).map((e) => e[0]);
+  if (yoy.sport && !byTime.has(yoy.sport)) yoy.sport = "";
+  const val = (w) => (yoy.metric === "n" ? 1 : yoy.metric === "h" ? w[2] / 60 : w[3]);
+  const daily = new Map();
+  for (const w of D.workouts) {
+    if ((yoy.sport && w[1] !== yoy.sport) || w[0] > lastDate) continue;
+    const y = +w[0].slice(0, 4);
+    let a = daily.get(y);
+    if (!a) daily.set(y, (a = new Float64Array(366)));
+    a[doy(w[0])] += val(w);
+  }
+  const lines = [];
+  for (let y = firstY; y <= curY; y++) {
+    const a = daily.get(y);
+    if (!a) continue;
+    const i0 = y === firstY ? doy(D.first) : 0;
+    const i1 = y === curY ? doy(lastDate) : 365;
+    const values = new Array(366).fill(null);
+    let acc = 0;
+    for (let i = i0; i <= i1; i++) { acc += a[i]; values[i] = acc; }
+    lines.push({ y, values, total: acc, end: i1, from: i0 > 0 ? DOY_LABEL[i0] : null });
+  }
+  const cur = lines.find((l) => l.y === curY), prev = lines.find((l) => l.y === curY - 1);
+  const best = lines.reduce((b, l) => (!b || l.total > b.total ? l : b), null);
+  const role = (l) => (l === cur ? "cur" : l === prev ? "prev" : l === best ? "best" : "other");
+  const COL = { cur: C("c2"), prev: C("c7"), best: C("c3"), other: C("other") };
+  const order = { other: 0, best: 1, prev: 2, cur: 3 };
+  const layers = lines.slice().sort((a, b) => order[role(a)] - order[role(b)]).map((l) => ({
+    kind: "line", values: l.values, color: COL[role(l)], w: role(l) === "other" ? 1.5 : role(l) === "cur" ? 3 : 2.5, end: role(l) === "cur", name: String(l.y),
+  }));
+  const tag = (l) => [l === cur && "this year", l === prev && "last year", l === best && "best year"].filter(Boolean).join(", ");
+  const legend = lines.filter((l) => role(l) !== "other").sort((a, b) => b.y - a.y)
+    .map((l) => `<span><i class="ln" style="background:${COL[role(l)]}"></i>${l.y} (${tag(l)})</span>`).join("")
+    + (lines.some((l) => role(l) === "other") ? `<span><i class="ln" style="background:${COL.other}"></i>${lines.filter((l) => role(l) === "other").map((l) => l.y).join(", ")}</span>` : "");
+  const big = (v) => `${M.fmt(v)}<small>${M.unit}</small>`;
+  const sameDay = prev && cur ? prev.values[cur.end] : null;
+  const figs = [];
+  if (best && best !== cur && best !== prev) figs.push({ l: `${best.y}, best year`, v: best.total, c: COL.best });
+  if (prev) figs.push({ l: `${prev.y}, whole year`, v: prev.total, c: COL.prev });
+  if (sameDay != null) figs.push({ l: `${prev.y} by ${DOY_LABEL[cur.end]}`, v: sameDay, c: COL.prev });
+  if (cur) figs.push({ l: `${cur.y}${best === cur ? ", best year" : ""}, so far`, v: cur.total, c: COL.cur });
+  const months = MON.map((m, k) => ({ i: doy(`2024-${pad(k + 1)}-01`), text: m }));
+  const sportOpts = [`<option value="">All workouts</option>`, ...sports.map((t) => `<option value="${esc(t)}"${t === yoy.sport ? " selected" : ""}>${esc(pretty(t))}</option>`)].join("");
+  const segs = Object.entries(YOY).map(([k, m]) => `<button data-yoy-m="${k}" aria-pressed="${k === yoy.metric}">${m.name}</button>`).join("");
+  return {
+    html: `<section class="card wide" data-id="years"><div class="yoyhead"><div><h3>Year by year</h3><p class="cap">${esc(yoy.sport ? pretty(yoy.sport) : "All workouts")}, ${{ n: "number of workouts", h: "hours", kcal: "calories" }[yoy.metric]} added up from 1 January, a line per year. The range above doesn't change it.</p></div><div class="yoyctl"><select data-yoy-sport aria-label="Kind of workout">${sportOpts}</select><div class="seg" role="group" aria-label="What to add up">${segs}</div></div></div>`
+      + `<div class="yfigs">${figs.map((f) => `<div class="yfig"><div class="big">${big(f.v)}</div><div class="l"><i style="background:${f.c}"></i>${esc(f.l)}</div></div>`).join("")}</div>`
+      + `<div class="legend">${legend}</div><div class="plot tall"></div><div class="tip" hidden></div></section>`,
+    spec: lines.length ? {
+      labels: DOY_LABEL, ticks: months, zero: true, fmt: M.fmt, axis: M.axis, layers,
+      tip: (i) => {
+        const rows = lines.filter((l) => l.values[i] != null).sort((a, b) => b.y - a.y)
+          .map((l) => ({ k: String(l.y) + (l.from ? ` (from ${l.from})` : ""), v: `${M.fmt(l.values[i])} ${M.unit}`, c: COL[role(l)] }));
+        return rows.length ? rows : null;
+      },
+    } : { labels: DOY_LABEL, ticks: months, layers: [], fmt: M.fmt, tip: () => null },
+  };
+}
+const saveYoy = () => { try { localStorage.setItem("lfd-health-yoy", JSON.stringify(yoy)); } catch (e) { /* private mode */ } };
+document.querySelector("#grid").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-yoy-m]");
+  if (b) { yoy.metric = b.dataset.yoyM; saveYoy(); render(); }
+});
+document.querySelector("#grid").addEventListener("change", (e) => {
+  if (e.target.matches("[data-yoy-sport]")) { yoy.sport = e.target.value; saveYoy(); render(); }
+});
+
 // ---------- sleep by weekday ----------
 function weekdayCard() {
   const { i0, i1 } = span();
@@ -642,6 +740,8 @@ function render() {
     const w = workoutCards();
     html += w.html;
     drawn.push({ id: "workouts", spec: () => w.spec });
+    const y = yearCard();
+    if (y) { html += y.html; drawn.push({ id: "years", spec: () => y.spec }); }
   }
   if (state.tab === "sleep") {
     const w = weekdayCard();

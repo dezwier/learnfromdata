@@ -5,7 +5,7 @@
 // the `dogs:result` event on document (detail = window.dogs.current).
 // The ?v=N below and the one on this file's <script> tag in index.html must be the same: bump both
 // whenever dogs-page.js or dogs-core.js changes, so browsers do not keep the old JS (nginx caches .js for 7 days).
-import { SIZE, MEAN, STD, toTensor, softmax, topK, camFor, colormap, isUnsure, compositeOnWhite, resizeBilinear } from './dogs-core.js?v=2';
+import { SIZE, MEAN, STD, toTensor, softmax, topK, camFor, colormap, isUnsure, compositeOnWhite, resizeBilinear } from './dogs-core.js?v=3';
 
 const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
 const params = new URLSearchParams(location.search);
@@ -1056,6 +1056,9 @@ const nearCode = new IntersectionObserver(entries => {
 }, { rootMargin: '600px' });
 nearCode.observe($('code'));
 
+function endPrefill() { document.documentElement.classList.remove('prefill'); }
+setTimeout(endPrefill, 10_000); // never leave the frame blank if the first photo is slow
+
 window.dogs = {
   classify,
   show,
@@ -1069,11 +1072,13 @@ const breedsReady = versionReady
     breeds = list;
     renderSamples();
     if (current) renderTop10();
-    // A first photo, unless the reader got in first.
+    // A first photo, unless the reader got in first. Until it is on screen the frame shimmers instead
+    // of showing the picker (the .prefill class, set before first paint in index.html).
     const first = breeds.indexOf(PREFILL);
-    if (first >= 0 && inputRun === 0) quiet(classify(samplePath(first)));
+    if (first >= 0 && inputRun === 0) quiet(classify(samplePath(first)).finally(endPrefill));
+    else endPrefill();
   })
-  .catch(() => setError("Couldn't load the list of breeds. Try reloading the page."));
+  .catch(() => { endPrefill(); setError("Couldn't load the list of breeds. Try reloading the page."); });
 
 breedsReady.then(renderGallery);
 Promise.all([metricsReady, breedsReady])

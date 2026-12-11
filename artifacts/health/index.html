@@ -161,10 +161,19 @@ td i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:
 const $ = (s) => document.querySelector(s);
 let D = null, DEMO = null;
 const state = { tab: "health", range: "3M" };
-{
-  const h = location.hash.slice(1);
-  if (["health", "movement", "sleep"].includes(h)) state.tab = h;
+// The URL keeps the tab and the range: #sleep, or #sleep/1Y for any range but the default.
+const TABS = ["health", "movement", "sleep"], RANGE_KEYS = ["1M", "3M", "1Y", "All"];
+function readHash() {
+  const [t, r] = location.hash.slice(1).split("/");
+  const tab = TABS.includes(t) ? t : "health";
+  const range = RANGE_KEYS.includes(r) ? r : "3M";
+  const changed = tab !== state.tab || range !== state.range;
+  state.tab = tab; state.range = range;
+  return changed;
 }
+const writeHash = () => history.replaceState(null, "", "#" + state.tab + (state.range === "3M" ? "" : "/" + state.range));
+readHash();
+addEventListener("hashchange", () => { if (readHash()) render(); });
 
 // ---------- formatting ----------
 const nf = (d) => new Intl.NumberFormat("en-GB", { maximumFractionDigits: d, minimumFractionDigits: d });
@@ -197,9 +206,16 @@ function prepare(raw) {
     s.temp_dev = s.temp.map((x) => (x === null ? null : x - med));
   }
   if (s.sleep_min) s.deeprem = s.sleep_min.map((_, i) => (s.deep_min?.[i] == null ? null : (s.deep_min[i] || 0) + (s.rem_min?.[i] || 0)));
-  // The last day with any data ends the ranges (an export made today has a half day).
-  let last = dates.length - 1;
-  return { ...raw, dates, s, lastIdx: last };
+  // The last day with data is the day the export was made, cut off at that moment: its
+  // totals are half a day's and would read as a drop. Leave them out; that morning's
+  // night and the day's averages stay.
+  if (dates.length > 1) {
+    const last = dates.length - 1;
+    for (const k of ["steps", "walk_km", "cycle_km", "flights", "stand_min", "daylight_min", "basal_kcal", "active_kcal", "exercise_min", "stand_h"]) {
+      if (s[k]) s[k][last] = null;
+    }
+  }
+  return { ...raw, dates, s, lastIdx: dates.length - 1 };
 }
 const S = (k) => (D.s[k] ? D.s[k] : null);
 const RANGES = { "1M": 30, "3M": 91, "1Y": 365, All: Infinity };
@@ -596,7 +612,7 @@ function weekdayCard() {
   const names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
   return {
     html: `<section class="card" data-id="weekday"><h3>Sleep by night of the week</h3><p class="cap">Average time asleep, by the morning you woke up</p><div class="legend"></div><div class="plot"></div><div class="tip" hidden></div></section>`,
-    spec: { labels: names.map((n) => n + " morning"), ticks: WD.map((t, i) => ({ i, text: t })), zero: true, fmt: hm, axis: hShort, tickUnit: 60, tickUnit: 60,
+    spec: { labels: names.map((n) => n + " morning"), ticks: WD.map((t, i) => ({ i, text: t })), zero: true, fmt: hm, axis: hShort, tickUnit: 60,
       layers: [{ kind: "bar", values: vals, color: C("c1") }],
       tip: (i) => (vals[i] == null ? null : [{ k: "Asleep", v: hm(vals[i]), c: C("c1") }, { k: "Nights", v: num(cnt[i]) }]) },
   };
@@ -610,11 +626,7 @@ function legendHTML(c) {
 }
 function render() {
   document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === state.tab)));
-  addEventListener("hashchange", () => {
-  const h = location.hash.slice(1);
-  if (["health", "movement", "sleep"].includes(h) && h !== state.tab) { state.tab = h; render(); }
-});
-document.querySelectorAll("#range button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.r === state.range)));
+  document.querySelectorAll("#range button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.r === state.range)));
   if (!D) {
     $("#kpis").innerHTML = Array(6).fill(`<div class="kpi"><div class="pulse" style="height:14px;width:60%"></div><div class="pulse" style="height:30px;width:70%;margin-top:8px"></div></div>`).join("");
     $("#grid").innerHTML = Array(6).fill(`<section class="card"><div class="pulse" style="height:22px;width:50%"></div><div class="pulse" style="height:190px;margin-top:30px"></div></section>`).join("");
@@ -650,10 +662,10 @@ new ResizeObserver(() => { clearTimeout(rz); rz = setTimeout(() => D && redraw()
 
 document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => {
   state.tab = b.dataset.tab;
-  history.replaceState(null, "", "#" + state.tab);
+  writeHash();
   render();
 }));
-document.querySelectorAll("#range button").forEach((b) => b.addEventListener("click", () => { state.range = b.dataset.r; render(); }));
+document.querySelectorAll("#range button").forEach((b) => b.addEventListener("click", () => { state.range = b.dataset.r; writeHash(); render(); }));
 
 // ---------- sources ----------
 // Anyone sees the demo. Opening your own export needs the site's login (Sign in with Google at

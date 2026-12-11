@@ -71,12 +71,12 @@ after(async () => {
   if (dir) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-async function open() {
+async function open(query = '') {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.done = async () => { await page.close(); assert.deepEqual(errors, [], 'no uncaught page errors'); };
-  await page.goto(base + 'index.html');
+  await page.goto(base + 'index.html' + query);
   await page.waitForFunction(() => window.dogs);
   return page;
 }
@@ -290,6 +290,23 @@ test('URL form shows proxy errors and classifies a proxied image', T, async () =
   assert.ok(await page.locator('#error').isHidden());
   await page.done();
 });
+
+// Ruling R8: ?proxy= is honoured only for loopback hosts; anything else falls back to the page's origin.
+for (const [proxy, expected] of [['https://evil.example', 'own'], ['http://localhost:9', 'http://localhost:9']]) {
+  test(`?proxy=${proxy} sends URL photos to ${expected === 'own' ? "the page's own origin" : proxy}`, T, async () => {
+    const page = await open('?proxy=' + encodeURIComponent(proxy));
+    const target = expected === 'own' ? new URL(base).origin : expected;
+    const hits = [];
+    await page.route('**/api/image-proxy**', route => {
+      hits.push(new URL(route.request().url()).origin);
+      return route.fulfill({ status: 200, contentType: 'image/jpeg', body: fs.readFileSync(fx.sample) });
+    });
+    await page.locator('#url').fill('https://dogs.example/dog.jpg');
+    await nextResult(page, () => page.locator('#url-form button[type=submit]').click());
+    assert.deepEqual(hits, [target]);
+    await page.done();
+  });
+}
 
 test('paste and drop are accepted', T, async () => {
   const page = await open();

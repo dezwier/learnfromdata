@@ -5,7 +5,16 @@ import { SIZE, toTensor, softmax, topK, camFor, colormap, isUnsure } from './dog
 
 const ORT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
 const params = new URLSearchParams(location.search);
-const PROXY = (params.get('proxy') || location.origin).replace(/\/+$/, '');
+const PROXY = proxyOrigin(params.get('proxy'));
+
+// ?proxy= (for local runs) is honoured only for a loopback host; anything else uses the page's own origin.
+function proxyOrigin(value) {
+  try {
+    const u = new URL(value);
+    if (/^https?:$/.test(u.protocol) && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)) return u.origin;
+  } catch {}
+  return location.origin;
+}
 const MODEL_NAME = { finetuned: 'fine-tuned model', scratch: 'from-scratch model' };
 const SAMPLE_BREEDS = ['Golden Retriever', 'Pug', 'Siberian Husky', 'Border Collie', 'Beagle',
   'German Shepherd', 'French Bulldog', 'Pembroke', 'Chihuahua', 'Samoyed'];

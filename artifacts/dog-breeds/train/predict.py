@@ -4,7 +4,7 @@ Needs only numpy, Pillow and onnxruntime. preprocess() repeats data.load_rgb and
 transform by hand; tests/test_export_predict.py pins it to the PyTorch version.
 
     python predict.py photo.jpg [--model ../model/finetuned.onnx] [--breeds ../model/breeds.json]
-                                [--top 10] [--cam-out photo_cam.png] [--json]
+                                [--top 10] [--cam-out photo_cam.png] [--json [--cams]]
 """
 import argparse
 import json
@@ -75,6 +75,7 @@ def main():
     p.add_argument("--cam-out", help="heatmap PNG (default: <image>_cam.png next to the photo)")
     p.add_argument("--cam-breed", help="breed to draw the heatmap for (default: the top-1)")
     p.add_argument("--json", action="store_true", help='print {"probs": [...]} and nothing else')
+    p.add_argument("--cams", action="store_true", help='with --json: also print "cams", the top-1 breed\'s raw 7x7 CAM (49 floats)')
     args = p.parse_args()
 
     breeds = json.loads(Path(args.breeds).read_text())
@@ -86,7 +87,10 @@ def main():
     heatmap(photo, cams[k]).save(cam_out)
 
     if args.json:
-        print(json.dumps({"probs": [float(v) for v in probs]}))
+        out = {"probs": [float(v) for v in probs]}
+        if args.cams:
+            out["cams"] = [float(v) for v in cams[int(probs.argmax())].ravel()]
+        print(json.dumps(out))
         return
     for rank, i in enumerate(np.argsort(-probs)[:args.top], 1):
         print(f"{rank:<4d}  {breeds[i]}  {100 * probs[i]:.1f}%")

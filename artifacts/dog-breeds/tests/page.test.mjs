@@ -4,12 +4,12 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { spawn, execFileSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { startStatic } from './helpers.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
@@ -20,22 +20,6 @@ const T = { timeout: 60_000 };
 
 let server, browser, context, base, dir;
 const fx = {};
-
-function freePort() {
-  return new Promise((resolve, reject) => {
-    const s = net.createServer();
-    s.once('error', reject);
-    s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); });
-  });
-}
-
-async function waitForServer(url) {
-  for (let i = 0; i < 100; i++) {
-    try { if ((await fetch(url)).ok) return; } catch {}
-    await new Promise(r => setTimeout(r, 100));
-  }
-  throw new Error(`server at ${url} did not start`);
-}
 
 before(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dogs-page-'));
@@ -56,10 +40,7 @@ pano.save(d + '/pano.jpg')
   for (const f of ['exif6.jpg', 'pano.jpg', 'text.jpg']) fx[f] = path.join(dir, f);
   fx.sample = path.join(root, 'model/samples/000.jpg');
 
-  const port = await freePort();
-  server = spawn('python3', ['-m', 'http.server', String(port), '--bind', '127.0.0.1', '--directory', root], { stdio: 'ignore' });
-  base = `http://127.0.0.1:${port}/`;
-  await waitForServer(base);
+  ({ server, base } = await startStatic(root));
   browser = await chromium.launch();
   // One context for all tests so ONNX Runtime's wasm is fetched from jsDelivr once.
   context = await browser.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 });

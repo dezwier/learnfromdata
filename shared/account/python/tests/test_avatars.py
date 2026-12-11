@@ -1,5 +1,4 @@
 import pytest
-
 from lfd_account import AVATAR_IDS, check_avatar, fallback_avatar, resolve_avatar
 
 

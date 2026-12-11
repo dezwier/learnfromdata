@@ -97,6 +97,7 @@ URL input:
   - per model: epoch-by-epoch train/valid loss and accuracy, Test top-1 and top-5, accuracy per breed, the 20 most confused breed pairs, parameter count, file size, training time and GPU;
   - per split: the number of photos per breed.
 - `samples/`: one Test photo per breed (about 300 px, JPEG), used as the sample dogs and as the breed gallery. Using Test photos keeps the samples honest.
+  The maker decided (2026-12-11) to show these Stanford Dogs Test photos publicly, as an educational page, with a credit line on the page: "Photos: Stanford Dogs dataset (Khosla et al., 2011), from ImageNet, for non-commercial research and education."
 
 The maker runs the notebook; then I fetch `Dogs/export/` from Drive with the Drive connector and commit it (if a file is too big for the connector, the maker downloads the folder and drops it in the session). Before the real run, a tiny smoke run in this container (a few photos, 1 epoch, CPU) produces valid placeholder files so the page can be built and tested.
 

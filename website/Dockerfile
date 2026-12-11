@@ -15,7 +15,7 @@ RUN npm ci
 COPY artifacts/ /app/artifacts/
 COPY website/ ./
 # prebuild copies ../artifacts/<slug>/ into public/artifacts/<slug>/
-RUN npm run build && test -f dist/artifacts/budget/index.html && test -f dist/artifacts/dino-tree/index.html
+RUN npm run build && test -f dist/artifacts/budget/index.html && test -f dist/artifacts/dino-tree/index.html && test -f dist/artifacts/dog-breeds/embed/model/finetuned.onnx && test -f dist/artifacts/dog-breeds/embed/train/predict.py
 
 # The admin UI (private/admin): served by this nginx on the private host only, after the login.
 FROM --platform=linux/amd64 node:22-alpine AS admin

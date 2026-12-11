@@ -14,7 +14,12 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const srcRoot = path.resolve(here, "../../artifacts");
 const outRoot = path.resolve(here, "../public/artifacts");
 const ARTIFACTS = ["budget", "neural-net", "llm", "israel-palestine", "dino-tree", "pregnancy", "architecture", "health"];
-const ASSETS = [".json", ".csv", ".png", ".svg", ".jpg", ".webp", ".js"];
+// Synced to /artifacts/<slug>/embed/ like ARTIFACTS, but with no card or site page until
+// they are listed in src/lib/artifacts.ts (the page comes only from there).
+const UNLISTED = ["dog-breeds"];
+const ASSETS = [".json", ".csv", ".png", ".svg", ".jpg", ".webp", ".js", ".onnx", ".py", ".ipynb"];
+// Subfolders are copied recursively, except tests, caches and dotfiles.
+const SKIP_DIRS = ["tests", "__pycache__", ".venv", "runs"];
 
 if (!fs.existsSync(srcRoot)) {
   console.warn(`sync-artifacts: ${srcRoot} not found, skipping`);
@@ -104,18 +109,24 @@ ${body.trim()}
 `;
 }
 
-fs.rmSync(outRoot, { recursive: true, force: true });
-for (const slug of ARTIFACTS) {
-  const src = path.join(srcRoot, slug);
-  const out = path.join(outRoot, slug, "embed");
+function copyDir(src, out, top) {
   fs.mkdirSync(out, { recursive: true });
-  for (const name of fs.readdirSync(src)) {
+  for (const entry of fs.readdirSync(src, { withFileTypes: true })) {
+    const name = entry.name;
+    if (name.startsWith(".")) continue;
     const from = path.join(src, name);
-    if (name === "index.html") {
+    if (entry.isDirectory()) {
+      if (!SKIP_DIRS.includes(name)) copyDir(from, path.join(out, name), false);
+    } else if (top && name === "index.html") {
       fs.writeFileSync(path.join(out, name), wrap(fs.readFileSync(from, "utf8")));
     } else if (ASSETS.includes(path.extname(name))) {
       fs.copyFileSync(from, path.join(out, name));
     }
   }
+}
+
+fs.rmSync(outRoot, { recursive: true, force: true });
+for (const slug of [...ARTIFACTS, ...UNLISTED]) {
+  copyDir(path.join(srcRoot, slug), path.join(outRoot, slug, "embed"), true);
   console.log(`sync-artifacts: ${slug} -> public/artifacts/${slug}/`);
 }

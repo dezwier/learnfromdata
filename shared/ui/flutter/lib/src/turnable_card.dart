@@ -86,7 +86,6 @@ class _TurnableCardState extends State<TurnableCard>
     with SingleTickerProviderStateMixin {
   late final AnimationController _flipController;
   double _cardWidth = 1;
-  bool _isDraggingHorizontally = false;
   double _lastTapTargetAngle = 0;
   bool _reportedPhysicalBackFaceVisible = false;
 
@@ -192,7 +191,6 @@ class _TurnableCardState extends State<TurnableCard>
     _flipController.stop();
     _lastTapTargetAngle =
         (_rotationAngle / _halfTurnRadians).roundToDouble() * _halfTurnRadians;
-    _isDraggingHorizontally = true;
   }
 
   void _onHorizontalDragUpdate(DragUpdateDetails details) {
@@ -205,11 +203,7 @@ class _TurnableCardState extends State<TurnableCard>
   }
 
   void _onHorizontalDragEnd(DragEndDetails details) {
-    if (!widget.interactionEnabled) {
-      _isDraggingHorizontally = false;
-      return;
-    }
-    _isDraggingHorizontally = false;
+    if (!widget.interactionEnabled) return;
     final width = _cardWidth <= 0 ? 1 : _cardWidth;
     final vx = details.velocity.pixelsPerSecond.dx;
     final flingAngleOffset = vx.abs() > 700 ? (-(vx / width) * 0.18) : 0.0;
@@ -224,7 +218,6 @@ class _TurnableCardState extends State<TurnableCard>
   }
 
   void _onHorizontalDragCancel() {
-    _isDraggingHorizontally = false;
     if (!widget.interactionEnabled) return;
     final target =
         (_rotationAngle / _halfTurnRadians).roundToDouble() * _halfTurnRadians;
@@ -325,7 +318,6 @@ class _TurnableCardState extends State<TurnableCard>
           child: CardSlab(
             angle: angle,
             tilt: sideTilt,
-            scale: _isDraggingHorizontally ? 0.992 : 1.0,
             thickness: widget.thickness,
             edgeColor: widget.edgeColor,
             borderRadius: r,

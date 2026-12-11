@@ -1,3 +1,6 @@
+import threading
+import time
+
 from app import main, status
 from app.apps import BY_SLUG
 from app.railway import RailwayError
@@ -102,15 +105,18 @@ class FakeRailway:
         ]}}]
 
 
-def test_collect_status(monkeypatch):
+def test_collect_status_parts(monkeypatch):
     for k in ("ASC_KEY_ID", "ASC_ISSUER_ID", "ASC_KEY_P8", "PLAY_SERVICE_ACCOUNT_JSON"):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setattr(status, "ping", lambda url: {"up": True, "code": 200, "ms": 42})
     monkeypatch.setattr(status, "min_app_version", lambda app: "1.3.0")
     monkeypatch.setattr(status, "APPS", [BY_SLUG["talivo"]])
-    out = status.collect_status(FakeRailway(), FakeGitHub())
-    assert out["errors"] == []
-    [talivo] = out["apps"]
+    gh = FakeGitHub()
+
+    services = status.collect_services(FakeRailway(), gh)
+    assert services["errors"] == []
+    [talivo] = services["apps"]
+    assert talivo["mobile"] is True
     rows = {(s["service"], s["environment"]): s for s in talivo["services"]}
     assert set(rows) == {("api", "production"), ("api", "staging"), ("Postgres", "staging")}  # no PR environment
     prod, stage = rows[("api", "production")], rows[("api", "staging")]
@@ -119,13 +125,18 @@ def test_collect_status(monkeypatch):
     assert stage["drift"] == {"behind": 3, "changed": False}
     assert prod["health"]["up"] and rows[("Postgres", "staging")]["health"] is None
     assert all("_url" not in s for s in talivo["services"])  # no domains on the public page
-    r = talivo["repo"]
+
+    [repo] = status.collect_repos(gh)["apps"]
+    r = repo["repo"]
     assert r["promote"] == {"ahead": 3, "behind": 0, "backendChanged": True}
     assert [(c["workflow"], c["conclusion"]) for c in r["ci"]] == [("Backend", "failure"), ("Flutter", None)]
     m = r["mobile"]
-    assert (m["version"], m["public"], m["beta"], m["minAppVersion"]) == ("1.4.9+53", "v1.4.8", "v1.4.9-beta", "1.3.0")
+    assert (m["version"], m["public"], m["beta"]) == ("1.4.9+53", "v1.4.8", "v1.4.9-beta")
     assert m["sinceRelease"]["appChanged"] is True and m["release"]["conclusion"] == "success"
-    assert m["stores"] == {"ios": None, "android": None, "iosConfigured": False, "androidConfigured": False}
+
+    [stores] = status.collect_stores(gh)["apps"]
+    assert stores["stores"] == {"ios": None, "android": None, "iosConfigured": False, "androidConfigured": False,
+                                "minAppVersion": "1.3.0"}
 
 
 def test_collect_status_survives_railway_and_github_failing(monkeypatch):
@@ -138,24 +149,44 @@ def test_collect_status_survives_railway_and_github_failing(monkeypatch):
             raise status.GitHubError("GitHub: rate limited (HTTP 403)")
 
     monkeypatch.setattr(status, "min_app_version", lambda app: None)
-    out = status.collect_status(Down(), Limited())
-    assert any("Railway" in e for e in out["errors"]) and any("rate limited" in e for e in out["errors"])
-    assert all(a["repo"] is None and a["services"] == [] for a in out["apps"])
+    services = status.collect_services(Down(), Limited())
+    assert any("Railway" in e for e in services["errors"]) and all(a["services"] == [] for a in services["apps"])
+    repos = status.collect_repos(Limited())
+    assert any("rate limited" in e for e in repos["errors"]) and all(a["repo"] is None for a in repos["apps"])
+    stores = status.collect_stores(Limited())
+    assert all(a["stores"] is None for a in stores["apps"])
 
 
-def test_status_endpoint_is_cached_and_hides_errors(monkeypatch):
+def test_status_parts_answer_from_cache_and_refresh_in_the_background(monkeypatch):
     calls = []
+    release = threading.Event()
 
-    def fake(r, g):
+    def fetch():
         calls.append(1)
-        return {"generatedAt": "x", "apps": [], "errors": ["GitHub: HTTP 500 for repos/secret"]}
+        if len(calls) > 1:
+            release.wait(5)  # a slow provider
+        return {"generatedAt": str(len(calls)), "apps": [], "errors": []}
 
+    part = main.Fresh(fetch, ttl=60)
+    assert part.get()["generatedAt"] == "1"  # the first one is fetched there and then
+    part.at -= 61  # it gets old
+    t = time.time()
+    assert part.get()["generatedAt"] == "1" and time.time() - t < 1  # still answered at once
+    part.get()
+    assert len(calls) == 2  # one refresh at a time
+    release.set()
+    for _ in range(50):
+        if part.get()["generatedAt"] == "2":
+            break
+        time.sleep(0.05)
+    assert part.get()["generatedAt"] == "2"
+
+
+def test_status_endpoint_parts_and_hidden_errors(monkeypatch):
     monkeypatch.setattr(main, "GATE_SECRET", "")
-    monkeypatch.setattr(main, "collect_status", fake)
-    main._status_cache.clear()
+    monkeypatch.setitem(main.STATUS_PARTS, "repos", main.Fresh(
+        lambda: {"generatedAt": "x", "apps": [], "errors": ["GitHub: HTTP 500 for repos/secret"]}, 60))
     c = TestClient(main.app)
-    body = c.get("/api/status").json()
-    assert body["errors"] == ["some sources could not be read"]
-    c.get("/api/status")
-    assert len(calls) == 1  # within the retry window: from the cache
-    assert c.post("/api/status").status_code == 405
+    assert c.get("/api/status/repos").json()["errors"] == ["some sources could not be read"]
+    assert c.get("/api/status/other").status_code == 404
+    assert c.post("/api/status/repos").status_code == 405

@@ -1,4 +1,6 @@
-"""Status (the Status view): what runs where, and is it up.
+"""Status (the Status view): what runs where, and is it up. In three parts, each fetched and
+cached on its own so the page can show each as it comes (main.py: STATUS_PARTS): services
+(Railway and health), repos (GitHub) and stores (App Store, Google Play).
 
 For each app:
 - Backend: every Railway service in every environment (not PR environments), with the commit its
@@ -184,17 +186,12 @@ def repo_status(gh: GitHub, app: App) -> dict:
                     "releasedAt": c["base_commit"]["commit"]["committer"]["date"],
                 }
         release_runs = (gh.get(f"repos/{repo}/actions/workflows/release.yml/runs?per_page=1") or {}).get("workflow_runs", [])
-        workflow = gh.get(f"repos/{repo}/contents/.github/workflows/release.yml", ttl=3600, raw=True)
-        stores, store_errors = store_status(workflow)
-        out["errors"] = store_errors
         out["mobile"] = {
             "version": pubspec_version(pubspec),
-            "stores": stores,
             "public": tags["public"],
             "beta": tags["beta"],
             "sinceRelease": since,
             "release": _run(release_runs[0]) if release_runs else None,
-            "minAppVersion": None,
         }
     return out
 
@@ -291,10 +288,15 @@ def drift(gh: GitHub, row: dict, heads: dict[tuple[str, str], dict | None]) -> d
     return {"behind": c["ahead_by"], "changed": changed}
 
 
-# ---- all together
+# ---- the three parts, each fetched and cached on its own (the page shows each as it comes)
 
 
-def collect_status(railway: Railway, gh: GitHub, now: datetime | None = None) -> dict:
+def _app_head(app: App) -> dict:
+    return {"slug": app.slug, "name": app.name, "color": app.color, "mobile": bool(app.flutter_dir)}
+
+
+def collect_services(railway: Railway, gh: GitHub, now: datetime | None = None) -> dict:
+    """Every Railway service per app: what it runs, against its branch, and whether it answers."""
     now = now or datetime.now(timezone.utc)
     errors: list[str] = []
     try:
@@ -313,10 +315,8 @@ def collect_status(railway: Railway, gh: GitHub, now: datetime | None = None) ->
             for i in env.get("serviceInstances", {}).get("edges", []):
                 rows[app.slug].append(service_row(env, i["node"]))
 
+    all_rows = [r for rs in rows.values() for r in rs]
     with ThreadPoolExecutor(max_workers=16) as pool:
-        repos = {a.slug: pool.submit(repo_status, gh, a) for a in APPS if a.github}
-        mins = {a.slug: pool.submit(min_app_version, a) for a in APPS if a.flutter_dir}
-        all_rows = [r for rs in rows.values() for r in rs]
         pings = [(r, pool.submit(ping, r["_url"])) for r in all_rows if r["_url"]]
         # every branch a service runs from, read once
         branches = {(r["repo"], r["branch"]) for r in all_rows if r["repo"] and r["branch"]}
@@ -337,29 +337,56 @@ def collect_status(railway: Railway, gh: GitHub, now: datetime | None = None) ->
             except GitHubError as e:
                 errors.append(str(e))
                 r["drift"] = None
-        repo_out = {}
-        for slug, f in repos.items():
-            try:
-                repo_out[slug] = f.result()
-                errors.extend(repo_out[slug].pop("errors", []))
-            except GitHubError as e:
-                errors.append(f"{slug}: {e}")
-                repo_out[slug] = None
-        for slug, f in mins.items():
-            if repo_out.get(slug) and repo_out[slug]["mobile"]:
-                repo_out[slug]["mobile"]["minAppVersion"] = f.result()
 
     env_order = {"production": 0, "staging": 1}
     apps_out = []
     for app in APPS:
-        services = []
         for r in rows[app.slug]:
             r.pop("_url")
             r.setdefault("health", None)
             r["sha"] = (r["sha"] or "")[:7] or None
-            services.append(r)
-        services.sort(key=lambda r: (r["image"], r["service"].lower(), env_order.get(r["environment"], 9), r["environment"]))
-        apps_out.append({"slug": app.slug, "name": app.name, "color": app.color, "kind": "studio" if app.slug == "learnfromdata" else "app",
-                         "services": services, "repo": repo_out.get(app.slug)})
-    # one message per distinct error
+        rows[app.slug].sort(key=lambda r: (r["image"], r["service"].lower(), env_order.get(r["environment"], 9), r["environment"]))
+        apps_out.append({**_app_head(app), "services": rows[app.slug]})
     return {"generatedAt": now.isoformat(), "apps": apps_out, "errors": list(dict.fromkeys(errors))}
+
+
+def collect_repos(gh: GitHub, now: datetime | None = None) -> dict:
+    """Each app's repo: main, what waits to be promoted, CI, and the mobile app's version and tags."""
+    now = now or datetime.now(timezone.utc)
+    errors: list[str] = []
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        futs = {a.slug: pool.submit(repo_status, gh, a) for a in APPS if a.github}
+        out = {}
+        for slug, f in futs.items():
+            try:
+                out[slug] = f.result()
+            except GitHubError as e:
+                errors.append(f"{slug}: {e}")
+                out[slug] = None
+    return {"generatedAt": now.isoformat(), "apps": [{**_app_head(a), "repo": out.get(a.slug)} for a in APPS],
+            "errors": list(dict.fromkeys(errors))}
+
+
+def _stores_of(gh: GitHub, app: App) -> tuple[dict, list[str]]:
+    workflow = gh.get(f"repos/{app.github}/contents/.github/workflows/release.yml", ttl=3600, raw=True)
+    stores, errors = store_status(workflow)
+    return {**stores, "minAppVersion": min_app_version(app)}, errors
+
+
+def collect_stores(gh: GitHub, now: datetime | None = None) -> dict:
+    """What the App Store and Google Play have of each mobile app (app/stores.py)."""
+    now = now or datetime.now(timezone.utc)
+    errors: list[str] = []
+    mobile = [a for a in APPS if a.flutter_dir and a.github]
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        futs = {a.slug: pool.submit(_stores_of, gh, a) for a in mobile}
+        out = {}
+        for slug, f in futs.items():
+            try:
+                out[slug], errs = f.result()
+                errors.extend(errs)
+            except GitHubError as e:
+                errors.append(f"{slug}: {e}")
+                out[slug] = None
+    return {"generatedAt": now.isoformat(), "apps": [{**_app_head(a), "stores": out.get(a.slug)} for a in APPS],
+            "errors": list(dict.fromkeys(errors))}

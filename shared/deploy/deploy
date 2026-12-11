@@ -2,12 +2,12 @@
 # Build and release a studio Flutter app. See README.md.
 #
 #   deploy phone [device-id]          release build of this checkout, installed and started on the connected phone
-#   deploy phone-prod [device-id]     the same from the production branch on GitHub, against production
+#   deploy phone-prod [device-id]     the same from the main branch on GitHub (what is live), against production
 #   deploy ios [flutter args]         IPA for the App Store            -> build/ios/ipa/
 #   deploy android [flutter args]     App Bundle for Google Play       -> build/app/outputs/bundle/release/
 #   deploy bump [patch|minor|major] [ios|android] [beta]
-#                                     raise the version, commit, tag and push: CI then releases it; a public
-#                                     release needs production = main (promote first) and moves production along
+#                                     tag main on GitHub with the next version and push the tag: CI
+#                                     releases it; nothing is committed (a beta tags development instead)
 #                                     (vX.Y.Z goes to everyone, vX.Y.Z-beta to testers only;
 #                                     ios or android: that store only, tag vX.Y.Z-ios[-beta])
 #   deploy ios-release <tag>          App Store part of a release, on this Mac: builds the tag, uploads it,
@@ -18,12 +18,12 @@
 #   deploy monitoring-secrets [--dry-run]
 #                                     the same App Store Connect and Google Play keys on App Monitoring
 #                                     (private-platform), which reads the stores with them (runs anywhere)
-#   deploy shared [<commit>|status]   every learnfromdata package at one commit (default: main on GitHub):
+#   deploy shared [<commit>|status]   every learnfromdata package at one commit (default: learnfromdata's main):
 #                                     Python pins and Flutter refs; status lists the commits in use
-#   deploy promote [<commit>|status]  backend to production: fast-forwards the production branch, which
-#                                     Railway's production environment deploys (default: main on GitHub,
-#                                     once its checks passed); status lists what main has that production lacks
-#   deploy rollback <commit>          production branch back to an earlier commit
+#   deploy promote [<commit>|status]  to production: fast-forwards main, which Railway's production
+#                                     environment deploys (default: development on GitHub, once its checks
+#                                     passed); status lists what development has that main lacks
+#   deploy rollback <commit>          main (production) back to an earlier commit
 #   deploy staging-refresh [-y]       staging gets a copy of production: database (then the app's scrub),
 #                                     media bucket, volume files; staging services redeploy (migrations)
 #
@@ -38,6 +38,10 @@ die() { echo "deploy: $*" >&2; exit 1; }
 usage() { sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
 DEFAULT_NOTES="Bug fixes and improvements."
+# The app repos' branches (README.md): work lands on development, which Railway's staging
+# environment deploys; main is what is live, which Railway's production environment deploys.
+DEV=development
+LIVE=main
 
 # The Flutter folder of the app repo we're in: ., app, flutter or frontend.
 flutter_dir() {
@@ -62,6 +66,19 @@ cmd_notes() {
   if [ -n "${text//[[:space:]]/}" ]; then printf '%s\n' "$text"; else echo "$DEFAULT_NOTES"; fi
 }
 
+# A release is a tag and nothing else (README.md, "Release"): no commit, no branch moves. The version
+# and build number go in the tag (its name, and a "build: N" line in its message), and the builds take
+# them from there (--build-name, --build-number), so pubspec.yaml's version is only a floor.
+tag_build() { # tag -> its build number: the "build:" line of its message, else (older tags) its pubspec.yaml
+  local tag="$1" sub b
+  b="$(git for-each-ref --format='%(contents)' "refs/tags/$tag" | sed -n 's/^build: *\([0-9][0-9]*\)$/\1/p' | head -1)"
+  if [ -z "$b" ]; then
+    sub="$(flutter_dir)"; sub="${sub#"$(git rev-parse --show-toplevel)"}"; sub="${sub#/}"
+    b="$(git show "$tag:${sub:+$sub/}pubspec.yaml" 2>/dev/null | sed -n 's/^version: *[^+]*+\([0-9][0-9]*\).*/\1/p' | head -1)"
+  fi
+  echo "${b:-0}"
+}
+
 cmd_bump() {
   local part=patch beta="" store=""
   for a in "$@"; do
@@ -72,51 +89,43 @@ cmd_bump() {
       *) die "bump: unknown '$a' (patch, minor, major, ios, android, beta)" ;;
     esac
   done
-  local dir pubspec current version build major minor patch next tag
-  dir="$(flutter_dir)"; pubspec="$dir/pubspec.yaml"
+  local dir sub pubspec ref sha t v b version build major minor patch tag
+  dir="$(flutter_dir)"
   cd "$(git rev-parse --show-toplevel)"
-  [ "$(git symbolic-ref --short HEAD 2>/dev/null)" = main ] || die "bump runs on main"
-  [ -z "$(git status --porcelain)" ] || die "commit or stash your changes first"
-  git fetch -q origin main --tags
-  [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || die "main is not in sync with origin/main: pull or push first"
-  # A public release ships what production holds (README.md, "Release"): main promoted, so the stores
-  # get no app work production lacks. The release commit (the version only) then moves production too.
-  # A beta goes to testers against staging, which runs main: no production needed.
-  local prod=""
-  if [ -z "$beta" ] && git fetch -q origin production 2>/dev/null; then
-    prod="$(git rev-parse origin/production)"
-    if [ "$prod" != "$(git rev-parse origin/main)" ]; then
-      echo "deploy: production lacks $(git rev-list --count "origin/production..origin/main") commit(s) of main:" >&2
-      git log --format='  %h %s' origin/production..origin/main >&2
-      die "make promote first: a release ships what production holds"
-    fi
-  fi
+  sub="${dir#"$PWD"}"; sub="${sub#/}"
+  # A public release takes what is live, main; a beta goes to testers against staging, which runs
+  # development. Both as they are on GitHub, whatever this checkout holds.
+  ref="$LIVE"; [ -z "$beta" ] || ref="$DEV"
+  git fetch -q --force origin "$ref" '+refs/tags/*:refs/tags/*' || die "can't fetch $ref and the tags from GitHub"
+  sha="$(git rev-parse -q --verify "origin/$ref^{commit}")" || die "no $ref branch on GitHub"
 
-  current="$(sed -n 's/^version: *//p' "$pubspec" | tr -d ' ')"
-  [[ "$current" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(\+([0-9]+))?$ ]] || die "can't read version '$current' in $pubspec"
-  major="${BASH_REMATCH[1]}"; minor="${BASH_REMATCH[2]}"; patch="${BASH_REMATCH[3]}"; build="${BASH_REMATCH[5]:-0}"
+  # The next version after the highest one released (or in pubspec.yaml), and the next build number
+  # after the highest one any store has had: the stores refuse a number they've seen.
+  pubspec="$(git show "$sha:${sub:+$sub/}pubspec.yaml" 2>/dev/null | sed -n 's/^version: *//p' | tr -d ' ')"
+  [[ "$pubspec" =~ ^([0-9]+\.[0-9]+\.[0-9]+)(\+([0-9]+))?$ ]] || die "can't read version '$pubspec' in pubspec.yaml on $ref"
+  version="${BASH_REMATCH[1]}"; build="${BASH_REMATCH[3]:-0}"
+  while IFS= read -r t; do
+    [[ "$t" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-(ios|android))?(-beta)?$ ]] || continue
+    v="${BASH_REMATCH[1]}"
+    [ "$(printf '%s\n%s\n' "$version" "$v" | sort -t. -k1,1n -k2,2n -k3,3n | tail -1)" = "$v" ] && version="$v"
+    b="$(tag_build "$t")"; [ "$b" -gt "$build" ] && build="$b"
+  done < <(git tag --list 'v*')
+  IFS=. read -r major minor patch <<< "$version"
   case "$part" in
     major) major=$((major + 1)); minor=0; patch=0 ;;
     minor) minor=$((minor + 1)); patch=0 ;;
     patch) patch=$((patch + 1)) ;;
   esac
-  version="$major.$minor.$patch"; next="$version+$((build + 1))"; tag="v$version${store:+-$store}$beta"
+  version="$major.$minor.$patch"; build=$((build + 1)); tag="v$version${store:+-$store}$beta"
   git rev-parse -q --verify "refs/tags/$tag" >/dev/null && die "tag $tag already exists"
 
-  sed -i.bak "s/^version: *.*/version: $next/" "$pubspec" && rm -f "$pubspec.bak"
-  local what="Release $version${store:+ ($store only)}"
-  git commit -q -m "$what" -- "$pubspec"
-  git tag -a "$tag" -m "$what${beta:+, testers}"
-  if [ -n "$prod" ]; then
-    # production fast-forwards to the release commit: it changes pubspec.yaml's version only
-    git push -q --atomic origin main "$tag" HEAD:refs/heads/production
-  else
-    git push -q --atomic origin main "$tag"
-  fi
+  echo "deploy: $tag ($version, build $build) from $ref at $(git log -1 --format='%h %s' "$sha")"
+  git tag -a "$tag" "$sha" -m "Release $version${store:+ ($store only)}${beta:+, testers}" -m "build: $build"
+  git push -q origin "refs/tags/$tag" || { git tag -d "$tag" >/dev/null; die "pushing $tag failed"; }
   if [ "$store" = ios ]; then
-    echo "deploy: $tag pushed ($next). Building the App Store release on this Mac."
+    echo "deploy: $tag pushed. Building the App Store release on this Mac."
   else
-    echo "deploy: $tag pushed ($next). GitHub Actions now releases it to Google Play."
+    echo "deploy: $tag pushed. GitHub Actions now releases it to Google Play."
   fi
   # iOS builds on this Mac (README.md, "Release"): GitHub's macOS runners cost ten times the minutes.
   if [ "$store" != android ] && [ -n "$(release_input bundle-id)" ]; then
@@ -151,18 +160,29 @@ ios_lane_env() {
   bundle check >/dev/null 2>&1 || bundle install --quiet || die "bundle install failed"
 }
 
-# What a version tag holds: the version and build number of its pubspec.yaml, and its release notes.
+# What a version tag holds: its version (from its name), build number (tag_build) and release notes.
 tag_facts() { # tag -> sets version, build, track, notes
-  local tag="$1" sub pubspec
+  local tag="$1"
   [[ "$tag" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-(ios|android))?(-beta)?$ ]] || die "$tag is not vX.Y.Z[-ios][-beta]"
   [ "${BASH_REMATCH[3]}" != android ] || die "$tag is for Google Play only"
+  version="${BASH_REMATCH[1]}"
   track=production; [ -n "${BASH_REMATCH[4]}" ] && track=beta
-  sub="$(flutter_dir)"; sub="${sub#"$(git rev-parse --show-toplevel)"}"; sub="${sub#/}"
-  pubspec="$(git show "$tag:${sub:+$sub/}pubspec.yaml" 2>/dev/null)" || die "no tag $tag here (git fetch --tags?)"
-  pubspec="$(sed -n 's/^version: *//p' <<< "$pubspec" | tr -d ' ')"
-  version="${pubspec%%+*}"; build="${pubspec#*+}"
-  [ "v$version" = "${tag%%-*}" ] || die "$tag doesn't match its pubspec.yaml version $pubspec"
+  # The annotated tag itself (a checkout of the tag can leave a plain one in its place).
+  git fetch -q --force origin "refs/tags/$tag:refs/tags/$tag" 2>/dev/null || true
+  git rev-parse -q --verify "refs/tags/$tag" >/dev/null || die "no tag $tag here (git fetch --tags?)"
+  build="$(tag_build "$tag")"
+  [ "$build" -gt 0 ] || die "$tag has no build number"
   notes="$(cmd_notes "$tag")"
+}
+
+# For the release workflow: the version and build number a tag releases, as name=value lines.
+cmd_tag_facts() {
+  local tag="${1:-}" build
+  [[ "$tag" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-(ios|android))?(-beta)?$ ]] || die "$tag is not vX.Y.Z[-ios|-android][-beta]"
+  git rev-parse --show-toplevel >/dev/null 2>&1 || die "not inside a git repo"
+  git fetch -q --force origin "refs/tags/$tag:refs/tags/$tag" 2>/dev/null || true
+  build="$(tag_build "$tag")"; [ "$build" -gt 0 ] || die "$tag has no build number"
+  printf 'version=%s\nbuild=%s\n' "${BASH_REMATCH[1]}" "$build"
 }
 
 # The App Store half of a release, on this Mac: the tag built in a temporary checkout (with this
@@ -193,7 +213,7 @@ cmd_ios_release() {
   echo "deploy: App Store $version ($build), $track, from $tag; API: ${api:-production}"
   (
     cd "$DEPLOY_DIR"
-    export APP_DIR="$tmp/$sub" BUNDLE_ID="$bundle_id" API_BASE_URL="$api"
+    export APP_DIR="$tmp/$sub" BUNDLE_ID="$bundle_id" API_BASE_URL="$api" VERSION="$version" BUILD_NUMBER="$build"
     bundle exec fastlane ios build && bundle exec fastlane ios upload
   ) || die "the App Store build or upload failed; run again with: $DEPLOY_DIR/deploy ios-release $tag"
   if [ "$track" = beta ]; then
@@ -369,9 +389,9 @@ PY
   echo "deploy: learnfromdata ${sha:0:7} for every shared package; run the tests, then commit"
 }
 
-# Backend deploys (README.md, "Backend"): Railway's production environment deploys the production
-# branch, never main. Promoting fast-forwards production to a commit of main whose checks passed.
-# What users have: the production branch (the promoted commit) built in a temporary checkout, against
+# Backend deploys (README.md, "Backend"): Railway's production environment deploys main, never
+# development. Promoting fast-forwards main to a commit of development whose checks passed.
+# What users have: main (the promoted commit) built in a temporary checkout, against
 # production, so the app and the API on the phone match. Runs from the app's Flutter folder.
 cmd_phone_prod() {
   local root sub tmp f self
@@ -379,12 +399,12 @@ cmd_phone_prod() {
   root="$(git rev-parse --show-toplevel 2>/dev/null)" || die "not inside a git repo"
   sub="$(git rev-parse --show-prefix)"; sub="${sub%/}"
   [ -f pubspec.yaml ] || die "run from the app's Flutter folder (where pubspec.yaml is)"
-  git fetch -q origin production || die "can't fetch the production branch from GitHub"
+  git fetch -q origin "$LIVE" || die "can't fetch $LIVE from GitHub"
   tmp="$(mktemp -d "${TMPDIR:-/tmp}/phone-prod.XXXXXX")"
   # The paths go into the trap now: it runs at exit, after this function's locals are gone.
   trap "git -C $(printf %q "$root") worktree remove --force $(printf %q "$tmp") >/dev/null 2>&1 || rm -rf $(printf %q "$tmp"); git -C $(printf %q "$root") worktree prune || true" EXIT
-  git -C "$root" worktree add -q --detach "$tmp" origin/production
-  echo "deploy: production branch at $(git -C "$tmp" log -1 --format='%h %s')"
+  git -C "$root" worktree add -q --detach "$tmp" "origin/$LIVE"
+  echo "deploy: $LIVE at $(git -C "$tmp" log -1 --format='%h %s')"
   # The gitignored files a build reads: keys, Android signing, iOS xcconfig secrets (as CI writes them).
   while IFS= read -r f; do
     case "$f" in
@@ -399,44 +419,43 @@ cmd_phone_prod() {
 cmd_promote() {
   local root; root="$(git rev-parse --show-toplevel 2>/dev/null)" || die "not inside a git repo"
   cd "$root"
-  git fetch -q origin main production 2>/dev/null || git fetch -q origin main || die "can't fetch from GitHub"
-  git rev-parse -q --verify origin/production >/dev/null || die "no production branch on GitHub yet"
+  git fetch -q origin "$DEV" "$LIVE" || die "can't fetch $DEV and $LIVE from GitHub"
   if [ "${1:-}" = status ]; then
-    local n; n="$(git rev-list --count origin/production..origin/main)"
-    echo "deploy: production is at $(git log -1 --format='%h %s' origin/production)"
-    [ "$n" = 0 ] && { echo "deploy: nothing on main to promote"; return; }
-    echo "deploy: $n commit(s) on main not in production:"
-    git log --format='  %h %s' origin/production..origin/main
+    local n; n="$(git rev-list --count "origin/$LIVE..origin/$DEV")"
+    echo "deploy: $LIVE (production) is at $(git log -1 --format='%h %s' "origin/$LIVE")"
+    [ "$n" = 0 ] && { echo "deploy: nothing on $DEV to promote"; return; }
+    echo "deploy: $n commit(s) on $DEV not in $LIVE:"
+    git log --format='  %h %s' "origin/$LIVE..origin/$DEV"
     return
   fi
-  local sha; sha="$(git rev-parse --verify "${1:-origin/main}^{commit}" 2>/dev/null)" || die "unknown commit '${1:-}'"
-  git merge-base --is-ancestor "$sha" origin/main || die "${sha:0:7} is not on main on GitHub; push it first"
-  git merge-base --is-ancestor origin/production "$sha" \
-    || die "production has commits that ${sha:0:7} lacks; to go back, use deploy rollback"
-  [ "$sha" = "$(git rev-parse origin/production)" ] && { echo "deploy: production is already at ${sha:0:7}"; return; }
-  # Every workflow that ran for the push of this commit to main has finished and none failed (a workflow
-  # its paths skip has no run). Release runs for a tag on the same commit don't count.
-  local runs; runs="$(gh api "repos/{owner}/{repo}/actions/runs?head_sha=$sha&branch=main&event=push&per_page=100" \
+  local sha; sha="$(git rev-parse --verify "${1:-origin/$DEV}^{commit}" 2>/dev/null)" || die "unknown commit '${1:-}'"
+  git merge-base --is-ancestor "$sha" "origin/$DEV" || die "${sha:0:7} is not on $DEV on GitHub; push it first"
+  git merge-base --is-ancestor "origin/$LIVE" "$sha" \
+    || die "$LIVE has commits that ${sha:0:7} lacks; to go back, use deploy rollback"
+  [ "$sha" = "$(git rev-parse "origin/$LIVE")" ] && { echo "deploy: $LIVE is already at ${sha:0:7}"; return; }
+  # Every workflow that ran for the push of this commit to development has finished and none failed
+  # (a workflow its paths skip has no run). Release runs for a tag on the same commit don't count.
+  local runs; runs="$(gh api "repos/{owner}/{repo}/actions/runs?head_sha=$sha&branch=$DEV&event=push&per_page=100" \
     --jq '.workflow_runs[] | "\(.status) \(.conclusion) \(.name)"')" || die "can't read the CI runs (gh auth status)"
   local bad; bad="$(echo "$runs" | grep -Ev '^completed (success|skipped|neutral) ' | grep . || true)"
-  [ -z "$bad" ] || die "CI on ${sha:0:7} has not passed (wait, or fix it on main):
+  [ -z "$bad" ] || die "CI on ${sha:0:7} has not passed (wait, or fix it on $DEV):
 $bad"
-  echo "deploy: to production:"
-  git log --format='  %h %s' "origin/production..$sha"
-  git push -q origin "$sha:refs/heads/production"
-  echo "deploy: production -> ${sha:0:7}; Railway deploys it now"
+  echo "deploy: to $LIVE (production):"
+  git log --format='  %h %s' "origin/$LIVE..$sha"
+  git push -q origin "$sha:refs/heads/$LIVE"
+  echo "deploy: $LIVE -> ${sha:0:7}; Railway deploys it to production now"
 }
 
 cmd_rollback() {
   local root; root="$(git rev-parse --show-toplevel 2>/dev/null)" || die "not inside a git repo"
   cd "$root"
   [ -n "${1:-}" ] || die "rollback needs the commit to go back to (deploy promote status shows the current one)"
-  git fetch -q origin main production || die "can't fetch from GitHub"
+  git fetch -q origin "$DEV" "$LIVE" || die "can't fetch from GitHub"
   local sha; sha="$(git rev-parse --verify "$1^{commit}" 2>/dev/null)" || die "unknown commit '$1'"
-  git merge-base --is-ancestor "$sha" origin/production || die "${sha:0:7} was never in production"
-  git push -q --force origin "$sha:refs/heads/production"
-  echo "deploy: production -> $(git log -1 --format='%h %s' "$sha"); Railway deploys it now"
-  echo "deploy: fix it on main, then deploy promote"
+  git merge-base --is-ancestor "$sha" "origin/$LIVE" || die "${sha:0:7} was never on $LIVE"
+  git push -q --force origin "$sha:refs/heads/$LIVE"
+  echo "deploy: $LIVE -> $(git log -1 --format='%h %s' "$sha"); Railway deploys it to production now"
+  echo "deploy: fix it on $DEV, then deploy promote"
 }
 
 # Staging gets a copy of production (README.md, "Staging"). The app's Makefile passes:
@@ -543,6 +562,7 @@ case "$cmd" in
   ios-release) shift; cmd_ios_release "$@"; exit ;;
   ios-submit) shift; cmd_ios_submit "$@"; exit ;;
   notes) shift; cmd_notes "$@"; exit ;;
+  tag-facts) shift; cmd_tag_facts "$@"; exit ;;
   secrets) shift; cmd_secrets "$@"; exit ;;
   monitoring-secrets) shift; cmd_monitoring_secrets "$@"; exit ;;
   shared) shift; cmd_shared "$@"; exit ;;
@@ -578,6 +598,12 @@ if [ -n "${API_BASE_URL:-}" ]; then
 fi
 
 version="$(sed -n 's/^version: *//p' pubspec.yaml | tr -d ' ')"
+# A release build takes its version and build number from its tag (cmd_bump), not pubspec.yaml.
+if [ -n "${VERSION:-}" ] && [ -n "${BUILD_NUMBER:-}" ] && [[ "$cmd" =~ ^(ios|android)$ ]]; then
+  args+=(--build-name="$VERSION" --build-number="$BUILD_NUMBER")
+  version="$VERSION+$BUILD_NUMBER"
+  echo "deploy: version $version (from the tag)"
+fi
 
 # iOS builds start from an empty build/ios: frameworks left there by an earlier build make Xcode fail with
 # "'FLTFirebaseAuthPlugin' has different definitions in different modules". It costs a full Xcode build.

@@ -476,3 +476,38 @@ def test_cloudflare_skips_empty_storage_samples():
     start = cloudflare._ts("2026-12-04T00:00:00Z")
     h = cloudflare._history({"b0_hstore": [real, empty]}, "b0", start, start + 3 * 3600, 3600)
     assert [p[1] for p in h["storedGb"]] == [None, 0.126, 0.126, 0.126]  # carried over the empty one
+
+
+def test_fresh_map_answers_at_once_from_the_last_result(monkeypatch):
+    calls = []
+
+    def fetch(r):
+        calls.append(r)
+        return {"range": r, "n": len(calls), "errors": []}
+
+    cache = main.FreshMap(fetch, ttl=0)
+    assert cache.get("7d", "7d")["n"] == 1  # the first request waits for the first fetch
+    # Stale (ttl 0): the last result comes at once, a refresh runs in the background.
+    assert cache.get("7d", "7d")["n"] == 1
+    for _ in range(50):
+        if len(calls) >= 2:
+            break
+        main.time.sleep(0.01)
+    assert len(calls) >= 2
+    assert cache.get("24h", "24h")["range"] == "24h"  # each key on its own
+
+
+def test_fresh_map_warm_fetches_once_for_the_first_visitor():
+    calls = []
+    gate = main.threading.Event()
+
+    def fetch(r):
+        gate.wait(1)
+        calls.append(r)
+        return {"range": r, "errors": []}
+
+    cache = main.FreshMap(fetch)
+    cache.warm("7d", "7d")
+    gate.set()
+    assert cache.get("7d", "7d")["range"] == "7d"
+    assert calls == ["7d"]  # the visitor waited for the warm-up fetch instead of starting another

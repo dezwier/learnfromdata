@@ -15,6 +15,8 @@ interface Props {
   product?: "studio" | "talivo" | "mesozoica";
   /** Full-screen app view (artifacts): main fills the viewport under the header, no footer. */
   fill?: boolean;
+  /** The share image (og:image, 1200×630 JPEG) instead of the product's, e.g. an app page's. */
+  ogImage?: { path: string; alt: string };
   /** Keep the page out of search engines (private pages). */
   noindex?: boolean;
   /** Served from PRIVATE_ORIGIN (a private app): links to the site become absolute. */
@@ -28,17 +30,18 @@ const {
   fill = false,
   noindex = false,
   privatePath,
+  ogImage,
 } = Astro.props;
 const site = Astro.site ?? new URL("https://learnfromdata.ai");
 const canonicalUrl = privatePath ? PRIVATE_ORIGIN + privatePath : new URL(Astro.url.pathname, site).href;
 // Pages on the private origin link back to the public site.
 const home = privatePath ? site.origin : "";
 const ogImageByProduct = {
-  studio: { path: "/og/studio.jpg", alt: "Learn from Data" },
+  studio: { path: "/og/studio.jpg?v=5", alt: "Learn from Data" },
   talivo: { path: "/og/talivo.jpg", alt: "Talivo" },
   mesozoica: { path: "/og/mesozoica.jpg", alt: "Mesozoica" },
 } as const;
-const og = ogImageByProduct[product];
+const og = ogImage ?? ogImageByProduct[product];
 const ogImageUrl = new URL(og.path, site).href;
 ---
 
@@ -70,8 +73,8 @@ const ogImageUrl = new URL(og.path, site).href;
     <meta name="twitter:image:alt" content={og.alt} />
     <link rel="image_src" href={ogImageUrl} />
     <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=4" />
+    <link rel="icon" type="image/png" href="/favicon.png?v=4" />
     <script is:inline>
       (() => {
         const host = location.hostname;
@@ -173,9 +176,8 @@ const ogImageUrl = new URL(og.path, site).href;
     <header class="site-header sticky top-0 z-30 border-b border-[var(--line)]">
       <div class="header-inner">
         <a class="brand" href={`${home}/#top`}>
-          <img alt="" class="brand-mark" src="/work/logos/lfd-mark.png" />
+          <img alt="" class="brand-mark" src="/work/logos/lfd-mark.png?v=4" />
           <span class="brand-title">Learn from Data</span>
-          <span class="brand-by">{STUDIO_NAME}</span>
         </a>
         <button
           aria-controls="site-nav"

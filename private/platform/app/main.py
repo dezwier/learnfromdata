@@ -27,7 +27,7 @@ from .fx import eur_per_usd
 from .gcp import KINDS, collect_google
 from .image_proxy import ProxyError, fetch_image, host_of
 from .llm import collect_llm
-from .railway import Railway, RailwayError
+from .railway import Railway
 from .status import collect_repos, collect_services, collect_stores, github
 
 # uvicorn's own logger: it is the one that reaches the service's log in production.
@@ -37,11 +37,102 @@ GATE_SECRET = os.getenv("PRIVATE_GATE_SECRET", "")
 CACHE_SECONDS = 300
 RETRY_SECONDS = 30  # a partial result (a project failed) is kept only briefly
 
+
+class Fresh:
+    """The last result at once, refreshed in the background once it is older than `ttl` (`retry`
+    when it had errors), one refresh at a time. Nobody waits for the providers except the very
+    first request after a start, and nobody can make them be called more often."""
+
+    def __init__(self, fetch, ttl: float, retry: float = RETRY_SECONDS):
+        self.fetch, self.ttl, self.retry = fetch, ttl, retry
+        self.value: dict | None = None
+        self.at = 0.0
+        self.busy = False
+        self.lock = threading.Lock()
+        self.first = threading.Lock()  # the first fetch: concurrent requests wait for the same one
+
+    def _refresh(self) -> None:
+        try:
+            value = self.fetch()
+        except Exception as e:  # noqa: BLE001 - keep the last result; the log says why
+            print(f"WARNING refresh: {e!r}", flush=True)
+            value = None
+        with self.lock:
+            if value is not None:
+                self.value, self.at = value, time.time()
+            self.busy = False
+
+    def refresh_later(self) -> None:
+        with self.lock:
+            if self.busy:
+                return
+            self.busy = True
+        threading.Thread(target=self._refresh_bg, daemon=True).start()
+
+    def _refresh_bg(self) -> None:
+        if self.value is None:
+            with self.first:  # a request arriving meanwhile waits for this fetch, not a second one
+                self._refresh()
+        else:
+            self._refresh()
+
+    def get(self) -> dict | None:
+        with self.lock:
+            value, age = self.value, time.time() - self.at
+        if value is None:
+            with self.first:
+                if self.value is None:
+                    with self.lock:
+                        self.busy = True
+                    self._refresh()
+                return self.value
+        if age >= (self.retry if value["errors"] else self.ttl):
+            self.refresh_later()
+        return value
+
+
+class FreshMap:
+    """One Fresh per key (a range, a range and kind), made on first use: each key's result comes
+    at once after its first fetch, and one slow provider never holds up another's requests."""
+
+    def __init__(self, fetch, ttl: float = CACHE_SECONDS):
+        self.fetch, self.ttl = fetch, ttl
+        self.items: dict[str, Fresh] = {}
+        self.lock = threading.Lock()
+
+    def get(self, key: str, *args) -> dict | None:
+        with self.lock:
+            item = self.items.get(key)
+            if item is None:
+                item = self.items[key] = Fresh(lambda: self.fetch(*args), self.ttl)
+        return item.get()
+
+    def warm(self, key: str, *args) -> None:
+        """Start fetching `key` in the background (at start), so the first visitor need not wait."""
+        with self.lock:
+            item = self.items.get(key)
+            if item is None:
+                item = self.items[key] = Fresh(lambda: self.fetch(*args), self.ttl)
+        if item.value is None:
+            item.refresh_later()
+
+    def clear(self) -> None:  # tests
+        with self.lock:
+            self.items.clear()
+
+
+
 @asynccontextmanager
 async def lifespan(_app):
-    """Fetch every Status part once at start, so the first visitor after a deploy need not wait."""
+    """Fetch every Status part, and each usage view's default range, once at start, so the first
+    visitor after a deploy need not wait."""
     for part in STATUS_PARTS.values():
         part.refresh_later()
+    _cache.warm("7d", "7d")
+    _cloudflare_cache.warm("7d", "7d")
+    _llm_cache.warm("7d", "7d")
+    for kind in KINDS:
+        _google_cache.warm(f"7d:{kind}", "7d", kind)
     yield
 
 
@@ -129,8 +220,7 @@ def image_proxy(request: Request, url: str = "") -> Response:
 
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 
-_cache: dict[str, tuple[float, dict]] = {}
-_lock = threading.Lock()
+_cache = FreshMap(lambda r: collect(railway(), r))
 
 
 def railway() -> Railway:
@@ -156,23 +246,14 @@ def _hidden(errors: list[str], message: str) -> list[str]:
 def usage(range: str = "7d") -> JSONResponse:
     if range not in RANGES:
         raise HTTPException(400, "range must be one of " + ", ".join(RANGES))
-    with _lock:
-        hit = _cache.get(range)
-        ttl = RETRY_SECONDS if hit and hit[1]["errors"] else CACHE_SECONDS
-        if hit and time.time() - hit[0] < ttl:
-            data = hit[1]
-        else:
-            try:
-                data = collect(railway(), range)
-            except RailwayError as e:
-                print(f"WARNING Railway: {e}", flush=True)
-                raise HTTPException(502, "Railway could not be read") from e
-            _cache[range] = (time.time(), data)
+    data = _cache.get(range, range)
+    if data is None:
+        raise HTTPException(502, "Railway could not be read")
     out = public_view(data)
     return JSONResponse({**out, "errors": _hidden(data["errors"], "some projects could not be read"), "fx": eur_per_usd()})
 
 
-_llm_cache: dict[str, tuple[float, dict]] = {}
+_llm_cache = FreshMap(lambda r: collect_llm(r))
 
 
 @app.get("/api/llm")
@@ -180,18 +261,13 @@ def llm_usage(range: str = "7d") -> JSONResponse:
     """OpenAI usage per app, feature and model."""
     if range not in RANGES:
         raise HTTPException(400, "range must be one of " + ", ".join(RANGES))
-    with _lock:
-        hit = _llm_cache.get(range)
-        ttl = RETRY_SECONDS if hit and hit[1]["errors"] else CACHE_SECONDS
-        cached = hit[1] if hit and time.time() - hit[0] < ttl else None
-    data = cached or collect_llm(range)
-    if cached is None:
-        with _lock:
-            _llm_cache[range] = (time.time(), data)
+    data = _llm_cache.get(range, range)
+    if data is None:
+        raise HTTPException(502, "OpenAI usage could not be read")
     return JSONResponse({**data, "errors": _hidden(data["errors"], "some apps could not be read"), "fx": eur_per_usd()})
 
 
-_google_cache: dict[str, tuple[float, dict]] = {}
+_google_cache = FreshMap(lambda r, k: collect_google(r, k))
 
 
 @app.get("/api/google")
@@ -202,15 +278,9 @@ def google_usage(range: str = "7d", kind: str | None = None) -> JSONResponse:
         raise HTTPException(400, "range must be one of " + ", ".join(RANGES))
     if kind is not None and kind not in KINDS:
         raise HTTPException(400, "kind must be one of " + ", ".join(KINDS))
-    key = f"{range}:{kind or ''}"
-    with _lock:
-        hit = _google_cache.get(key)
-        ttl = RETRY_SECONDS if hit and hit[1]["errors"] else CACHE_SECONDS
-        cached = hit[1] if hit and time.time() - hit[0] < ttl else None
-    data = cached or collect_google(range, kind)
-    if cached is None:
-        with _lock:
-            _google_cache[key] = (time.time(), data)
+    data = _google_cache.get(f"{range}:{kind or ''}", range, kind)
+    if data is None:
+        raise HTTPException(502, "Google billing could not be read")
     return JSONResponse({
         **data,
         "apps": [{k: v for k, v in a.items() if k != "projects"} for a in data["apps"]],
@@ -224,7 +294,7 @@ def google_usage(range: str = "7d", kind: str | None = None) -> JSONResponse:
     })
 
 
-_cloudflare_cache: dict[str, tuple[float, dict]] = {}
+_cloudflare_cache = FreshMap(lambda r: collect_cloudflare(r))
 
 
 @app.get("/api/cloudflare")
@@ -232,62 +302,11 @@ def cloudflare_usage(range: str = "7d") -> JSONResponse:
     """Cloudflare R2 per app: storage, objects, requests, and the month's cost (app/cloudflare.py)."""
     if range not in RANGES:
         raise HTTPException(400, "range must be one of " + ", ".join(RANGES))
-    with _lock:
-        hit = _cloudflare_cache.get(range)
-        ttl = RETRY_SECONDS if hit and hit[1]["errors"] else CACHE_SECONDS
-        cached = hit[1] if hit and time.time() - hit[0] < ttl else None
-    data = cached or collect_cloudflare(range)
-    if cached is None:
-        with _lock:
-            _cloudflare_cache[range] = (time.time(), data)
+    data = _cloudflare_cache.get(range, range)
+    if data is None:
+        raise HTTPException(502, "Cloudflare could not be read")
     return JSONResponse({**data, "errors": _hidden(data["errors"], "Cloudflare could not be read"), "fx": eur_per_usd()})
 
-
-
-class Fresh:
-    """Status parts: the last result at once, refreshed in the background once it is older than
-    `ttl` (`retry` when it had errors), one refresh at a time. Nobody waits for the providers
-    except the very first request after a start, and nobody can make them be called more often."""
-
-    def __init__(self, fetch, ttl: float, retry: float = RETRY_SECONDS):
-        self.fetch, self.ttl, self.retry = fetch, ttl, retry
-        self.value: dict | None = None
-        self.at = 0.0
-        self.busy = False
-        self.lock = threading.Lock()
-        self.first = threading.Lock()  # the first fetch: concurrent requests wait for the same one
-
-    def _refresh(self) -> None:
-        try:
-            value = self.fetch()
-        except Exception as e:  # noqa: BLE001 - keep the last result; the log says why
-            print(f"WARNING status refresh: {e!r}", flush=True)
-            value = None
-        with self.lock:
-            if value is not None:
-                self.value, self.at = value, time.time()
-            self.busy = False
-
-    def refresh_later(self) -> None:
-        with self.lock:
-            if self.busy:
-                return
-            self.busy = True
-        threading.Thread(target=self._refresh, daemon=True).start()
-
-    def get(self) -> dict | None:
-        with self.lock:
-            value, age = self.value, time.time() - self.at
-        if value is None:
-            with self.first:
-                if self.value is None:
-                    with self.lock:
-                        self.busy = True
-                    self._refresh()
-                return self.value
-        if age >= (self.retry if value["errors"] else self.ttl):
-            self.refresh_later()
-        return value
 
 
 # Status (the Status view), in three parts the page asks for at once and shows as each comes:

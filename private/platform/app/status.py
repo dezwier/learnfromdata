@@ -7,13 +7,15 @@ For each app:
   active deployment runs, a deploy in progress or a failed one, whether its branch has moved on
   with changes in the service's folder since, and whether its domain answers (a request to its
   health check path, else "/"; anything below 500 counts as up).
-- Promote: what `main` has that the `production` branch lacks (shared/deploy: Railway's
-  production environment deploys `production`, staging deploys `main`).
-- Mobile app: the version in pubspec.yaml on main, the latest public and beta release tags, the
-  last run of the Release workflow, commits on main since the public release that touch the app's
-  folder, and the oldest version the API lets in (`GET {api}/api/v1/config/app-version`).
+- Branches: an app repo's work lands on `development`, which Railway's staging environment
+  deploys; `main` is what is live, which production deploys (shared/deploy). A repo with no
+  `development` (learnfromdata) has `main` alone, live and worked on.
+- Promote: what `development` has that `main` lacks.
+- Mobile app: the version in pubspec.yaml on development, the latest public and beta release tags,
+  the last run of the Release workflow, commits on development since the public release that touch
+  the app's folder, and the oldest version the API lets in (`GET {api}/api/v1/config/app-version`).
 - Stores (app/stores.py): what the App Store and Google Play have, with the release keys.
-- CI: the latest run of each workflow on main.
+- CI: the latest run of each workflow on the branch work lands on.
 
 GitHub is read with GITHUB_TOKEN when set (a fine-grained token with no permissions is enough:
 the repos are public); without one GitHub allows 60 requests an hour, too few for every app.
@@ -39,6 +41,7 @@ IN_FLIGHT = {"QUEUED", "WAITING", "INITIALIZING", "BUILDING", "DEPLOYING", "NEED
 BROKEN = {"FAILED", "CRASHED"}
 IGNORED = {"SKIPPED", "REMOVED", "REMOVING"}  # a skipped deploy (watch paths) changes nothing
 PING_TIMEOUT = 8
+DEV, LIVE = "development", "main"  # an app repo's branches: work lands on DEV, LIVE is live
 
 
 class GitHubError(Exception):
@@ -188,20 +191,27 @@ def _run(r: dict) -> dict:
     }
 
 
+def branches(gh: GitHub, repo: str) -> tuple[dict | None, dict | None, str]:
+    """(development, main, the branch work lands on): a repo with no development works on main."""
+    dev = _branch(gh, repo, DEV)
+    live = _branch(gh, repo, LIVE)
+    return dev, live, DEV if dev else LIVE
+
+
 def repo_status(gh: GitHub, app: App) -> dict:
     """Branches, CI, promotion and (for a mobile app) releases of the app's repo."""
     repo = app.github
-    main = _branch(gh, repo, "main")
-    production = _branch(gh, repo, "production")
-    out: dict = {"repo": repo, "main": main, "production": production, "promote": None, "ci": [], "mobile": None}
+    dev, live, work = branches(gh, repo)
+    out: dict = {"repo": repo, "development": dev, "main": live, "work": work, "promote": None, "ci": [], "mobile": None}
 
-    if main and production:
-        c = compare(gh, repo, production["sha"], main["sha"])
+    if dev and live:
+        c = compare(gh, repo, live["sha"], dev["sha"])
         if c:
             out["promote"] = {"ahead": c["ahead_by"], "behind": c["behind_by"],
                               "backendChanged": _under(c.get("files") or [], app.backend_dir) if c["ahead_by"] else False}
 
-    runs = (gh.get(f"repos/{repo}/actions/runs?branch=main&event=push&per_page=40") or {}).get("workflow_runs", [])
+    head = dev or live
+    runs = (gh.get(f"repos/{repo}/actions/runs?branch={work}&event=push&per_page=40") or {}).get("workflow_runs", [])
     seen = set()
     for r in runs:  # newest first: the latest run of each workflow
         if r.get("name") in seen:
@@ -210,13 +220,13 @@ def repo_status(gh: GitHub, app: App) -> dict:
         out["ci"].append(_run(r))
     out["ci"].sort(key=lambda r: r["workflow"] or "")
 
-    if app.flutter_dir and main:
-        pubspec = gh.get(f"repos/{repo}/contents/{app.flutter_dir}/pubspec.yaml?ref={main['sha']}", ttl=None, raw=True)
+    if app.flutter_dir and head:
+        pubspec = gh.get(f"repos/{repo}/contents/{app.flutter_dir}/pubspec.yaml?ref={head['sha']}", ttl=None, raw=True)
         refs = gh.get(f"repos/{repo}/git/matching-refs/tags/v") or []
         tags = latest_tags([r["ref"].removeprefix("refs/tags/") for r in refs])
         since = None
         if tags["public"]:
-            c = compare(gh, repo, tags["public"], main["sha"])
+            c = compare(gh, repo, tags["public"], head["sha"])
             if c:
                 since = {
                     "ahead": c["ahead_by"],
@@ -373,8 +383,10 @@ def collect_services(railway: Railway, gh: GitHub, now: datetime | None = None) 
             env = e["node"]
             if env.get("isEphemeral"):
                 continue
+            # the environment's canvas on Railway: what the Status badges link to
+            canvas = f"https://railway.com/project/{app.project_id}?environmentId={env.get('id')}"
             for i in env.get("serviceInstances", {}).get("edges", []):
-                rows[app.slug].append(service_row(env, i["node"]))
+                rows[app.slug].append({**service_row(env, i["node"]), "railway": canvas})
 
     all_rows = [r for rs in rows.values() for r in rs]
     with ThreadPoolExecutor(max_workers=16) as pool:
@@ -412,7 +424,7 @@ def collect_services(railway: Railway, gh: GitHub, now: datetime | None = None) 
 
 
 def collect_repos(gh: GitHub, now: datetime | None = None) -> dict:
-    """Each app's repo: main, what waits to be promoted, CI, and the mobile app's version and tags."""
+    """Each app's repo: its branches, what waits to be promoted, CI, and the mobile app's version and tags."""
     now = now or datetime.now(timezone.utc)
     errors: list[str] = []
     with ThreadPoolExecutor(max_workers=8) as pool:
@@ -457,14 +469,14 @@ def tag_commit(gh: GitHub, repo: str, name: str | None, kind: str) -> dict | Non
     return None
 
 
-def behind_main(gh: GitHub, repo: str, sha: str, main: dict | None, folder: str | None) -> dict:
-    """How many commits a branch head (main, production) has that this commit lacks, and whether they touch
-    the folder."""
-    if not main:
+def behind_head(gh: GitHub, repo: str, sha: str, head: dict | None, folder: str | None) -> dict:
+    """How many commits a branch head (development, main) has that this commit lacks, and whether they
+    touch the folder."""
+    if not head:
         return {}
-    if sha == main["sha"]:
+    if sha == head["sha"]:
         return {"behind": 0, "changed": False}
-    c = compare(gh, repo, sha, main["sha"])
+    c = compare(gh, repo, sha, head["sha"])
     if not c:
         return {}
     return {"behind": c["ahead_by"], "changed": _under(c.get("files") or [], folder) if c["ahead_by"] else False}
@@ -472,18 +484,17 @@ def behind_main(gh: GitHub, repo: str, sha: str, main: dict | None, folder: str 
 
 def store_commits(gh: GitHub, app: App, stores: dict) -> None:
     """Each store build's release tag and commit, and how far its branch has moved on since (in place).
-    A public release ships what production holds (shared/deploy, make release), so live and in-review
-    builds are checked against production; test builds (TestFlight, Play's test tracks) against main."""
-    main = _branch(gh, app.github, "main")
-    prod = _branch(gh, app.github, "production")
+    A public release ships what main holds (shared/deploy, make release), so live and in-review builds
+    are checked against main; test builds (TestFlight, Play's test tracks) against development."""
+    dev, live, work = branches(gh, app.github)
 
     def resolve(name: str | None, kind: str) -> dict | None:
         found = tag_commit(gh, app.github, name, kind)
         if not found:
             return None
-        ref, head = ("production", prod) if prod and kind in ("ios", "android") else ("main", main)
+        ref, head = (LIVE, live) if live and kind in ("ios", "android") else (work, dev or live)
         return {**found, "sha": found["sha"][:7], "ref": ref,
-                **behind_main(gh, app.github, found["sha"], head, app.flutter_dir)}
+                **behind_head(gh, app.github, found["sha"], head, app.flutter_dir)}
 
     def put(target: dict | None, name: str | None, kind: str) -> None:
         if target is not None:

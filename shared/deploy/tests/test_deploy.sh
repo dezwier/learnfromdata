@@ -15,96 +15,75 @@ fail() { echo "FAIL $1: $2"; fails=$((fails + 1)); }
 out="$("$DEPLOY" 2>&1)"; code=$?
 [ $code -eq 2 ] && grep -q "deploy bump" <<<"$out" && pass "usage lists bump" || fail "usage lists bump" "code $code: $out"
 
-# ---- bump: a scratch app repo with a bare remote
+# ---- bump: a scratch app repo with a bare remote, development and main on GitHub
 
 new_repo() { # $1 = pubspec version line value; prints the repo path
   local root; root="$(mktemp -d)"
   git init -q --bare "$root/remote.git"
-  git init -q -b main "$root/app"
+  git init -q -b development "$root/app"
   (
     cd "$root/app"
     git config user.email t@t; git config user.name t
     mkdir app && printf 'name: x\nversion: %s\n' "$1" > app/pubspec.yaml
     git add -A && git commit -qm init
-    git remote add origin "$root/remote.git" && git push -q -u origin main
+    git remote add origin "$root/remote.git" && git push -q -u origin development && git push -q origin development:main
   )
   echo "$root"
 }
-version_of() { sed -n 's/^version: *//p' "$1/app/app/pubspec.yaml"; }
+remote_ref() { git --git-dir="$1/remote.git" rev-parse "$2"; }
 remote_tags() { git --git-dir="$1/remote.git" tag | tr '\n' ' '; }
+tag_build_of() { git --git-dir="$1/remote.git" for-each-ref --format='%(contents)' "refs/tags/$2" | sed -n 's/^build: //p'; }
 
-check_bump() { # name, start version, bump args, want version, want tag[, want commit subject]
-  local name="$1" start="$2" args="$3" want="$4" tag="$5" subject="${6:-Release ${4%%+*}}" r
+check_bump() { # name, start version, bump args, want tag, want build[, setup run in the app repo first]
+  local name="$1" start="$2" args="$3" tag="$4" build="$5" setup="${6:-true}" r main dev
   r="$(new_repo "$start")"
-  out="$(cd "$r/app" && "$DEPLOY" bump $args 2>&1)"; code=$?
-  local got; got="$(version_of "$r")"
-  local msg; msg="$(git -C "$r/app" log -1 --format=%s)"
-  if [ $code -eq 0 ] && [ "$got" = "$want" ] && [[ " $(remote_tags "$r")" == *" $tag "* ]] \
-     && [ "$msg" = "$subject" ] && [ "$(git -C "$r/app" rev-parse HEAD)" = "$(git --git-dir="$r/remote.git" rev-parse main)" ]; then
-    pass "$name"
-  else
-    fail "$name" "code $code, version $got, tags '$(remote_tags "$r")', commit '$msg': $out"
-  fi
-}
-
-check_bump "bump patch by default" "1.4.1+45" "" "1.4.2+46" "v1.4.2"
-check_bump "bump minor" "1.4.1+45" "minor" "1.5.0+46" "v1.5.0"
-check_bump "bump major" "1.4.1+45" "major" "2.0.0+46" "v2.0.0"
-check_bump "bump beta tags -beta" "1.4.1+45" "beta" "1.4.2+46" "v1.4.2-beta"
-check_bump "bump minor beta" "1.4.1+45" "minor beta" "1.5.0+46" "v1.5.0-beta"
-check_bump "version without build number" "1.0.0" "" "1.0.1+1" "v1.0.1"
-check_bump "bump ios only" "1.4.1+45" "ios" "1.4.2+46" "v1.4.2-ios" "Release 1.4.2 (ios only)"
-check_bump "bump android only" "1.4.1+45" "android" "1.4.2+46" "v1.4.2-android" "Release 1.4.2 (android only)"
-check_bump "bump ios beta, any order" "1.4.1+45" "beta ios minor" "1.5.0+46" "v1.5.0-ios-beta" "Release 1.5.0 (ios only)"
-
-refuses() { # name, setup command run in the app repo
-  local name="$1" setup="$2" r
-  r="$(new_repo "1.4.1+45")"
   (cd "$r/app" && eval "$setup") >/dev/null 2>&1
-  local before; before="$(git -C "$r/app" rev-parse HEAD)"
-  out="$(cd "$r/app" && "$DEPLOY" bump 2>&1)"; code=$?
-  if [ $code -ne 0 ] && [ "$(version_of "$r")" = "1.4.1+45" ] && [ "$(git -C "$r/app" rev-parse HEAD)" = "$before" ]; then
+  main="$(remote_ref "$r" main)"; dev="$(remote_ref "$r" development)"
+  out="$(cd "$r/app" && "$DEPLOY" bump $args 2>&1)"; code=$?
+  local want_at="$main"; [[ "$tag" == *-beta ]] && want_at="$dev"
+  if [ $code -eq 0 ] && [[ " $(remote_tags "$r")" == *" $tag "* ]] && [ "$(tag_build_of "$r" "$tag")" = "$build" ] \
+     && [ "$(remote_ref "$r" "$tag^{commit}")" = "$want_at" ] \
+     && [ "$(remote_ref "$r" main)" = "$main" ] && [ "$(remote_ref "$r" development)" = "$dev" ]; then
     pass "$name"
   else
-    fail "$name" "code $code, version $(version_of "$r"): $out"
+    fail "$name" "code $code, tags '$(remote_tags "$r")', build '$(tag_build_of "$r" "$tag")': $out"
   fi
 }
 
-refuses_args() { # name, bump args
+check_bump "bump patch by default" "1.4.1+45" "" "v1.4.2" 46
+check_bump "bump minor" "1.4.1+45" "minor" "v1.5.0" 46
+check_bump "bump major" "1.4.1+45" "major" "v2.0.0" 46
+check_bump "bump beta tags -beta, on development" "1.4.1+45" "beta" "v1.4.2-beta" 46 \
+  "echo y > y && git add y && git commit -qm work && git push -q origin development"
+check_bump "bump minor beta" "1.4.1+45" "minor beta" "v1.5.0-beta" 46
+check_bump "version without build number" "1.0.0" "" "v1.0.1" 1
+check_bump "bump ios only" "1.4.1+45" "ios" "v1.4.2-ios" 46
+check_bump "bump android only" "1.4.1+45" "android" "v1.4.2-android" 46
+check_bump "bump ios beta, any order" "1.4.1+45" "beta ios minor" "v1.5.0-ios-beta" 46
+# a release takes main as it is: development ahead, a dirty or other checkout change nothing
+check_bump "a release tags main, whatever development has" "1.4.1+45" "" "v1.4.2" 46 \
+  "echo y > y && git add y && git commit -qm work && git push -q origin development && echo x > stray.txt"
+# the version and build go on from the tags, not pubspec.yaml (which no release changes)
+check_bump "next version and build from the tags" "1.4.1+45" "" "v1.5.2" 61 \
+  "git tag -a v1.5.0 -m r -m 'build: 60' && git tag -a v1.5.1-beta -m r -m 'build: 59' && git push -q origin --tags && git tag -d v1.5.1-beta"
+check_bump "an older tag's build from its pubspec.yaml" "1.4.1+45" "" "v1.4.3" 51 \
+  "sed -i.b 's/^version:.*/version: 1.4.2+50/' app/pubspec.yaml && git commit -qam r && git tag v1.4.2 && git push -q origin --tags && git checkout -q -b old HEAD~1"
+
+refuses_args() { # name, bump args[, setup]
   local r; r="$(new_repo "1.4.1+45")"
+  (cd "$r/app" && eval "${3:-true}") >/dev/null 2>&1
+  local before; before="$(remote_tags "$r")"
   out="$(cd "$r/app" && "$DEPLOY" bump $2 2>&1)"; code=$?
-  [ $code -ne 0 ] && [ "$(version_of "$r")" = "1.4.1+45" ] && pass "$1" || fail "$1" "code $code: $out"
+  [ $code -ne 0 ] && [ "$(remote_tags "$r")" = "$before" ] && pass "$1" || fail "$1" "code $code: $out"
 }
 refuses_args "refuses ios and android together" "ios android"
+refuses_args "refuses an unknown word" "everything"
 
-refuses "refuses a dirty tree" "echo x > stray.txt && git add stray.txt"
-refuses "refuses off main" "git checkout -q -b feature"
-refuses "refuses an existing tag" "git tag v1.4.2 && git push -q origin v1.4.2"
-refuses "refuses when behind the remote" "git clone -q -b main ../remote.git ../other && cd ../other && git config user.email t@t && git config user.name t && echo y > y && git add y && git commit -qm y && git push -q"
-
-# ---- a public release ships what production holds
-
-with_production() { # repo, setup run in the app repo before production is cut, after it
-  (cd "$1/app" && git push -q origin main:production && eval "$2") >/dev/null 2>&1
-}
-remote_ref() { git --git-dir="$1/remote.git" rev-parse "$2"; }
-
-r="$(new_repo "1.4.1+45")"; with_production "$r" ""
-out="$(cd "$r/app" && "$DEPLOY" bump 2>&1)"; code=$?
-[ $code -eq 0 ] && [ "$(remote_ref "$r" production)" = "$(remote_ref "$r" main)" ] && [ "$(remote_ref "$r" production)" = "$(remote_ref "$r" 'v1.4.2^{commit}')" ] \
-  && pass "release moves production to the release commit" || fail "release moves production to the release commit" "code $code: $out"
-
-r="$(new_repo "1.4.1+45")"; with_production "$r" "echo y > y && git add y && git commit -qm 'app work' && git push -q origin main"
-before="$(remote_ref "$r" production)"
-out="$(cd "$r/app" && "$DEPLOY" bump 2>&1)"; code=$?
-[ $code -ne 0 ] && grep -q "make promote first" <<<"$out" && [ "$(version_of "$r")" = "1.4.1+45" ] && [ "$(remote_ref "$r" production)" = "$before" ] \
-  && pass "release refuses while main is ahead of production" || fail "release refuses while main is ahead of production" "code $code: $out"
-
-r="$(new_repo "1.4.1+45")"; with_production "$r" "echo y > y && git add y && git commit -qm 'app work' && git push -q origin main"
-before="$(remote_ref "$r" production)"
-out="$(cd "$r/app" && "$DEPLOY" bump beta 2>&1)"; code=$?
-[ $code -eq 0 ] && [ "$(remote_ref "$r" production)" = "$before" ] && [[ " $(remote_tags "$r")" == *" v1.4.2-beta "* ]] \
-  && pass "a beta needs no promote and leaves production" || fail "a beta needs no promote and leaves production" "code $code: $out"
+# tag-facts: what the release workflow reads
+r="$(new_repo "1.4.1+45")"
+(cd "$r/app" && "$DEPLOY" bump android >/dev/null 2>&1)
+out="$(cd "$r/app" && "$DEPLOY" tag-facts v1.4.2-android 2>&1)"; code=$?
+[ $code -eq 0 ] && [ "$out" = "$(printf 'version=1.4.2\nbuild=46')" ] && pass "tag-facts gives the tag's version and build" || fail "tag-facts gives the tag's version and build" "code $code: $out"
 
 # ---- notes
 

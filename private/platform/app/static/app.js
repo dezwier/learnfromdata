@@ -124,17 +124,99 @@ function placeholder(id) {
   }
   $(`#${id}`).before(ph);
 }
-// The tab's providers, except one that was not shown last time (an app without it).
-for (const id of { hosting: ["railway", "google"], storage: ["cloudflare"], ai: ["llm", "google"], status: ["status"] }[VIEW]) {
-  if (phSizes[id] !== 0) placeholder(id);
-}
-// A provider is in (or failed): its placeholder goes, and its height is kept for next time.
-function settle(id) {
-  const ph = $(`#ph-${id}`);
-  if (!ph) return;
-  ph.remove();
+// Hosting, Storage and AI models: the provider's own section at once, its titles, tile labels,
+// chart frames and table heads in place and the figures pulsing until they come; the data fills
+// it in where it stands. (Status draws its own matrix of placeholders.) A provider that was not
+// shown last time (an app without it) waits instead of appearing and going.
+const PREFILL = {
+  railway: {
+    tiles: ONLY ? ["Cost so far", "Projected", "Memory now", "Volumes"] : ["Billed so far", "Apps so far", "Projected", "Memory now", "Volumes"],
+    kpis: "#kpis", table: "#table", bars: "#costs",
+    heads: ["Service", "Environment", "CPU avg", "Memory avg", "Memory peak", "Volume", "Cost so far"],
+  },
+  cloudflare: {
+    tiles: ["Stored", "Class A requests", "Class B requests", "Cost so far"],
+    kpis: "#cf-kpis", table: "#cf-table", heads: ["Bucket", "Stored", "Objects", "Class A", "Class B"],
+  },
+  llm: {
+    tiles: ["OpenAI cost", "Per day", "Calls", "Tokens"],
+    kpis: "#llm-kpis", table: "#llm-table",
+    heads: ["Feature", "Model", "Calls", "Input tokens", "Cached", "Output tokens", "Images", "Audio", "Cost"],
+  },
+  google: {
+    tiles: [VIEW === "ai" ? "Google AI cost" : "Google Cloud cost", "Per day", "Services"],
+    kpis: "#g-kpis", table: "#g-table", heads: ["Service", "SKU", "Cost"],
+  },
+};
+function prefill(id) {
+  const shape = PREFILL[id];
   const sec = $(`#${id}`);
+  const bone = (width) => {
+    const n = el("span", "skel-text skel bone", " ");
+    n.style.width = width;
+    n.style.display = "inline-block";
+    return n;
+  };
+  const tile = (label) => {
+    const k = el("div", "kpi bone");
+    const v = el("p", "kpi-value");
+    v.append(bone("60%"));
+    const sub = el("p", "kpi-sub");
+    sub.append(bone("75%"));
+    k.append(el("p", "kpi-label", label), v, sub);
+    return k;
+  };
+  $(shape.kpis).replaceChildren(...shape.tiles.map(tile));
+  const rows = phSizes[`${id}:rows`] || (ONLY ? 3 : 6);
+  if (shape.bars) {
+    $(shape.bars).replaceChildren(...Array.from({ length: Math.min(rows, 8) }, () => {
+      const row = el("div", "cost-row bone");
+      row.append(bone("90px"), el("div", "cost-track skel"), bone("70px"));
+      return row;
+    }));
+  }
+  const table = $(shape.table);
+  const head = el("tr");
+  for (const h of shape.heads) head.append(el("th", "", h));
+  const thead = el("thead");
+  thead.append(head);
+  const body = el("tbody", "bone");
+  for (let i = 0; i < rows; i++) {
+    const tr = el("tr");
+    shape.heads.forEach((_, j) => {
+      const td = el("td");
+      td.append(bone(j ? "48px" : "130px"));
+      tr.append(td);
+    });
+    body.append(tr);
+  }
+  table.replaceChildren(thead, body);
+  for (const c of sec.querySelectorAll(".chart")) c.classList.add("skel", "bone-chart");
+  if (id === "google") {
+    $("#g-on").hidden = false;
+    $("#g-off").hidden = true;
+  }
+  sec.hidden = false;
+}
+for (const id of { hosting: ["railway", "google"], storage: ["cloudflare"], ai: ["llm", "google"], status: ["status"] }[VIEW]) {
+  if (phSizes[id] === 0) continue;
+  if (id === "status") placeholder(id);
+  else prefill(id);
+}
+// A provider is in (or failed): what is still pulsing goes (the figures never came), and whether
+// it was shown, and how many rows its table had, are kept for next time.
+function settle(id) {
+  $(`#ph-${id}`)?.remove();
+  const sec = $(`#${id}`);
+  for (const n of sec.querySelectorAll(".bone")) n.remove();
+  for (const c of sec.querySelectorAll(".bone-chart")) c.classList.remove("skel", "bone-chart");
+  // Never filled in (it failed): no empty frames left standing.
+  if (id === "railway" && !data) sec.hidden = true;
+  if (id === "google" && !gcp) $("#g-on").hidden = true;
+  if (id in PREFILL && !$(PREFILL[id].table).tBodies.length) $(PREFILL[id].table).replaceChildren();
   phSizes[id] = sec.hidden ? 0 : sec.offsetHeight;
+  const tbody = id in PREFILL ? $(PREFILL[id].table).tBodies[0] : null;
+  if (tbody && tbody.rows.length) phSizes[`${id}:rows`] = tbody.rows.length;
   try {
     localStorage.setItem(PH_KEY, JSON.stringify(phSizes));
   } catch {
@@ -147,7 +229,7 @@ let pending = 0;
 const busy = (on) => {
   pending += on ? 1 : -1;
   // Dimmed while a new range loads; not over the placeholders of the first load.
-  document.body.classList.toggle("loading", pending > 0 && !document.querySelector(".ph"));
+  document.body.classList.toggle("loading", pending > 0 && !document.querySelector(".ph, .bone"));
   if (pending === 0) showEmpty();
 };
 
@@ -915,8 +997,8 @@ const factSkel = (label) => {
 };
 
 // ---- The matrix: one column per app (the mobile apps first), one row per tier, from what people
-// have down to main. Every cell says which version or commit it is, checks it against the tier it
-// comes from, and says how many commits it is behind. On a phone each app's column is one block.
+// have down to development. Every cell says which version or commit it is, checks it against the tier it
+// comes from, and says how many commits it is behind. On a narrow screen the apps come two by two.
 const short = (sha) => (sha || "").slice(0, 7);
 const commitLink = (repo, sha) => {
   const code = el("code", "", short(sha));
@@ -938,7 +1020,7 @@ function behindBadge(info, ref, what) {
   return badge(info.changed ? "warn" : "", `${info.behind} behind ${ref}`,
     info.changed ? `${ref} has changed the ${what} since` : `${ref} moved on, but not in the ${what}`);
 }
-// a store build: its release tag, its commit, and how far main is ahead of it
+// a store build: its release tag, its commit, and how far its branch (main, or development for a test build) is ahead of it
 function buildLine(repo, c) {
   if (!c) return line(sub("no release tag found"));
   const commit = commitLink(repo, c.sha);
@@ -949,25 +1031,43 @@ function buildLine(repo, c) {
 const ROWS = [
   { key: "ios", label: "App Store", group: "store" },
   { key: "android", label: "Google Play", group: "store" },
-  { key: "prodbranch", label: "production branch", group: "prod" },
+  { key: "livebranch", label: "main branch", group: "prod" },
   { key: "railprod", label: "Railway production", group: "prod" },
-  { key: "main", label: "main branch", group: "stage" },
+  { key: "devbranch", label: "development branch", group: "stage" },
   { key: "railstage", label: "Railway staging", group: "stage" },
 ];
 
+// The live badge opens the app's public store page.
+const storeBadge = (b, href, store) => {
+  if (!href) return b;
+  b.title = `Open on ${store} ↗`;
+  return link(href, b);
+};
 function iosCell(a) {
   if (!a.mobile) return none("no app");
   if (a.stores === undefined) return skelCell();
   const i = a.stores && a.stores.ios;
   if (!i) return none(a.stores && !a.stores.iosConfigured ? "keys not set" : "not read");
   const repo = a.repo && a.repo.repo;
-  const out = [line(i.live ? ver(i.live) : ver("not live", "none"), i.live ? badge("ok", "live") : null)];
-  if (i.live) out.push(buildLine(repo, i.liveCommit));
+  // App Store Connect's page of the app, where a version in review or waiting is followed
+  const asc = i.appId && `https://appstoreconnect.apple.com/apps/${i.appId}/distribution`;
   const next = i.latest && i.latest.version !== i.live ? i.latest : null;
-  if (next) {
+  const nextBadge = () => {
     const [cls, label] = ASC_STATE[next.state] || ["", pretty(next.state)];
-    out.push(line(ver(next.version, "next"), badge(cls, label)), buildLine(repo, next.commit));
-  }
+    const nb = badge(cls, label);
+    if (!asc) return nb;
+    nb.title = "Open in App Store Connect ↗";
+    return link(asc, nb);
+  };
+  const out = [];
+  if (i.live) {
+    out.push(line(ver(i.live), storeBadge(badge("ok", "live"), i.appId && `https://apps.apple.com/app/id${i.appId}`, "App Store")),
+      buildLine(repo, i.liveCommit));
+    if (next) out.push(line(ver(next.version, "next"), nextBadge()), buildLine(repo, next.commit));
+  } else if (next) {
+    // nothing live yet: the version on its way takes the first line, as a live one would
+    out.push(line(ver(next.version), nextBadge()), buildLine(repo, next.commit));
+  } else out.push(line(ver("not live", "none")));
   const b = i.build;
   if (b && b.version !== i.live && (!next || b.version !== next.version)) {
     out.push(line(ver(`${b.version} (${b.build})`, "next"), badge("busy", "TestFlight")), buildLine(repo, b.commit));
@@ -981,12 +1081,14 @@ function androidCell(a) {
   if (!tr) return none(a.stores && !a.stores.androidConfigured ? "keys not set" : "not read");
   const repo = a.repo && a.repo.repo;
   const prod = tr.production;
+  const pkg = a.stores.package;
+  const play = pkg && `https://play.google.com/store/apps/details?id=${pkg}`;
   const code = (r) => Math.max(0, ...(r.codes || []).map(Number));
   const out = [];
   if (prod) {
     const roll = prod.status === "inProgress" ? badge("busy", `${Math.round((prod.fraction || 0) * 100)}% rollout`)
       : prod.status === "halted" ? badge("bad", "halted") : badge("ok", "live");
-    out.push(line(ver(prod.name || prod.codes.join(", ")), roll), buildLine(repo, prod.commit));
+    out.push(line(ver(prod.name || prod.codes.join(", ")), storeBadge(roll, play, "Google Play")), buildLine(repo, prod.commit));
   } else out.push(line(ver("not live", "none")));
   for (const k of ["beta", "alpha", "internal"]) {
     const r = tr[k];
@@ -1016,7 +1118,8 @@ function servicesBadge(a, services) {
     return [`${s.service}: ${state}`, s.health && s.health.up && `${s.health.ms} ms`, s.sha && `runs ${short(s.sha)}`,
       lagging.includes(s) && `behind ${s.branch}`, s.pending && `latest deploy ${s.pending.toLowerCase()}`].filter(Boolean).join(", ");
   });
-  return badge(cls, text, detail.join("\n"));
+  const b = badge(cls, text, detail.join("\n"));
+  return services[0] && services[0].railway ? link(services[0].railway, b) : b;
 }
 // "deployed": every service runs its branch's head (learnfromdata: its folder there); else "3/5 deployed"
 function deployedBadge(a, withCode, branch) {
@@ -1050,28 +1153,24 @@ function branchCell(a, name) {
   if (a.repo === undefined) return skelCell();
   const r = a.repo;
   const head = r && r[name];
-  if (!head) return none(name === "production" ? "none: production deploys main" : "–");
-  const out = [line(commitLink(r.repo, head.sha), name === "production" && r.promote
-    ? behindBadge({ behind: r.promote.ahead, changed: r.promote.backendChanged }, "main", "backend") : null, sub(ago(head.date)))];
+  // learnfromdata has main alone: live, and where its work lands
+  if (!head) return none(name === "development" && r && r.main ? "none: work lands on main" : "–");
+  const out = [line(commitLink(r.repo, head.sha), name === "main" && r.promote
+    ? behindBadge({ behind: r.promote.ahead, changed: r.promote.backendChanged }, "development", "backend") : null, sub(ago(head.date)))];
   if (head.message) {
     const m = el("span", "msg one muted", head.message);
     m.title = head.message;
     out.push(line(m));
   }
-  if (name === "main") {
-    const m = r.mobile;
-    if (m) {
-      const min = a.stores && a.stores.minAppVersion;
-      const v = line(ver(m.version || "–", "next"), sub("app"));
-      if (min) v.title = `oldest app version the API allows: ${min}`;
-      out.push(v);
-    }
+  if (name === r.work) {
     const failing = r.ci.filter((c) => c.status === "completed" && !["success", "skipped", "cancelled"].includes(c.conclusion));
     const running = r.ci.filter((c) => c.status !== "completed");
     const ci = el("div", "chips");
     if (failing.length) ci.append(...failing.map((c) => (c.url ? link(c.url, ciBadge(c)) : ciBadge(c))));
-    if (running.length) ci.append(badge("busy", "CI running", running.map((c) => c.workflow).join(", ")));
-    if (!failing.length && !running.length && r.ci.length) ci.append(badge("ok", "CI green", r.ci.map((c) => c.workflow).join(", ")));
+    // "running" and "green" open the branch's runs on GitHub Actions (one running run: that run)
+    const runs = `https://github.com/${r.repo}/actions?query=branch%3A${name}`;
+    if (running.length) ci.append(link(running.length === 1 && running[0].url || runs, badge("busy", "CI running", running.map((c) => c.workflow).join(", "))));
+    if (!failing.length && !running.length && r.ci.length) ci.append(link(runs, badge("ok", "CI green", r.ci.map((c) => c.workflow).join(", "))));
     out.push(ci);
   }
   return out;
@@ -1080,9 +1179,9 @@ const CELL = {
   ios: iosCell,
   android: androidCell,
   railprod: (a) => railCell(a, "production"),
-  prodbranch: (a) => branchCell(a, "production"),
+  livebranch: (a) => branchCell(a, "main"),
   railstage: (a) => railCell(a, "staging"),
-  main: (a) => branchCell(a, "main"),
+  devbranch: (a) => branchCell(a, "development"),
 };
 
 function appHead(a) {
@@ -1099,36 +1198,42 @@ function appHead(a) {
   return head;
 }
 
+// Below this width the matrix shows two apps side by side (style.css .matrix.narrow).
+const NARROW = window.matchMedia("(max-width: 960px)");
+NARROW.addEventListener("change", () => {
+  if (VIEW === "status" && stApps) renderStatus();
+});
+
 function renderStatus() {
   const ordered = [...stApps.filter((a) => a.mobile), ...stApps.filter((a) => !a.mobile)];
   const apps = (ONLY ? ordered.filter((a) => a.slug === ONLY) : ordered).map(stApp);
 
-  // The grid, row by row; on a phone `order` regroups it per app (style.css).
-  const m = el("div", "matrix");
-  m.style.setProperty("--apps", apps.length);
-  const corner = el("div", "m-corner");
-  corner.style.order = -1;
-  m.append(corner);
-  apps.forEach((a, i) => {
-    const h = appHead(a);
-    h.style.setProperty("--o", i * 100);
-    m.append(h);
-  });
-  ROWS.forEach((row, r) => {
-    // the first row of a tier (bar the first) gets space above it
-    const gap = r > 0 && ROWS[r - 1].group !== row.group ? " g-start" : "";
-    const label = el("div", `m-row g-${row.group}${gap}`);
-    label.append(el("h3", "", row.label));
-    m.append(label);
-    apps.forEach((a, i) => {
-      const cell = el("div", `m-cell g-${row.group}${gap}`);
-      cell.dataset.row = row.label;
-      cell.style.setProperty("--o", i * 100 + r + 1);
-      cell.append(...CELL[row.key](a));
-      m.append(cell);
+  // The grid, row by row: apps across, tiers down. On a narrow screen the apps come two by two,
+  // each pair its own grid with the tier named in every cell (style.css .matrix.narrow).
+  const narrow = NARROW.matches && apps.length > 1;
+  const groups = narrow ? apps.reduce((g, a, i) => (i % 2 ? g[g.length - 1].push(a) : g.push([a]), g), []) : [apps];
+  $("#st-apps").replaceChildren(...groups.map((group) => {
+    const m = el("div", narrow ? `matrix narrow${group.length === 1 ? " lone" : ""}` : "matrix");
+    m.style.setProperty("--apps", narrow ? 2 : group.length); // a lone last app keeps its half
+    if (!narrow) m.append(el("div", "m-corner"));
+    m.append(...group.map(appHead));
+    ROWS.forEach((row, r) => {
+      // the first row of a tier (bar the first) gets space above it
+      const gap = r > 0 && ROWS[r - 1].group !== row.group ? " g-start" : "";
+      if (!narrow) {
+        const label = el("div", `m-row g-${row.group}${gap}`);
+        label.append(el("h3", "", row.label));
+        m.append(label);
+      }
+      for (const a of group) {
+        const cell = el("div", `m-cell g-${row.group}${gap}`);
+        cell.dataset.row = row.label;
+        cell.append(...CELL[row.key](a));
+        m.append(cell);
+      }
     });
-  });
-  $("#st-apps").replaceChildren(m);
+    return m;
+  }));
 
   const errors = ST_PARTS.flatMap((p) => (st[p] && st[p].errors) || []);
   $("#error").textContent = errors.length ? `Not everything could be read: ${errors.join("; ")}` : "";

@@ -6,6 +6,7 @@
 <title>Dog Breeds: a Conv Net You Can Look Inside</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script>if(!/[?&]sample=none(&|$)/.test(location.search))document.documentElement.classList.add("prefill")</script>
 <style>
 /* VOICE everyday learning: a curious friend who knows dogs and conv nets, honest about what the model can't do
    IDEA the vet's lightbox: your photo pinned up, the model's ten guesses beside it, and a warm glow where it looked
@@ -59,7 +60,11 @@ input[type=url]{font-size:16px;width:100%;cursor:text}
 #drop{position:relative;width:100%;aspect-ratio:var(--ar,3/2);max-height:min(74vh,580px);background:var(--soft);border-radius:12px;display:flex;align-items:center;justify-content:center;overflow:hidden}
 #drop.over{outline:2px dashed var(--acc);outline-offset:-8px}
 #drop:has(.pick.float){min-height:min(440px,90vw)}
-#photo{display:block;max-width:100%;max-height:100%;width:auto;height:auto}
+#photo{display:block;max-width:100%;max-height:100%;width:auto;height:auto;animation:fade .45s ease-out}
+.prefill #drop:not(.has-photo) .pick,.prefill #nothing{visibility:hidden}
+.prefill #drop:not(.has-photo){background:linear-gradient(100deg,var(--soft) 35%,color-mix(in srgb,var(--rule) 70%,var(--soft)) 50%,var(--soft) 65%) 0 0/250% 100%;animation:shimmer 1.6s linear infinite}
+@keyframes shimmer{from{background-position:100% 0}to{background-position:0 0}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
 #overlay{position:absolute;pointer-events:none}
 .pick{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:clamp(14px,3vw,30px);text-align:center;color:var(--mut);font-size:14px;overflow:auto}
 .pick.float{background:color-mix(in srgb,var(--bg) 80%,transparent);-webkit-backdrop-filter:blur(16px) saturate(1.2);backdrop-filter:blur(16px) saturate(1.2);animation:rise .2s ease-out}
@@ -74,7 +79,7 @@ input[type=url]{font-size:16px;width:100%;cursor:text}
 .tool:hover{background:var(--bg);color:var(--acc);transform:scale(1.08)}
 .tool:focus-visible{outline-offset:0}
 @keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-@media(prefers-reduced-motion:reduce){.pick.float,.tools{animation:none}.tool,.samples button{transition:none}}
+@media(prefers-reduced-motion:reduce){.pick.float,.tools,#photo,.prefill #drop:not(.has-photo){animation:none}.tool,.samples button{transition:none}}
 .heat{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;margin-top:10px;font-size:14px;color:var(--mut)}
 .chk{display:flex;align-items:center;gap:8px;min-height:40px;cursor:pointer}
 .chk input{width:18px;height:18px;accent-color:var(--ink)}
@@ -383,6 +388,6 @@ footer p{margin:0}
 </div></footer>
 
 <!-- ?v=N must match the import of dogs-core.js in dogs-page.js; bump both when either file changes. -->
-<script type="module" src="dogs-page.js?v=2"></script>
+<script type="module" src="dogs-page.js?v=3"></script>
 </body>
 </html>

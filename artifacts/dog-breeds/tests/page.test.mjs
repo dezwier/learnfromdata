@@ -657,3 +657,22 @@ test('score bars fill from the left edge of their track, in the site gold', T, a
   assert.equal(gold, 'rgb(141, 94, 18)');
   await page.done();
 });
+
+test('on first visit the empty picker never flashes before the sample photo', T, async () => {
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    window.__pickSeen = false;
+    const look = () => {
+      const pick = document.getElementById('pick'), photo = document.getElementById('photo');
+      if (pick && pick.checkVisibility({ visibilityProperty: true }) && photo?.hidden) window.__pickSeen = true;
+      if (!photo || photo.hidden) requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await page.goto(base + 'index.html');
+  await page.locator('#photo').waitFor({ state: 'visible', timeout: 60_000 });
+  assert.equal(await page.evaluate(() => window.__pickSeen), false);
+  await page.locator('#top10 li').first().waitFor({ timeout: 60_000 });
+  assert.equal(await page.evaluate(() => document.documentElement.classList.contains('prefill')), false);
+  await page.close();
+});

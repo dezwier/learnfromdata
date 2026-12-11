@@ -2,11 +2,10 @@
 
 from datetime import date
 
-from cryptography.fernet import Fernet
-from fastapi.testclient import TestClient
-
 from app import main
 from app.ledger import LedgerError
+from cryptography.fernet import Fernet
+from fastapi.testclient import TestClient
 
 
 class CountingLedger:

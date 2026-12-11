@@ -458,7 +458,8 @@ def tag_commit(gh: GitHub, repo: str, name: str | None, kind: str) -> dict | Non
 
 
 def behind_main(gh: GitHub, repo: str, sha: str, main: dict | None, folder: str | None) -> dict:
-    """How many commits main has that this commit lacks, and whether they touch the folder."""
+    """How many commits a branch head (main, production) has that this commit lacks, and whether they touch
+    the folder."""
     if not main:
         return {}
     if sha == main["sha"]:
@@ -470,14 +471,19 @@ def behind_main(gh: GitHub, repo: str, sha: str, main: dict | None, folder: str 
 
 
 def store_commits(gh: GitHub, app: App, stores: dict) -> None:
-    """Each store build's release tag and commit, and how far main has moved on since (in place)."""
+    """Each store build's release tag and commit, and how far its branch has moved on since (in place).
+    A public release ships what production holds (shared/deploy, make release), so live and in-review
+    builds are checked against production; test builds (TestFlight, Play's test tracks) against main."""
     main = _branch(gh, app.github, "main")
+    prod = _branch(gh, app.github, "production")
 
     def resolve(name: str | None, kind: str) -> dict | None:
         found = tag_commit(gh, app.github, name, kind)
         if not found:
             return None
-        return {**found, "sha": found["sha"][:7], **behind_main(gh, app.github, found["sha"], main, app.flutter_dir)}
+        ref, head = ("production", prod) if prod and kind in ("ios", "android") else ("main", main)
+        return {**found, "sha": found["sha"][:7], "ref": ref,
+                **behind_main(gh, app.github, found["sha"], head, app.flutter_dir)}
 
     def put(target: dict | None, name: str | None, kind: str) -> None:
         if target is not None:

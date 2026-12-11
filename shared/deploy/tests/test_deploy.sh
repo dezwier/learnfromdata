@@ -82,6 +82,30 @@ refuses "refuses off main" "git checkout -q -b feature"
 refuses "refuses an existing tag" "git tag v1.4.2 && git push -q origin v1.4.2"
 refuses "refuses when behind the remote" "git clone -q -b main ../remote.git ../other && cd ../other && git config user.email t@t && git config user.name t && echo y > y && git add y && git commit -qm y && git push -q"
 
+# ---- a public release ships what production holds
+
+with_production() { # repo, setup run in the app repo before production is cut, after it
+  (cd "$1/app" && git push -q origin main:production && eval "$2") >/dev/null 2>&1
+}
+remote_ref() { git --git-dir="$1/remote.git" rev-parse "$2"; }
+
+r="$(new_repo "1.4.1+45")"; with_production "$r" ""
+out="$(cd "$r/app" && "$DEPLOY" bump 2>&1)"; code=$?
+[ $code -eq 0 ] && [ "$(remote_ref "$r" production)" = "$(remote_ref "$r" main)" ] && [ "$(remote_ref "$r" production)" = "$(remote_ref "$r" 'v1.4.2^{commit}')" ] \
+  && pass "release moves production to the release commit" || fail "release moves production to the release commit" "code $code: $out"
+
+r="$(new_repo "1.4.1+45")"; with_production "$r" "echo y > y && git add y && git commit -qm 'app work' && git push -q origin main"
+before="$(remote_ref "$r" production)"
+out="$(cd "$r/app" && "$DEPLOY" bump 2>&1)"; code=$?
+[ $code -ne 0 ] && grep -q "make promote first" <<<"$out" && [ "$(version_of "$r")" = "1.4.1+45" ] && [ "$(remote_ref "$r" production)" = "$before" ] \
+  && pass "release refuses while main is ahead of production" || fail "release refuses while main is ahead of production" "code $code: $out"
+
+r="$(new_repo "1.4.1+45")"; with_production "$r" "echo y > y && git add y && git commit -qm 'app work' && git push -q origin main"
+before="$(remote_ref "$r" production)"
+out="$(cd "$r/app" && "$DEPLOY" bump beta 2>&1)"; code=$?
+[ $code -eq 0 ] && [ "$(remote_ref "$r" production)" = "$before" ] && [[ " $(remote_tags "$r")" == *" v1.4.2-beta "* ]] \
+  && pass "a beta needs no promote and leaves production" || fail "a beta needs no promote and leaves production" "code $code: $out"
+
 # ---- notes
 
 notes_case() { # name, setup, want

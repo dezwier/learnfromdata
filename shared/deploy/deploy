@@ -6,7 +6,8 @@
 #   deploy ios [flutter args]         IPA for the App Store            -> build/ios/ipa/
 #   deploy android [flutter args]     App Bundle for Google Play       -> build/app/outputs/bundle/release/
 #   deploy bump [patch|minor|major] [ios|android] [beta]
-#                                     raise the version, commit, tag and push: CI then releases it
+#                                     raise the version, commit, tag and push: CI then releases it; a public
+#                                     release needs production = main (promote first) and moves production along
 #                                     (vX.Y.Z goes to everyone, vX.Y.Z-beta to testers only;
 #                                     ios or android: that store only, tag vX.Y.Z-ios[-beta])
 #   deploy ios-release <tag>          App Store part of a release, on this Mac: builds the tag, uploads it,
@@ -78,6 +79,18 @@ cmd_bump() {
   [ -z "$(git status --porcelain)" ] || die "commit or stash your changes first"
   git fetch -q origin main --tags
   [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || die "main is not in sync with origin/main: pull or push first"
+  # A public release ships what production holds (README.md, "Release"): main promoted, so the stores
+  # get no app work production lacks. The release commit (the version only) then moves production too.
+  # A beta goes to testers against staging, which runs main: no production needed.
+  local prod=""
+  if [ -z "$beta" ] && git fetch -q origin production 2>/dev/null; then
+    prod="$(git rev-parse origin/production)"
+    if [ "$prod" != "$(git rev-parse origin/main)" ]; then
+      echo "deploy: production lacks $(git rev-list --count "origin/production..origin/main") commit(s) of main:" >&2
+      git log --format='  %h %s' origin/production..origin/main >&2
+      die "make promote first: a release ships what production holds"
+    fi
+  fi
 
   current="$(sed -n 's/^version: *//p' "$pubspec" | tr -d ' ')"
   [[ "$current" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(\+([0-9]+))?$ ]] || die "can't read version '$current' in $pubspec"
@@ -94,7 +107,12 @@ cmd_bump() {
   local what="Release $version${store:+ ($store only)}"
   git commit -q -m "$what" -- "$pubspec"
   git tag -a "$tag" -m "$what${beta:+, testers}"
-  git push -q --atomic origin main "$tag"
+  if [ -n "$prod" ]; then
+    # production fast-forwards to the release commit: it changes pubspec.yaml's version only
+    git push -q --atomic origin main "$tag" HEAD:refs/heads/production
+  else
+    git push -q --atomic origin main "$tag"
+  fi
   if [ "$store" = ios ]; then
     echo "deploy: $tag pushed ($next). Building the App Store release on this Mac."
   else

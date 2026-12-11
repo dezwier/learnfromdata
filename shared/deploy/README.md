@@ -2,14 +2,16 @@
 
 One script builds and releases every studio Flutter app the same way: [`deploy`](deploy), with the store steps in [`fastlane/Fastfile`](fastlane/Fastfile) the Google Play CI in [`app-release.yml`](../../.github/workflows/app-release.yml), and the App Store release on your Mac.
 
+Three tiers, each fed by the one before: **`main`** (work lands; staging runs it), **`production`** (what you promoted; Railway production runs it), **the stores** (what you released, always taken from `production`).
+
 ```
-make release            # 1.4.1 -> 1.4.2: to everyone (Android at once, iOS once Apple approves)
+make promote            # main -> production (once main's CI passed); Railway production deploys it
+make release            # production -> the stores, 1.4.1 -> 1.4.2 (Android at once, iOS once Apple approves)
 make release beta       # 1.4.1 -> 1.4.2: TestFlight and Play internal testing only
 make release minor      # 1.4.1 -> 1.5.0   (also: major; combine with beta)
 make release ios        # App Store only   (or android: Google Play only; combine with beta)
 ../learnfromdata/shared/deploy/deploy ios-submit v1.4.2   # finish an App Store submission that was stopped
 
-make promote            # backend: production branch -> main (once main's CI passed); Railway deploys it
 make promote status     # what main has that production lacks
 make rollback SHA=abc123   # production branch back to an earlier commit
 make staging-refresh    # staging gets a scrubbed copy of production's data
@@ -48,6 +50,8 @@ The app's `API_BASE_URL` define picks it: production by default, staging when th
 A release build runs without a cable or a debugger and stays on the phone. Free-provisioning iOS builds expire after 7 days; with the paid team they do not.
 
 ## Release
+
+A public release ships what `production` holds. `make release` refuses while `main` has commits `production` lacks ("make promote first"), so nothing reaches the stores that wasn't promoted; its release commit, which only changes the version, then moves `production` along with `main`, so the release tag, `production` and the store builds are one commit. A beta needs no promote: it goes to testers against staging, which runs `main`, and leaves `production` alone.
 
 `make release` runs `deploy bump`: on a clean `main` that is in sync with GitHub, it raises `version:` in `pubspec.yaml` (and its `+build` number by one), commits `Release 1.4.2`, tags `v1.4.2` (`v1.4.2-beta` for a beta) and pushes both. GitHub then releases Android, and the same command goes on to release iOS on your Mac. With `ios` or `android` the tag gets that store in it (`v1.4.2-ios`, `v1.4.2-android-beta`) and only that store gets it; the version still goes up for the app as a whole, so the other store simply skips that number. Ordinary pushes to `main` never release anything; only the tag does.
 
@@ -98,7 +102,7 @@ Each app has a Railway **`staging`** environment that deploys `main`, so a chang
 
 New tables that hold anything reaching a person (tokens, webhooks, outgoing messages) belong in the app's scrub.
 
-Backend and app ship separately. Promote first, then `make release`: the new app finds its API live, and the apps already on phones keep working because a promoted change only adds (new endpoints, new optional fields; removing something waits until the minimum version in `app_update` is past the apps that used it).
+Promote first, then `make release` (which refuses otherwise): the new app finds its API live, and the apps already on phones keep working because a promoted change only adds (new endpoints, new optional fields; removing something waits until the minimum version in `app_update` is past the apps that used it).
 
 ## In each app
 

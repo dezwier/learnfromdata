@@ -943,7 +943,7 @@ function buildLine(repo, c) {
   if (!c) return line(sub("no release tag found"));
   const commit = commitLink(repo, c.sha);
   commit.title = `release tag ${c.tag}`;
-  return line(commit, behindBadge(c, "main", "app"));
+  return line(commit, behindBadge(c, c.ref || "main", "app"));
 }
 
 const ROWS = [

@@ -556,19 +556,24 @@ function trainingTime(sec) {
 }
 
 function renderCards(models) {
-  const device = d => ({ cuda: 'a GPU', cpu: 'a CPU' })[d] ?? d;
+  const device = (d, gpu) => gpu ? `a GPU (${gpu})` : ({ cuda: 'a GPU', cpu: 'a CPU' })[d] ?? d;
   $('cards').replaceChildren(...MODELS.map(({ key, long, slot }) => {
     const r = models[key];
     const best = r.epochs.reduce((b, e) => e.valid_acc > b.valid_acc ? e : b, r.epochs[0]);
+    // The accuracy of the file the page really runs (package.py: shipped); older metrics only have the fp32 figure.
+    const shipped = r.shipped;
+    const top1 = shipped?.test_top1 ?? r.test_top1;
     const dl = h('dl', {},
       h('dt', { text: 'Parameters' }), h('dd', { text: `${(r.params / 1e6).toFixed(1)} million` }),
       h('dt', { text: 'File size' }), h('dd', { text: `${(r.onnx_bytes / 1e6).toFixed(1)} MB (${r.variant} weights)` }),
-      h('dt', { text: 'Training' }), h('dd', { text: `${trainingTime(r.train_seconds)} on ${device(r.device)}` }),
-      h('dt', { text: 'Epochs' }), h('dd', { text: `${r.epochs.length}, best Valid at epoch ${best.epoch}` }));
+      h('dt', { text: 'Training' }), h('dd', { text: `${trainingTime(r.train_seconds)} on ${device(r.device, r.gpu)}` }),
+      h('dt', { text: 'Epochs' }), h('dd', { text: `${r.epochs.length}, best Valid at epoch ${best.epoch}` }),
+      ...(shipped ? [h('dt', { text: 'Test top-1 before shrinking' }), h('dd', { text: `${pct0(r.test_top1)} (PyTorch fp32)` })] : []));
     const card = h('article', { class: 'card', 'data-model': key },
       h('h3', {}, h('i', { class: `key ${slot}` }), long),
       h('div', { class: 'figs' },
-        h('div', {}, h('span', { class: 'top1 big', text: pct0(r.test_top1) }), h('span', { class: 'l', text: 'Test top-1' })),
+        h('div', {}, h('span', { class: 'top1 big', text: pct0(top1) }),
+          h('span', { class: 'l', text: shipped ? `Test top-1 (the ${shipped.variant} file you run)` : 'Test top-1' })),
         h('div', {}, h('span', { class: 'top5', text: pct0(r.test_top5) }), h('span', { class: 'l', text: 'Test top-5' }))),
       dl);
     if (key === 'finetuned') {

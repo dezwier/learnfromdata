@@ -358,6 +358,48 @@ test('Training cards show Test top-1 from metrics.json as a percentage', T, asyn
   await page.done();
 });
 
+// Opens the page with a mocked metrics.json, so these tests do not depend on the shipped file.
+async function openWithMetrics(m) {
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.done = async () => { await page.close(); assert.deepEqual(errors, [], 'no uncaught page errors'); };
+  await page.route('**/model/metrics.json*', route => route.fulfill({ contentType: 'application/json', body: JSON.stringify(m) }));
+  await page.goto(base + 'index.html');
+  await page.waitForFunction(() => window.dogs);
+  return page;
+}
+
+test('cards show the shipped file top-1 and the GPU name when metrics have them', T, async () => {
+  const m = structuredClone(metrics);
+  for (const k of ['finetuned', 'scratch']) {
+    m.models[k].shipped = { variant: 'int8', bytes: 1234567, test_top1: 0.4321 };
+    m.models[k].test_top1 = 0.5;
+    m.models[k].device = 'cuda';
+    m.models[k].gpu = 'Tesla T4';
+  }
+  const page = await openWithMetrics(m);
+  const card = page.locator('#cards [data-model=finetuned]');
+  await card.locator('.top1').waitFor();
+  assert.equal((await card.locator('.top1').textContent()).trim(), '43%');
+  assert.match(await card.locator('.l').first().textContent(), /int8 file/);
+  const text = await card.textContent();
+  assert.match(text, /a GPU \(Tesla T4\)/);
+  assert.match(text, /50% \(PyTorch fp32\)/);
+  await page.done();
+});
+
+test('cards fall back to the PyTorch Test top-1 without a shipped entry', T, async () => {
+  const m = structuredClone(metrics);
+  for (const k of ['finetuned', 'scratch']) { delete m.models[k].shipped; m.models[k].test_top1 = 0.5; delete m.models[k].gpu; }
+  const page = await openWithMetrics(m);
+  const card = page.locator('#cards [data-model=scratch]');
+  await card.locator('.top1').waitFor();
+  assert.equal((await card.locator('.top1').textContent()).trim(), '50%');
+  assert.equal((await card.locator('.l').first().textContent()).trim(), 'Test top-1');
+  await page.done();
+});
+
 test('learning curves have one path per model per series', T, async () => {
   const page = await open();
   await page.locator('#curves svg').first().waitFor();

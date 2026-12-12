@@ -16,6 +16,8 @@ final ValueNotifier<int> _liftedCardCount = ValueNotifier<int>(0);
 /// its state when it moves. Outside a scroll view it stays in place.
 ///
 /// Floating buttons wrap themselves in [AboveTurningCards] to stay on top.
+/// Under a hidden [Visibility] (a tab of an [IndexedStack] not shown) nothing
+/// is lifted.
 class TurningCardLift extends StatefulWidget {
   const TurningCardLift({
     super.key,
@@ -104,7 +106,7 @@ class _TurningCardLiftState extends State<TurningCardLift> {
     );
     return _Lift(
       controller: _portal,
-      lifted: _isLifted,
+      lifted: _isLifted && Visibility.of(context),
       size: _size,
       ignorePointer: true,
       clipToScrollView: true,
@@ -179,7 +181,8 @@ class _AboveTurningCardsState extends State<AboveTurningCards> {
   Widget build(BuildContext context) {
     return _Lift(
       controller: _portal,
-      lifted: _isLifted,
+      // A hidden tab's buttons (IndexedStack) stay hidden, whoever's card turns.
+      lifted: _isLifted && Visibility.of(context),
       size: _size,
       ignorePointer: false,
       clipToScrollView: false,

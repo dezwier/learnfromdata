@@ -129,4 +129,50 @@ void main() {
     await tester.pumpAndSettle();
     expect(onOverlay(tester, find.text('back').last), isFalse);
   });
+
+  testWidgets("a hidden tab's floating button stays hidden while a card turns",
+      (tester) async {
+    Widget tabs({required bool lifted}) => MaterialApp(
+          home: Scaffold(
+            body: IndexedStack(
+              index: 0,
+              children: [
+                ListView(children: [
+                  SizedBox(
+                    height: 200,
+                    child: TurningCardLift(
+                      lifted: lifted,
+                      child:
+                          Container(key: const ValueKey('card'), height: 180),
+                    ),
+                  ),
+                ]),
+                Align(
+                  alignment: Alignment.bottomRight,
+                  child: AboveTurningCards(
+                    child: FloatingActionButton(
+                      key: const ValueKey('hidden fab'),
+                      onPressed: () {},
+                      child: const Icon(Icons.add),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+    await tester.pumpWidget(tabs(lifted: false));
+    await tester.pumpWidget(tabs(lifted: true));
+    await tester.pump();
+    expect(onOverlay(tester, find.byKey(const ValueKey('card'))), isTrue);
+    expect(
+        find.byKey(const ValueKey('hidden fab')).hitTestable(), findsNothing);
+    expect(
+      onOverlay(
+        tester,
+        find.byKey(const ValueKey('hidden fab'), skipOffstage: false),
+      ),
+      isFalse,
+    );
+  });
 }

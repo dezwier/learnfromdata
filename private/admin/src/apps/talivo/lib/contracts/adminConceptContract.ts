@@ -42,6 +42,8 @@ export type ConceptAdminDimensionsResponse = {
   cefr_levels: string[]
   word_types: string[]
   entry_kinds: EntryKind[]
+  /** The admin's text models, newest first (lemma model filter). */
+  text_models?: string[]
 }
 
 export type ConceptSortColumn =
@@ -74,6 +76,8 @@ export type ConceptListParams = {
   topicIds: number[]
   hasImage: number[]
   topicVisibility: string[]
+  /** has:<model> / lacks:<model>, all on one lemma of the card (in the language filter's languages). */
+  lemmaModels?: string[]
   sortBy: ConceptSortColumn
   sortDir: ConceptSortDir
   skip: number
@@ -119,6 +123,9 @@ function appendListParams(q: URLSearchParams, params: ConceptListParams) {
   }
   for (const visibility of params.topicVisibility) {
     q.append('topic_visibility', visibility)
+  }
+  for (const m of params.lemmaModels ?? []) {
+    q.append('lemma_model', m)
   }
 }
 

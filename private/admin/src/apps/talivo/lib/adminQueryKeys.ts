@@ -150,6 +150,7 @@ export const adminQueryKeys = {
     topicVisibilitySorted: string,
     sortBy: string,
     sortDir: string,
+    lemmaModelsSorted = '',
   ) =>
     [
       'admin',
@@ -171,6 +172,7 @@ export const adminQueryKeys = {
       topicVisibilitySorted,
       sortBy,
       sortDir,
+      lemmaModelsSorted,
     ] as const,
 
   cronRun: (runId: string) => ['admin', 'cron-runs', runId] as const,

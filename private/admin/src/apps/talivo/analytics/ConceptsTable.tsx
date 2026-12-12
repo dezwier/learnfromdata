@@ -111,6 +111,7 @@ type ConceptsTableProps = {
   descriptionContains: string
   dimCefrLevels: string[]
   dimWordTypes: string[]
+  dimTextModels?: string[]
   dimLanguages: { language_code: string; language_name: string }[]
   dimLoading: boolean
   onCefrChange: (values: string[]) => void
@@ -429,6 +430,7 @@ export function ConceptsTable({
   descriptionContains,
   dimCefrLevels,
   dimWordTypes,
+  dimTextModels = [],
   dimLanguages,
   dimLoading,
   onCefrChange,
@@ -450,6 +452,16 @@ export function ConceptsTable({
   const [topicIds, setTopicIds] = useState<string[]>([])
   const [hasImage, setHasImage] = useState<string[]>([])
   const [topicVisibility, setTopicVisibility] = useState<string[]>([])
+  const [lemmaModels, setLemmaModels] = useState<string[]>([])
+  const lemmaModelsKey = useMemo(() => [...lemmaModels].sort().join(','), [lemmaModels])
+  const lemmaModelOptions = useMemo(
+    () =>
+      dimTextModels.flatMap((m) => [
+        { value: `has:${m}`, label: `Has ${m}` },
+        { value: `lacks:${m}`, label: `Lacks ${m}` },
+      ]),
+    [dimTextModels],
+  )
 
   const topicsQuery = useQuery({
     queryKey: adminQueryKeys.conceptTopics(),
@@ -495,6 +507,7 @@ export function ConceptsTable({
       topicVisibilityKey,
       sortBy,
       sortDir,
+      lemmaModelsKey,
     ),
     queryFn: () =>
       listConceptsAdmin({
@@ -511,6 +524,7 @@ export function ConceptsTable({
         topicIds: topicIds.map((id) => Number(id)).filter((id) => Number.isFinite(id)),
         hasImage: hasImage.map((v) => Number(v)).filter((v) => v === 0 || v === 1),
         topicVisibility: topicVisibility.filter((v) => v === 'public' || v === 'private'),
+        lemmaModels,
         sortBy,
         sortDir,
         skip,
@@ -702,6 +716,17 @@ export function ConceptsTable({
           onChange={(v) => {
             setSkip(0)
             setTopicVisibility(v)
+          }}
+        />
+        <MultiSelectDropdown
+          title="Lemma model"
+          emptyText="No models"
+          allSummary="Any model"
+          options={lemmaModelOptions}
+          selected={lemmaModels}
+          onChange={(v) => {
+            setSkip(0)
+            setLemmaModels(v)
           }}
         />
       </div>

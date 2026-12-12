@@ -357,6 +357,7 @@ export function AnalyticsTab() {
           descriptionContains={descriptionContains}
           dimCefrLevels={conceptDimQuery.data?.cefr_levels ?? []}
           dimWordTypes={conceptDimQuery.data?.word_types ?? []}
+          dimTextModels={conceptDimQuery.data?.text_models ?? []}
           dimLanguages={langs.map((r) => ({
             language_code: r.language_code,
             language_name: r.language_name,

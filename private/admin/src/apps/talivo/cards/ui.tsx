@@ -129,7 +129,13 @@ function Legend({ items }: { items: { label: string; color: string }[] }) {
   )
 }
 
+const X_AXIS_HEIGHT = 26
+
 type LabelAxis = { width: number; chart: { width: number }; _labelSizes?: { widest?: { width: number } } }
+
+function hideLabels(axis: { width: number }) {
+  axis.width = 0
+}
 
 function fitLabels(axis: LabelAxis) {
   const widest = axis._labelSizes?.widest?.width ?? 0
@@ -200,13 +206,24 @@ export function BarsWithUsers({
       tooltip: { mode: 'index' as const, axis: 'y' as const, intersect: false, position: 'nearest' as const },
     },
     scales: {
-      x: { stacked: true, beginAtZero: true, grid: { display: false }, ticks: { precision: 0 } },
+      // Same x axis height on both charts (no rotated ticks), so their rows sit at the same height.
+      x: {
+        stacked: true,
+        beginAtZero: true,
+        grid: { display: false },
+        ticks: { precision: 0, maxRotation: 0, autoSkipPadding: 8 },
+        afterFit: (axis: { height: number }) => {
+          axis.height = X_AXIS_HEIGHT
+        },
+      },
       y: {
         stacked: true,
         grid: { display: false },
-        ticks: { display: showLabels },
+        // The users chart draws the same labels, invisible and in no width: Chart.js pads a plot for
+        // its row labels, so both plots then start at the same height and their rows line up.
+        ticks: showLabels ? {} : { color: 'transparent' },
         // Chart.js keeps a label axis under half the chart and clips longer names: fit them, to 60%.
-        afterFit: showLabels ? fitLabels : undefined,
+        afterFit: showLabels ? fitLabels : hideLabels,
       },
     },
   })

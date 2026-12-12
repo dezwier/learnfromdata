@@ -22,4 +22,4 @@ export function useRuns() {
 
 /** Max and rerun of a level's generate button; its row buttons use the same. */
 export type GenerateSettings = { maxItems: number; rerun: boolean }
-export const DEFAULT_SETTINGS: GenerateSettings = { maxItems: 100, rerun: false }
+export const DEFAULT_SETTINGS: GenerateSettings = { maxItems: 200, rerun: false }

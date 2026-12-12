@@ -3,13 +3,13 @@
 export type State = 'current' | 'older' | 'human' | 'none' | 'missing'
 
 /** One colour per state, the same on every level (checked with the dataviz palette validator:
- * green, amber, blue pass CVD separation; grey is the neutral "not there"). */
+ * dark green, light green, blue pass CVD separation; grey is the neutral "not there"). */
 export const STATE_COLORS: Record<State, string> = {
   current: '#2b7e2b',
-  older: '#d4974a',
+  older: '#86c46d',
   human: '#2f7fd0',
-  none: '#a3adbb',
-  missing: '#a3adbb',
+  none: '#8f98a6',
+  missing: '#8f98a6',
 }
 
 /** The users bars beside a level's language bars (purple: apart from the state colours;

@@ -20,6 +20,40 @@ function scopeOf(model: string, newest: string | undefined): keyof typeof MODEL_
   return model === newest ? 'newest' : 'model'
 }
 
+/** A level's model filter: All, each model (the newest marked), or Missing; a note says what
+ * generating then makes. */
+function ModelFilter({
+  label,
+  value,
+  models,
+  newest,
+  onChange,
+}: {
+  label: string
+  value: string
+  models: string[]
+  newest: string | undefined
+  onChange: (value: string) => void
+}) {
+  return (
+    <>
+      <label className="learn-filter-field">
+        <span>{label}</span>
+        <select className="learn-filter-input" value={value} onChange={(e) => onChange(e.target.value)}>
+          <option value="">All</option>
+          {models.map((m) => (
+            <option key={m} value={m}>
+              {m === newest ? `${m} (newest)` : m}
+            </option>
+          ))}
+          <option value="missing">Missing (no model yet)</option>
+        </select>
+      </label>
+      <p className="muted cards-level-note">{MODEL_NOTES[scopeOf(value, newest)]}</p>
+    </>
+  )
+}
+
 /** The Cards tab's left column: the level, then the filters every level shares. */
 
 const ENTRY_KINDS: { value: EntryKind; label: string }[] = [
@@ -112,25 +146,25 @@ export function CardsSidebar({
         />
       </label>
 
+      {level === 'concepts' && (
+        <ModelFilter
+          label="Image model"
+          value={filters.imageModel}
+          models={dims?.image_models ?? []}
+          newest={dims?.image_model}
+          onChange={(v) => set('imageModel', v)}
+        />
+      )}
+
       {level !== 'concepts' && (
         <>
-          <label className="learn-filter-field">
-            <span>Text model</span>
-            <select
-              className="learn-filter-input"
-              value={filters.model}
-              onChange={(e) => set('model', e.target.value)}
-            >
-              <option value="">All</option>
-              {(dims?.text_models ?? []).map((m) => (
-                <option key={m} value={m}>
-                  {m === dims?.text_model ? `${m} (newest)` : m}
-                </option>
-              ))}
-              <option value="missing">Missing (no model yet)</option>
-            </select>
-          </label>
-          <p className="muted cards-level-note">{MODEL_NOTES[scopeOf(filters.model, dims?.text_model)]}</p>
+          <ModelFilter
+            label="Text model"
+            value={filters.model}
+            models={dims?.text_models ?? []}
+            newest={dims?.text_model}
+            onChange={(v) => set('model', v)}
+          />
           <label className="cards-filter-check">
             <input
               type="checkbox"

@@ -18,6 +18,7 @@ export const EMPTY_FILTERS: CardsFilters = {
   entryKinds: [],
   userLanguages: false,
   model: '',
+  imageModel: '',
 }
 
 /** The tab opens on A1.1 (its packs' topics), the level every language is filled first, in the

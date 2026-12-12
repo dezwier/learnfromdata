@@ -17,9 +17,11 @@ export type CardsFilters = {
   entryKinds: EntryKind[]
   /** Only languages some user has as native or learning language. */
   userLanguages: boolean
-  /** What the lemma and card levels look at and (re)make with the newest model: a text model's work
-   * ('' = the newest's), or 'missing' (what nothing made yet). */
+  /** Lemma and card levels: '' everything, a text model only its work, 'missing' only what no
+   * model made yet. Generating always uses the newest model. */
   model: string
+  /** Concept level, the same for images. */
+  imageModel: string
 }
 
 export type CardsTopic = { id: number; name: string; icon: string | null; visibility: string; count: number }
@@ -156,6 +158,7 @@ export function filtersQuery(f: CardsFilters): URLSearchParams {
   for (const k of f.entryKinds) q.append('entry_kind', k)
   if (f.userLanguages) q.set('user_languages', 'true')
   if (f.model) q.set('model', f.model)
+  if (f.imageModel) q.set('image_model', f.imageModel)
   return q
 }
 
@@ -213,6 +216,7 @@ function filtersBody(f: CardsFilters) {
     entry_kinds: f.entryKinds,
     user_languages: f.userLanguages,
     model: f.model,
+    image_model: f.imageModel,
   }
 }
 

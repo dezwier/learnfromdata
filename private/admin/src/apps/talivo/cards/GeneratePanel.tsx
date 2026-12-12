@@ -1,0 +1,219 @@
+import { useEffect, useRef, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ApiError } from '../../../lib/api'
+import {
+  cancelRun,
+  getRunLogs,
+  listRuns,
+  startRun,
+  type Candidates,
+  type CardsFilters,
+  type Run,
+  type RunJobType,
+} from '../lib/contracts/adminCardsContract'
+import { errMessage, fmt } from './format'
+
+/**
+ * A level's generate button: the nightly prefill job on the candidates under the filters, up to a
+ * max. Rerun also makes again what the current model already made, in its place. The run's
+ * progress (made / failed / total) shows here until the next one starts, also after a reload.
+ */
+
+const ACTIVE = new Set(['pending', 'running'])
+const RUNS_KEY = ['admin', 'cron-runs'] as const
+
+function isActive(run: Run | undefined): boolean {
+  return run != null && ACTIVE.has(run.status)
+}
+
+/** Every generate panel reads the same run list; it polls while any run is active. */
+function useRuns() {
+  return useQuery({
+    queryKey: RUNS_KEY,
+    queryFn: () => listRuns(20),
+    refetchInterval: (query) => ((query.state.data?.items ?? []).some((r) => isActive(r)) ? 1500 : false),
+    refetchOnWindowFocus: true,
+  })
+}
+
+function elapsed(run: Run): string {
+  const start = new Date(run.started_at).getTime()
+  const end = run.finished_at ? new Date(run.finished_at).getTime() : Date.now()
+  const s = Math.max(0, Math.round((end - start) / 1000))
+  return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`
+}
+
+function remaining(run: Run): string | null {
+  const handled = run.done + run.failed
+  if (run.status !== 'running' || handled === 0 || handled >= run.total) return null
+  const secs = (Date.now() - new Date(run.started_at).getTime()) / 1000
+  const left = Math.round((secs / handled) * (run.total - handled))
+  return left < 60 ? `~${left}s left` : `~${Math.round(left / 60)}m left`
+}
+
+function statusText(run: Run): string {
+  if (run.status === 'pending') return 'Queued'
+  if (run.status === 'running') return run.cancel_requested ? 'Stopping…' : 'Running'
+  return run.status.charAt(0).toUpperCase() + run.status.slice(1)
+}
+
+function RunLog({ run }: { run: Run }) {
+  const logRef = useRef<HTMLPreElement>(null)
+  const logs = useQuery({
+    queryKey: ['admin', 'cron-runs', run.id, 'logs'],
+    queryFn: () => getRunLogs(run.id, 0),
+    refetchInterval: isActive(run) ? 2000 : false,
+  })
+  const lines = logs.data?.lines ?? []
+  useEffect(() => {
+    if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight
+  }, [lines.length])
+  return (
+    <pre ref={logRef} className="cards-run-log">
+      {logs.isPending ? 'Loading…' : lines.length ? lines.join('\n') : 'No output yet.'}
+    </pre>
+  )
+}
+
+function RunProgress({ run, onCancel, cancelling }: { run: Run; onCancel: () => void; cancelling: boolean }) {
+  const [showLog, setShowLog] = useState(false)
+  const total = Math.max(run.total, 1)
+  const donePct = (run.done / total) * 100
+  const failedPct = (run.failed / total) * 100
+  const left = remaining(run)
+  return (
+    <div className="cards-run" aria-live="polite">
+      <div className="cards-run-head">
+        <span className={`cards-run-status cards-run-${run.status}`}>{statusText(run)}</span>
+        <span>
+          <strong>{fmt(run.done)}</strong> / {fmt(run.total)} made
+          {run.failed > 0 && <span className="cards-run-failed"> · {fmt(run.failed)} failed</span>}
+        </span>
+        <span className="muted">
+          {elapsed(run)}
+          {left && ` · ${left}`}
+          {run.rerun && ' · rerun'}
+          {run.candidate_count > run.total && ` · ${fmt(run.candidate_count - run.total)} more candidates left`}
+        </span>
+        <span className="cards-run-actions">
+          {isActive(run) && (
+            <button type="button" className="btn-sm btn-danger" disabled={cancelling} onClick={onCancel}>
+              {run.cancel_requested ? 'Force stop' : 'Cancel'}
+            </button>
+          )}
+          <button type="button" className="btn-sm" onClick={() => setShowLog((v) => !v)}>
+            {showLog ? 'Hide log' : 'Log'}
+          </button>
+        </span>
+      </div>
+      <div
+        className="cards-progress"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={run.total}
+        aria-valuenow={run.done + run.failed}
+      >
+        <span className="cards-progress-done" style={{ width: `${donePct}%` }} />
+        <span className="cards-progress-failed" style={{ width: `${failedPct}%` }} />
+        {run.status === 'pending' && <span className="cards-progress-waiting" />}
+      </div>
+      {run.error && run.status === 'failed' && <p className="error">{run.error}</p>}
+      {showLog && <RunLog run={run} />}
+    </div>
+  )
+}
+
+export function GeneratePanel({
+  jobType,
+  title,
+  what,
+  candidates,
+  candidatesLoading,
+  filters,
+  model,
+}: {
+  jobType: RunJobType
+  /** Button text, e.g. "Generate images". */
+  title: string
+  /** What one candidate is, plural, e.g. "concepts". */
+  what: string
+  candidates: Candidates | undefined
+  candidatesLoading: boolean
+  filters: CardsFilters
+  model: string | undefined
+}) {
+  const queryClient = useQueryClient()
+  const [maxItems, setMaxItems] = useState(100)
+  const [rerun, setRerun] = useState(false)
+  const runs = useRuns()
+  const run = (runs.data?.items ?? []).find((r) => r.job_type === jobType)
+  const active = isActive(run)
+
+  // A run that just ended changed the counts: reload the level's charts and table.
+  const wasActive = useRef(active)
+  useEffect(() => {
+    if (wasActive.current && !active) void queryClient.invalidateQueries({ queryKey: ['admin', 'cards'] })
+    wasActive.current = active
+  }, [active, queryClient])
+
+  const start = useMutation({
+    mutationFn: () => startRun({ jobType, maxItems, rerun, filters }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: RUNS_KEY }),
+  })
+  const cancel = useMutation({
+    mutationFn: (id: string) => cancelRun(id),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: RUNS_KEY }),
+  })
+
+  const count = candidates ? (rerun ? candidates.rerun : candidates.missing) : undefined
+  const willMake = count == null ? undefined : Math.min(count, maxItems)
+  const startError = start.error
+    ? start.error instanceof ApiError && start.error.status === 409
+      ? 'A run of this job is already going.'
+      : errMessage(start.error)
+    : null
+
+  return (
+    <section className="panel cards-generate">
+      <div className="cards-generate-row">
+        <div className="cards-generate-count">
+          <span className="cards-generate-number">{candidatesLoading || count == null ? '…' : fmt(count)}</span>
+          <span className="muted">
+            {what} to {rerun ? 'make or remake' : 'make'} under these filters
+            {model && <> with <code>{model}</code></>}
+            {candidates && !candidatesLoading && (
+              <> · {rerun ? `${fmt(candidates.missing)} new + ${fmt(candidates.rerun - candidates.missing)} again` : `${fmt(candidates.rerun - candidates.missing)} more with rerun`}</>
+            )}
+          </span>
+        </div>
+        <label className="cards-generate-max">
+          <span>Max</span>
+          <input
+            type="number"
+            min={1}
+            max={10000}
+            value={maxItems}
+            onChange={(e) => {
+              const v = Math.trunc(Number(e.target.value))
+              if (Number.isFinite(v)) setMaxItems(Math.max(1, Math.min(10000, v)))
+            }}
+          />
+        </label>
+        <label className="cards-generate-rerun" title="Also make again what the current model already made; the new one replaces it. What a person made is never redone.">
+          <input type="checkbox" checked={rerun} onChange={(e) => setRerun(e.target.checked)} />
+          Rerun existing
+        </label>
+        <button
+          type="button"
+          className="btn cards-generate-btn"
+          disabled={active || start.isPending || !willMake}
+          onClick={() => start.mutate()}
+        >
+          {start.isPending ? 'Starting…' : active ? 'Running…' : willMake ? `${title} (${fmt(willMake)})` : title}
+        </button>
+      </div>
+      {startError && <p className="error">{startError}</p>}
+      {run && <RunProgress run={run} cancelling={cancel.isPending} onCancel={() => cancel.mutate(run.id)} />}
+    </section>
+  )
+}

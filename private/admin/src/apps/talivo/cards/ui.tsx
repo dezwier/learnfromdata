@@ -1,0 +1,196 @@
+import type { ReactNode } from 'react'
+import { Bar } from 'react-chartjs-2'
+import { ChartStatus } from '../../../components/ChartStatus'
+import type { StackRow } from '../lib/contracts/adminCardsContract'
+import { fmt, pct, STATE_COLORS, stateLabel, type State } from './format'
+
+/** Shared components of the Cards tab's three levels: tiles, stacked bars, tables. */
+
+export function StateChip({ state }: { state: State }) {
+  return (
+    <span className="cards-state-chip">
+      <span className="cards-state-dot" style={{ background: STATE_COLORS[state] }} aria-hidden />
+      {stateLabel(state)}
+    </span>
+  )
+}
+
+export type Kpi = { label: string; value: number; total?: number; state?: State }
+
+/** Headline numbers: the level's total, then each state with its share. */
+export function KpiRow({ items, loading }: { items: Kpi[]; loading: boolean }) {
+  return (
+    <div className="cards-kpis">
+      {items.map((k) => (
+        <div key={k.label} className="cards-kpi">
+          <span className="cards-kpi-label">
+            {k.state && <span className="cards-state-dot" style={{ background: STATE_COLORS[k.state] }} aria-hidden />}
+            {k.label}
+          </span>
+          <span className="cards-kpi-value">{loading ? '…' : fmt(k.value)}</span>
+          {k.total != null && !loading && <span className="cards-kpi-sub">{pct(k.value, k.total)}</span>}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export function ChartPanel({
+  title,
+  note,
+  children,
+  height,
+}: {
+  title: string
+  note?: string
+  children: ReactNode
+  /** Fixed chart height in px; default the panel's 320px. */
+  height?: number
+}) {
+  return (
+    <section className="panel">
+      <div className="chart-panel-header">
+        <div className="chart-panel-header-text">
+          <h2>{title}</h2>
+          {note && <p className="muted">{note}</p>}
+        </div>
+      </div>
+      <div className="chart-wrap" style={height ? { height } : undefined}>
+        {children}
+      </div>
+    </section>
+  )
+}
+
+/** Horizontal stacked bars, one per row, segments in state order (legend on top). */
+export function StackedBars({
+  rows,
+  states,
+  model,
+  loading,
+  error,
+  empty = 'Nothing under these filters.',
+}: {
+  rows: StackRow[]
+  states: State[]
+  model?: string
+  loading: boolean
+  error: string | null
+  empty?: string
+}) {
+  const data = {
+    labels: rows.map((r) => String(r.name ?? r.key)),
+    datasets: states.map((state) => ({
+      label: stateLabel(state, model),
+      data: rows.map((r) => Number(r[state] ?? 0)),
+      backgroundColor: STATE_COLORS[state],
+      borderColor: 'transparent',
+      borderWidth: 1,
+      borderSkipped: false as const,
+      borderRadius: 2,
+      barPercentage: 0.8,
+    })),
+  }
+  return (
+    <ChartStatus loading={loading} error={error} empty={!loading && !error && rows.length === 0 ? empty : undefined}>
+      <Bar
+        data={data}
+        options={{
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'top', labels: { boxWidth: 12, boxHeight: 12 } },
+            tooltip: { mode: 'index', intersect: false },
+          },
+          scales: {
+            x: { stacked: true, beginAtZero: true, grid: { display: false } },
+            y: { stacked: true, grid: { display: false } },
+          },
+        }}
+      />
+    </ChartStatus>
+  )
+}
+
+/** Simple counts as vertical bars (one series: no legend). */
+export function CountBars({
+  rows,
+  label,
+  loading,
+  error,
+}: {
+  rows: { key: string; count: number }[]
+  label: string
+  loading: boolean
+  error: string | null
+}) {
+  return (
+    <ChartStatus loading={loading} error={error} empty={!loading && !error && rows.length === 0 ? 'None yet.' : undefined}>
+      <Bar
+        data={{
+          labels: rows.map((r) => r.key),
+          datasets: [{ label, data: rows.map((r) => r.count), backgroundColor: STATE_COLORS.human, borderRadius: 4, maxBarThickness: 48 }],
+        }}
+        options={{
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { x: { grid: { display: false } }, y: { beginAtZero: true, grid: { display: false } } },
+        }}
+      />
+    </ChartStatus>
+  )
+}
+
+export function SortHeader({
+  label,
+  column,
+  sortBy,
+  sortDir,
+  onSort,
+}: {
+  label: string
+  column?: string
+  sortBy: string
+  sortDir: 'asc' | 'desc'
+  onSort: (column: string) => void
+}) {
+  if (!column) return <th>{label}</th>
+  return (
+    <th>
+      <button type="button" className="th-sort-btn" onClick={() => onSort(column)}>
+        {label}
+        {sortBy === column ? (sortDir === 'asc' ? ' ▲' : ' ▼') : ''}
+      </button>
+    </th>
+  )
+}
+
+export function Pager({
+  skip,
+  limit,
+  total,
+  shown,
+  onSkip,
+}: {
+  skip: number
+  limit: number
+  total: number
+  shown: number
+  onSkip: (skip: number) => void
+}) {
+  return (
+    <div className="pager">
+      <span className="muted">
+        {total === 0 ? 'No rows' : `${fmt(skip + 1)}–${fmt(skip + shown)} of ${fmt(total)}`}
+      </span>
+      <button type="button" className="btn" disabled={skip === 0} onClick={() => onSkip(Math.max(0, skip - limit))}>
+        Previous
+      </button>
+      <button type="button" className="btn" disabled={skip + limit >= total} onClick={() => onSkip(skip + limit)}>
+        Next
+      </button>
+    </div>
+  )
+}

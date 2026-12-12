@@ -4,7 +4,7 @@ import { OpsPage } from './shared/OpsPage'
 import { ConfigPage } from './shared/ConfigPage'
 import { AnalyticsPage } from './shared/AnalyticsPage'
 import type { ConfigEditor } from './shared/configData'
-import { AnalyticsTab } from './apps/talivo/analytics/AnalyticsTab'
+import { CardsTab } from './apps/talivo/cards/CardsTab'
 import { LearnTab } from './apps/talivo/learn/LearnTab'
 import { GuidesTab } from './apps/talivo/guides/GuidesTab'
 import { ReportTab } from './apps/talivo/report/ReportTab'
@@ -39,7 +39,7 @@ export const SHARED_PAGES: Page[] = [
 const OWN: Record<string, Partial<Pick<AdminApp, 'pages' | 'configEditors'>>> = {
   talivo: {
     pages: [
-      { id: 'cards', label: 'Cards', component: AnalyticsTab },
+      { id: 'cards', label: 'Cards', component: CardsTab },
       { id: 'learn', label: 'Learn', component: LearnTab },
       { id: 'guides', label: 'Guides', component: GuidesTab },
       { id: 'report', label: 'Report', component: ReportTab },

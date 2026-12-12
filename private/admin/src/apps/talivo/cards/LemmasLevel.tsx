@@ -1,0 +1,146 @@
+import { useState } from 'react'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { getLevelRows, getLevelStats, type LemmaRow, type LemmaStats } from '../lib/contracts/adminCardsContract'
+import type { LevelProps } from './CardsTab'
+import { GeneratePanel } from './GeneratePanel'
+import { barsHeight, errMessage, shortDate } from './format'
+import { ChartPanel, CountBars, KpiRow, Pager, SortHeader, StackedBars, StateChip } from './ui'
+
+const LEMMA_STATES = ['current', 'older', 'human', 'missing'] as const
+const LIMIT = 50
+
+/** Lemmas: one per concept and language, written by a text model or typed by hand. */
+export function LemmasLevel({ filters, dims, ready }: LevelProps) {
+  const stats = useQuery({
+    queryKey: ['admin', 'cards', 'lemmas', 'stats', filters],
+    queryFn: () => getLevelStats<LemmaStats>('lemmas', filters),
+    enabled: ready,
+    placeholderData: keepPreviousData,
+  })
+  const [sortBy, setSortBy] = useState('id')
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
+  const [skip, setSkip] = useState(0)
+  const [skipFor, setSkipFor] = useState(filters)
+  if (skipFor !== filters) {
+    setSkipFor(filters)
+    setSkip(0)
+  }
+  const rows = useQuery({
+    queryKey: ['admin', 'cards', 'lemmas', 'rows', filters, sortBy, sortDir, skip],
+    queryFn: () => getLevelRows<LemmaRow>('lemmas', filters, { sortBy, sortDir, skip, limit: LIMIT }),
+    enabled: ready,
+    placeholderData: keepPreviousData,
+  })
+
+  const s = stats.data
+  const loading = !s
+  const err = stats.isError ? errMessage(stats.error) : null
+  const model = s?.text_model ?? dims?.text_model
+  const slots = s ? s.total + s.states.missing : 0
+
+  function onSort(column: string) {
+    setSkip(0)
+    if (column === sortBy) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
+    else {
+      setSortBy(column)
+      setSortDir(column === 'updated_at' ? 'desc' : 'asc')
+    }
+  }
+
+  const items = rows.data?.items ?? []
+  const header = { sortBy, sortDir, onSort }
+  return (
+    <>
+      <KpiRow
+        loading={loading}
+        items={[
+          { label: 'Lemmas', value: s?.total ?? 0 },
+          { label: 'Current model', value: s?.states.current ?? 0, total: slots, state: 'current' },
+          { label: 'Older model only', value: s?.states.older ?? 0, total: slots, state: 'older' },
+          { label: 'Typed by hand', value: s?.states.human ?? 0, total: slots, state: 'human' },
+          { label: 'Missing', value: s?.states.missing ?? 0, total: slots, state: 'missing' },
+        ]}
+      />
+      <GeneratePanel
+        jobType="lemma_prefill"
+        title="Generate lemmas"
+        what="lemmas"
+        candidates={s?.candidates}
+        candidatesLoading={stats.isFetching}
+        filters={filters}
+        model={model}
+      />
+      <div className="cards-chart-grid">
+        <ChartPanel
+          title="Lemmas by language"
+          note={filters.entryKinds.length ? 'Missing lemmas are not counted while an entry kind is picked.' : undefined}
+          height={barsHeight(s?.by_language.length ?? 1)}
+        >
+          <StackedBars rows={s?.by_language ?? []} states={[...LEMMA_STATES]} model={model} loading={loading} error={err} />
+        </ChartPanel>
+        <ChartPanel title="Lemmas by text model" note="A lemma counts once for each model that wrote a version of it.">
+          <CountBars rows={s?.by_model ?? []} label="Lemmas" loading={loading} error={err} />
+        </ChartPanel>
+        <ChartPanel title="Lemmas by entry kind">
+          <CountBars rows={s?.by_entry_kind ?? []} label="Lemmas" loading={loading} error={err} />
+        </ChartPanel>
+      </div>
+
+      <section className="panel">
+        <div className="chart-panel-header">
+          <div className="chart-panel-header-text">
+            <h2>Lemmas</h2>
+          </div>
+        </div>
+        {rows.isError && <p className="error">{errMessage(rows.error)}</p>}
+        <div className="table-wrap cards-table-wrap">
+          <table className="data-table cards-table">
+            <thead>
+              <tr>
+                <SortHeader label="ID" column="id" {...header} />
+                <SortHeader label="Concept" column="term" {...header} />
+                <SortHeader label="Lang" column="language" {...header} />
+                <SortHeader label="Lemma" {...header} />
+                <SortHeader label="Kind" {...header} />
+                <SortHeader label="Model" {...header} />
+                <SortHeader label="Audio" {...header} />
+                <SortHeader label="Cards" {...header} />
+                <SortHeader label="Updated" column="updated_at" {...header} />
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((row) => (
+                <tr key={row.id}>
+                  <td>{row.id}</td>
+                  <td>
+                    {row.concept_term} <span className="muted">#{row.concept_id}</span>
+                  </td>
+                  <td>{row.language}</td>
+                  <td title={row.description ?? undefined}>
+                    <strong>{row.text ?? '—'}</strong>
+                    {row.ipa && <span className="muted"> /{row.ipa}/</span>}
+                  </td>
+                  <td>{row.entry_kind}</td>
+                  <td title={row.models.join(', ') || undefined}>
+                    <StateChip state={row.state} />
+                  </td>
+                  <td>{row.has_audio ? 'Yes' : '—'}</td>
+                  <td>{row.breakdown_count}</td>
+                  <td>{shortDate(row.updated_at)}</td>
+                </tr>
+              ))}
+              {rows.isPending && (
+                <tr>
+                  <td colSpan={9} className="muted">
+                    Loading…
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+        <Pager skip={skip} limit={LIMIT} total={rows.data?.total ?? 0} shown={items.length} onSkip={setSkip} />
+      </section>
+    </>
+  )
+}

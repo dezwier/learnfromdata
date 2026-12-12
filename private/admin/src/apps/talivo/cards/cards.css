@@ -1,0 +1,322 @@
+/* Talivo admin Cards tab: concepts, lemmas and cards. */
+
+.cards-tab .learn-charts-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.cards-tab .panel {
+  margin: 0;
+}
+
+/* Sidebar */
+.cards-level-toggle {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.cards-level-note {
+  margin: 0.4rem 0 0;
+  font-size: 0.8rem;
+}
+
+.cards-filter-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+/* Headline numbers */
+.cards-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.75rem;
+}
+
+.cards-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border, #e2e6ec);
+  border-radius: 8px;
+  background: var(--panel-bg, #fff);
+}
+
+.cards-kpi-label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  color: var(--muted, #5f6b7a);
+}
+
+.cards-kpi-value {
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cards-kpi-sub {
+  font-size: 0.8rem;
+  color: var(--muted, #5f6b7a);
+}
+
+.cards-state-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex: none;
+}
+
+.cards-state-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+
+/* Charts */
+.cards-chart-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 1rem;
+}
+
+.cards-chart-grid > .panel:first-child {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 900px) {
+  .cards-chart-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Generate */
+.cards-generate {
+  border-left: 4px solid #2b7e2b;
+}
+
+.cards-generate-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+}
+
+.cards-generate-count {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  flex: 1 1 260px;
+}
+
+.cards-generate-number {
+  font-size: 1.6rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cards-generate-max,
+.cards-generate-rerun,
+.cards-inline-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+}
+
+.cards-generate-max input {
+  width: 6rem;
+}
+
+.cards-generate-btn {
+  font-weight: 600;
+}
+
+/* Run progress */
+.cards-run {
+  margin-top: 0.85rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border, #e2e6ec);
+}
+
+.cards-run-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-bottom: 0.4rem;
+  font-size: 0.9rem;
+}
+
+.cards-run-status {
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  font-weight: 600;
+  font-size: 0.8rem;
+  background: #eef1f5;
+}
+
+.cards-run-running,
+.cards-run-pending {
+  background: #e3effb;
+  color: #1d5b99;
+}
+
+.cards-run-completed {
+  background: #e4f2e4;
+  color: #1f5f1f;
+}
+
+.cards-run-failed,
+.cards-run-cancelled {
+  color: #a8322d;
+}
+
+.cards-run-status.cards-run-failed,
+.cards-run-status.cards-run-cancelled {
+  background: #fbe7e6;
+}
+
+.cards-run-actions {
+  margin-left: auto;
+  display: inline-flex;
+  gap: 0.4rem;
+}
+
+.cards-progress {
+  position: relative;
+  display: flex;
+  height: 10px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: #eef1f5;
+}
+
+.cards-progress-done {
+  background: #2b7e2b;
+  transition: width 0.4s ease;
+}
+
+.cards-progress-failed {
+  margin-left: 2px;
+  background: #c4433d;
+  transition: width 0.4s ease;
+}
+
+.cards-progress-waiting {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(47, 127, 208, 0.35), transparent);
+  animation: cards-waiting 1.4s linear infinite;
+}
+
+@keyframes cards-waiting {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.cards-run-log {
+  max-height: 220px;
+  overflow: auto;
+  margin: 0.5rem 0 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  background: #1e232b;
+  color: #d7dde5;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  white-space: pre-wrap;
+}
+
+/* Tables */
+.cards-table td {
+  vertical-align: top;
+}
+
+.cards-cell-sub {
+  font-size: 0.8rem;
+  max-width: 22rem;
+}
+
+/* One line, the rest on hover (the cell's title). */
+.cards-cell-clip {
+  display: block;
+  max-width: 18rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Language pair grid */
+.cards-pair-grid-wrap {
+  height: 100%;
+  overflow: auto;
+}
+
+.cards-pair-grid {
+  border-collapse: separate;
+  border-spacing: 2px;
+  font-size: 0.8rem;
+}
+
+.cards-pair-grid th {
+  font-weight: 600;
+  padding: 0.2rem 0.4rem;
+  text-transform: uppercase;
+}
+
+.cards-pair-grid .cards-pair-corner {
+  text-transform: none;
+  font-weight: 400;
+  color: var(--muted, #5f6b7a);
+  text-align: left;
+}
+
+.cards-pair-grid td {
+  padding: 0;
+}
+
+.cards-pair-cell {
+  width: 3.2rem;
+  height: 2rem;
+  border: none;
+  border-radius: 4px;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.cards-pair-cell:hover {
+  outline: 2px solid #1e232b;
+}
+
+.cards-pair-empty {
+  background: transparent;
+}
+
+.cards-grid-placeholder {
+  height: 100%;
+  border-radius: 6px;
+  background: #eef1f5;
+  animation: cards-pulse 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes cards-pulse {
+  from {
+    opacity: 0.5;
+  }
+  to {
+    opacity: 1;
+  }
+}

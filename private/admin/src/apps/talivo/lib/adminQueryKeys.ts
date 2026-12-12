@@ -1,14 +1,6 @@
 /** Central query keys for admin API caches and invalidation. */
 
 export const adminQueryKeys = {
-  conceptsOverTime: (from: string, to: string, scope: string, entryKindsSorted: string) =>
-    ['admin', 'analytics', 'concepts-over-time', from, to, scope, entryKindsSorted] as const,
-
-  lemmasByLanguage: (scope: string) => ['admin', 'analytics', 'lemmas-by-language', scope] as const,
-
-  entryKindDistribution: (from: string, to: string, scope: string, entryKindsSorted: string) =>
-    ['admin', 'analytics', 'entry-kind-distribution', from, to, scope, entryKindsSorted] as const,
-
   userDimensions: () => ['admin', 'analytics', 'user-dimensions'] as const,
 
   usersOverTime: (from: string, to: string, nativeSorted: string, learningSorted: string) =>
@@ -129,55 +121,7 @@ export const adminQueryKeys = {
       reportTargetTypeSorted,
     ] as const,
 
-  conceptDimensions: () => ['admin', 'concepts', 'dimensions'] as const,
-
   conceptTopics: () => ['admin', 'topics'] as const,
-
-  conceptList: (
-    from: string,
-    to: string,
-    skip: number,
-    limit: number,
-    entryKindsSorted: string,
-    cefrSorted: string,
-    wordTypesSorted: string,
-    langsSorted: string,
-    userId: string,
-    termContains: string,
-    descriptionContains: string,
-    topicsSorted: string,
-    hasImageSorted: string,
-    topicVisibilitySorted: string,
-    sortBy: string,
-    sortDir: string,
-    lemmaModelsSorted = '',
-  ) =>
-    [
-      'admin',
-      'concepts',
-      'list',
-      from,
-      to,
-      skip,
-      limit,
-      entryKindsSorted,
-      cefrSorted,
-      wordTypesSorted,
-      langsSorted,
-      userId,
-      termContains,
-      descriptionContains,
-      topicsSorted,
-      hasImageSorted,
-      topicVisibilitySorted,
-      sortBy,
-      sortDir,
-      lemmaModelsSorted,
-    ] as const,
-
-  cronRun: (runId: string) => ['admin', 'cron-runs', runId] as const,
-
-  cronRuns: () => ['admin', 'cron-runs'] as const,
 
   ops: () => ['admin', 'ops'] as const,
 

@@ -4,12 +4,12 @@ import { adminQueryKeys } from '../lib/adminQueryKeys'
 import {
   getConceptAdminTopics,
   updateConceptAdmin,
-  type ConceptAdminListItem,
   type ConceptAdminTopicSummary,
 } from '../lib/contracts/adminConceptContract'
+import type { ConceptRow } from '../lib/contracts/adminCardsContract'
 
 type ConceptEditModalProps = {
-  row: ConceptAdminListItem
+  row: ConceptRow
   onClose: () => void
   onSaved: (message: string) => void
 }

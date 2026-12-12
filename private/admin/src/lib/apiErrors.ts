@@ -25,7 +25,7 @@ export function messageFromApiError(
       return (
         'Admin API not found (404). The server you are calling does not expose /api/v1/admin/… yet. ' +
         'Deploy the latest `api/` code to Railway (includes admin analytics & reports), then retry. ' +
-        'Check GET /api/v1/admin/analytics/concepts-over-time in /docs on the same host.'
+        'Check GET /api/v1/admin/cards/dimensions in /docs on the same host.'
       )
     }
     return o.detail

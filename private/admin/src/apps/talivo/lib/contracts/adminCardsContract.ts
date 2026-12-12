@@ -1,0 +1,236 @@
+import { apiFetch } from '../../../../lib/api'
+
+/** The Cards tab: concepts, lemmas and cards under one filter set (Talivo `admin_cards.py`). */
+
+export type CardsLevel = 'concepts' | 'lemmas' | 'cards'
+export type EntryKind = 'word' | 'phrase' | 'sentence'
+
+export type CardsFilters = {
+  topicIds: number[]
+  cefr: string[]
+  wordTypes: string[]
+  term: string
+  /** Lemma languages; empty = every enabled language. */
+  languages: string[]
+  /** Card explanation languages; empty = every enabled language. */
+  natives: string[]
+  entryKinds: EntryKind[]
+}
+
+export type CardsTopic = { id: number; name: string; icon: string | null; visibility: string; count: number }
+
+export type CardsDimensions = {
+  topics: CardsTopic[]
+  cefr_levels: string[]
+  word_types: string[]
+  languages: { code: string; name: string; enabled: boolean }[]
+  text_model: string
+  image_model: string
+  text_models: string[]
+  image_models: string[]
+}
+
+/** Candidates of a level's generate button: without rerun, and with it. */
+export type Candidates = { missing: number; rerun: number }
+
+/** A stacked chart row: its key and a count per state. */
+export type StackRow = { key: string; name?: string } & Partial<Record<string, number | string>>
+
+export type ConceptStats = {
+  total: number
+  image: { current: number; older: number; none: number }
+  image_model: string
+  by_cefr: StackRow[]
+  by_word_type: StackRow[]
+  by_topic: StackRow[]
+  candidates: Candidates
+}
+
+export type LemmaStats = {
+  total: number
+  states: { current: number; older: number; human: number; missing: number }
+  text_model: string
+  by_language: (StackRow & { audio: number })[]
+  by_entry_kind: { key: string; count: number }[]
+  by_model: { key: string; count: number }[]
+  candidates: Candidates
+}
+
+export type CardPair = {
+  language: string
+  native: string
+  total: number
+  current: number
+  older: number
+  missing: number
+}
+
+export type CardStats = {
+  total: number
+  states: { current: number; older: number; missing: number }
+  text_model: string
+  pairs: CardPair[]
+  language_names: Record<string, string>
+  by_model: { key: string; count: number }[]
+  candidates: Candidates
+}
+
+export type CardsTopicRef = { id: number; name: string; icon: string | null }
+
+export type ConceptRow = {
+  id: number
+  term: string
+  description: string | null
+  example_sentence: string | null
+  cefr: string | null
+  word_type: string | null
+  attribution: string | null
+  user_id: number | null
+  created_at: string
+  topics: CardsTopicRef[]
+  image_url: string | null
+  image_models: string[]
+  image_state: 'current' | 'older' | 'none'
+  lemma_count: number
+  lemma_languages: string[]
+}
+
+export type LemmaRow = {
+  id: number
+  concept_id: number
+  concept_term: string
+  language: string
+  text: string | null
+  ipa: string | null
+  description: string | null
+  entry_kind: string
+  models: string[]
+  state: 'current' | 'older' | 'human'
+  has_audio: boolean
+  breakdown_count: number
+  updated_at: string
+}
+
+export type CardRow = {
+  lemma_id: number
+  concept_id: number
+  concept_term: string
+  language: string
+  native: string
+  text: string | null
+  entry_kind: string
+  models: string[]
+  state: 'current' | 'older' | 'missing'
+  created_at: string | null
+}
+
+export type Page<T> = { items: T[]; total: number }
+
+export type RowsQuery = {
+  sortBy: string
+  sortDir: 'asc' | 'desc'
+  skip: number
+  limit: number
+  state?: string
+}
+
+export function filtersQuery(f: CardsFilters): URLSearchParams {
+  const q = new URLSearchParams()
+  for (const id of f.topicIds) q.append('topic_id', String(id))
+  for (const c of f.cefr) q.append('cefr', c)
+  for (const w of f.wordTypes) q.append('word_type', w)
+  if (f.term.trim()) q.set('term', f.term.trim())
+  for (const l of f.languages) q.append('language', l)
+  for (const n of f.natives) q.append('native', n)
+  for (const k of f.entryKinds) q.append('entry_kind', k)
+  return q
+}
+
+export function getCardsDimensions(): Promise<CardsDimensions> {
+  return apiFetch<CardsDimensions>('/api/v1/admin/cards/dimensions')
+}
+
+export function getLevelStats<T>(level: CardsLevel, f: CardsFilters): Promise<T> {
+  return apiFetch<T>(`/api/v1/admin/cards/${level}/stats?${filtersQuery(f).toString()}`)
+}
+
+export function getLevelRows<T>(level: CardsLevel, f: CardsFilters, rows: RowsQuery): Promise<Page<T>> {
+  const q = filtersQuery(f)
+  q.set('sort_by', rows.sortBy)
+  q.set('sort_dir', rows.sortDir)
+  q.set('skip', String(rows.skip))
+  q.set('limit', String(rows.limit))
+  if (rows.state) q.set('state', rows.state)
+  return apiFetch<Page<T>>(`/api/v1/admin/cards/${level}/rows?${q.toString()}`)
+}
+
+// --- Generate buttons: admin prefill runs ---------------------------------------------------
+
+export type RunJobType = 'image_prefill' | 'lemma_prefill' | 'grammar_breakdown_prefill'
+export type RunStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled'
+
+export type Run = {
+  id: string
+  job_type: RunJobType
+  status: RunStatus
+  rerun: boolean
+  max_items: number
+  candidate_count: number
+  total: number
+  done: number
+  failed: number
+  filters: Record<string, unknown>
+  admin_user_id: number
+  exit_code: number | null
+  error: string | null
+  cancel_requested: boolean
+  started_at: string
+  finished_at: string | null
+}
+
+export type RunLogs = { lines: string[]; cursor: number; status: RunStatus; done: boolean }
+
+function filtersBody(f: CardsFilters) {
+  return {
+    topic_ids: f.topicIds,
+    cefr: f.cefr,
+    word_types: f.wordTypes,
+    term: f.term.trim(),
+    languages: f.languages,
+    natives: f.natives,
+    entry_kinds: f.entryKinds,
+  }
+}
+
+export function startRun(args: {
+  jobType: RunJobType
+  maxItems: number
+  rerun: boolean
+  filters: CardsFilters
+}): Promise<Run> {
+  return apiFetch<Run>('/api/v1/admin/cron-runs', {
+    method: 'POST',
+    body: JSON.stringify({
+      job_type: args.jobType,
+      max_items: args.maxItems,
+      rerun: args.rerun,
+      filters: filtersBody(args.filters),
+    }),
+  })
+}
+
+export function getRun(runId: string): Promise<Run> {
+  return apiFetch<Run>(`/api/v1/admin/cron-runs/${runId}`)
+}
+
+export function getRunLogs(runId: string, cursor: number): Promise<RunLogs> {
+  return apiFetch<RunLogs>(`/api/v1/admin/cron-runs/${runId}/logs?cursor=${cursor}`)
+}
+
+export function cancelRun(runId: string): Promise<Run> {
+  return apiFetch<Run>(`/api/v1/admin/cron-runs/${runId}/cancel`, { method: 'POST' })
+}
+
+export function listRuns(limit = 20): Promise<{ items: Run[] }> {
+  return apiFetch<{ items: Run[] }>(`/api/v1/admin/cron-runs?limit=${limit}`)
+}

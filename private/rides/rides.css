@@ -91,17 +91,59 @@ body.panel-closed .drawer { --free-left: 16px; }
 .drawer-stats { display: flex; flex-wrap: wrap; gap: 4px 22px; }
 .drawer-stats b { font-size: 18px; font-weight: 500; }
 .drawer-stats span { color: var(--muted); font-size: 13px; margin-left: 4px; }
-.drawer-body { display: flex; gap: 14px; min-height: 0; }
-.chart { flex: 0 0 38%; min-width: 220px; display: grid; grid-template-columns: auto 1fr; grid-template-rows: 1fr auto; gap: 2px 6px; height: 132px; }
-.chart > .pulse.chart { grid-column: 1 / -1; grid-row: 1 / -1; height: 132px; }
-.chart svg { width: 100%; height: 112px; display: block; cursor: crosshair; touch-action: none; }
-.chart .area { fill: var(--accent); opacity: 0.16; }
-.chart .line { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
-.chart .cursor { stroke: var(--fg); stroke-width: 1; vector-effect: non-scaling-stroke; opacity: 0.6; }
-.chart-labels { display: flex; flex-direction: column; justify-content: space-between; font-size: 11px; color: var(--muted); text-align: right; height: 112px; }
-.chart-km { grid-column: 2; display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
-.photos { flex: 1; min-width: 0; display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 4px; height: 136px; }
+.drawer-body { display: flex; gap: 12px; min-height: 0; }
+.pane { flex: 1; min-width: 0; }
+
+/* A ride's two tabs, and a peek at the one not shown. */
+.drawer-tabs { display: flex; gap: 4px; margin-bottom: -2px; }
+.drawer-tabs button { border: 0; background: none; padding: 5px 12px; border-radius: 999px; font-size: 14px; color: var(--muted); }
+.drawer-tabs button span { font-size: 12px; opacity: 0.8; margin-left: 2px; }
+.drawer-tabs button[aria-selected="true"] { background: var(--soft); color: var(--fg); font-weight: 500; }
+.drawer-tabs button:hover { color: var(--fg); }
+.peek { flex: 0 0 150px; display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--soft); text-align: left; overflow: hidden; transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease); }
+.peek:hover { transform: translateY(-2px); box-shadow: 0 4px 14px rgb(0 0 0 / 0.12); }
+.peek > .pulse { flex: 1; border-radius: 8px; }
+.peek-art { flex: 1; min-height: 0; display: block; }
+.peek-art svg { width: 100%; height: 100%; display: block; }
+.peek-art .area { fill: var(--accent); opacity: 0.2; }
+.peek-art .line { fill: none; stroke: var(--accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.peek-art.stack { position: relative; }
+.peek-art.stack img, .peek-art.stack video { position: absolute; top: 6px; width: 64%; aspect-ratio: 1; object-fit: cover; border-radius: 8px;
+  border: 2px solid var(--card); box-shadow: 0 2px 8px rgb(0 0 0 / 0.2); }
+.peek-art.stack > :nth-child(1) { left: 0; transform: rotate(-6deg); }
+.peek-art.stack > :nth-child(2) { left: 18%; transform: rotate(2deg); z-index: 1; }
+.peek-art.stack > :nth-child(3) { left: 36%; transform: rotate(8deg); z-index: 2; }
+.peek-label { font-size: 13px; font-weight: 500; color: var(--fg); }
+
+/* Elevation: grid, axes, the line coloured by gradient, a readout under the cursor. */
+.chart { display: flex; flex-direction: column; gap: 6px; height: 196px; }
+.chart > .pulse.chart { height: 196px; }
+.elev-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; font-size: 13px; color: var(--muted); }
+.elev-head b { color: var(--fg); font-weight: 500; font-size: 15px; }
+.elev-legend { margin-left: auto; display: inline-flex; align-items: center; gap: 4px 10px; font-size: 11px; }
+.elev-legend i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
+.elev-plot { position: relative; flex: 1; min-height: 0; }
+.elev-plot svg { position: absolute; inset: 0; display: block; touch-action: none; }
+.elev-plot .grid line { stroke: var(--line); stroke-width: 1; shape-rendering: crispEdges; }
+.elev-plot .grid text { fill: var(--muted); font-size: 10.5px; font-family: inherit; }
+.elev-plot .fill-top { stop-color: var(--accent); stop-opacity: 0.32; }
+.elev-plot .fill-bottom { stop-color: var(--accent); stop-opacity: 0.03; }
+.elev-plot .line { fill: none; stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
+.g0 { stroke: #5e8b73; background: #5e8b73; }
+.g1 { stroke: #d4a72c; background: #d4a72c; }
+.g2 { stroke: #e0752d; background: #e0752d; }
+.g3 { stroke: #c8372d; background: #c8372d; }
+.elev-plot .cursor { stroke: var(--fg); stroke-width: 1; opacity: 0.5; stroke-dasharray: 3 3; }
+.elev-plot .dot { fill: var(--card); stroke: var(--fg); stroke-width: 2; }
+.elev-plot .hit { fill: transparent; cursor: crosshair; }
+.elev-tip { position: absolute; top: 0; pointer-events: none; white-space: nowrap; font-size: 12px; padding: 3px 8px; border-radius: 6px;
+  background: var(--fg); color: var(--bg); box-shadow: 0 2px 8px rgb(0 0 0 / 0.2); }
+
+.photos { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 4px; height: 136px; }
 .drawer[data-kind="travel"] .photos { height: 176px; }
+.drawer[data-kind="ride"] .photos { height: 196px; }
+.drawer[data-kind="ride"] .photos .pulse.photo { flex-basis: 190px; height: 190px; }
 .photos .pulse.photo { flex: 0 0 132px; height: 132px; border-radius: 10px; }
 .drawer[data-kind="travel"] .photos .pulse.photo { flex-basis: 172px; height: 172px; }
 .photo { position: relative; flex: none; height: 100%; aspect-ratio: 1; padding: 0; border: 0; border-radius: 10px; overflow: hidden; background: var(--soft); scroll-snap-align: start; }
@@ -147,11 +189,15 @@ body.panel-closed .drawer { --free-left: 16px; }
   body.panel-closed #panel { transform: translateY(calc(-100% - 24px)); }
   .actions { top: auto; bottom: 16px; right: 16px; }
   .drawer, body.panel-closed .drawer { left: 8px; right: 8px; bottom: 8px; max-height: 58vh; overflow-y: auto; }
-  .drawer-body { flex-direction: column; }
-  .chart { flex: none; min-width: 0; }
-  .photos, .drawer[data-kind="travel"] .photos { height: 120px; flex: none; }
-  .photos .pulse.photo, .drawer[data-kind="travel"] .photos .pulse.photo { flex-basis: 120px; height: 120px; }
+  .peek { flex-basis: 96px; padding: 8px; }
+  .peek-label { font-size: 12px; }
+  .elev-legend { display: none; }
+  .photos, .drawer[data-kind] .photos { height: 150px; }
+  .photos .pulse.photo, .drawer[data-kind] .photos .pulse.photo { flex-basis: 146px; height: 146px; }
+  .chart, .chart > .pulse.chart { height: 150px; }
   .drawer-head { flex-wrap: wrap; }
+  .drawer-names { flex-basis: calc(100% - 70px); }
+  .drawer-head .icon { order: 2; }
   .drawer-head .chip { order: 3; margin-left: 22px; }
   .viewer-stage { inset: 56px 8px 56px; }
   .viewer-stage img, .viewer-stage video { max-width: calc(100vw - 16px); max-height: calc(100vh - 112px); }

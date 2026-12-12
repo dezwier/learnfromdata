@@ -23,9 +23,11 @@ Variables on `learnfromdata-web` (`website/start.sh`): `CYCLETRAVELS_API_UPSTREA
 production), `CYCLETRAVELS_SITE_GATEWAY_KEY`, `MAPBOX_TOKEN`.
 
 Files: `index.html` (layout), `rides.js` (data and panel), `map.js` (Mapbox GL JS, styled like the
-phone app's map; the camera keeps the world in the space the panel leaves free), `drawer.js` (the drawer along the bottom: a ride's stats,
-elevation and photos, or a travel's stats and photos, and the full-screen viewer; photos come
-from the API's `.../photos` with one-hour signed links), `settings.js`
+phone app's map; the camera keeps the world in the space the panel leaves free), `drawer.js` (the drawer along the bottom: a ride's stats, then
+Photos and Elevation tabs with a peek of the other one, or a travel's stats and photos, and the full-screen viewer; photos come
+from the API's `.../photos` with one-hour signed links), `elevation.js` (the elevation chart:
+grid, axes, the line coloured by gradient, a readout and the spot on the map; the peek's
+sparkline), `settings.js`
 (the map's look: Monotone, Colour or Satellite, kept in the browser; roads, transit and 3D are
 off in all three, the light follows the device's clock, the view opens on Europe), `rides.css`.
 

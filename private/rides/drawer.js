@@ -50,7 +50,10 @@
       .map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join("");
   }
 
-  // ---- a ride ----
+  // ---- a ride: two tabs, Photos and Elevation, and a peek of the one not shown ----
+  let tab = "photos"; // the last one chosen, kept from ride to ride
+  let ride = null; // { photos: list|null, detail: object|null } as they arrive
+
   function showRide(p, base) {
     const mine = open("ride");
     const when = p.started_at ? new Date(p.started_at) : null;
@@ -62,22 +65,78 @@
       [p.distance_m && p.duration_s ? (p.distance_m / p.duration_s * 3.6).toFixed(1) : null, "km/h"],
       [p.elevation_m ? number.format(Math.round(p.elevation_m)) : null, "m climbed"],
     ]);
-    $("drawer-chart").hidden = false;
+    ride = { photos: null, detail: null };
+    $("drawer-tabs").hidden = false;
+    $("tab-photos-count").textContent = "";
     $("drawer-chart").innerHTML = '<span class="pulse chart"></span>';
     showPhotosLoading();
+    $("drawer-peek").innerHTML = '<span class="pulse"></span>';
+    $("drawer-peek").hidden = false;
+    setTab(tab);
     io.json(`${base}/activities/${p.id}/detail`).then(
-      (d) => mine === token && drawChart(d),
-      () => mine === token && ($("drawer-chart").hidden = true),
+      (d) => { if (mine === token) { ride.detail = ElevationChart.has(d) ? d : false; arrived(); } },
+      () => { if (mine === token) { ride.detail = false; arrived(); } },
     );
     io.json(`${base}/activities/${p.id}/photos`).then(
-      (list) => mine === token && showPhotos(list),
-      () => mine === token && showPhotos([]),
+      (list) => { if (mine === token) { ride.photos = list || []; showPhotos(ride.photos); arrived(); } },
+      () => { if (mine === token) { ride.photos = []; showPhotos([]); arrived(); } },
     );
+  }
+
+  // Each answer: draw it, then drop a tab that has nothing to show.
+  function arrived() {
+    if (ride.detail) {
+      if (!$("drawer-chart").querySelector(".elev-plot")) {
+        ElevationChart.draw($("drawer-chart"), ride.detail, { onPoint: io.onPoint, along: alongTrack(ride.detail.coordinates || []) });
+      }
+    }
+    if (ride.photos) $("tab-photos-count").textContent = ride.photos.length ? ride.photos.length : "";
+    const noPhotos = ride.photos && !ride.photos.length;
+    const noChart = ride.detail === false;
+    if (noPhotos || noChart) {
+      $("drawer-tabs").hidden = true;
+      $("drawer-peek").hidden = true;
+      setTab(noPhotos && !noChart ? "elevation" : "photos", false);
+      return;
+    }
+    peek();
+  }
+
+  function setTab(name, remember = true) {
+    if (remember) tab = name;
+    for (const b of $("drawer-tabs").children) b.setAttribute("aria-selected", String(b.dataset.tab === name));
+    $("drawer-photos").hidden = name !== "photos";
+    $("drawer-chart").hidden = name !== "elevation";
+    $("drawer").dataset.tab = name;
+    if (name !== "elevation") io.onPoint(null);
+    if (ride) peek();
+  }
+
+  // The peek: the tab not shown, small, at the side; a click opens it.
+  function peek() {
+    const box = $("drawer-peek");
+    if ($("drawer-tabs").hidden) return;
+    const other = $("drawer").dataset.tab === "photos" ? "elevation" : "photos";
+    box.onclick = () => setTab(other);
+    if (other === "elevation") {
+      if (!ride.detail) { box.innerHTML = '<span class="pulse"></span>'; return; }
+      box.innerHTML = '<span class="peek-art"></span><span class="peek-label">Elevation ›</span>';
+      ElevationChart.spark(box.querySelector(".peek-art"), ride.detail);
+      box.setAttribute("aria-label", "Show the elevation");
+    } else {
+      if (!ride.photos) { box.innerHTML = '<span class="pulse"></span>'; return; }
+      const shown = ride.photos.filter((ph) => ph.src).slice(0, 3);
+      box.innerHTML = `<span class="peek-art stack">${shown.map((ph) => ph.kind === "video"
+        ? `<video src="${ph.src}#t=0.5" muted preload="metadata"></video>` : `<img src="${ph.src}" alt="">`).join("")}</span>`
+        + `<span class="peek-label">${ride.photos.length} ${ride.photos.length === 1 ? "photo" : "photos"} ›</span>`;
+      box.setAttribute("aria-label", "Show the photos");
+    }
   }
 
   // ---- a travel ----
   function showTravel(t, totals, base) {
     const mine = open("travel");
+    ride = null;
     head(t.color, t.title, t.span || "", null);
     stats([
       [number.format(totals.rides), totals.rides === 1 ? "ride" : "rides"],
@@ -85,46 +144,14 @@
       [number.format(Math.round(totals.climb)), "m climbed"],
       [totals.days ? number.format(totals.days) : null, totals.days === 1 ? "day on the bike" : "days on the bike"],
     ]);
-    $("drawer-chart").hidden = true;
+    $("drawer-tabs").hidden = true;
+    $("drawer-peek").hidden = true;
+    setTab("photos", false);
     showPhotosLoading();
     io.json(`${base}/stories/${t.id}/photos`).then(
       (list) => mine === token && showPhotos(list),
       () => mine === token && showPhotos([]),
     );
-  }
-
-  // ---- elevation ----
-  function drawChart(detail) {
-    const box = $("drawer-chart");
-    const samples = (detail.elevation_profile || []).filter((s) => Number.isFinite(s.ele_m));
-    if (samples.length < 2) { box.hidden = true; return; }
-    const W = 600, H = 120;
-    const maxD = samples[samples.length - 1].d_m || 1;
-    let lo = Infinity, hi = -Infinity;
-    for (const s of samples) { lo = Math.min(lo, s.ele_m); hi = Math.max(hi, s.ele_m); }
-    const pad = Math.max(10, (hi - lo) * 0.12);
-    const y0 = lo - pad, y1 = hi + pad;
-    const x = (d) => (d / maxD) * W;
-    const y = (e) => H - ((e - y0) / (y1 - y0)) * H;
-    const line = samples.map((s, i) => `${i ? "L" : "M"}${x(s.d_m).toFixed(1)},${y(s.ele_m).toFixed(1)}`).join("");
-    box.innerHTML = `
-      <div class="chart-labels"><span>${number.format(Math.round(hi))} m</span><span>${number.format(Math.round(lo))} m</span></div>
-      <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="Elevation profile">
-        <path class="area" d="${line}L${W},${H}L0,${H}Z"/><path class="line" d="${line}"/>
-        <line class="cursor" x1="0" x2="0" y1="0" y2="${H}" hidden/>
-      </svg>
-      <div class="chart-km"><span>0</span><span>${(maxD / 1000).toFixed(maxD < 10000 ? 1 : 0)} km</span></div>`;
-    const svg = box.querySelector("svg");
-    const cursor = box.querySelector(".cursor");
-    const along = alongTrack(detail.coordinates || []);
-    svg.onpointermove = (e) => {
-      const r = svg.getBoundingClientRect();
-      const d = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * maxD;
-      cursor.setAttribute("x1", x(d)); cursor.setAttribute("x2", x(d));
-      cursor.hidden = false;
-      io.onPoint(along(d));
-    };
-    svg.onpointerleave = () => { cursor.hidden = true; io.onPoint(null); };
   }
 
   // The point d metres along the track (coordinates [lng, lat, ...]).
@@ -182,6 +209,7 @@
         media.addEventListener("error", () => b.remove());
         ph.src = src;
         b.append(media);
+        if (ride && $("drawer").dataset.tab === "elevation") peek();
       });
     });
   }
@@ -217,6 +245,7 @@
     init(handlers) {
       io = handlers;
       $("drawer-close").onclick = () => { close(); io.onClose(); };
+      for (const b of $("drawer-tabs").children) b.onclick = () => setTab(b.dataset.tab);
       $("viewer-close").onclick = closeViewer;
       $("viewer-prev").onclick = () => viewer(at - 1);
       $("viewer-next").onclick = () => viewer(at + 1);

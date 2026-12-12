@@ -1415,6 +1415,18 @@ html:not([data-auth]) #nav-login {
   .fill-main[data-slides] {
     height: 100dvh;
   }
+  /* A page that scrolls itself (BaseLayout flow, App Monitoring): main in the flow under the
+     sticky bar, its frames as tall as their content (set from the frame's lfd-height). */
+  .fill-main[data-flow] {
+    position: relative;
+    top: auto;
+    height: auto;
+    min-height: calc(100dvh - var(--header-h, 4.3rem));
+    transform: none;
+  }
+  .fill-main[data-flow] .artifact-app {
+    flex: 1 0 auto;
+  }
 }
 .artifact-app {
   display: block;

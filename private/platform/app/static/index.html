@@ -17,6 +17,21 @@
   root.dataset.theme = theme === "dark" ? "dark" : "light";
   if (params.get("embed") === "1" && window.parent !== window) {
     root.classList.add("lfd-embed");
+    // How tall the page is, from the start and whenever it changes: on a phone the site makes the
+    // frame that tall and scrolls its own page (iOS would not scroll a frame that is still settling).
+    let sent = 0;
+    const tell = () => {
+      const height = Math.ceil(root.getBoundingClientRect().height);
+      if (height === sent || !height) return;
+      sent = height;
+      window.parent.postMessage({ type: "lfd-height", height }, location.origin);
+    };
+    new ResizeObserver(tell).observe(root);
+    // Once more when loaded, in case the site's page was not listening yet the first time.
+    window.addEventListener("load", () => {
+      sent = 0;
+      tell();
+    });
     window.addEventListener("message", (e) => {
       if (e.origin !== location.origin || !e.data || e.data.type !== "lfd-theme") return;
       if (e.data.theme === "light" || e.data.theme === "dark") {

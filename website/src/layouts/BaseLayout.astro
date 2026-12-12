@@ -15,6 +15,10 @@ interface Props {
   product?: "studio" | "talivo" | "mesozoica";
   /** Full-screen app view (artifacts): main fills the viewport under the header, no footer. */
   fill?: boolean;
+  /** With fill: on a phone the page itself scrolls and each frame is as tall as its content (it
+   *  says how tall: {type: "lfd-height"}). iOS hands a swipe to the page rather than to a frame
+   *  while the frame is still settling, so a frame that scrolls itself does not move. */
+  flow?: boolean;
   /** The share image (og:image, 1200×630 JPEG) instead of the product's, e.g. an app page's. */
   ogImage?: { path: string; alt: string };
   /** Keep the page out of search engines (private pages). */
@@ -28,6 +32,7 @@ const {
   description = "Learn from Data — applied AI products and teaching.",
   product = "studio",
   fill = false,
+  flow = false,
   noindex = false,
   privatePath,
   ogImage,
@@ -222,7 +227,7 @@ const ogImageUrl = new URL(og.path, site).href;
       id="nav-backdrop"
       type="button"
     ></button>
-    <main class={fill ? "fill-main" : "mx-auto max-w-[80rem] px-3.5 pb-20 pt-10 sm:px-6"}>
+    <main class={fill ? "fill-main" : "mx-auto max-w-[80rem] px-3.5 pb-20 pt-10 sm:px-6"} data-flow={fill && flow ? "" : undefined}>
       <slot />
     </main>
     {fill ? null : (

@@ -42,10 +42,6 @@
     </div>
     <button type="button" class="icon" id="panel-close" aria-label="Hide travels">‹</button>
   </header>
-  <div class="seg" id="mode" hidden>
-    <button type="button" data-mode="mine" class="active">My rides</button>
-    <button type="button" data-mode="example">Example</button>
-  </div>
   <div class="note" id="note" hidden></div>
   <div class="totals" id="totals">
     <div><b id="t-rides"><span class="pulse num"></span></b><span>rides</span></div>
@@ -56,14 +52,17 @@
     <li class="pulse row"></li><li class="pulse row"></li><li class="pulse row"></li><li class="pulse row"></li>
   </ul>
 </aside>
-<button type="button" class="icon floating" id="panel-open" aria-label="Show travels" hidden>☰</button>
+<button type="button" class="icon floating" id="panel-open" aria-label="Show travels" aria-hidden="true" tabindex="-1">☰</button>
 
 <div id="actions" class="actions">
+  <button type="button" class="icon" id="settings-button" aria-label="Map options" title="Map options">⚙</button>
   <button type="button" class="primary" id="login" hidden>Log in</button>
   <label class="primary" id="upload" hidden>Upload rides
     <input type="file" id="upload-file" accept=".gpx,.zip" multiple hidden>
   </label>
 </div>
+
+<div id="settings" class="settings" hidden></div>
 
 <section id="ride" class="ride" hidden aria-live="polite">
   <div class="ride-head">
@@ -78,6 +77,7 @@
 <div id="toast" class="toast" hidden></div>
 
 <script src="map.js"></script>
+<script src="settings.js"></script>
 <script src="rides.js"></script>
 </body>
 </html>

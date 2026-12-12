@@ -23,4 +23,6 @@ Variables on `learnfromdata-web` (`website/start.sh`): `CYCLETRAVELS_API_UPSTREA
 production), `CYCLETRAVELS_SITE_GATEWAY_KEY`, `MAPBOX_TOKEN`.
 
 Files: `index.html` (layout), `rides.js` (data and panel), `map.js` (Mapbox GL JS, styled like the
-phone app's map), `rides.css`.
+phone app's map; the camera keeps the world in the space the panel leaves free), `settings.js`
+(map options behind ⚙: streets or satellite, light, colours, labels, 3D, globe or flat; kept in
+the browser), `rides.css`.

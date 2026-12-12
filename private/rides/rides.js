@@ -9,12 +9,13 @@
   const day = new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
   const wide = () => window.matchMedia("(min-width: 721px)").matches;
 
-  const state = { token: null, mode: "example", rides: null, travels: [], travelId: null, rider: null };
+  const state = { token: null, rides: null, travels: [], travelId: null, rider: null };
+  const mine = () => Boolean(state.token);
 
   // ---- API ----
   async function api(path, options = {}) {
     const headers = { ...(options.headers || {}) };
-    if (state.token && state.mode === "mine") headers.Authorization = `Bearer ${state.token}`;
+    if (state.token) headers.Authorization = `Bearer ${state.token}`;
     const res = await fetch(`api/${path}`, { ...options, headers, credentials: "same-origin" });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw Object.assign(new Error(body.detail || `HTTP ${res.status}`), { status: res.status });
@@ -25,15 +26,13 @@
     try {
       const session = await api("session", { method: "POST" });
       state.token = session.access_token;
-      state.mode = "mine";
     } catch (e) {
       state.token = null;
-      state.mode = "example";
     }
   }
 
   async function load() {
-    const prefix = state.mode === "mine" ? "v1" : "v1/example";
+    const prefix = mine() ? "v1" : "v1/example";
     showLoading();
     try {
       const [rides, stories] = await Promise.all([
@@ -46,14 +45,14 @@
     } catch (e) {
       state.rides = { type: "FeatureCollection", features: [] };
       state.travels = [];
-      toast(state.mode === "mine" ? "Could not load your rides." : "The example map is not available.", true);
+      toast(mine() ? "Could not load your rides." : "The example map is not available.", true);
     }
     state.travelId = null;
     RideMap.setRides(state.rides);
     RideMap.setTravel(null);
     closeRide();
     render();
-    RideMap.fit(boundsOf(state.rides.features), panelInset());
+    RideMap.fit(boundsOf(state.rides.features));
   }
 
   // ---- data ----
@@ -98,8 +97,11 @@
   }
 
   // ---- view ----
+  // What the open panel covers, from its layout (not its slide transform).
   function panelInset() {
-    return !$("panel").hidden && wide() ? $("panel").offsetWidth + 16 : 0;
+    const panel = $("panel");
+    if (document.body.classList.contains("panel-closed")) return { top: 0, left: 0 };
+    return wide() ? { left: panel.offsetLeft + panel.offsetWidth } : { top: panel.offsetTop + panel.offsetHeight };
   }
 
   function showLoading() {
@@ -113,17 +115,15 @@
     $("t-km").textContent = number.format(Math.round(t.km));
     $("t-climb").textContent = number.format(Math.round(t.climb));
 
-    const signedIn = Boolean(state.token);
-    $("mode").hidden = !signedIn;
-    for (const b of $("mode").querySelectorAll("button")) b.classList.toggle("active", b.dataset.mode === state.mode);
+    const signedIn = mine();
     // Inside the site its top bar has Log in already; the panel's note links to it too.
     $("login").hidden = signedIn || document.documentElement.classList.contains("lfd-embed");
-    $("upload").hidden = state.mode !== "mine";
+    $("upload").hidden = !signedIn;
     const note = $("note");
-    note.hidden = state.mode === "mine" && state.rides.features.length > 0;
-    if (state.mode === "example") {
+    note.hidden = signedIn && state.rides.features.length > 0;
+    if (!signedIn) {
       note.innerHTML = `An example: the travels of ${escape(state.rider || "a rider")}. `
-        + (signedIn ? "" : '<a href="#" data-login>Log in</a> to put your own rides on the map.');
+        + '<a href="#" data-login>Log in</a> to put your own rides on the map.';
     } else {
       note.textContent = "No rides yet. Upload GPX files, or a zip of them, to put your rides on the map. "
         + "Rides from the Cycle Travels app show here too when you sign in there with the same email.";
@@ -131,10 +131,10 @@
 
     const list = $("travels");
     list.innerHTML = "";
-    if (!state.travels.length && state.mode === "mine" && state.rides.features.length) {
+    if (!state.travels.length && signedIn && state.rides.features.length) {
       list.innerHTML = '<li class="empty">No travels yet: group rides into travels in the Cycle Travels app.</li>';
     }
-    if (state.travels.length) list.append(travelRow(null, state.mode === "mine" ? "All rides" : "All travels", `${state.travels.length} travels`));
+    if (state.travels.length) list.append(travelRow(null, signedIn ? "All rides" : "All travels", `${state.travels.length} travels`));
     for (const t of state.travels) list.append(travelRow(t, t.title, travelLine(t)));
   }
 
@@ -168,7 +168,7 @@
     state.travelId = id;
     RideMap.setTravel(id);
     const travel = state.travels.find((t) => t.id === id);
-    RideMap.fit(travel ? travel.bounds : boundsOf(state.rides.features), panelInset());
+    RideMap.fit(travel ? travel.bounds : boundsOf(state.rides.features));
     if (!wide()) togglePanel(false);
     render();
   }
@@ -200,8 +200,10 @@
   }
 
   function togglePanel(open) {
-    $("panel").hidden = !open;
-    $("panel-open").hidden = open;
+    document.body.classList.toggle("panel-closed", !open);
+    $("panel").inert = !open;
+    $("panel-open").inert = open;
+    RideMap.setInset(panelInset());
   }
 
   let toastTimer = 0;
@@ -250,8 +252,12 @@
     if (!token || token.startsWith("__")) {
       toast("The map needs a Mapbox token (MAPBOX_TOKEN on the site).", true);
     } else {
-      RideMap.create($("map"), token, { onRide: showRide, onEmpty: closeRide });
+      RideMap.create($("map"), token, { onRide: showRide, onEmpty: closeRide, initial: MapSettings.get() });
+      RideMap.setInset(panelInset(), false);
     }
+    MapSettings.attach($("settings-button"), $("settings"), (options) => RideMap.setOptions(options));
+    $("panel-open").inert = true;
+    window.addEventListener("resize", () => RideMap.setInset(panelInset(), false));
     $("ride-close").onclick = closeRide;
     $("panel-close").onclick = () => togglePanel(false);
     $("panel-open").onclick = () => togglePanel(true);
@@ -264,13 +270,6 @@
       e.target.value = "";
       if (files.length) upload(files);
     };
-    for (const b of $("mode").querySelectorAll("button")) {
-      b.onclick = () => {
-        if (state.mode === b.dataset.mode) return;
-        state.mode = b.dataset.mode;
-        load();
-      };
-    }
     await signIn();
     await load();
   }

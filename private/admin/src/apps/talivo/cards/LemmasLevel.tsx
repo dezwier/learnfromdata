@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { getLevelRows, getLevelStats, type LemmaRow, type LemmaStats } from '../lib/contracts/adminCardsContract'
+import { getLevelRows, getLevelStats, type LemmaRow, type LemmaStats, type StackRow } from '../lib/contracts/adminCardsContract'
 import type { LevelProps } from './CardsTab'
-import { GeneratePanel } from './GeneratePanel'
+import { GeneratePanel, RowGenerateButton } from './GeneratePanel'
+import { DEFAULT_SETTINGS } from './runs'
 import { barsHeight, byUsers, errMessage, shortDate, USER_COLORS } from './format'
 import { BarsWithUsers, ChartPanel, CountBars, KpiRow, Pager, SortHeader, StateChip } from './ui'
 
@@ -23,6 +24,7 @@ export function LemmasLevel({ filters, onFilters, dims, ready }: LevelProps) {
     placeholderData: keepPreviousData,
   })
   const [sortBy, setSortBy] = useState('id')
+  const [settings, setSettings] = useState(DEFAULT_SETTINGS)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [skip, setSkip] = useState(0)
   const [skipFor, setSkipFor] = useState(filters)
@@ -52,6 +54,10 @@ export function LemmasLevel({ filters, onFilters, dims, ready }: LevelProps) {
     }
   }
 
+  const blocked = model && dims && model !== dims.text_model ? `New lemmas are made with ${dims.text_model}: pick it as text model to generate.` : undefined
+  const rowCount = (r: StackRow) =>
+    Number(r.older ?? 0) + Number(r.missing ?? 0) + (settings.rerun ? Number(r.current ?? 0) : 0)
+
   const items = rows.data?.items ?? []
   const header = { sortBy, sortDir, onSort }
   return (
@@ -74,7 +80,9 @@ export function LemmasLevel({ filters, onFilters, dims, ready }: LevelProps) {
         candidatesLoading={stats.isFetching}
         filters={filters}
         model={model}
-        blocked={model && dims && model !== dims.text_model ? `New lemmas are made with ${dims.text_model}: pick it as text model to generate.` : undefined}
+        blocked={blocked}
+        settings={settings}
+        onSettings={setSettings}
       />
       <div className="cards-chart-grid">
         <ChartPanel
@@ -90,6 +98,16 @@ export function LemmasLevel({ filters, onFilters, dims, ready }: LevelProps) {
             loading={loading}
             error={err}
             onPick={(row) => onFilters({ ...filters, languages: [row.key] })}
+            rowAction={(row) => (
+              <RowGenerateButton
+                jobType="lemma_prefill"
+                filters={{ ...filters, languages: [row.key] }}
+                count={rowCount(row)}
+                settings={settings}
+                blocked={blocked}
+                what={`lemmas in ${row.name ?? row.key}`}
+              />
+            )}
           />
         </ChartPanel>
         <ChartPanel title="Lemmas by text model" note="A lemma counts once for each model that wrote a version of it.">

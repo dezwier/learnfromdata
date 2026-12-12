@@ -365,3 +365,50 @@
 .cards-split-bars-pick canvas {
   cursor: pointer;
 }
+
+.cards-split-bars-actions {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 1fr) auto;
+}
+
+.cards-split-row-actions {
+  position: relative;
+  min-width: 4.2rem;
+  height: 100%;
+}
+
+.cards-split-row-action {
+  position: absolute;
+  left: 0;
+  right: 0;
+  transform: translateY(-50%);
+}
+
+.cards-row-btn {
+  width: 100%;
+  padding: 0 0.4rem;
+  height: 18px;
+  border: 1px solid var(--border, #c9d0da);
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.72rem;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cards-row-btn:hover:not(:disabled) {
+  border-color: #2b7e2b;
+  background: rgba(43, 126, 43, 0.15);
+}
+
+.cards-row-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.cards-row-btn-error {
+  border-color: #c4433d;
+}

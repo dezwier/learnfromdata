@@ -4,7 +4,6 @@ import { ApiError } from '../../../lib/api'
 import {
   cancelRun,
   getRunLogs,
-  listRuns,
   startRun,
   type Candidates,
   type CardsFilters,
@@ -12,6 +11,7 @@ import {
   type RunJobType,
 } from '../lib/contracts/adminCardsContract'
 import { errMessage, fmt } from './format'
+import { isActive, RUNS_KEY, useRuns, type GenerateSettings } from './runs'
 
 /**
  * A level's generate button: the nightly prefill job on the candidates under the filters, up to a
@@ -19,22 +19,6 @@ import { errMessage, fmt } from './format'
  * progress (made / failed / total) shows here until the next one starts, also after a reload.
  */
 
-const ACTIVE = new Set(['pending', 'running'])
-const RUNS_KEY = ['admin', 'cron-runs'] as const
-
-function isActive(run: Run | undefined): boolean {
-  return run != null && ACTIVE.has(run.status)
-}
-
-/** Every generate panel reads the same run list; it polls while any run is active. */
-function useRuns() {
-  return useQuery({
-    queryKey: RUNS_KEY,
-    queryFn: () => listRuns(20),
-    refetchInterval: (query) => ((query.state.data?.items ?? []).some((r) => isActive(r)) ? 1500 : false),
-    refetchOnWindowFocus: true,
-  })
-}
 
 function elapsed(run: Run): string {
   const start = new Date(run.started_at).getTime()
@@ -132,6 +116,8 @@ export function GeneratePanel({
   filters,
   model,
   blocked,
+  settings,
+  onSettings,
 }: {
   jobType: RunJobType
   /** Button text, e.g. "Generate images". */
@@ -144,10 +130,14 @@ export function GeneratePanel({
   model: string | undefined
   /** Why this button can't run now (shown instead of running). */
   blocked?: string
+  /** Max and rerun, kept by the level so its row buttons use them too. */
+  settings: GenerateSettings
+  onSettings: (next: GenerateSettings) => void
 }) {
   const queryClient = useQueryClient()
-  const [maxItems, setMaxItems] = useState(100)
-  const [rerun, setRerun] = useState(false)
+  const { maxItems, rerun } = settings
+  const setMaxItems = (v: number) => onSettings({ ...settings, maxItems: v })
+  const setRerun = (v: boolean) => onSettings({ ...settings, rerun: v })
   const runs = useRuns()
   const run = (runs.data?.items ?? []).find((r) => r.job_type === jobType)
   const active = isActive(run)
@@ -219,5 +209,55 @@ export function GeneratePanel({
       {startError && <p className="error">{startError}</p>}
       {run && <RunProgress run={run} cancelling={cancel.isPending} onCancel={() => cancel.mutate(run.id)} />}
     </section>
+  )
+}
+
+/** A chart row's own generate button: the level's job for that row's language (or pair) only,
+ * with the level's max and rerun. Its run shows in the level's generate panel. */
+export function RowGenerateButton({
+  jobType,
+  filters,
+  count,
+  settings,
+  blocked,
+  what,
+}: {
+  jobType: RunJobType
+  /** The level's filters narrowed to the row. */
+  filters: CardsFilters
+  /** The row's candidates under the level's rerun setting. */
+  count: number
+  settings: GenerateSettings
+  blocked?: string
+  /** What is made, for the tooltip, e.g. "lemmas in Dutch". */
+  what: string
+}) {
+  const queryClient = useQueryClient()
+  const runs = useRuns()
+  const active = isActive((runs.data?.items ?? []).find((r) => r.job_type === jobType))
+  const willMake = Math.min(count, settings.maxItems)
+  const start = useMutation({
+    mutationFn: () => startRun({ jobType, maxItems: settings.maxItems, rerun: settings.rerun, filters }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: RUNS_KEY }),
+  })
+  const title = blocked
+    ? blocked
+    : start.error
+      ? errMessage(start.error)
+      : active
+        ? 'A run of this job is going: wait for it to finish.'
+        : willMake
+          ? `Generate ${fmt(willMake)} ${what}${settings.rerun ? ' (rerun on)' : ''}`
+          : `Nothing to generate for ${what}`
+  return (
+    <button
+      type="button"
+      className={start.error ? 'cards-row-btn cards-row-btn-error' : 'cards-row-btn'}
+      disabled={!willMake || active || start.isPending || !!blocked}
+      title={title}
+      onClick={() => start.mutate()}
+    >
+      {start.isPending ? '…' : willMake ? `▶ ${fmt(willMake)}` : '—'}
+    </button>
   )
 }

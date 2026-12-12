@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { Bar } from 'react-chartjs-2'
 import { ChartStatus } from '../../../components/ChartStatus'
 import type { StackRow } from '../lib/contracts/adminCardsContract'
@@ -129,6 +129,13 @@ function Legend({ items }: { items: { label: string; color: string }[] }) {
   )
 }
 
+type LabelAxis = { width: number; chart: { width: number }; _labelSizes?: { widest?: { width: number } } }
+
+function fitLabels(axis: LabelAxis) {
+  const widest = axis._labelSizes?.widest?.width ?? 0
+  axis.width = Math.max(axis.width, Math.min(widest + 14, axis.chart.width * 0.6))
+}
+
 export type UserSeries = { key: string; label: string; color: string }
 
 /** Two horizontal bar charts on the same rows, side by side: the model split (wide) and the
@@ -141,12 +148,15 @@ export function BarsWithUsers({
   loading,
   error,
   onPick,
+  rowAction,
   empty = 'Nothing under these filters.',
 }: {
   rows: StackRow[]
   states: State[]
   model?: string
   users: UserSeries[]
+  /** Something to show at the end of each row (a button), lined up with its bars. */
+  rowAction?: (row: StackRow) => ReactNode
   loading: boolean
   error: string | null
   /** Clicking a row (either chart). */
@@ -154,6 +164,24 @@ export function BarsWithUsers({
   empty?: string
 }) {
   const labels = rows.map((r) => String(r.name ?? r.key))
+  // Where the chart draws each row (px from its top), so the row actions line up with the bars.
+  const [rowTops, setRowTops] = useState<number[]>([])
+  const lastTops = useRef('')
+  const rowPlugin = useMemo(
+    () => ({
+      id: 'cardsRowTops',
+      afterLayout(chart: { scales: { y?: { getPixelForTick: (i: number) => number } } }) {
+        const y = chart.scales.y
+        if (!y) return
+        const tops = rows.map((_, i) => Math.round(y.getPixelForTick(i)))
+        const key = tops.join(',')
+        if (key === lastTops.current) return
+        lastTops.current = key
+        queueMicrotask(() => setRowTops(tops))
+      },
+    }),
+    [rows],
+  )
   const bar = { borderColor: 'transparent', borderWidth: 1, borderSkipped: false as const, borderRadius: 2, barPercentage: 0.8 }
   const options = (showLabels: boolean) => ({
     indexAxis: 'y' as const,
@@ -173,14 +201,27 @@ export function BarsWithUsers({
     },
     scales: {
       x: { stacked: true, beginAtZero: true, grid: { display: false }, ticks: { precision: 0 } },
-      y: { stacked: true, grid: { display: false }, ticks: { display: showLabels } },
+      y: {
+        stacked: true,
+        grid: { display: false },
+        ticks: { display: showLabels },
+        // Chart.js keeps a label axis under half the chart and clips longer names: fit them, to 60%.
+        afterFit: showLabels ? fitLabels : undefined,
+      },
     },
   })
   return (
     <ChartStatus loading={loading} error={error} empty={!loading && !error && rows.length === 0 ? empty : undefined}>
-      <div className={onPick ? 'cards-split-bars cards-split-bars-pick' : 'cards-split-bars'}>
+      <div
+        className={[
+          'cards-split-bars',
+          onPick ? 'cards-split-bars-pick' : '',
+          rowAction ? 'cards-split-bars-actions' : '',
+        ].join(' ')}
+      >
         <Legend items={states.map((state) => ({ label: stateLabel(state, model), color: STATE_COLORS[state] }))} />
         <Legend items={users.map((u) => ({ label: u.label, color: u.color }))} />
+        {rowAction && <div className="cards-legend">Generate</div>}
         <div className="cards-split-main">
           <Bar
             data={{
@@ -193,6 +234,7 @@ export function BarsWithUsers({
               })),
             }}
             options={options(true)}
+            plugins={rowAction ? [rowPlugin] : []}
           />
         </div>
         <div className="cards-split-users">
@@ -209,6 +251,16 @@ export function BarsWithUsers({
             options={options(false)}
           />
         </div>
+        {rowAction && (
+          <div className="cards-split-row-actions">
+            {rowTops.length === rows.length &&
+              rows.map((row, i) => (
+                <div key={row.key} className="cards-split-row-action" style={{ top: rowTops[i] }}>
+                  {rowAction(row)}
+                </div>
+              ))}
+          </div>
+        )}
       </div>
     </ChartStatus>
   )

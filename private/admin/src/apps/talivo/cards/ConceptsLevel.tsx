@@ -11,6 +11,7 @@ import type { LevelProps } from './CardsTab'
 import { ConceptEditModal } from './ConceptEditModal'
 import { ConceptImageButton } from './ConceptImageButton'
 import { GeneratePanel } from './GeneratePanel'
+import { DEFAULT_SETTINGS } from './runs'
 import { barsHeight, errMessage, shortDate } from './format'
 import { ChartPanel, KpiRow, Pager, SortHeader, StackedBars, StateChip } from './ui'
 
@@ -40,6 +41,7 @@ export function ConceptsLevel({ filters, dims, ready }: LevelProps) {
     placeholderData: keepPreviousData,
   })
   const [editRow, setEditRow] = useState<ConceptRow | null>(null)
+  const [settings, setSettings] = useState(DEFAULT_SETTINGS)
   const [message, setMessage] = useState<string | null>(null)
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['admin', 'cards'] })
   const remove = useMutation({
@@ -83,6 +85,8 @@ export function ConceptsLevel({ filters, dims, ready }: LevelProps) {
         candidatesLoading={stats.isFetching}
         filters={filters}
         model={model}
+        settings={settings}
+        onSettings={setSettings}
       />
       <div className="cards-chart-grid">
         <ChartPanel title="Images by topic" note="Largest 20 topics under the filters, in level order." height={barsHeight(s?.by_topic.length ?? 1)}>

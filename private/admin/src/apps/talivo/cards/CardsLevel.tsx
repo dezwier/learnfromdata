@@ -5,9 +5,11 @@ import {
   getLevelStats,
   type CardRow,
   type CardStats,
+  type StackRow,
 } from '../lib/contracts/adminCardsContract'
 import type { LevelProps } from './CardsTab'
-import { GeneratePanel } from './GeneratePanel'
+import { GeneratePanel, RowGenerateButton } from './GeneratePanel'
+import { DEFAULT_SETTINGS } from './runs'
 import { barsHeight, byProgress, byUsers, errMessage, fmt, shortDate, USER_COLORS } from './format'
 import { BarsWithUsers, ChartPanel, CountBars, KpiRow, Pager, SortHeader, StackedBars, StateChip } from './ui'
 
@@ -25,6 +27,7 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
   })
   const [state, setState] = useState('')
   const sortBy = 'id'
+  const [settings, setSettings] = useState(DEFAULT_SETTINGS)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [skip, setSkip] = useState(0)
   const [skipFor, setSkipFor] = useState(filters)
@@ -79,6 +82,10 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
     setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
   }
 
+  const blocked = model && dims && model !== dims.text_model ? `New breakdowns are made with ${dims.text_model}: pick it as text model to generate.` : undefined
+  const rowCount = (r: StackRow) =>
+    Number(r.older ?? 0) + Number(r.missing ?? 0) + (settings.rerun ? Number(r.current ?? 0) : 0)
+
   const items = rows.data?.items ?? []
   const header = { sortBy, sortDir, onSort }
   return (
@@ -100,7 +107,9 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
         candidatesLoading={stats.isFetching}
         filters={filters}
         model={model}
-        blocked={model && dims && model !== dims.text_model ? `New breakdowns are made with ${dims.text_model}: pick it as text model to generate.` : undefined}
+        blocked={blocked}
+        settings={settings}
+        onSettings={setSettings}
       />
       <div className="cards-chart-grid">
         <ChartPanel
@@ -117,6 +126,16 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
             error={err}
             empty="No user has a language pair under these filters."
             onPick={(row) => onFilters({ ...filters, natives: [String(row.native)], languages: [String(row.language)] })}
+            rowAction={(row) => (
+              <RowGenerateButton
+                jobType="grammar_breakdown_prefill"
+                filters={{ ...filters, natives: [String(row.native)], languages: [String(row.language)] }}
+                count={rowCount(row)}
+                settings={settings}
+                blocked={blocked}
+                what={`breakdowns for ${row.name ?? row.key}`}
+              />
+            )}
           />
         </ChartPanel>
         <ChartPanel title="Breakdowns by explanation language" height={barsHeight(byNative.length || 1)}>

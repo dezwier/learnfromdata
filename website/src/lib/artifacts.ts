@@ -119,6 +119,15 @@ export const sitePages: Artifact[] = [
     thumb: { light: "", dark: "" },
     href: "https://private.learnfromdata.ai/code/",
   },
+  {
+    slug: "rides",
+    topic: "Travel",
+    title: "Ride Map",
+    blurb:
+      "Every bike ride on one map, grouped into travels: distance, climbing and where you went. See the maker's own travels, or log in and upload your GPX files.",
+    thumb: { light: "", dark: "" },
+    href: "https://private.learnfromdata.ai/rides/",
+  },
 ];
 
 // The web apps on the homepage, in groups that belong together. Every artifact and site page
@@ -130,6 +139,7 @@ const groups: { title: string; note: string; slugs: string[]; private?: boolean 
   { title: "Life and nature", note: "From dinosaurs to a newborn to your own heartbeat", slugs: ["dino-tree", "pregnancy", "health"] },
   { title: "App building", note: "How apps are made, watched and kept in shape", slugs: ["architecture", "usage", "code"], private: true },
   { title: "Business", note: "Your books, read and checked", slugs: ["accounting"] },
+  { title: "Travel", note: "Every ride on one map", slugs: ["rides"] },
 ];
 
 const bySlug = new Map([...artifacts, ...sitePages].map((a) => [a.slug, a]));

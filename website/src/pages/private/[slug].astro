@@ -10,13 +10,13 @@ export function getStaticPaths() {
 }
 
 interface Props {
-  app: { slug: string; title: string };
+  app: { slug: string; title: string; wide?: boolean };
 }
 
 const { app } = Astro.props;
 ---
 
-<BaseLayout fill noindex privatePath={`/${app.slug}/`} title={`${app.title} · Learn from Data`}>
+<BaseLayout fill noindex wide={app.wide} privatePath={`/${app.slug}/`} title={`${app.title} · Learn from Data`}>
   <iframe class="artifact-app" data-artifact-app data-src={`/${app.slug}/app/?embed=1`} title={app.title}></iframe>
 </BaseLayout>
 

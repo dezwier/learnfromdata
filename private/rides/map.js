@@ -16,10 +16,34 @@
     satellite: { style: "mapbox://styles/mapbox/standard-satellite" },
   };
   const NONE = "hsla(0, 0%, 0%, 0)";
-  const EUROPE = [-11, 35, 32, 62];
+  const EUROPE = [-18, 31, 40, 66];
   const color = ["coalesce", ["get", "route_color"], DEFAULT_COLOR];
-  // Wider as you zoom in, so a route stays readable over streets.
-  const width = (base) => ["interpolate", ["linear"], ["zoom"], 2, base, 9, base * 1.35, 14, base * 1.8];
+  // Wider as you zoom in, so a route stays readable over streets. On the globe (zoomed out) Mapbox
+  // draws a line cos(latitude) as wide as at the equator, so a ride's width is multiplied by its
+  // own 1/cos(latitude) ("w", from setRides) until the map turns flat around zoom 6.
+  const globeScale = ["coalesce", ["get", "w"], 1];
+  const width = (base) => [
+    "interpolate", ["linear"], ["zoom"],
+    2, ["*", base, globeScale],
+    5, ["*", base * 1.15, globeScale],
+    7, base * 1.25,
+    9, base * 1.35,
+    14, base * 1.8,
+  ];
+
+  function middleLatitude(geometry) {
+    let c = geometry?.coordinates;
+    while (Array.isArray(c) && Array.isArray(c[0])) c = c[Math.floor(c.length / 2)];
+    return Array.isArray(c) && typeof c[1] === "number" ? c[1] : 0;
+  }
+
+  function withGlobeScale(collection) {
+    const features = (collection.features || []).map((f) => {
+      const lat = Math.max(-80, Math.min(80, middleLatitude(f.geometry)));
+      return { ...f, properties: { ...f.properties, w: 1 / Math.cos((lat * Math.PI) / 180) } };
+    });
+    return { ...collection, features };
+  }
 
   let map = null;
   let ready = false;
@@ -133,7 +157,7 @@
       });
       setInterval(applyConfig, 10 * 60 * 1000);
     },
-    setRides(collection) { rides = collection; paint(); },
+    setRides(collection) { rides = withGlobeScale(collection); paint(); },
     setTravel(id) { travelId = id || null; paint(); },
     select(id) { selectedId = id || null; paint(); },
 

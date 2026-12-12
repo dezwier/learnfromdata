@@ -24,6 +24,8 @@ interface Props {
   ogImage?: { path: string; alt: string };
   /** Keep the page out of search engines (private pages). */
   noindex?: boolean;
+  /** With fill: the top bar spans the whole width, lined up with an app that uses it all. */
+  wide?: boolean;
   /** Served from PRIVATE_ORIGIN (a private app): links to the site become absolute. */
   privatePath?: string;
 }
@@ -35,6 +37,7 @@ const {
   fill = false,
   flow = false,
   noindex = false,
+  wide = false,
   privatePath,
   ogImage,
 } = Astro.props;
@@ -179,7 +182,7 @@ const ogImageUrl = new URL(og.path, site).href;
     </script>
   </head>
   <body id="top">
-    <header class="site-header sticky top-0 z-30 border-b border-[var(--line)]">
+    <header class:list={["site-header sticky top-0 z-30 border-b border-[var(--line)]", { "header-wide": wide }]}>
       <div class="header-inner">
         <a class="brand" href={`${home}/#top`}>
           <img alt="" class="brand-mark" src="/work/logos/lfd-mark.png?v=4" />

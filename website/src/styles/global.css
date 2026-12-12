@@ -92,6 +92,13 @@ a {
   padding: 0.9rem 1.5rem;
 }
 
+/* Some full-screen apps (BaseLayout wide): the bar spans the screen, its edges 1rem in like the app's. */
+.header-wide .header-inner {
+  max-width: none;
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+
 .brand {
   display: inline-flex;
   align-items: center;

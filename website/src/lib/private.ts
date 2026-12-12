@@ -7,11 +7,11 @@ export const PRIVATE_ORIGIN = "https://private.learnfromdata.ai";
 // the login. The site page (built at /private/<slug>/, served at PRIVATE_ORIGIN/<slug>/) shows it
 // under the standard top bar, with the app itself in an iframe at /<slug>/app/ (nginx proxies
 // that to the service). The homepage lists them among the web apps only when signed in (from
-// PRIVATE_ORIGIN/session).
-export const privateApps = [
+// PRIVATE_ORIGIN/session). `wide`: the top bar spans the whole width, lined up with the app.
+export const privateApps: { slug: string; title: string; wide?: boolean }[] = [
   { slug: "accounting", title: "Accounting" },
   { slug: "code", title: "Code Analysis" },
-  { slug: "rides", title: "Ride Map" },
+  { slug: "rides", title: "Ride Map", wide: true },
 ];
 
 // ---- The studio's apps, for two separate apps that both switch between them:

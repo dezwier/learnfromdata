@@ -109,7 +109,7 @@ export const sitePages: Artifact[] = [
   {
     slug: "rides",
     topic: "Travel",
-    title: "Ride Map",
+    title: "Cycle Travels",
     blurb:
       "Every bike ride on one map, grouped into travels: distance, climbing and where you went. See the maker's own travels, or log in and upload your GPX files.",
     href: "https://private.learnfromdata.ai/rides/",

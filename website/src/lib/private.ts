@@ -11,7 +11,7 @@ export const PRIVATE_ORIGIN = "https://private.learnfromdata.ai";
 export const privateApps: { slug: string; title: string; wide?: boolean }[] = [
   { slug: "accounting", title: "Accounting" },
   { slug: "code", title: "Code Analysis" },
-  { slug: "rides", title: "Ride Map", wide: true },
+  { slug: "rides", title: "Cycle Travels", wide: true },
 ];
 
 // ---- The studio's apps, for two separate apps that both switch between them:

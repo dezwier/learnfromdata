@@ -26,3 +26,5 @@ Files: `index.html` (layout), `rides.js` (data and panel), `map.js` (Mapbox GL J
 phone app's map; the camera keeps the world in the space the panel leaves free), `settings.js`
 (map options behind ⚙: streets or satellite, light, colours, labels, 3D, globe or flat; kept in
 the browser), `rides.css`.
+
+A change here goes live with the next deploy of `learnfromdata-web`: `/private/rides/**` is one of its Railway watch paths.

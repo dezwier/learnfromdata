@@ -19,7 +19,7 @@ its nginx serves it, after the site's login (`PRIVATE_ADMINS` only):
 - `/admin/<app>/api/…` and `/admin/<app>/assets/…`: forwarded to that app's API, with its client
   key and admin gateway key added by nginx. The browser never holds a key or token.
 
-So a change here goes live with the next deploy of the website (`learnfromdata-web`): its Railway watch paths are `/website/**`, `/artifacts/**` and `/private/admin/**`.
+So a change here goes live with the next deploy of the website (`learnfromdata-web`): its Railway watch paths are `/website/**`, `/artifacts/**`, `/private/admin/**` and `/private/rides/**`.
 
 ## Develop
 

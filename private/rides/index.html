@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ride Map</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@380;500;600&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="https://api.mapbox.com/mapbox-gl-js/v3.8.0/mapbox-gl.css">
+<link rel="stylesheet" href="rides.css">
+<script>
+// Inside learnfromdata.ai the page sits in an iframe under the site's top bar (?embed=1):
+// follow the site's theme (?theme=, and live changes from the top bar).
+(() => {
+  const root = document.documentElement;
+  const params = new URLSearchParams(location.search);
+  const theme = params.get("theme") || (document.cookie.match(/(?:^|;\s*)lfd-theme=(light|dark)/) || [])[1];
+  root.dataset.theme = theme === "dark" ? "dark" : "light";
+  if (params.get("embed") === "1" && window.parent !== window) {
+    root.classList.add("lfd-embed");
+    window.addEventListener("message", (e) => {
+      if (e.origin !== location.origin || !e.data || e.data.type !== "lfd-theme") return;
+      if (e.data.theme === "light" || e.data.theme === "dark") {
+        root.dataset.theme = e.data.theme;
+        window.dispatchEvent(new Event("lfd-theme"));
+      }
+    });
+  }
+})();
+</script>
+<script src="https://api.mapbox.com/mapbox-gl-js/v3.8.0/mapbox-gl.js"></script>
+<script src="config.js"></script>
+</head>
+<body>
+<div id="map" aria-label="Map of rides"><div class="pulse map-wait"></div></div>
+
+<aside id="panel">
+  <header class="panel-head">
+    <div>
+      <p class="kicker">Cycle Travels</p>
+      <h1>Ride Map</h1>
+    </div>
+    <button type="button" class="icon" id="panel-close" aria-label="Hide travels">‹</button>
+  </header>
+  <div class="seg" id="mode" hidden>
+    <button type="button" data-mode="mine" class="active">My rides</button>
+    <button type="button" data-mode="example">Example</button>
+  </div>
+  <div class="note" id="note" hidden></div>
+  <div class="totals" id="totals">
+    <div><b id="t-rides"><span class="pulse num"></span></b><span>rides</span></div>
+    <div><b id="t-km"><span class="pulse num"></span></b><span>km</span></div>
+    <div><b id="t-climb"><span class="pulse num"></span></b><span>m climbed</span></div>
+  </div>
+  <ul id="travels" class="travels">
+    <li class="pulse row"></li><li class="pulse row"></li><li class="pulse row"></li><li class="pulse row"></li>
+  </ul>
+</aside>
+<button type="button" class="icon floating" id="panel-open" aria-label="Show travels" hidden>☰</button>
+
+<div id="actions" class="actions">
+  <button type="button" class="primary" id="login" hidden>Log in</button>
+  <label class="primary" id="upload" hidden>Upload rides
+    <input type="file" id="upload-file" accept=".gpx,.zip" multiple hidden>
+  </label>
+</div>
+
+<section id="ride" class="ride" hidden aria-live="polite">
+  <div class="ride-head">
+    <h2 id="ride-name"></h2>
+    <button type="button" class="icon" id="ride-close" aria-label="Close">×</button>
+  </div>
+  <p class="muted" id="ride-when"></p>
+  <button type="button" class="chip" id="ride-travel" hidden></button>
+  <div class="ride-stats" id="ride-stats"></div>
+</section>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="map.js"></script>
+<script src="rides.js"></script>
+</body>
+</html>

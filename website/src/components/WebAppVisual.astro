@@ -198,6 +198,20 @@ const codeLine = (() => {
   return { d: `M${pts.join(" L")}`, end: pts[pts.length - 1].split(" ") };
 })();
 
+// ---------------------------------------------------------------- rides
+// A few wandering routes in their travels' colours, like the Ride Map, and one ride picked out.
+const rideRand = rng(31);
+const rideLines = [0, 1, 2, 3, 4].map((i) => {
+  let x = 40 + rideRand() * 60, y = 70 + i * 62 + rideRand() * 20;
+  const pts = [`${f(x)} ${f(y)}`];
+  for (let k = 0; k < 26; k++) {
+    x += 9 + rideRand() * 9;
+    y += (rideRand() - 0.5) * 26;
+    pts.push(`${f(x)} ${f(y)}`);
+  }
+  return { d: `M${pts.join(" L")}`, c: i % 4 };
+});
+
 // ---------------------------------------------------------------- pregnancy
 // The baby's size from 8 to 40 weeks as discs growing side by side, coloured by trimester.
 const preg = (() => {
@@ -403,6 +417,17 @@ const books = [0.62, 0.55, 0.42, 0.44, 0.33, 0.31, 0.36, 0.6, 0.71, 0.5, 0.52, 0
       <circle cx="540" cy="110" r="58" class="track-ring" fill="none" stroke-width="14"></circle>
       <circle cx="540" cy="110" r="58" class="gauge" fill="none" stroke-width="14" stroke-linecap="round" stroke-dasharray="290 365" transform="rotate(-90 540 110)"></circle>
       <text x="540" y="120" class="big" text-anchor="middle">80%</text>
+    </g>
+  )}
+
+  {slug === "rides" && (
+    <g>
+      {rideLines.map((r, i) => (
+        <path d={r.d} fill="none" class={`ride ride-${r.c}`} stroke-width={i === 2 ? 9 : 5} stroke-linejoin="round" stroke-linecap="round"></path>
+      ))}
+      <rect x="430" y="40" width="170" height="72" rx="14" class="chip"></rect>
+      <text x="446" y="66" class="small">Ridden</text>
+      <text x="446" y="98" class="big">19,543 km</text>
     </g>
   )}
 
@@ -659,6 +684,11 @@ const books = [0.62, 0.55, 0.42, 0.44, 0.33, 0.31, 0.36, 0.6, 0.71, 0.5, 0.52, 0
   .code-2 { fill: var(--a4); }
   .code-3 { fill: var(--a3); }
   .code-trend { stroke: var(--a2); }
+  .ride { stroke-opacity: 0.9; }
+  .ride-0 { stroke: var(--a2); }
+  .ride-1 { stroke: var(--a3); }
+  .ride-2 { stroke: var(--a5); }
+  .ride-3 { stroke: var(--a1); }
   .code-dot { fill: var(--a2); stroke: var(--surface-raised); stroke-width: 3; }
 
   /* admin */

@@ -11,6 +11,7 @@ export const PRIVATE_ORIGIN = "https://private.learnfromdata.ai";
 export const privateApps = [
   { slug: "accounting", title: "Accounting" },
   { slug: "code", title: "Code Analysis" },
+  { slug: "rides", title: "Ride Map" },
 ];
 
 // ---- The studio's apps, for two separate apps that both switch between them:

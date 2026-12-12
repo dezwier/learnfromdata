@@ -13,6 +13,7 @@ a login check. Old `learnfromdata.ai/private/...` links redirect there.
 | `admin/` | none: built into the website image (`learnfromdata-web`) | `private.learnfromdata.ai/admin/<app>/`: Admin, one for every app, see `shared/admin/SPEC.md` |
 | `platform/` | `private-platform` | App Monitoring: public at `learnfromdata.ai/monitoring/<app>/` |
 | `code/` | `private-code` | public only: `learnfromdata.ai/code/` (Code Analysis, lines of code over time), see `code/README.md` |
+| `rides/` | none: static files in the website image (`learnfromdata-web`) | `private.learnfromdata.ai/rides/`: Ride Map, open to everyone (an example rider's travels for visitors, their own Cycle Travels rides once signed in), see `rides/README.md` |
 
 ## App Monitoring and Admin: two apps
 

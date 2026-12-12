@@ -23,6 +23,12 @@ ENCYCLOPIA_ADMIN_UPSTREAM=${ENCYCLOPIA_ADMIN_UPSTREAM:-https://api-production-b1
 ENCYCLOPIA_ADMIN_GATEWAY_KEY=${ENCYCLOPIA_ADMIN_GATEWAY_KEY:-}
 CYCLETRAVELS_ADMIN_UPSTREAM=${CYCLETRAVELS_ADMIN_UPSTREAM:-https://cycletravels-production.up.railway.app}
 CYCLETRAVELS_ADMIN_GATEWAY_KEY=${CYCLETRAVELS_ADMIN_GATEWAY_KEY:-}
+# Ride Map (private/rides, /rides/ on the private host): the Cycle Travels API, the key that lets
+# the site sign riders in there (must match the API's SITE_GATEWAY_KEY; empty: nobody can sign
+# in, visitors still see the example), and a public Mapbox token restricted to the private host.
+CYCLETRAVELS_API_UPSTREAM=${CYCLETRAVELS_API_UPSTREAM:-https://cycletravels-production.up.railway.app}
+CYCLETRAVELS_SITE_GATEWAY_KEY=${CYCLETRAVELS_SITE_GATEWAY_KEY:-}
+MAPBOX_TOKEN=${MAPBOX_TOKEN:-}
 # Tree of Dinosaurs (/dino-tree/): Mesozoica's public API, read and cached by nginx.
 MESOZOICA_API_UPSTREAM=${MESOZOICA_API_UPSTREAM:-https://mesozoica-production.up.railway.app}
 
@@ -36,5 +42,7 @@ sed -i "s#__MESOZOICA_ADMIN_UPSTREAM__#$MESOZOICA_ADMIN_UPSTREAM#g; s#__MESOZOIC
 sed -i "s#__ENCYCLOPIA_ADMIN_UPSTREAM__#$ENCYCLOPIA_ADMIN_UPSTREAM#g; s#__ENCYCLOPIA_ADMIN_GATEWAY_KEY__#$ENCYCLOPIA_ADMIN_GATEWAY_KEY#g" "$CONF"
 sed -i "s#__CYCLETRAVELS_ADMIN_UPSTREAM__#$CYCLETRAVELS_ADMIN_UPSTREAM#g; s#__CYCLETRAVELS_ADMIN_GATEWAY_KEY__#$CYCLETRAVELS_ADMIN_GATEWAY_KEY#g" "$CONF"
 sed -i "s#__MESOZOICA_API_UPSTREAM__#$MESOZOICA_API_UPSTREAM#g" "$CONF"
+sed -i "s#__CYCLETRAVELS_API_UPSTREAM__#$CYCLETRAVELS_API_UPSTREAM#g; s#__CYCLETRAVELS_SITE_GATEWAY_KEY__#$CYCLETRAVELS_SITE_GATEWAY_KEY#g" "$CONF"
+sed -i "s#__MAPBOX_TOKEN__#$MAPBOX_TOKEN#g" /usr/share/nginx/rides/config.js
 
 exec nginx -g "daemon off;"

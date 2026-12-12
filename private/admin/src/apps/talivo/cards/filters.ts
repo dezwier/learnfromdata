@@ -16,10 +16,13 @@ export const EMPTY_FILTERS: CardsFilters = {
   languages: [],
   natives: [],
   entryKinds: [],
+  userLanguages: false,
+  model: '',
 }
 
-/** The tab opens on A1.1 (its packs' topics), the level every language is filled first. */
+/** The tab opens on A1.1 (its packs' topics), the level every language is filled first, in the
+ * languages users speak or learn, counted for the model new content is made with. */
 export function defaultFilters(dims: CardsDimensions): CardsFilters {
   const a11 = dims.topics.filter((t) => /^A1\.1\b/i.test(t.name.trim())).map((t) => t.id)
-  return { ...EMPTY_FILTERS, topicIds: a11 }
+  return { ...EMPTY_FILTERS, topicIds: a11, userLanguages: true, model: dims.text_model }
 }

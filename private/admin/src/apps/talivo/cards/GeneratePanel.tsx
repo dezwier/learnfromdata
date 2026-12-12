@@ -131,6 +131,7 @@ export function GeneratePanel({
   candidatesLoading,
   filters,
   model,
+  blocked,
 }: {
   jobType: RunJobType
   /** Button text, e.g. "Generate images". */
@@ -141,6 +142,8 @@ export function GeneratePanel({
   candidatesLoading: boolean
   filters: CardsFilters
   model: string | undefined
+  /** Why this button can't run now (shown instead of running). */
+  blocked?: string
 }) {
   const queryClient = useQueryClient()
   const [maxItems, setMaxItems] = useState(100)
@@ -206,12 +209,13 @@ export function GeneratePanel({
         <button
           type="button"
           className="btn cards-generate-btn"
-          disabled={active || start.isPending || !willMake}
+          disabled={active || start.isPending || !willMake || !!blocked}
           onClick={() => start.mutate()}
         >
           {start.isPending ? 'Starting…' : active ? 'Running…' : willMake ? `${title} (${fmt(willMake)})` : title}
         </button>
       </div>
+      {blocked && <p className="muted cards-generate-blocked">{blocked}</p>}
       {startError && <p className="error">{startError}</p>}
       {run && <RunProgress run={run} cancelling={cancel.isPending} onCancel={() => cancel.mutate(run.id)} />}
     </section>

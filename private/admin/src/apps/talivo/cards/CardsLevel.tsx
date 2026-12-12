@@ -9,7 +9,7 @@ import {
 } from '../lib/contracts/adminCardsContract'
 import type { LevelProps } from './CardsTab'
 import { GeneratePanel } from './GeneratePanel'
-import { barsHeight, errMessage, fmt, pct, shortDate, STATE_COLORS } from './format'
+import { barsHeight, byProgress, errMessage, fmt, pct, shortDate, STATE_COLORS } from './format'
 import { ChartPanel, CountBars, KpiRow, Pager, SortHeader, StackedBars, StateChip } from './ui'
 
 const CARD_STATES = ['current', 'older', 'missing'] as const
@@ -55,7 +55,7 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
       row.missing += p.missing
       acc.set(p.native, row)
     }
-    return [...acc.values()].sort((a, b) => a.name.localeCompare(b.name))
+    return byProgress([...acc.values()])
   }, [s, names])
 
   function onSort() {
@@ -71,8 +71,8 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
         loading={loading}
         items={[
           { label: 'Cards', value: s?.total ?? 0 },
-          { label: 'Breakdown, current model', value: s?.states.current ?? 0, total: s?.total, state: 'current' },
-          { label: 'Breakdown, older model', value: s?.states.older ?? 0, total: s?.total, state: 'older' },
+          { label: model ? `Breakdown by ${model}` : 'Breakdown, current model', value: s?.states.current ?? 0, total: s?.total, state: 'current' },
+          { label: 'Breakdown, other model only', value: s?.states.older ?? 0, total: s?.total, state: 'older' },
           { label: 'No breakdown', value: s?.states.missing ?? 0, total: s?.total, state: 'missing' },
         ]}
       />
@@ -84,11 +84,12 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
         candidatesLoading={stats.isFetching}
         filters={filters}
         model={model}
+        blocked={model && dims && model !== dims.text_model ? `New breakdowns are made with ${dims.text_model}: pick it as text model to generate.` : undefined}
       />
       <div className="cards-chart-grid">
         <ChartPanel
           title="Coverage per language pair"
-          note="Share of cards with a current-model breakdown. Click a cell to filter on that pair."
+          note={`Share of cards with a breakdown by ${model ?? 'the model'}, most done first. Click a cell to filter on that pair.`}
           height={barsHeight(new Set(s?.pairs.map((p) => p.language)).size || 1)}
         >
           <PairGrid
@@ -122,8 +123,8 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
               }}
             >
               <option value="">Any</option>
-              <option value="current">Current model</option>
-              <option value="older">Older model only</option>
+              <option value="current">By {model ?? 'the model'}</option>
+              <option value="older">Other model only</option>
               <option value="missing">Missing</option>
             </select>
           </label>
@@ -157,7 +158,7 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
                   </td>
                   <td>{row.entry_kind}</td>
                   <td title={row.models.join(', ') || undefined}>
-                    <StateChip state={row.state} />
+                    <StateChip state={row.state} model={model} />
                   </td>
                   <td>{shortDate(row.created_at)}</td>
                 </tr>
@@ -195,8 +196,8 @@ function PairGrid({
   if (error) return <p className="error">{error}</p>
   if (loading) return <div className="cards-grid-placeholder" />
   if (pairs.length === 0) return <p className="muted">Nothing under these filters.</p>
-  const languages = [...new Set(pairs.map((p) => p.language))].sort()
-  const natives = [...new Set(pairs.map((p) => p.native))].sort()
+  const languages = mostDone(pairs, (p) => p.language)
+  const natives = mostDone(pairs, (p) => p.native)
   const byKey = new Map(pairs.map((p) => [`${p.language}|${p.native}`, p]))
   return (
     <div className="cards-pair-grid-wrap">
@@ -228,7 +229,7 @@ function PairGrid({
                         background: `color-mix(in srgb, ${STATE_COLORS.current} ${Math.round(share * 100)}%, rgba(128, 138, 152, 0.18))`,
                         color: share > 0.55 ? '#fff' : undefined,
                       }}
-                      title={`${names[l] ?? l} explained in ${names[n] ?? n}: ${fmt(p.current)} current, ${fmt(p.older)} older, ${fmt(p.missing)} missing of ${fmt(p.total)}`}
+                      title={`${names[l] ?? l} explained in ${names[n] ?? n}: ${fmt(p.current)} by the model, ${fmt(p.older)} by another, ${fmt(p.missing)} missing of ${fmt(p.total)}`}
                       onClick={() => onPick(l, n)}
                     >
                       {pct(p.current, p.total)}
@@ -242,4 +243,17 @@ function PairGrid({
       </table>
     </div>
   )
+}
+
+/** The languages on one side of the pairs, most done first (by the model, then by another). */
+function mostDone(pairs: CardPair[], side: (p: CardPair) => string): string[] {
+  const acc = new Map<string, { key: string; current: number; older: number; missing: number }>()
+  for (const p of pairs) {
+    const row = acc.get(side(p)) ?? { key: side(p), current: 0, older: 0, missing: 0 }
+    row.current += p.current
+    row.older += p.older
+    row.missing += p.missing
+    acc.set(side(p), row)
+  }
+  return byProgress([...acc.values()]).map((r) => r.key)
 }

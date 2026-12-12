@@ -6,11 +6,11 @@ import { fmt, pct, STATE_COLORS, stateLabel, type State } from './format'
 
 /** Shared components of the Cards tab's three levels: tiles, stacked bars, tables. */
 
-export function StateChip({ state }: { state: State }) {
+export function StateChip({ state, model }: { state: State; model?: string }) {
   return (
     <span className="cards-state-chip">
       <span className="cards-state-dot" style={{ background: STATE_COLORS[state] }} aria-hidden />
-      {stateLabel(state)}
+      {stateLabel(state, model)}
     </span>
   )
 }
@@ -99,9 +99,11 @@ export function StackedBars({
           indexAxis: 'y',
           responsive: true,
           maintainAspectRatio: false,
+          // Horizontal bars: hover finds the row under the pointer (y), and the tooltip sits there.
+          interaction: { mode: 'index', axis: 'y', intersect: false },
           plugins: {
             legend: { position: 'top', labels: { boxWidth: 12, boxHeight: 12 } },
-            tooltip: { mode: 'index', intersect: false },
+            tooltip: { mode: 'index', axis: 'y', intersect: false, position: 'nearest' },
           },
           scales: {
             x: { stacked: true, beginAtZero: true, grid: { display: false } },

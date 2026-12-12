@@ -101,6 +101,28 @@ export function CardsSidebar({
 
       {level !== 'concepts' && (
         <>
+          <label className="learn-filter-field">
+            <span>Text model</span>
+            <select
+              className="learn-filter-input"
+              value={filters.model || dims?.text_model || ''}
+              onChange={(e) => set('model', e.target.value)}
+            >
+              {(dims?.text_models ?? []).map((m) => (
+                <option key={m} value={m}>
+                  {m === dims?.text_model ? `${m} (makes new)` : m}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="cards-filter-check">
+            <input
+              type="checkbox"
+              checked={filters.userLanguages}
+              onChange={(e) => set('userLanguages', e.target.checked)}
+            />
+            Only languages with users (native or learning)
+          </label>
           <MultiSelectDropdown
             title="Lemma language"
             loading={dimsLoading}

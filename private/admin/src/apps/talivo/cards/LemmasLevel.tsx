@@ -3,7 +3,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { getLevelRows, getLevelStats, type LemmaRow, type LemmaStats } from '../lib/contracts/adminCardsContract'
 import type { LevelProps } from './CardsTab'
 import { GeneratePanel } from './GeneratePanel'
-import { barsHeight, errMessage, shortDate } from './format'
+import { barsHeight, byProgress, errMessage, shortDate } from './format'
 import { ChartPanel, CountBars, KpiRow, Pager, SortHeader, StackedBars, StateChip } from './ui'
 
 const LEMMA_STATES = ['current', 'older', 'human', 'missing'] as const
@@ -55,8 +55,8 @@ export function LemmasLevel({ filters, dims, ready }: LevelProps) {
         loading={loading}
         items={[
           { label: 'Lemmas', value: s?.total ?? 0 },
-          { label: 'Current model', value: s?.states.current ?? 0, total: slots, state: 'current' },
-          { label: 'Older model only', value: s?.states.older ?? 0, total: slots, state: 'older' },
+          { label: model ? `By ${model}` : 'Current model', value: s?.states.current ?? 0, total: slots, state: 'current' },
+          { label: 'Other model only', value: s?.states.older ?? 0, total: slots, state: 'older' },
           { label: 'Typed by hand', value: s?.states.human ?? 0, total: slots, state: 'human' },
           { label: 'Missing', value: s?.states.missing ?? 0, total: slots, state: 'missing' },
         ]}
@@ -69,6 +69,7 @@ export function LemmasLevel({ filters, dims, ready }: LevelProps) {
         candidatesLoading={stats.isFetching}
         filters={filters}
         model={model}
+        blocked={model && dims && model !== dims.text_model ? `New lemmas are made with ${dims.text_model}: pick it as text model to generate.` : undefined}
       />
       <div className="cards-chart-grid">
         <ChartPanel
@@ -76,7 +77,7 @@ export function LemmasLevel({ filters, dims, ready }: LevelProps) {
           note={filters.entryKinds.length ? 'Missing lemmas are not counted while an entry kind is picked.' : undefined}
           height={barsHeight(s?.by_language.length ?? 1)}
         >
-          <StackedBars rows={s?.by_language ?? []} states={[...LEMMA_STATES]} model={model} loading={loading} error={err} />
+          <StackedBars rows={byProgress(s?.by_language ?? [])} states={[...LEMMA_STATES]} model={model} loading={loading} error={err} />
         </ChartPanel>
         <ChartPanel title="Lemmas by text model" note="A lemma counts once for each model that wrote a version of it.">
           <CountBars rows={s?.by_model ?? []} label="Lemmas" loading={loading} error={err} />
@@ -122,7 +123,7 @@ export function LemmasLevel({ filters, dims, ready }: LevelProps) {
                   </td>
                   <td>{row.entry_kind}</td>
                   <td title={row.models.join(', ') || undefined}>
-                    <StateChip state={row.state} />
+                    <StateChip state={row.state} model={model} />
                   </td>
                   <td>{row.has_audio ? 'Yes' : '—'}</td>
                   <td>{row.breakdown_count}</td>

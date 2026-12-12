@@ -15,6 +15,10 @@ export type CardsFilters = {
   /** Card explanation languages; empty = every enabled language. */
   natives: string[]
   entryKinds: EntryKind[]
+  /** Only languages some user has as native or learning language. */
+  userLanguages: boolean
+  /** Text model that counts as made on the lemma and card levels; '' = the one new content is made with. */
+  model: string
 }
 
 export type CardsTopic = { id: number; name: string; icon: string | null; visibility: string; count: number }
@@ -143,6 +147,8 @@ export function filtersQuery(f: CardsFilters): URLSearchParams {
   for (const l of f.languages) q.append('language', l)
   for (const n of f.natives) q.append('native', n)
   for (const k of f.entryKinds) q.append('entry_kind', k)
+  if (f.userLanguages) q.set('user_languages', 'true')
+  if (f.model) q.set('model', f.model)
   return q
 }
 
@@ -199,6 +205,8 @@ function filtersBody(f: CardsFilters) {
     languages: f.languages,
     natives: f.natives,
     entry_kinds: f.entryKinds,
+    user_languages: f.userLanguages,
+    model: f.model,
   }
 }
 

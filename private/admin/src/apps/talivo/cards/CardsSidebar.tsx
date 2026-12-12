@@ -7,6 +7,17 @@ import type {
 } from '../lib/contracts/adminCardsContract'
 import { defaultFilters, EMPTY_FILTERS, LEVELS } from './filters'
 
+const MODEL_NOTES = {
+  newest: 'Generate makes what the newest model hasn’t yet; rerun also remakes its own.',
+  model: 'Generate remakes this model’s work with the newest model; rerun also what the newest already redid.',
+  missing: 'Generate makes only what no model has made yet, with the newest model.',
+} as const
+
+function scopeOf(model: string, newest: string | undefined): keyof typeof MODEL_NOTES {
+  if (model === 'missing') return 'missing'
+  return !model || model === newest ? 'newest' : 'model'
+}
+
 /** The Cards tab's left column: the level, then the filters every level shares. */
 
 const ENTRY_KINDS: { value: EntryKind; label: string }[] = [
@@ -110,11 +121,13 @@ export function CardsSidebar({
             >
               {(dims?.text_models ?? []).map((m) => (
                 <option key={m} value={m}>
-                  {m === dims?.text_model ? `${m} (makes new)` : m}
+                  {m === dims?.text_model ? `${m} (newest)` : m}
                 </option>
               ))}
+              <option value="missing">Missing (no model yet)</option>
             </select>
           </label>
+          <p className="muted cards-level-note">{MODEL_NOTES[scopeOf(filters.model, dims?.text_model)]}</p>
           <label className="cards-filter-check">
             <input
               type="checkbox"

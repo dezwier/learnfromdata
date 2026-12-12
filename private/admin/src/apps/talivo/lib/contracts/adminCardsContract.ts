@@ -17,7 +17,8 @@ export type CardsFilters = {
   entryKinds: EntryKind[]
   /** Only languages some user has as native or learning language. */
   userLanguages: boolean
-  /** Text model that counts as made on the lemma and card levels; '' = the one new content is made with. */
+  /** What the lemma and card levels look at and (re)make with the newest model: a text model's work
+   * ('' = the newest's), or 'missing' (what nothing made yet). */
   model: string
 }
 
@@ -54,7 +55,8 @@ export type LemmaStats = {
   total: number
   states: { current: number; older: number; human: number; missing: number }
   text_model: string
-  by_language: (StackRow & { audio: number; users_native: number; users_learning: number })[]
+  /** cand_new / cand_rerun: the generate button's candidates in that language, without and with rerun. */
+  by_language: (StackRow & { audio: number; users_native: number; users_learning: number; cand_new: number; cand_rerun: number })[]
   by_entry_kind: { key: string; count: number }[]
   by_model: { key: string; count: number }[]
   candidates: Candidates
@@ -69,6 +71,9 @@ export type CardPair = {
   missing: number
   /** Users with this native (explanation) and learning (lemma) language. */
   users: number
+  /** The generate button's candidates in this pair, without and with rerun. */
+  cand_new: number
+  cand_rerun: number
 }
 
 export type CardStats = {

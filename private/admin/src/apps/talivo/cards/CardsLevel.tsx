@@ -82,9 +82,7 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
     setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
   }
 
-  const blocked = model && dims && model !== dims.text_model ? `New breakdowns are made with ${dims.text_model}: pick it as text model to generate.` : undefined
-  const rowCount = (r: StackRow) =>
-    Number(r.older ?? 0) + Number(r.missing ?? 0) + (settings.rerun ? Number(r.current ?? 0) : 0)
+  const rowCount = (r: StackRow) => Number((settings.rerun ? r.cand_rerun : r.cand_new) ?? 0)
 
   const items = rows.data?.items ?? []
   const header = { sortBy, sortDir, onSort }
@@ -106,8 +104,7 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
         candidates={s?.candidates}
         candidatesLoading={stats.isFetching}
         filters={filters}
-        model={model}
-        blocked={blocked}
+        model={dims?.text_model}
         settings={settings}
         onSettings={setSettings}
       />
@@ -132,8 +129,7 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
                 filters={{ ...filters, natives: [String(row.native)], languages: [String(row.language)] }}
                 count={rowCount(row)}
                 settings={settings}
-                blocked={blocked}
-                what={`breakdowns for ${row.name ?? row.key}`}
+                        what={`breakdowns for ${row.name ?? row.key}`}
               />
             )}
           />

@@ -9,9 +9,17 @@ const VIEW = { ai: "ai", openai: "ai", storage: "storage", cloudflare: "storage"
 const VIEW_LABEL = { ai: "AI models", storage: "Storage", status: "Status" }[VIEW] || "Hosting";
 const SERIES = ["CPU_USAGE", "MEMORY_USAGE_GB", "DISK_USAGE_GB", "NETWORK_TX_GB"];
 const SERVICE_COLORS = ["#c9962f", "#d0574b", "#5f9e6e", "#6f95c4", "#a77bc2", "#c27b4f", "#4fa3a5", "#9a8f5a", "#b5667f", "#7c8a99"];
-// app.js runs before Chart.js (index.html): placeholders and data requests need not wait for it,
-// drawing the charts does.
-const chartReady = new Promise((r) => (document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", r) : r()));
+// Chart.js is fetched from here, alongside the data: placeholders and data requests need not wait
+// for it, drawing the charts does. Status draws none, so it never fetches it: on a phone the page
+// (and the site page around its frame) is done loading that much sooner.
+const chartReady = VIEW === "status"
+  ? new Promise(() => {})
+  : new Promise((r) => {
+    const s = document.createElement("script");
+    s.src = "static/chart.umd.min.js";
+    s.onload = s.onerror = r;
+    document.head.append(s);
+  });
 const $ = (s) => document.querySelector(s);
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
@@ -1283,7 +1291,8 @@ for (const b of document.querySelectorAll("#ranges button")) {
 }
 if (VIEW === "status") $("#ranges").hidden = true; // no range: it is about now
 header();
-window.addEventListener("lfd-theme", () => {
+window.addEventListener("lfd-theme", async () => {
+  await chartReady; // a theme change while Chart.js is still on its way
   if (data) drawCharts();
   if (llm) drawLlmChart();
   if (gcp) renderGoogle();

@@ -3,14 +3,19 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { getLevelRows, getLevelStats, type LemmaRow, type LemmaStats } from '../lib/contracts/adminCardsContract'
 import type { LevelProps } from './CardsTab'
 import { GeneratePanel } from './GeneratePanel'
-import { barsHeight, byProgress, errMessage, shortDate } from './format'
-import { ChartPanel, CountBars, KpiRow, Pager, SortHeader, StackedBars, StateChip } from './ui'
+import { barsHeight, byUsers, errMessage, shortDate, USER_COLORS } from './format'
+import { BarsWithUsers, ChartPanel, CountBars, KpiRow, Pager, SortHeader, StateChip } from './ui'
 
 const LEMMA_STATES = ['current', 'older', 'human', 'missing'] as const
 const LIMIT = 50
 
 /** Lemmas: one per concept and language, written by a text model or typed by hand. */
-export function LemmasLevel({ filters, dims, ready }: LevelProps) {
+const USER_SERIES = [
+  { key: 'users_native', label: 'Native speakers', color: USER_COLORS.native },
+  { key: 'users_learning', label: 'Learners', color: USER_COLORS.learning },
+]
+
+export function LemmasLevel({ filters, onFilters, dims, ready }: LevelProps) {
   const stats = useQuery({
     queryKey: ['admin', 'cards', 'lemmas', 'stats', filters],
     queryFn: () => getLevelStats<LemmaStats>('lemmas', filters),
@@ -73,11 +78,19 @@ export function LemmasLevel({ filters, dims, ready }: LevelProps) {
       />
       <div className="cards-chart-grid">
         <ChartPanel
-          title="Lemmas by language"
-          note={filters.entryKinds.length ? 'Missing lemmas are not counted while an entry kind is picked.' : undefined}
+          title="Lemmas by language, most users first"
+          note={`Left: lemmas by model; right: users who speak or learn the language. Click a row to filter on it.${filters.entryKinds.length ? ' Missing lemmas are not counted while an entry kind is picked.' : ''}`}
           height={barsHeight(s?.by_language.length ?? 1)}
         >
-          <StackedBars rows={byProgress(s?.by_language ?? [])} states={[...LEMMA_STATES]} model={model} loading={loading} error={err} />
+          <BarsWithUsers
+            rows={byUsers(s?.by_language ?? [], (r) => r.users_native + r.users_learning)}
+            states={[...LEMMA_STATES]}
+            model={model}
+            users={USER_SERIES}
+            loading={loading}
+            error={err}
+            onPick={(row) => onFilters({ ...filters, languages: [row.key] })}
+          />
         </ChartPanel>
         <ChartPanel title="Lemmas by text model" note="A lemma counts once for each model that wrote a version of it.">
           <CountBars rows={s?.by_model ?? []} label="Lemmas" loading={loading} error={err} />

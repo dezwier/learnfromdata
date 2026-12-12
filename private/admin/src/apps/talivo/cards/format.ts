@@ -12,6 +12,10 @@ export const STATE_COLORS: Record<State, string> = {
   missing: '#a3adbb',
 }
 
+/** The users bars beside a level's language bars (purple: apart from the state colours;
+ * checked with the dataviz palette validator). */
+export const USER_COLORS = { native: '#5b4fc9', learning: '#9a8ee6', users: '#5b4fc9' } as const
+
 export function stateLabel(state: State, model?: string): string {
   switch (state) {
     case 'current':
@@ -57,6 +61,12 @@ export function byProgress<T extends { key: string; name?: string }>(rows: T[]):
     const [cb, ob] = progressOf(b as never)
     return cb - ca || ob - oa || String(a.name ?? a.key).localeCompare(String(b.name ?? b.key))
   })
+}
+
+/** Rows with the most users first, then the most progress. */
+export function byUsers<T extends { key: string; name?: string }>(rows: T[], users: (row: T) => number): T[] {
+  const progress = byProgress(rows)
+  return [...rows].sort((a, b) => users(b) - users(a) || progress.indexOf(a) - progress.indexOf(b))
 }
 
 export function shortDate(value: string | null): string {

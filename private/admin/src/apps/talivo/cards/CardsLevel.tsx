@@ -3,16 +3,16 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import {
   getLevelRows,
   getLevelStats,
-  type CardPair,
   type CardRow,
   type CardStats,
 } from '../lib/contracts/adminCardsContract'
 import type { LevelProps } from './CardsTab'
 import { GeneratePanel } from './GeneratePanel'
-import { barsHeight, byProgress, errMessage, fmt, pct, shortDate, STATE_COLORS } from './format'
-import { ChartPanel, CountBars, KpiRow, Pager, SortHeader, StackedBars, StateChip } from './ui'
+import { barsHeight, byProgress, byUsers, errMessage, fmt, shortDate, USER_COLORS } from './format'
+import { BarsWithUsers, ChartPanel, CountBars, KpiRow, Pager, SortHeader, StackedBars, StateChip } from './ui'
 
 const CARD_STATES = ['current', 'older', 'missing'] as const
+const PAIR_USERS = [{ key: 'users', label: 'Users', color: USER_COLORS.users }]
 const LIMIT = 50
 
 /** Cards: one per lemma and explanation language; the grammar breakdown lives here. */
@@ -58,6 +58,22 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
     return byProgress([...acc.values()])
   }, [s, names])
 
+  const userPairs = useMemo(
+    () =>
+      byUsers(
+        (s?.pairs ?? [])
+          .filter((p) => p.users > 0)
+          .map((p) => ({
+            ...p,
+            key: `${p.native}>${p.language}`,
+            name: `${names[p.native] ?? p.native} → ${names[p.language] ?? p.language}`,
+          })),
+        (r) => r.users,
+      ),
+    [s, names],
+  )
+  const hiddenPairs = (s?.pairs.length ?? 0) - userPairs.length
+
   function onSort() {
     setSkip(0)
     setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
@@ -88,16 +104,19 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
       />
       <div className="cards-chart-grid">
         <ChartPanel
-          title="Coverage per language pair"
-          note={`Share of cards with a breakdown by ${model ?? 'the model'}, most done first. Click a cell to filter on that pair.`}
-          height={barsHeight(new Set(s?.pairs.map((p) => p.language)).size || 1)}
+          title="Breakdowns per language pair, most users first"
+          note={`Native → learning language. Left: cards by model; right: users with that pair. Click a row to filter on it.${hiddenPairs ? ` ${fmt(hiddenPairs)} pairs no user has are left out.` : ''}`}
+          height={barsHeight(userPairs.length || 1)}
         >
-          <PairGrid
-            pairs={s?.pairs ?? []}
-            names={names}
+          <BarsWithUsers
+            rows={userPairs}
+            states={[...CARD_STATES]}
+            model={model}
+            users={PAIR_USERS}
             loading={loading}
             error={err}
-            onPick={(language, native) => onFilters({ ...filters, languages: [language], natives: [native] })}
+            empty="No user has a language pair under these filters."
+            onPick={(row) => onFilters({ ...filters, natives: [String(row.native)], languages: [String(row.language)] })}
           />
         </ChartPanel>
         <ChartPanel title="Breakdowns by explanation language" height={barsHeight(byNative.length || 1)}>
@@ -177,83 +196,4 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
       </section>
     </>
   )
-}
-
-/** Lemma language (rows) × explanation language (columns), shaded by current-model coverage. */
-function PairGrid({
-  pairs,
-  names,
-  loading,
-  error,
-  onPick,
-}: {
-  pairs: CardPair[]
-  names: Record<string, string>
-  loading: boolean
-  error: string | null
-  onPick: (language: string, native: string) => void
-}) {
-  if (error) return <p className="error">{error}</p>
-  if (loading) return <div className="cards-grid-placeholder" />
-  if (pairs.length === 0) return <p className="muted">Nothing under these filters.</p>
-  const languages = mostDone(pairs, (p) => p.language)
-  const natives = mostDone(pairs, (p) => p.native)
-  const byKey = new Map(pairs.map((p) => [`${p.language}|${p.native}`, p]))
-  return (
-    <div className="cards-pair-grid-wrap">
-      <table className="cards-pair-grid">
-        <thead>
-          <tr>
-            <th className="cards-pair-corner">Lemma ↓ / explained in →</th>
-            {natives.map((n) => (
-              <th key={n} title={names[n] ?? n}>
-                {n}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {languages.map((l) => (
-            <tr key={l}>
-              <th title={names[l] ?? l}>{l}</th>
-              {natives.map((n) => {
-                const p = byKey.get(`${l}|${n}`)
-                if (!p) return <td key={n} className="cards-pair-empty" />
-                const share = p.total ? p.current / p.total : 0
-                return (
-                  <td key={n}>
-                    <button
-                      type="button"
-                      className="cards-pair-cell"
-                      style={{
-                        background: `color-mix(in srgb, ${STATE_COLORS.current} ${Math.round(share * 100)}%, rgba(128, 138, 152, 0.18))`,
-                        color: share > 0.55 ? '#fff' : undefined,
-                      }}
-                      title={`${names[l] ?? l} explained in ${names[n] ?? n}: ${fmt(p.current)} by the model, ${fmt(p.older)} by another, ${fmt(p.missing)} missing of ${fmt(p.total)}`}
-                      onClick={() => onPick(l, n)}
-                    >
-                      {pct(p.current, p.total)}
-                    </button>
-                  </td>
-                )
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  )
-}
-
-/** The languages on one side of the pairs, most done first (by the model, then by another). */
-function mostDone(pairs: CardPair[], side: (p: CardPair) => string): string[] {
-  const acc = new Map<string, { key: string; current: number; older: number; missing: number }>()
-  for (const p of pairs) {
-    const row = acc.get(side(p)) ?? { key: side(p), current: 0, older: 0, missing: 0 }
-    row.current += p.current
-    row.older += p.older
-    row.missing += p.missing
-    acc.set(side(p), row)
-  }
-  return byProgress([...acc.values()]).map((r) => r.key)
 }

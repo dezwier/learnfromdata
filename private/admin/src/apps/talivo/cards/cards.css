@@ -331,3 +331,37 @@
 .cards-generate-blocked {
   margin: 0.5rem 0 0;
 }
+
+/* Model split and users, side by side on the same rows */
+.cards-split-bars {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 0.4rem 0.75rem;
+  height: 100%;
+}
+
+.cards-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.9rem;
+  font-size: 0.78rem;
+  color: var(--muted, #5f6b7a);
+}
+
+.cards-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.cards-split-main,
+.cards-split-users {
+  position: relative;
+  min-width: 0;
+  height: 100%;
+}
+
+.cards-split-bars-pick canvas {
+  cursor: pointer;
+}

@@ -4,6 +4,7 @@ import { ChartStatus } from '../../../components/ChartStatus'
 import type { StackRow } from '../lib/contracts/adminCardsContract'
 import { fmt, pct, STATE_COLORS, stateLabel, type State } from './format'
 
+
 /** Shared components of the Cards tab's three levels: tiles, stacked bars, tables. */
 
 export function StateChip({ state, model }: { state: State; model?: string }) {
@@ -111,6 +112,104 @@ export function StackedBars({
           },
         }}
       />
+    </ChartStatus>
+  )
+}
+
+function Legend({ items }: { items: { label: string; color: string }[] }) {
+  return (
+    <div className="cards-legend">
+      {items.map((i) => (
+        <span key={i.label} className="cards-legend-item">
+          <span className="cards-state-dot" style={{ background: i.color }} aria-hidden />
+          {i.label}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+export type UserSeries = { key: string; label: string; color: string }
+
+/** Two horizontal bar charts on the same rows, side by side: the model split (wide) and the
+ * users of each row (narrow). Both have a one-line legend and an x axis, so their rows line up. */
+export function BarsWithUsers({
+  rows,
+  states,
+  model,
+  users,
+  loading,
+  error,
+  onPick,
+  empty = 'Nothing under these filters.',
+}: {
+  rows: StackRow[]
+  states: State[]
+  model?: string
+  users: UserSeries[]
+  loading: boolean
+  error: string | null
+  /** Clicking a row (either chart). */
+  onPick?: (row: StackRow) => void
+  empty?: string
+}) {
+  const labels = rows.map((r) => String(r.name ?? r.key))
+  const bar = { borderColor: 'transparent', borderWidth: 1, borderSkipped: false as const, borderRadius: 2, barPercentage: 0.8 }
+  const options = (showLabels: boolean) => ({
+    indexAxis: 'y' as const,
+    responsive: true,
+    maintainAspectRatio: false,
+    interaction: { mode: 'index' as const, axis: 'y' as const, intersect: false },
+    onClick: onPick
+      ? (_e: unknown, items: { index: number }[]) => {
+          const row = items[0] ? rows[items[0].index] : undefined
+          if (row) onPick(row)
+        }
+      : undefined,
+    plugins: {
+      // Legends are HTML above each column: a wrapping canvas legend would shift one chart's rows.
+      legend: { display: false },
+      tooltip: { mode: 'index' as const, axis: 'y' as const, intersect: false, position: 'nearest' as const },
+    },
+    scales: {
+      x: { stacked: true, beginAtZero: true, grid: { display: false }, ticks: { precision: 0 } },
+      y: { stacked: true, grid: { display: false }, ticks: { display: showLabels } },
+    },
+  })
+  return (
+    <ChartStatus loading={loading} error={error} empty={!loading && !error && rows.length === 0 ? empty : undefined}>
+      <div className={onPick ? 'cards-split-bars cards-split-bars-pick' : 'cards-split-bars'}>
+        <Legend items={states.map((state) => ({ label: stateLabel(state, model), color: STATE_COLORS[state] }))} />
+        <Legend items={users.map((u) => ({ label: u.label, color: u.color }))} />
+        <div className="cards-split-main">
+          <Bar
+            data={{
+              labels,
+              datasets: states.map((state) => ({
+                label: stateLabel(state, model),
+                data: rows.map((r) => Number(r[state] ?? 0)),
+                backgroundColor: STATE_COLORS[state],
+                ...bar,
+              })),
+            }}
+            options={options(true)}
+          />
+        </div>
+        <div className="cards-split-users">
+          <Bar
+            data={{
+              labels,
+              datasets: users.map((u) => ({
+                label: u.label,
+                data: rows.map((r) => Number(r[u.key] ?? 0)),
+                backgroundColor: u.color,
+                ...bar,
+              })),
+            }}
+            options={options(false)}
+          />
+        </div>
+      </div>
     </ChartStatus>
   )
 }

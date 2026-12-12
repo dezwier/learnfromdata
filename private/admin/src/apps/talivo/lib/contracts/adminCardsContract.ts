@@ -54,7 +54,7 @@ export type LemmaStats = {
   total: number
   states: { current: number; older: number; human: number; missing: number }
   text_model: string
-  by_language: (StackRow & { audio: number })[]
+  by_language: (StackRow & { audio: number; users_native: number; users_learning: number })[]
   by_entry_kind: { key: string; count: number }[]
   by_model: { key: string; count: number }[]
   candidates: Candidates
@@ -67,6 +67,8 @@ export type CardPair = {
   current: number
   older: number
   missing: number
+  /** Users with this native (explanation) and learning (lemma) language. */
+  users: number
 }
 
 export type CardStats = {

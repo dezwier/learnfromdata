@@ -24,7 +24,7 @@ production), `CYCLETRAVELS_SITE_GATEWAY_KEY`, `MAPBOX_TOKEN`.
 
 Files: `index.html` (layout), `rides.js` (data and panel), `map.js` (Mapbox GL JS, styled like the
 phone app's map; the camera keeps the world in the space the panel leaves free), `settings.js`
-(map options behind ⚙: streets or satellite, light, colours, labels, 3D, globe or flat; kept in
-the browser), `rides.css`.
+(the map's look: Monotone, Colour or Satellite, kept in the browser; roads, transit and 3D are
+off in all three, the light follows the device's clock, the view opens on Europe), `rides.css`.
 
 A change here goes live with the next deploy of `learnfromdata-web`: `/private/rides/**` is one of its Railway watch paths.

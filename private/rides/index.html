@@ -6,7 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ride Map</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@380;500;600&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="https://api.mapbox.com/mapbox-gl-js/v3.8.0/mapbox-gl.css">
+<link rel="stylesheet" href="https://api.mapbox.com/mapbox-gl-js/v3.37.0/mapbox-gl.css">
 <link rel="stylesheet" href="rides.css">
 <script>
 // Inside learnfromdata.ai the page sits in an iframe under the site's top bar (?embed=1):
@@ -28,7 +28,7 @@
   }
 })();
 </script>
-<script src="https://api.mapbox.com/mapbox-gl-js/v3.8.0/mapbox-gl.js"></script>
+<script src="https://api.mapbox.com/mapbox-gl-js/v3.37.0/mapbox-gl.js"></script>
 <script src="config.js"></script>
 </head>
 <body>
@@ -55,14 +55,12 @@
 <button type="button" class="icon floating" id="panel-open" aria-label="Show travels" aria-hidden="true" tabindex="-1">☰</button>
 
 <div id="actions" class="actions">
-  <button type="button" class="icon" id="settings-button" aria-label="Map options" title="Map options">⚙</button>
+  <div class="seg looks" id="looks" role="group" aria-label="Map look"></div>
   <button type="button" class="primary" id="login" hidden>Log in</button>
   <label class="primary" id="upload" hidden>Upload rides
     <input type="file" id="upload-file" accept=".gpx,.zip" multiple hidden>
   </label>
 </div>
-
-<div id="settings" class="settings" hidden></div>
 
 <section id="ride" class="ride" hidden aria-live="polite">
   <div class="ride-head">

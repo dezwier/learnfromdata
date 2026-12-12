@@ -52,7 +52,7 @@
     RideMap.setTravel(null);
     closeRide();
     render();
-    RideMap.fit(boundsOf(state.rides.features));
+    RideMap.fit(overview());
   }
 
   // ---- data ----
@@ -66,6 +66,13 @@
     };
     features.forEach((f) => visit(f.geometry?.coordinates));
     return Number.isFinite(b[0]) ? b : null;
+  }
+
+  // The view of all rides: Europe (null) when any ride is there or there are none, else all of them.
+  function overview() {
+    const b = boundsOf(state.rides.features);
+    const inEurope = !b || (b[0] < 32 && b[2] > -11 && b[1] < 62 && b[3] > 35);
+    return inEurope ? null : b;
   }
 
   function travelsOf(stories, rides) {
@@ -168,7 +175,7 @@
     state.travelId = id;
     RideMap.setTravel(id);
     const travel = state.travels.find((t) => t.id === id);
-    RideMap.fit(travel ? travel.bounds : boundsOf(state.rides.features));
+    RideMap.fit(travel ? travel.bounds : overview());
     if (!wide()) togglePanel(false);
     render();
   }
@@ -252,10 +259,10 @@
     if (!token || token.startsWith("__")) {
       toast("The map needs a Mapbox token (MAPBOX_TOKEN on the site).", true);
     } else {
-      RideMap.create($("map"), token, { onRide: showRide, onEmpty: closeRide, initial: MapSettings.get() });
+      RideMap.create($("map"), token, { onRide: showRide, onEmpty: closeRide, initialLook: MapSettings.get() });
       RideMap.setInset(panelInset(), false);
     }
-    MapSettings.attach($("settings-button"), $("settings"), (options) => RideMap.setOptions(options));
+    MapSettings.attach($("looks"), (look) => RideMap.setLook(look));
     $("panel-open").inert = true;
     window.addEventListener("resize", () => RideMap.setInset(panelInset(), false));
     $("ride-close").onclick = closeRide;

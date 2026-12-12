@@ -8,10 +8,15 @@
   const SELECTED = "rides-line-selected";
   const DEFAULT_COLOR = "#5E8B73";
   const BORDER = "#F2F7F4";
-  const STYLES = {
-    standard: "mapbox://styles/mapbox/standard",
-    satellite: "mapbox://styles/mapbox/standard-satellite",
+  // The three looks (settings.js picks one): Mapbox Standard in grey or in colour, or its
+  // satellite version. Roads, transit, points of interest and 3D are off in all of them.
+  const LOOKS = {
+    monotone: { style: "mapbox://styles/mapbox/standard", theme: "monochrome" },
+    colour: { style: "mapbox://styles/mapbox/standard", theme: "default" },
+    satellite: { style: "mapbox://styles/mapbox/standard-satellite" },
   };
+  const NONE = "hsla(0, 0%, 0%, 0)";
+  const EUROPE = [-11, 35, 32, 62];
   const color = ["coalesce", ["get", "route_color"], DEFAULT_COLOR];
   // Wider as you zoom in, so a route stays readable over streets.
   const width = (base) => ["interpolate", ["linear"], ["zoom"], 2, base, 9, base * 1.35, 14, base * 1.8];
@@ -22,10 +27,7 @@
   let travelId = null;
   let selectedId = null;
   let inset = { top: 0, left: 0 };
-  let options = {};
-  let style = null;
-
-  const siteDark = () => document.documentElement.dataset.theme === "dark";
+  let look = "monotone";
   const opacity = () => (travelId ? ["case", ["==", ["get", "story_id"], travelId], 0.95, 0.22] : 0.95);
 
   function addLayers() {
@@ -58,27 +60,36 @@
     return hits.length ? hits[0].properties : null;
   }
 
-  // ---- map options (settings.js): light, theme, labels, 3D, projection, style ----
+  // Light follows the device's clock: dawn, day, dusk, night.
+  function lightNow() {
+    const h = new Date().getHours() + new Date().getMinutes() / 60;
+    if (h >= 6 && h < 8) return "dawn";
+    if (h >= 8 && h < 18.5) return "day";
+    if (h >= 18.5 && h < 21) return "dusk";
+    return "night";
+  }
+
   function basemapConfig() {
-    const light = options.light && options.light !== "auto" ? options.light : siteDark() ? "night" : "day";
+    const config = {
+      lightPreset: lightNow(),
+      showPlaceLabels: true, showRoadLabels: false, showTransitLabels: false,
+      showPointOfInterestLabels: false, showPedestrianRoads: false,
+      showAdminBoundaries: true, colorAdminBoundaries: "hsla(0, 0%, 45%, 0.45)",
+    };
+    if (look === "satellite") return { ...config, showRoadsAndTransit: false };
     return {
-      lightPreset: light,
-      theme: options.theme || "default",
-      showPlaceLabels: options.placeLabels !== false,
-      showRoadLabels: options.roadLabels !== false,
-      showPointOfInterestLabels: options.poiLabels === true,
-      showTransitLabels: options.transitLabels === true,
-      show3dObjects: options.objects3d !== false,
+      ...config, theme: LOOKS[look].theme,
+      // Standard has no switch for road lines: draw them in no colour.
+      colorRoads: NONE, colorTrunks: NONE, colorMotorways: NONE,
+      showLandmarkIcons: false, show3dObjects: false,
     };
   }
 
   function applyConfig() {
-    // Not isStyleLoaded(): that is false while tiles load, which would drop a quick second change.
     if (!ready) return;
     for (const [key, value] of Object.entries(basemapConfig())) {
       try { map.setConfigProperty("basemap", key, value); } catch (e) {}
     }
-    map.setProjection(options.projection === "mercator" ? "mercator" : "globe");
   }
 
   // The zoom at which the globe fills about 80% of the free space, so a phone's strip under the
@@ -96,18 +107,14 @@
   }
 
   window.RideMap = {
-    create(container, token, { onRide, onEmpty, initial }) {
+    create(container, token, { onRide, onEmpty, initialLook }) {
       mapboxgl.accessToken = token;
-      options = initial || {};
-      style = options.style === "satellite" ? "satellite" : "standard";
+      look = LOOKS[initialLook] ? initialLook : "monotone";
       map = new mapboxgl.Map({
-        container, style: STYLES[style],
-        center: [10, 30], zoom: 1.6, minZoom: 0, maxZoom: 18,
-        projection: options.projection === "mercator" ? "mercator" : "globe",
+        container, style: LOOKS[look].style, projection: "globe",
+        bounds: EUROPE, minZoom: 0, maxZoom: 18,
         config: { basemap: basemapConfig() },
       });
-      map.setPadding(padding());
-      map.setZoom(worldZoom());
       map.addControl(new mapboxgl.NavigationControl(), "bottom-right");
       map.on("style.load", () => {
         addLayers();
@@ -124,22 +131,19 @@
         const ride = rideAt(e.point);
         ride ? onRide(ride) : onEmpty();
       });
-      window.addEventListener("lfd-theme", applyConfig);
+      setInterval(applyConfig, 10 * 60 * 1000);
     },
     setRides(collection) { rides = collection; paint(); },
     setTravel(id) { travelId = id || null; paint(); },
     select(id) { selectedId = id || null; paint(); },
 
-    setOptions(next) {
-      options = { ...next };
-      const wanted = options.style === "satellite" ? "satellite" : "standard";
-      if (wanted !== style) {
-        style = wanted;
-        ready = false;
-        map.setStyle(STYLES[style], { config: { basemap: basemapConfig() } });
-      } else {
-        applyConfig();
-      }
+    setLook(next) {
+      if (!LOOKS[next] || next === look) return;
+      const sameStyle = LOOKS[next].style === LOOKS[look].style;
+      look = next;
+      if (sameStyle) return applyConfig();
+      ready = false;
+      map.setStyle(LOOKS[look].style, { config: { basemap: basemapConfig() } });
     },
 
     // The part of the screen the side panel covers ({top} on phones, {left} on laptops): the
@@ -151,9 +155,10 @@
       else map.setPadding(padding());
     },
 
-    // bounds: [minLng, minLat, maxLng, maxLat]; null: the whole world.
+    // bounds: [minLng, minLat, maxLng, maxLat]; null: Europe, the default view.
     fit(bounds) {
       if (!map) return;
+      bounds = bounds || EUROPE;
       const pad = { top: inset.top + 70, bottom: 90, right: 70, left: inset.left + 60 };
       const box = [[bounds?.[0], bounds?.[1]], [bounds?.[2], bounds?.[3]]];
       const camera = bounds && map.cameraForBounds(box, { padding: pad, maxZoom: 13 });

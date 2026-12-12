@@ -5,7 +5,6 @@ import {
   cancelRun,
   getRunLogs,
   startRun,
-  type Candidates,
   type CardsFilters,
   type Run,
   type RunJobType,
@@ -15,7 +14,7 @@ import { isActive, RUNS_KEY, useRuns, type GenerateSettings } from './runs'
 
 /**
  * A level's generate button: the nightly prefill job on the candidates under the filters, up to a
- * max. Rerun also makes again what the current model already made, in its place. The run's
+ * max. The run's
  * progress (made / failed / total) shows here until the next one starts, also after a reload.
  */
 
@@ -76,7 +75,6 @@ function RunProgress({ run, onCancel, cancelling }: { run: Run; onCancel: () => 
         <span className="muted">
           {elapsed(run)}
           {left && ` · ${left}`}
-          {run.rerun && ' · rerun'}
           {run.candidate_count > run.total && ` · ${fmt(run.candidate_count - run.total)} more candidates left`}
         </span>
         <span className="cards-run-actions">
@@ -124,20 +122,20 @@ export function GeneratePanel({
   title: string
   /** What one candidate is, plural, e.g. "concepts". */
   what: string
-  candidates: Candidates | undefined
+  /** How many the button would make under the filters. */
+  candidates: number | undefined
   candidatesLoading: boolean
   filters: CardsFilters
   model: string | undefined
   /** Why this button can't run now (shown instead of running). */
   blocked?: string
-  /** Max and rerun, kept by the level so its row buttons use them too. */
+  /** Max, kept by the level so its row buttons use it too. */
   settings: GenerateSettings
   onSettings: (next: GenerateSettings) => void
 }) {
   const queryClient = useQueryClient()
-  const { maxItems, rerun } = settings
+  const { maxItems } = settings
   const setMaxItems = (v: number) => onSettings({ ...settings, maxItems: v })
-  const setRerun = (v: boolean) => onSettings({ ...settings, rerun: v })
   const runs = useRuns()
   const run = (runs.data?.items ?? []).find((r) => r.job_type === jobType)
   const active = isActive(run)
@@ -150,7 +148,7 @@ export function GeneratePanel({
   }, [active, queryClient])
 
   const start = useMutation({
-    mutationFn: () => startRun({ jobType, maxItems, rerun, filters }),
+    mutationFn: () => startRun({ jobType, maxItems, filters }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: RUNS_KEY }),
   })
   const cancel = useMutation({
@@ -158,7 +156,7 @@ export function GeneratePanel({
     onSettled: () => queryClient.invalidateQueries({ queryKey: RUNS_KEY }),
   })
 
-  const count = candidates ? (rerun ? candidates.rerun : candidates.missing) : undefined
+  const count = candidates
   const willMake = count == null ? undefined : Math.min(count, maxItems)
   const startError = start.error
     ? start.error instanceof ApiError && start.error.status === 409
@@ -172,11 +170,8 @@ export function GeneratePanel({
         <div className="cards-generate-count">
           <span className="cards-generate-number">{candidatesLoading || count == null ? '…' : fmt(count)}</span>
           <span className="muted">
-            {what} to {rerun ? 'make or remake' : 'make'} under these filters
+            {what} to make under these filters
             {model && <> with <code>{model}</code></>}
-            {candidates && !candidatesLoading && (
-              <> · {rerun ? `${fmt(candidates.missing)} new + ${fmt(candidates.rerun - candidates.missing)} again` : `${fmt(candidates.rerun - candidates.missing)} more with rerun`}</>
-            )}
           </span>
         </div>
         <label className="cards-generate-max">
@@ -191,10 +186,6 @@ export function GeneratePanel({
               if (Number.isFinite(v)) setMaxItems(Math.max(1, Math.min(10000, v)))
             }}
           />
-        </label>
-        <label className="cards-generate-rerun" title="Also make again what the current model already made; the new one replaces it. What a person made is never redone.">
-          <input type="checkbox" checked={rerun} onChange={(e) => setRerun(e.target.checked)} />
-          Rerun existing
         </label>
         <button
           type="button"
@@ -213,7 +204,7 @@ export function GeneratePanel({
 }
 
 /** A chart row's own generate button: the level's job for that row's language (or pair) only,
- * with the level's max and rerun. Its run shows in the level's generate panel. */
+ * with the level's max. Its run shows in the level's generate panel. */
 export function RowGenerateButton({
   jobType,
   filters,
@@ -225,7 +216,7 @@ export function RowGenerateButton({
   jobType: RunJobType
   /** The level's filters narrowed to the row. */
   filters: CardsFilters
-  /** The row's candidates under the level's rerun setting. */
+  /** The row's candidates. */
   count: number
   settings: GenerateSettings
   blocked?: string
@@ -237,7 +228,7 @@ export function RowGenerateButton({
   const active = isActive((runs.data?.items ?? []).find((r) => r.job_type === jobType))
   const willMake = Math.min(count, settings.maxItems)
   const start = useMutation({
-    mutationFn: () => startRun({ jobType, maxItems: settings.maxItems, rerun: settings.rerun, filters }),
+    mutationFn: () => startRun({ jobType, maxItems: settings.maxItems, filters }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: RUNS_KEY }),
   })
   const title = blocked
@@ -247,7 +238,7 @@ export function RowGenerateButton({
       : active
         ? 'A run of this job is going: wait for it to finish.'
         : willMake
-          ? `Generate ${fmt(willMake)} ${what}${settings.rerun ? ' (rerun on)' : ''}`
+          ? `Generate ${fmt(willMake)} ${what}`
           : `Nothing to generate for ${what}`
   return (
     <button

@@ -8,14 +8,16 @@ import type {
 import { defaultFilters, EMPTY_FILTERS, LEVELS } from './filters'
 
 const MODEL_NOTES = {
-  newest: 'Generate makes what the newest model hasn’t yet; rerun also remakes its own.',
-  model: 'Generate remakes this model’s work with the newest model; rerun also what the newest already redid.',
-  missing: 'Generate makes only what no model has made yet, with the newest model.',
+  all: 'Generate makes, with the newest model, everything it hasn’t made yet.',
+  newest: 'Only what the newest model made: nothing left to generate.',
+  model: 'Only this model’s work: generate remakes what the newest hasn’t redone yet.',
+  missing: 'Only what no model made yet: generate makes it with the newest model.',
 } as const
 
 function scopeOf(model: string, newest: string | undefined): keyof typeof MODEL_NOTES {
+  if (!model) return 'all'
   if (model === 'missing') return 'missing'
-  return !model || model === newest ? 'newest' : 'model'
+  return model === newest ? 'newest' : 'model'
 }
 
 /** The Cards tab's left column: the level, then the filters every level shares. */
@@ -116,9 +118,10 @@ export function CardsSidebar({
             <span>Text model</span>
             <select
               className="learn-filter-input"
-              value={filters.model || dims?.text_model || ''}
+              value={filters.model}
               onChange={(e) => set('model', e.target.value)}
             >
+              <option value="">All</option>
               {(dims?.text_models ?? []).map((m) => (
                 <option key={m} value={m}>
                   {m === dims?.text_model ? `${m} (newest)` : m}

@@ -54,7 +54,7 @@ export function LemmasLevel({ filters, onFilters, dims, ready }: LevelProps) {
     }
   }
 
-  const rowCount = (r: StackRow) => Number((settings.rerun ? r.cand_rerun : r.cand_new) ?? 0)
+  const rowCount = (r: StackRow) => Number(r.to_make ?? 0)
 
   const items = rows.data?.items ?? []
   const header = { sortBy, sortDir, onSort }

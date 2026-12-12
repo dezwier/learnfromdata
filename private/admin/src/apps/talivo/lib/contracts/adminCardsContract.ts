@@ -35,8 +35,6 @@ export type CardsDimensions = {
   image_models: string[]
 }
 
-/** Candidates of a level's generate button: without rerun, and with it. */
-export type Candidates = { missing: number; rerun: number }
 
 /** A stacked chart row: its key and a count per state. */
 export type StackRow = { key: string; name?: string } & Partial<Record<string, number | string>>
@@ -48,18 +46,20 @@ export type ConceptStats = {
   by_cefr: StackRow[]
   by_word_type: StackRow[]
   by_topic: StackRow[]
-  candidates: Candidates
+  /** How many the level's generate button makes under the filters, with the newest model. */
+  candidates: number
 }
 
 export type LemmaStats = {
   total: number
   states: { current: number; older: number; human: number; missing: number }
   text_model: string
-  /** cand_new / cand_rerun: the generate button's candidates in that language, without and with rerun. */
-  by_language: (StackRow & { audio: number; users_native: number; users_learning: number; cand_new: number; cand_rerun: number })[]
+  /** to_make: what that language's generate button makes. */
+  by_language: (StackRow & { audio: number; users_native: number; users_learning: number; to_make: number })[]
   by_entry_kind: { key: string; count: number }[]
   by_model: { key: string; count: number }[]
-  candidates: Candidates
+  /** How many the level's generate button makes under the filters, with the newest model. */
+  candidates: number
 }
 
 export type CardPair = {
@@ -71,9 +71,8 @@ export type CardPair = {
   missing: number
   /** Users with this native (explanation) and learning (lemma) language. */
   users: number
-  /** The generate button's candidates in this pair, without and with rerun. */
-  cand_new: number
-  cand_rerun: number
+  /** What this pair's generate button makes. */
+  to_make: number
 }
 
 export type CardStats = {
@@ -83,7 +82,8 @@ export type CardStats = {
   pairs: CardPair[]
   language_names: Record<string, string>
   by_model: { key: string; count: number }[]
-  candidates: Candidates
+  /** How many the level's generate button makes under the filters, with the newest model. */
+  candidates: number
 }
 
 export type CardsTopicRef = { id: number; name: string; icon: string | null }
@@ -186,7 +186,6 @@ export type Run = {
   id: string
   job_type: RunJobType
   status: RunStatus
-  rerun: boolean
   max_items: number
   candidate_count: number
   total: number
@@ -220,7 +219,6 @@ function filtersBody(f: CardsFilters) {
 export function startRun(args: {
   jobType: RunJobType
   maxItems: number
-  rerun: boolean
   filters: CardsFilters
 }): Promise<Run> {
   return apiFetch<Run>('/api/v1/admin/cron-runs', {
@@ -228,7 +226,6 @@ export function startRun(args: {
     body: JSON.stringify({
       job_type: args.jobType,
       max_items: args.maxItems,
-      rerun: args.rerun,
       filters: filtersBody(args.filters),
     }),
   })

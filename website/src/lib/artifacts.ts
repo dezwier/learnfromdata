@@ -1,6 +1,6 @@
 // Standalone data pages from ../artifacts/<slug>/, copied into public/artifacts/ at build
 // time by scripts/sync-artifacts.mjs and served full screen at /artifacts/<slug>/.
-// Card pictures: public/work/web-apps/<slug>-light.jpg and -dark.jpg, made from the real pages by
+// Card pictures: public/work/web-apps/<slug>.jpg (dark, for both themes), made from the apps' own visuals by
 // python3 scripts/make-webapp-thumbs.py (needs the dev server).
 // Changes on every build: appended to artifact URLs so a deploy is never hidden by a cached copy.
 export const BUILD = Date.now().toString(36);

@@ -1,93 +1,29 @@
 #!/usr/bin/env python3
-"""Make the homepage card picture of each web app (light and dark).
+"""Make the homepage card picture of each web app (one, dark, for both site themes).
 
-Each picture is built from the app's real page: two blocks of it are shot (a large one, shown in
-a browser window, and a small one floating in front of it) and set on a stage in the app's tint,
-like the phones on the mobile app cards.
+A picture is the app's own visuals, lifted off its page with nothing around them (a painting, a
+photo, a map, a network) and laid out as one image: no screens, no buttons.
 
-Needs Playwright with Chrome, and the site running (npm run dev, port 4321):
+Needs Playwright with Chrome and the site running (npm run dev, port 4321):
     python3 scripts/make-webapp-thumbs.py [base_url] [slug ...]
-Writes public/work/web-apps/<slug>-light.jpg and -dark.jpg. The private apps (Accounting, Code,
-Ride Map) and App Monitoring are shot on production, in their signed-out demo.
+Writes public/work/web-apps/<slug>.jpg. The private apps (Accounting, Code,
+Ride Map) and App Monitoring are taken from production, in their signed-out demo.
 """
 import asyncio
 import base64
 import sys
-from urllib.parse import urlsplit, urlunsplit
+import urllib.error
+import urllib.request
 from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
 
 from playwright.async_api import async_playwright
 
 BASE = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1].startswith("http") else "http://localhost:4321"
 ONLY = {a for a in sys.argv[1:] if not a.startswith("http")}
 OUT = Path(__file__).resolve().parent.parent / "public" / "work" / "web-apps"
-PRIVATE = "https://private.learnfromdata.ai"
-
-# A block is a dict: sel (CSS selector), or text (the element holding it) and up (parents higher),
-# or clip (x, y, width, height); then w and h keep only its top-left part, dx and dy shift it.
-P = f"{PRIVATE}"
-APPS = {
-    "budget": ("/artifacts/budget/embed/index.html", 1000, "#c0563f",
-               dict(sel=".charts"), dict(sel="#kpis", w=362)),
-    "neural-net": ("/artifacts/neural-net/embed/index.html", 1000, "#4a63c9",
-                   dict(text="Hidden layers", up=1), dict(sel=".outbox", h=380)),
-    "llm": ("/artifacts/llm/embed/index.html", 1000, "#3d4fd1",
-            dict(text="What could come next", up=1), dict(text="The model writes", up=1, h=300)),
-    "israel-palestine": ("/artifacts/israel-palestine/embed/index.html", 1000, "#2f7d63",
-                         dict(sel=".landgrid"), dict(text="74,790", up=1)),
-    "dino-tree": ("/artifacts/dino-tree/embed/index.html#view=fan", 1100, "#5f9e6e",
-                  dict(sel="#fan svg"), dict(sel=".river", dx=40, w=420)),
-    "pregnancy": ("/artifacts/pregnancy/embed/index.html#w24", 1100, "#d47a8c",
-                  dict(sel="#art", dy=70), dict(sel=".facts", w=405)),
-    "architecture": ("/artifacts/architecture/embed/index.html", 1300, "#c9962f",
-                     dict(sel=".sys"), dict(text="What do people", up=3, w=420)),
-    "health": ("/artifacts/health/embed/index.html", 1000, "#d0574b",
-               dict(sel="#grid", h=560), dict(sel="#kpis", w=458)),
-    "dog-breeds": ("/artifacts/dog-breeds/embed/index.html?sample=Golden%20Retriever", 1000, "#b8862f",
-                   dict(sel=".cls", w=560), dict(sel=".res", h=330), "#top10 li"),
-    "usage": ("https://learnfromdata.ai/monitoring/app/?embed=1&view=hosting", 1200, "#c9962f",
-              dict(sel="#railway", h=640), dict(url="https://learnfromdata.ai/monitoring/app/?embed=1&view=status", sel="main", dx=20, dy=40, w=520, h=330)),
-    "accounting": (f"{P}/accounting/app/?embed=1#pnl", 1200, "#b07d2b",
-                   dict(text="Year by year", up=1, w=760, h=520), dict(text="Profit before tax", up=2, w=430), "text=Other income"),
-    "code": (f"{P}/code/app/?embed=1", 1200, "#6f95c4",
-             dict(sel="#code", w=620, h=560), dict(sel=".charts .panel:nth-child(2)")),
-    "rides": (f"{P}/rides/app/?embed=1", 1300, "#a77bc2",
-              dict(clip=(380, 330, 920, 640)), dict(sel="#panel", h=380)),
-}
-
-PAD = 18
+FETCHED = {}
 W, H = 1200, 900  # cards run from about 1.15 to 1.6 wide per high: what matters stays in x 90–1110, y 80–820
-
-
-async def elements(root, b):
-    if "sel" in b:
-        return await root.locator(b["sel"]).all()
-    el = root.get_by_text(b["text"], exact=False).first
-    up = b.get("up", 0)
-    return [(await el.evaluate_handle(f"(e) => {{ for (let i = 0; i < {up}; i++) e = e.parentElement; return e; }}")).as_element()]
-
-
-async def grab(page, root, b):
-    """Shoot a block: (png, width, height in CSS pixels)."""
-    full = False
-    if "clip" in b:
-        x, y, w, h = b["clip"]
-        clip = {"x": x, "y": y, "width": w, "height": h}
-    else:
-        els = await elements(root, b)
-        vh = page.viewport_size["height"]
-        boxes = [x for x in [await e.bounding_box() for e in els] if x and x["width"] > 0]
-        left = max(0, min(x["x"] for x in boxes) - PAD) + b.get("dx", 0)
-        top = min(x["y"] for x in boxes) - PAD + b.get("dy", 0)
-        right = max(x["x"] + x["width"] for x in boxes) + PAD
-        bottom = max(x["y"] + x["height"] for x in boxes) + PAD
-        clip = {"x": left, "y": top, "width": min(right - left, b.get("w", 1e9)), "height": min(bottom - top, b.get("h", 1e9))}
-        # On screen as it is (pinned blocks stay where they are): shoot the screen; else the page.
-        if top < 0 or top + clip["height"] > vh:
-            full = True
-            clip["y"] += await page.evaluate("scrollY")
-            clip["y"] = max(0, clip["y"])
-    return await page.screenshot(full_page=full, clip=clip), clip["width"], clip["height"]
 
 
 def themed(url, theme):
@@ -97,82 +33,296 @@ def themed(url, theme):
     return urlunsplit(parts._replace(query="&".join(q for q in (parts.query, f"theme={theme}") if q)))
 
 
-async def shoot(browser, slug, theme):
-    url, width, tint, big, small, *wait = APPS[slug]
-    ctx = await browser.new_context(viewport={"width": width, "height": 1400}, device_scale_factor=2, color_scheme=theme)
-    await ctx.add_init_script(f"try{{localStorage.setItem('lfd-theme','{theme}')}}catch(e){{}};document.cookie='lfd-theme={theme}; path=/'")
-    page = await ctx.new_page()
-    shots, loaded, root = [], None, None
-    for block in (big, small):
-        if block.get("url", url) != loaded:
-            loaded = block.get("url", url)
-            await page.goto(themed(loaded, theme), wait_until="networkidle", timeout=90_000)
-            # Private apps draw inside an embedded frame: find blocks there.
-            root = next((f for f in page.frames if "embed=1" in f.url and f != page.main_frame), page.main_frame)
-            await root.add_style_tag(content=".nav,.tl-ctl,#sources,.fanhint{visibility:hidden!important}")
-            if wait:
-                await root.locator(wait[0]).first.wait_for(timeout=120_000)
-            await page.wait_for_timeout(4000)
-            if root != page.main_frame:  # a bar pinned inside the frame would cover the blocks
-                await root.evaluate("""() => { for (const e of document.querySelectorAll('body *')) {
-                    if (['sticky', 'fixed'].includes(getComputedStyle(e).position)) e.style.position = 'static'; } }""")
-        shots.append(await grab(page, root, block))
-    bg = await root.evaluate("getComputedStyle(document.body).backgroundColor")
-    await ctx.close()
-    return shots, bg, tint
+class Page:
+    """One app page, loaded in a theme, to lift visuals off."""
+
+    def __init__(self, browser, url, width, theme, wait=None):
+        self.browser, self.url, self.width, self.theme, self.wait = browser, url, width, theme, wait
+
+    async def __aenter__(self):
+        self.ctx = await self.browser.new_context(viewport={"width": self.width, "height": 1100}, device_scale_factor=2, color_scheme=self.theme)
+        await self.ctx.add_init_script(f"try{{localStorage.setItem('lfd-theme','{self.theme}')}}catch(e){{}};document.cookie='lfd-theme={self.theme}; path=/'")
+        self.page = await self.ctx.new_page()
+        await self.page.goto(themed(self.url, self.theme), wait_until="networkidle", timeout=90_000)
+        # Private apps draw inside an embedded frame: lift from there.
+        self.root = next((f for f in self.page.frames if "embed=1" in f.url and f != self.page.main_frame), self.page.main_frame)
+        if self.wait:
+            await self.root.locator(self.wait).first.wait_for(timeout=120_000)
+        await self.page.wait_for_timeout(4000)
+        return self
+
+    async def __aexit__(self, *exc):
+        await self.ctx.close()
+
+    async def lift(self, selector, nth=0, keep_bg=False, hide="", css=""):
+        """The element alone, everything else on the page hidden, as a PNG data URL."""
+        el = self.root.locator(selector).nth(nth)
+        await el.scroll_into_view_if_needed()
+        await el.evaluate("e => e.setAttribute('data-lift', '')")
+        style = await self.root.add_style_tag(content=(
+            "body *{visibility:hidden!important} [data-lift],[data-lift] *{visibility:visible!important}"
+            + ("" if keep_bg else " html,body{background:transparent!important}")
+            + (f" {hide}{{visibility:hidden!important}}" if hide else "") + " " + css
+        ))
+        await self.page.wait_for_timeout(600)
+        box = await el.bounding_box()
+        png = await self.page.screenshot(clip=box, omit_background=not keep_bg)
+        await el.evaluate("e => e.removeAttribute('data-lift')")
+        await style.evaluate("s => s.remove()")
+        return "data:image/png;base64," + base64.b64encode(png).decode()
+
+    async def fetch(self, path):
+        """A file on the site, as a data URL; kept once fetched (the Mesozoica API limits requests)."""
+        if path not in FETCHED:
+            for attempt in range(6):
+                try:
+                    with urllib.request.urlopen(urllib.request.Request(BASE + path, headers={"User-Agent": "Mozilla/5.0"})) as r:
+                        FETCHED[path] = f"data:{r.headers.get_content_type()};base64," + base64.b64encode(r.read()).decode()
+                        break
+                except urllib.error.HTTPError as e:
+                    if e.code != 429 or attempt == 5:
+                        raise
+                    await asyncio.sleep(10 * (attempt + 1))
+        return FETCHED[path]
+
+    async def eval(self, js):
+        return await self.root.evaluate(js)
 
 
-def stage(shots, bg, tint, theme):
-    big, small = (base64.b64encode(s[0]).decode() for s in shots)
-    # the small block at about its size on the page, so its text reads
-    k = min(1.2, 430 / shots[1][1], 350 / shots[1][2])
-    cw, ch = round(shots[1][1] * k), round(shots[1][2] * k)
-    # the large block fills the window's width, unless that would hide more than a quarter of it
-    bw = round(shots[0][1] * min(800 / shots[0][1], 572 / (0.72 * shots[0][2])))
+# ---------------------------------------------------------------- stage
+
+def stage(theme, tint, body):
     dark = theme == "dark"
     back = (
-        f"radial-gradient(120% 90% at 78% 8%, color-mix(in srgb, {tint} 55%, #17130f) 0%, color-mix(in srgb, {tint} 18%, #110e0b) 55%, #0d0b09 100%)"
+        f"radial-gradient(110% 90% at 70% 12%, color-mix(in srgb, {tint} 48%, #15110d) 0%, color-mix(in srgb, {tint} 16%, #100d0a) 58%, #0b0908 100%)"
         if dark
-        else f"radial-gradient(120% 90% at 78% 8%, color-mix(in srgb, {tint} 42%, #fff8ec) 0%, color-mix(in srgb, {tint} 16%, #f6efe3) 58%, color-mix(in srgb, {tint} 8%, #efe6d8) 100%)"
+        else f"radial-gradient(110% 90% at 70% 12%, color-mix(in srgb, {tint} 38%, #fffaf1) 0%, color-mix(in srgb, {tint} 17%, #f6efe3) 60%, color-mix(in srgb, {tint} 10%, #ece3d4) 100%)"
     )
-    chrome = "#26211c" if dark else "#fbf8f2"
-    dot = "rgba(255,255,255,.16)" if dark else "rgba(0,0,0,.13)"
-    edge = "rgba(255,255,255,.10)" if dark else "rgba(0,0,0,.08)"
+    shade = ".55" if dark else ".22"
     return f"""<!doctype html><html><head><style>
 html,body{{margin:0;width:{W}px;height:{H}px;overflow:hidden}}
-body{{background:{back};position:relative}}
-body::after{{content:"";position:absolute;inset:0;background:radial-gradient(70% 60% at 30% 100%, color-mix(in srgb,{tint} 30%, transparent), transparent 70%);opacity:{.5 if dark else .35}}}
-.scene{{position:absolute;inset:0;perspective:2400px;z-index:1}}
-.win{{position:absolute;left:118px;top:128px;width:800px;height:610px;border-radius:18px;overflow:hidden;
- background:{bg};box-shadow:0 2px 0 {edge} inset,0 40px 80px -20px rgba(0,0,0,{.7 if dark else .28}),0 12px 28px rgba(0,0,0,{.4 if dark else .12});
- outline:1px solid {edge};transform:rotateY(9deg) rotateX(4deg) rotateZ(-1.5deg);transform-origin:70% 50%}}
-.bar{{height:38px;background:{chrome};display:flex;align-items:center;gap:9px;padding:0 18px;border-bottom:1px solid {edge}}}
-.bar i{{width:12px;height:12px;border-radius:50%;background:{dot}}}
-.bar b{{margin-left:20px;height:18px;width:300px;border-radius:9px;background:{dot};opacity:.6}}
-.win .img{{position:absolute;top:38px;left:0;right:0;bottom:0;background:url(data:image/png;base64,{big}) center top/{bw}px auto no-repeat}}
-.chip{{position:absolute;right:112px;bottom:112px;width:{cw}px;height:{ch}px;border-radius:16px;overflow:hidden;background:{bg};
- box-shadow:0 34px 70px -14px rgba(0,0,0,{.75 if dark else .32}),0 8px 20px rgba(0,0,0,{.45 if dark else .14});outline:1px solid {edge};
- transform:rotateZ(2deg) translateZ(80px)}}
-.chip img{{display:block;width:100%;height:100%}}
-</style></head><body><div class="scene">
-<div class="win"><div class="bar"><i></i><i></i><i></i><b></b></div><div class="img"></div></div>
-<div class="chip"><img src="data:image/png;base64,{small}"></div>
-</div></body></html>"""
+body{{background:{back};position:relative;font-family:"Instrument Serif",Georgia,serif;color:{'#efe6d6' if dark else '#2a2118'}}}
+body::after{{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 100% at 50% 40%, transparent 55%, rgba(0,0,0,{'.45' if dark else '.10'}) 100%)}}
+.abs{{position:absolute}}
+.shadow{{filter:drop-shadow(0 30px 40px rgba(0,0,0,{shade})) drop-shadow(0 6px 10px rgba(0,0,0,{shade}))}}
+.print{{position:absolute;border-radius:14px;overflow:hidden;box-shadow:0 36px 70px -18px rgba(0,0,0,{'.8' if dark else '.38'}),0 8px 18px rgba(0,0,0,{'.5' if dark else '.16'})}}
+.print img{{display:block;width:100%;height:100%;object-fit:cover}}
+.cap{{font-size:32px;letter-spacing:.01em;opacity:.8}}
+</style></head><body>{body}</body></html>"""
+
+
+# ---------------------------------------------------------------- apps
+
+async def dino_tree(browser, theme):
+    async with Page(browser, "/artifacts/dino-tree/embed/index.html#view=fan", 1100, theme) as p:
+        fan = await p.lift("#fan svg")
+        imgs = [await p.fetch(f"/dino-tree/img/960/Original/{n}.webp") for n in ("Albertosaurus", "Brachiosaurus", "Stegosaurus")]
+    body = f"""
+<img class="abs" src="{fan}" style="left:50%;top:50%;width:1500px;transform:translate(-50%,-46%);opacity:{.22 if theme == 'dark' else .3}">
+<div class="print" style="left:120px;top:250px;width:330px;height:440px;transform:rotate(-9deg)"><img src="{imgs[0]}"></div>
+<div class="print" style="right:120px;top:250px;width:330px;height:440px;transform:rotate(8deg)"><img src="{imgs[2]}"></div>
+<div class="print" style="left:50%;top:110px;width:420px;height:560px;transform:translateX(-50%) rotate(-1deg)"><img src="{imgs[1]}"></div>
+"""
+    return stage(theme, "#5f9e6e", body)
+
+
+async def dog_breeds(browser, theme):
+    dogs = []
+    for breed in ("Pembroke", "Golden Retriever", "Siberian Husky"):
+        async with Page(browser, f"/artifacts/dog-breeds/embed/index.html?sample={breed.replace(' ', '%20')}", 1100, theme, wait="#top10 li") as p:
+            name, pct = await p.eval("""(() => { const li = document.querySelector('#top10 li');
+                const t = li.innerText.split('\\n').map(s => s.trim()).filter(Boolean);
+                return [t.find(s => /[a-z]/i.test(s) && !/%/.test(s)), t.find(s => /%/.test(s))]; })()""")
+            # the sample's own photo (sharp, whole); the lifted one only where the heatmap lies over it
+            index = await p.eval(f"fetch('model/breeds.json').then(r => r.json()).then(b => (Array.isArray(b) ? b : b.breeds).map(x => x.name ?? x).indexOf({breed!r}))")
+            own = await p.fetch(f"/artifacts/dog-breeds/embed/model/samples/{index:03d}.jpg")
+            dogs.append((own if breed != "Golden Retriever" else await p.lift("#photo"), await p.lift("#overlay"), name, pct))
+    dark = theme == "dark"
+    pill = "rgba(20,16,12,.82)" if dark else "rgba(255,251,244,.93)"
+    track = "rgba(255,255,255,.14)" if dark else "rgba(0,0,0,.09)"
+
+    def card(d, style, heatmap):
+        photo, heat, name, pct = d
+        width = pct.replace("%", "").strip()
+        return f"""<div class="print" style="{style}">
+  <img src="{photo}" style="position:absolute;inset:0;object-position:center 30%">{f'<img src="{heat}" style="position:absolute;inset:0;opacity:.85">' if heatmap else ''}
+  <div class="abs" style="left:16px;right:16px;bottom:16px;padding:12px 16px 13px;border-radius:12px;background:{pill}">
+    <div style="font:600 21px/1.1 Outfit,system-ui,sans-serif;display:flex;justify-content:space-between;gap:12px"><span>{name}</span><span style="color:#c9962f">{pct}</span></div>
+    <div style="margin-top:9px;height:6px;border-radius:3px;background:{track}"><div style="height:100%;width:{width}%;border-radius:3px;background:#c9962f"></div></div>
+  </div></div>"""
+
+    body = (
+        card(dogs[0], "left:70px;top:300px;width:300px;height:400px;transform:rotate(-7deg)", False)
+        + card(dogs[2], "right:70px;top:300px;width:300px;height:400px;transform:rotate(6deg)", False)
+        + card(dogs[1], "left:50%;top:200px;width:540px;height:420px;transform:translateX(-50%) rotate(-1deg)", True)
+    )
+    return stage(theme, "#b8862f", body)
+
+
+async def budget(browser, theme):
+    async with Page(browser, "/artifacts/budget/embed/index.html", 1100, theme) as p:
+        await p.eval("""(() => { const el = document.querySelectorAll('.js-plotly-plot')[1];
+            Plotly.restyle(el, {showscale: false});
+            return Plotly.relayout(el, {paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)',
+                'geo.bgcolor': 'rgba(0,0,0,0)', 'geo.showocean': false, 'geo.showland': false, 'geo.showlakes': false,
+                'geo.showcountries': false, 'geo.showcoastlines': false, 'geo.showframe': false, 'geo.showsubunits': false}); })()""")
+        await p.page.wait_for_timeout(1500)
+        europe = await p.lift(".js-plotly-plot", 1)
+    body = f"""
+<div class="abs" style="left:50%;top:50%;transform:translate(-50%,-50%) perspective(1600px) rotateX(28deg) rotateZ(-6deg)">
+  <img class="shadow" src="{europe}" style="width:1080px;display:block">
+</div>
+"""
+    return stage(theme, "#c0563f", body)
+
+
+async def israel_palestine(browser, theme):
+    async with Page(browser, "/artifacts/israel-palestine/embed/index.html", 1100, theme) as p:
+        maps = [await p.lift(f"#m{i}") for i in range(3)]
+    body = "".join(
+        f"""<div class="abs" style="left:{150 + i * 310}px;top:70px;width:280px;text-align:center">
+  <img class="shadow" src="{m}" style="height:690px;display:block;margin:0 auto">
+  <div class="cap" style="margin-top:14px">{c}</div></div>"""
+        for i, (m, c) in enumerate(zip(maps, ["1947", "1949", "Today"]))
+    )
+    return stage(theme, "#2f7d63", body)
+
+
+async def neural_net(browser, theme):
+    async with Page(browser, "/artifacts/neural-net/embed/index.html", 1100, theme) as p:
+        await p.page.wait_for_timeout(8000)  # let it learn a while
+        plane = await p.lift("#map", keep_bg=True)
+        net = await p.lift("#net", hide="#net button, #net .layers", css="#net, #net *{color:transparent!important}")
+    body = f"""
+<div class="print" style="right:110px;top:150px;width:560px;height:560px;border-radius:20px;transform:perspective(1400px) rotateY(-14deg) rotateX(6deg)"><img src="{plane}"></div>
+<img class="abs shadow" src="{net}" style="left:60px;top:250px;width:560px">
+"""
+    return stage(theme, "#4a63c9", body)
+
+
+async def pregnancy(browser, theme):
+    async with Page(browser, "/artifacts/pregnancy/embed/index.html", 1100, theme) as p:
+        art = await p.lift("#heroart")
+    return stage(theme, "#d47a8c", f"""<img class="abs shadow" src="{art}" style="left:50%;top:50%;width:760px;transform:translate(-50%,-50%)">""")
+
+
+async def llm(browser, theme):
+    async with Page(browser, "/artifacts/llm/embed/index.html", 1100, theme) as p:
+        arcs = await p.lift(".sent")
+        emap = await p.lift("#emap")
+    body = f"""
+<img class="abs shadow" src="{emap}" style="left:50%;top:300px;width:620px;transform:translateX(-50%)">
+<img class="abs shadow" src="{arcs}" style="left:50%;top:120px;width:1040px;transform:translateX(-50%)">
+"""
+    return stage(theme, "#3d4fd1", body)
+
+
+async def health(browser, theme):
+    async with Page(browser, "/artifacts/health/embed/index.html", 1100, theme) as p:
+        plots = [await p.lift(".plot", n) for n in range(4)]
+    body = f"""
+<img class="abs shadow" src="{plots[0]}" style="left:90px;top:110px;width:1020px">
+<img class="abs shadow" src="{plots[2]}" style="left:90px;top:520px;width:500px">
+<img class="abs shadow" src="{plots[3]}" style="left:610px;top:520px;width:500px">
+"""
+    return stage(theme, "#d0574b", body)
+
+
+async def architecture(browser, theme):
+    async with Page(browser, "/artifacts/architecture/embed/index.html", 1300, theme) as p:
+        sys_ = await p.lift(".sys")
+    return stage(theme, "#c9962f", f"""<img class="abs shadow" src="{sys_}" style="left:50%;top:50%;width:1040px;transform:translate(-50%,-50%)">""")
+
+
+async def usage(browser, theme):
+    async with Page(browser, "https://learnfromdata.ai/monitoring/app/?embed=1&view=hosting", 1200, theme, wait="#c-CPU_USAGE") as p:
+        cpu = await p.lift("#c-CPU_USAGE")
+        mem = await p.lift("#c-MEMORY_USAGE_GB")
+    body = f"""
+<img class="abs shadow" src="{cpu}" style="left:60px;top:90px;width:900px">
+<img class="abs shadow" src="{mem}" style="right:60px;top:470px;width:720px">
+"""
+    return stage(theme, "#c9962f", body)
+
+
+async def code(browser, theme):
+    async with Page(browser, "https://private.learnfromdata.ai/code/app/?embed=1", 1200, theme, wait="#c-code-total") as p:
+        total = await p.lift("#c-code-total")
+        change = await p.lift("#c-code-change")
+    body = f"""
+<img class="abs shadow" src="{total}" style="left:80px;top:120px;width:800px">
+<img class="abs shadow" src="{change}" style="right:80px;top:470px;width:600px">
+"""
+    return stage(theme, "#6f95c4", body)
+
+
+async def rides(browser, theme):
+    async with Page(browser, "https://private.learnfromdata.ai/rides/app/?embed=1", 1300, theme, wait="#map canvas") as p:
+        await p.root.get_by_role("button", name="Satellite").click()
+        await p.page.wait_for_timeout(6000)
+        world = await p.lift("#map", keep_bg=True, hide=".mapboxgl-control-container")
+    body = f"""<div class="print" style="inset:0;border-radius:0"><img src="{world}" style="object-position:58% 40%;transform:scale(1.25)"></div>"""
+    return stage(theme, "#a77bc2", body)
+
+
+async def accounting(browser, theme):
+    async with Page(browser, "https://private.learnfromdata.ai/accounting/app/?embed=1#pnl", 1200, theme, wait="text=Other income") as p:
+        tiles = [await p.lift(".tiles .tile", n) for n in (0, 1, 4)]
+        # Income and costs per year, from the Year by year table
+        years = await p.eval("""(() => {
+            const rows = [...document.querySelectorAll('tr')];
+            const num = s => Number(s.replace(/[^0-9,-]/g, '').replace(/\\./g, '').replace(',', '.'));
+            const pick = label => { const r = rows.find(r => r.innerText.trim().startsWith(label)); return r ? [...r.querySelectorAll('td')].map(td => num(td.innerText)).filter(n => !isNaN(n) && n) : []; };
+            return { income: pick('Total income'), costs: pick('Total expenses') }; })()""")
+    inc = list(reversed(years["income"][:6])) or [1]
+    cost = list(reversed(years["costs"][:6])) or [0] * len(inc)
+    top = max(inc + cost)
+    bars = "".join(
+        f"""<div style="display:flex;gap:10px;align-items:flex-end;height:100%">
+  <div style="width:46px;height:{i / top * 100:.1f}%;border-radius:8px 8px 3px 3px;background:linear-gradient(#6fcf97,#2f8a5a)"></div>
+  <div style="width:46px;height:{c / top * 100:.1f}%;border-radius:8px 8px 3px 3px;background:linear-gradient(#f08a7a,#b8473a)"></div></div>"""
+        for i, c in zip(inc, cost)
+    )
+    body = f"""
+<div class="abs" style="left:90px;right:90px;top:110px;height:560px;display:flex;justify-content:space-between;align-items:flex-end;opacity:.9">{bars}</div>
+<img class="abs shadow" src="{tiles[0]}" style="left:120px;top:560px;width:330px">
+<img class="abs shadow" src="{tiles[1]}" style="left:450px;top:610px;width:330px">
+<img class="abs shadow" src="{tiles[2]}" style="right:110px;top:560px;width:330px">
+"""
+    return stage(theme, "#b07d2b", body)
+
+
+APPS = {
+    "dino-tree": dino_tree,
+    "dog-breeds": dog_breeds,
+    "budget": budget,
+    "israel-palestine": israel_palestine,
+    "neural-net": neural_net,
+    "pregnancy": pregnancy,
+    "llm": llm,
+    "health": health,
+    "architecture": architecture,
+    "usage": usage,
+    "code": code,
+    "rides": rides,
+    "accounting": accounting,
+}
 
 
 async def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    async with async_playwright() as p:
-        browser = await p.chromium.launch(channel="chrome")
-        for slug in APPS:
+    async with async_playwright() as pw:
+        browser = await pw.chromium.launch(channel="chrome")
+        for slug, make in APPS.items():
             if ONLY and slug not in ONLY:
                 continue
-            for theme in ("light", "dark"):
-                shots, bg, tint = await shoot(browser, slug, theme)
+            for theme in ("dark",):  # one dark picture, shown in both site themes
+                html = await make(browser, theme)
                 page = await browser.new_page(viewport={"width": W, "height": H}, device_scale_factor=1)
-                await page.set_content(stage(shots, bg, tint, theme), wait_until="load")
-                path = OUT / f"{slug}-{theme}.jpg"
-                await page.screenshot(path=str(path), type="jpeg", quality=84)
+                await page.set_content(html, wait_until="load")
+                await page.wait_for_timeout(300)
+                path = OUT / f"{slug}.jpg"
+                await page.screenshot(path=str(path), type="jpeg", quality=86)
                 await page.close()
                 print("wrote", path.relative_to(OUT.parent.parent.parent))
         await browser.close()

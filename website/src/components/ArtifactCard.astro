@@ -9,7 +9,7 @@ const { artifact } = Astro.props;
 const href = artifact.href ?? `/artifacts/${artifact.slug}/`;
 ---
 
-<article class="artifact-card">
+<article class="artifact-card" data-slug={artifact.slug}>
   <div class="artifact-thumb" aria-hidden="true">
     <img alt="" loading="lazy" src={`/work/web-apps/${artifact.slug}.jpg`} />
   </div>

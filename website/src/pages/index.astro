@@ -4,7 +4,7 @@ import AppCard from "../components/AppCard.astro";
 import ArtifactCard from "../components/ArtifactCard.astro";
 import WebAppVisual from "../components/WebAppVisual.astro";
 import { apps } from "../lib/apps";
-import { webAppGroups } from "../lib/artifacts";
+import { PRIVATE_AFTER, webApps } from "../lib/artifacts";
 ---
 
 <BaseLayout
@@ -30,33 +30,21 @@ import { webAppGroups } from "../lib/artifacts";
         <h2 class="font-serif text-4xl tracking-tight md:text-5xl">Web Apps</h2>
       </div>
     </div>
-    {
-      webAppGroups.map((group, i) => (
-        <div class="web-group">
-          <div class="web-group-head">
-            <h3 class="web-group-title">{group.title}</h3>
-            <p class="web-group-note">{group.note}</p>
-          </div>
-          <div class="card-grid" id={group.private ? "private-apps" : undefined}>
-            {group.items.map((artifact) => <ArtifactCard artifact={artifact} />)}
-            {i === webAppGroups.length - 1 && (
-              <div class="ghost-card" id="web-apps-ghost">
-                <span class="ghost-mark" aria-hidden="true"></span>
-                <p class="ghost-title">More on the way</p>
-                <p class="ghost-body">New web apps appear here as they are published.</p>
-              </div>
-            )}
-          </div>
-        </div>
-      ))
-    }
+    <div class="card-grid" id="web-apps" data-private-after={PRIVATE_AFTER}>
+      {webApps.map((artifact) => <ArtifactCard artifact={artifact} />)}
+      <div class="ghost-card" id="web-apps-ghost">
+        <span class="ghost-mark" aria-hidden="true"></span>
+        <p class="ghost-title">More on the way</p>
+        <p class="ghost-body">New web apps appear here as they are published.</p>
+      </div>
+    </div>
   </section>
 
   <!-- Card drawings of the private apps, used only when the login service lists them (admins). -->
   <template id="visual-admin"><WebAppVisual /></template>
 
   <script is:inline>
-    // Private apps (signed in only) join the web apps, at the end of the App building group.
+    // Private apps (signed in only) join the web apps, after the card named by data-private-after.
     //
     // The list comes from the login service after the first paint (window.lfdSession), so the
     // last list is kept in localStorage and drawn right away, while this script runs (before the
@@ -65,8 +53,9 @@ import { webAppGroups } from "../lib/artifacts";
     // signed out; a failed request keeps them.
     (() => {
       const KEY = "lfd-private-apps";
-      const slot = document.getElementById("private-apps");
+      const slot = document.getElementById("web-apps");
       if (!slot) return;
+      const anchor = slot.querySelector(`[data-slug="${slot.dataset.privateAfter}"]`);
       let shown = "[]";
       const render = (apps) => {
         const json = JSON.stringify(apps || []);
@@ -84,6 +73,7 @@ import { webAppGroups } from "../lib/artifacts";
           '<svg fill="none" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2.2" stroke="currentColor" stroke-width="1.6"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
         const arrow =
           '<svg fill="none" viewBox="0 0 16 16"><path d="M3.5 8h9M8.5 4l4 4-4 4" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"></path></svg>';
+        let after = anchor;
         for (const app of apps) {
           const card = el("article", "artifact-card private-card");
           const thumb = el("div", app.thumb ? "artifact-thumb" : "artifact-thumb private-thumb");
@@ -122,7 +112,9 @@ import { webAppGroups } from "../lib/artifacts";
           badge.innerHTML = lock;
           badge.append("Only you");
           card.append(badge, thumb, body);
-          slot.append(card);
+          if (after) after.after(card);
+          else slot.insertBefore(card, document.getElementById("web-apps-ghost"));
+          after = card;
         }
       };
       const cache = {

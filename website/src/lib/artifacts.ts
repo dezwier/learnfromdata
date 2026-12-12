@@ -116,30 +116,20 @@ export const sitePages: Artifact[] = [
   },
 ];
 
-// The web apps on the homepage, in groups that belong together. Every artifact and site page
-// is in exactly one group (checked at build). Private apps (signed in only, such as Admin) join
-// the group marked `private`.
-const groups: { title: string; note: string; slugs: string[]; private?: boolean }[] = [
-  { title: "Artificial intelligence", note: "How machines learn, see and write", slugs: ["neural-net", "dog-breeds", "llm"] },
-  { title: "Society and history", note: "Money, borders and wars", slugs: ["budget", "israel-palestine"] },
-  { title: "Life and nature", note: "From dinosaurs to a newborn to your own heartbeat", slugs: ["dino-tree", "pregnancy", "health"] },
-  { title: "App building", note: "How apps are made, watched and kept in shape", slugs: ["architecture", "usage", "code"], private: true },
-  { title: "Business", note: "Your books, read and checked", slugs: ["accounting"] },
-  { title: "Travel", note: "Every ride on one map", slugs: ["rides"] },
+// The web apps on the homepage, in this order. Every artifact and site page is listed (checked at
+// build). Private apps (signed in only, such as Admin) are shown after PRIVATE_AFTER.
+const order = [
+  "neural-net", "dog-breeds", "llm", "budget", "israel-palestine", "dino-tree", "pregnancy", "health",
+  "rides", "architecture", "usage", "code", "accounting",
 ];
+export const PRIVATE_AFTER = "code";
 
 const bySlug = new Map([...artifacts, ...sitePages].map((a) => [a.slug, a]));
-const grouped = groups.flatMap((g) => g.slugs);
-const ungrouped = [...bySlug.keys()].filter((slug) => !grouped.includes(slug));
-if (ungrouped.length) throw new Error(`Web apps in no homepage group: ${ungrouped.join(", ")}`);
+const unlisted = [...bySlug.keys()].filter((slug) => !order.includes(slug));
+if (unlisted.length) throw new Error(`Web apps not in the homepage order: ${unlisted.join(", ")}`);
 
-export const webAppGroups = groups.map((g) => ({
-  title: g.title,
-  note: g.note,
-  private: !!g.private,
-  items: g.slugs.map((slug) => {
-    const item = bySlug.get(slug);
-    if (!item) throw new Error(`Homepage group "${g.title}" names an unknown web app: ${slug}`);
-    return item;
-  }),
-}));
+export const webApps = order.map((slug) => {
+  const item = bySlug.get(slug);
+  if (!item) throw new Error(`The homepage order names an unknown web app: ${slug}`);
+  return item;
+});

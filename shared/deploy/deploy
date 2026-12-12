@@ -3,6 +3,7 @@
 #
 #   deploy phone [device-id]          release build of this checkout, installed and started on the connected phone
 #   deploy phone-prod [device-id]     the same from the main branch on GitHub (what is live), against production
+#   deploy phone-version              the version a phone build of this checkout says (its newest release tag)
 #   deploy ios [flutter args]         IPA for the App Store            -> build/ios/ipa/
 #   deploy android [flutter args]     App Bundle for Google Play       -> build/app/outputs/bundle/release/
 #   deploy bump [patch|minor|major] [ios|android] [beta]
@@ -69,6 +70,38 @@ cmd_notes() {
 # A release is a tag and nothing else (README.md, "Release"): no commit, no branch moves. The version
 # and build number go in the tag (its name, and a "build: N" line in its message), and the builds take
 # them from there (--build-name, --build-number), so pubspec.yaml's version is only a floor.
+newer_version() { # two X.Y.Z -> the higher one
+  printf '%s\n%s\n' "$1" "$2" | sort -t. -k1,1n -k2,2n -k3,3n | tail -1
+}
+
+newest_release_in_head() { # -> "X.Y.Z build" of the highest release tag HEAD contains (nothing if none)
+  local t v best="" best_b=0 b
+  while IFS= read -r t; do
+    [[ "$t" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-(ios|android))?(-beta)?$ ]] || continue
+    v="${BASH_REMATCH[1]}"; b="$(tag_build "$t")"
+    if [ -z "$best" ] || { [ "$v" != "$best" ] && [ "$(newer_version "$best" "$v")" = "$v" ]; }; then
+      best="$v"; best_b="$b"
+    elif [ "$v" = "$best" ] && [ "$b" -gt "$best_b" ]; then
+      best_b="$b"
+    fi
+  done < <(git tag --list 'v*' --merged HEAD)
+  [ -z "$best" ] || echo "$best $best_b"
+}
+
+# A phone build says the newest release it holds, so Settings shows what the stores have (pubspec.yaml
+# is only a floor no release raises): X.Y.Z+build of the highest release tag HEAD contains, or
+# pubspec.yaml's version when it is higher or there is none. Runs from the app's Flutter folder.
+cmd_phone_version() {
+  local floor tag_v tag_b
+  floor="$(sed -n 's/^version: *//p' pubspec.yaml | tr -d ' ')"
+  read -r tag_v tag_b < <(newest_release_in_head) || true
+  if [ -n "${tag_v:-}" ] && [ "${floor%%+*}" != "$tag_v" ] && [ "$(newer_version "${floor%%+*}" "$tag_v")" = "$tag_v" ]; then
+    echo "$tag_v+$tag_b"
+  else
+    echo "$floor"
+  fi
+}
+
 tag_build() { # tag -> its build number: the "build:" line of its message, else (older tags) its pubspec.yaml
   local tag="$1" sub b
   b="$(git for-each-ref --format='%(contents)' "refs/tags/$tag" | sed -n 's/^build: *\([0-9][0-9]*\)$/\1/p' | head -1)"
@@ -563,6 +596,7 @@ case "$cmd" in
   ios-submit) shift; cmd_ios_submit "$@"; exit ;;
   notes) shift; cmd_notes "$@"; exit ;;
   tag-facts) shift; cmd_tag_facts "$@"; exit ;;
+  phone-version) shift; cmd_phone_version "$@"; exit ;;
   secrets) shift; cmd_secrets "$@"; exit ;;
   monitoring-secrets) shift; cmd_monitoring_secrets "$@"; exit ;;
   shared) shift; cmd_shared "$@"; exit ;;
@@ -603,6 +637,14 @@ if [ -n "${VERSION:-}" ] && [ -n "${BUILD_NUMBER:-}" ] && [[ "$cmd" =~ ^(ios|and
   args+=(--build-name="$VERSION" --build-number="$BUILD_NUMBER")
   version="$VERSION+$BUILD_NUMBER"
   echo "deploy: version $version (from the tag)"
+elif [ "$cmd" = phone ]; then
+  git fetch -q origin '+refs/tags/*:refs/tags/*' 2>/dev/null || true
+  phone_v="$(cmd_phone_version)"
+  if [ "$phone_v" != "$version" ]; then
+    args+=(--build-name="${phone_v%%+*}" --build-number="${phone_v##*+}")
+    version="$phone_v"
+    echo "deploy: version $version (the newest release in this build)"
+  fi
 fi
 
 # iOS builds start from an empty build/ios: frameworks left there by an earlier build make Xcode fail with

@@ -41,6 +41,8 @@ The app reads its own version at run time, `AppVersion` in [`app_update/`](../ap
 | `make run-app` (debug), `make phone`, `make release beta` (TestFlight, Play internal testing) | staging | you and the testers: what is on `development` |
 | `make phone-prod` (built from the `main` branch), `make release` (the stores), `make ios`, `make android` | production | everyone: what is promoted |
 
+A phone build (`make phone`, `make phone-prod`) says the version of the newest release tag it contains, with that tag's build number (`deploy phone-version` prints it), so the app's Settings show what the stores have; `pubspec.yaml`'s version only when it is higher.
+
 The app's `API_BASE_URL` define picks it: production by default, staging when the build gets `API_BASE_URL` (the Makefile passes `STAGING_API` for `make phone`; the release workflow passes the app's `staging-api` input for a beta). A beta build never becomes the public release: `make release` builds again, against production. So in the consoles, never promote a TestFlight or internal-testing build to the store by hand.
 
 ## Phone

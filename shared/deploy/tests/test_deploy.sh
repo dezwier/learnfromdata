@@ -85,6 +85,17 @@ r="$(new_repo "1.4.1+45")"
 out="$(cd "$r/app" && "$DEPLOY" tag-facts v1.4.2-android 2>&1)"; code=$?
 [ $code -eq 0 ] && [ "$out" = "$(printf 'version=1.4.2\nbuild=46')" ] && pass "tag-facts gives the tag's version and build" || fail "tag-facts gives the tag's version and build" "code $code: $out"
 
+# phone-version: a phone build says the newest release it holds, not pubspec.yaml's floor
+r="$(new_repo "1.4.1+45")"
+out="$(cd "$r/app/app" && "$DEPLOY" phone-version 2>&1)"
+[ "$out" = "1.4.1+45" ] && pass "phone-version without a release is pubspec.yaml's" || fail "phone-version without a release is pubspec.yaml's" "$out"
+(cd "$r/app" && "$DEPLOY" bump minor >/dev/null 2>&1 && git fetch -q origin main '+refs/tags/*:refs/tags/*' && git merge -q --ff-only origin/main)
+out="$(cd "$r/app/app" && "$DEPLOY" phone-version 2>&1)"
+[ "$out" = "1.5.0+46" ] && pass "phone-version is the newest release in the checkout" || fail "phone-version is the newest release in the checkout" "$out"
+(cd "$r/app/app" && sed -i.b 's/^version:.*/version: 2.0.0+1/' pubspec.yaml && rm -f pubspec.yaml.b)
+out="$(cd "$r/app/app" && "$DEPLOY" phone-version 2>&1)"
+[ "$out" = "2.0.0+1" ] && pass "phone-version keeps a higher pubspec.yaml" || fail "phone-version keeps a higher pubspec.yaml" "$out"
+
 # ---- notes
 
 notes_case() { # name, setup, want

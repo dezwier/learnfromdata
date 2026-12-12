@@ -42,11 +42,11 @@ GOOGLE_AUTH = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN = "https://oauth2.googleapis.com/token"
 GOOGLE_ISSUERS = ("accounts.google.com", "https://accounts.google.com")
 DEFAULT_ADMINS = "dewaele.desire@gmail.com"
-# Card images of the private apps (screenshots with real data): served to admins only.
+# Card images of the private apps (real data): served to admins only.
 THUMBS = Path(__file__).resolve().parent / "thumbs"
 # Private apps: shown on the public homepage among the web apps, for admins only (via
 # /session). Each also needs its own nginx locations in website/nginx.conf. Without a thumb the
-# homepage draws the card from its <template id="visual-<path>"> (website/src/pages/index.astro).
+# homepage shows a lock and the app's name.
 # (Accounting used to be here; it is now public: a demo for visitors, own Yuki once signed in.)
 APPS: list[dict] = [
     # {"name": ..., "path": "/<app>/", "topic": ..., "blurb": ..., "thumb": {"light": ..., "dark": ...}}
@@ -56,6 +56,8 @@ APPS: list[dict] = [
         "topic": "Studio",
         "blurb": "Run every app in the studio: its users, the job queue and scheduled jobs, "
                  "and each app's own pages, such as Talivo's cards and config.",
+        # Made by website/scripts/make-webapp-thumbs.py (one dark picture, for both themes).
+        "thumb": {"light": "/thumbs/admin.jpg", "dark": "/thumbs/admin.jpg"},
     },
 ]
 

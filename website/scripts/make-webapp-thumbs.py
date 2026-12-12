@@ -11,6 +11,7 @@ Ride Map) and App Monitoring are taken from production, in their signed-out demo
 """
 import asyncio
 import base64
+import json
 import sys
 import urllib.error
 import urllib.request
@@ -22,6 +23,7 @@ from playwright.async_api import async_playwright
 BASE = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1].startswith("http") else "http://localhost:4321"
 ONLY = {a for a in sys.argv[1:] if not a.startswith("http")}
 OUT = Path(__file__).resolve().parent.parent / "public" / "work" / "web-apps"
+PRIVATE_THUMBS = Path(__file__).resolve().parents[2] / "private" / "auth" / "thumbs"
 FETCHED = {}
 W, H = 1200, 900  # cards run from about 1.15 to 1.6 wide per high: what matters stays in x 90–1110, y 80–820
 
@@ -292,6 +294,39 @@ async def accounting(browser, theme):
     return stage(theme, "#b07d2b", body)
 
 
+async def admin(browser, theme):
+    """Admin is never shown signed out: its picture is the users of each app over the last year,
+    as shapes only (no counts or axes), from scripts/.admin-users.json (gitignored; Admin's
+    users/over-time, read while signed in). It goes to the login service's thumbs, for admins."""
+    data = json.loads((Path(__file__).parent / ".admin-users.json").read_text())
+    colours = {a["slug"]: a["color"] for a in json.loads((Path(__file__).parents[2] / "apps.json").read_text())["apps"]}
+    order = sorted((k for k in data if not k.startswith("_")), key=lambda k: data[k][-1])
+    top = max(max(data[k]) for k in order)
+    x0, x1, y0, y1 = 110, 980, 780, 130
+    paths = []
+    for k in order:
+        v = data[k]
+        pts = [(x0 + (x1 - x0) * i / (len(v) - 1), y0 - (y0 - y1) * n / top) for i, n in enumerate(v)]
+        line = "M" + " L".join(f"{x:.1f} {y:.1f}" for x, y in pts)
+        c = colours.get(k, "#c9962f")
+        paths.append(f"""<linearGradient id="g-{k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{c}" stop-opacity=".45"/><stop offset="1" stop-color="{c}" stop-opacity="0"/></linearGradient>
+<path d="{line} L{x1} {y0} L{x0} {y0}Z" fill="url(#g-{k})"/>
+<path d="{line}" fill="none" stroke="{c}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" style="filter:drop-shadow(0 0 14px {c})"/>""")
+    logos = []
+    ends = sorted(((data[k][-1], k) for k in order), reverse=True)
+    last_y = -1e9
+    for n, k in ends:
+        y = y0 - (y0 - y1) * n / top
+        y = max(y, last_y + 74)  # keep the marks apart where the lines end close together
+        last_y = y
+        logo = Path(__file__).parents[1] / "public" / "work" / "logos" / f"{k}-mark.png"
+        logos.append(f"""<img class="abs shadow" src="data:image/png;base64,{base64.b64encode(logo.read_bytes()).decode()}" style="left:{x1 + 26}px;top:{y - 32:.0f}px;width:64px;height:64px;border-radius:16px">""")
+    body = f"""<svg class="abs" width="{W}" height="{H}" viewBox="0 0 {W} {H}">
+{''.join(f'<line x1="{x0}" x2="{x1}" y1="{y}" y2="{y}" stroke="rgba(255,255,255,.06)" stroke-width="2"/>' for y in range(y1, y0 + 1, 130))}
+{''.join(paths)}</svg>{''.join(logos)}"""
+    return stage(theme, "#1f8f8f", body)
+
+
 APPS = {
     "dino-tree": dino_tree,
     "dog-breeds": dog_breeds,
@@ -306,6 +341,7 @@ APPS = {
     "code": code,
     "rides": rides,
     "accounting": accounting,
+    "admin": admin,
 }
 
 
@@ -316,15 +352,19 @@ async def main():
         for slug, make in APPS.items():
             if ONLY and slug not in ONLY:
                 continue
+            if slug == "admin" and not (Path(__file__).parent / ".admin-users.json").exists():
+                print("skipped admin: no scripts/.admin-users.json")
+                continue
             for theme in ("dark",):  # one dark picture, shown in both site themes
                 html = await make(browser, theme)
                 page = await browser.new_page(viewport={"width": W, "height": H}, device_scale_factor=1)
                 await page.set_content(html, wait_until="load")
                 await page.wait_for_timeout(300)
-                path = OUT / f"{slug}.jpg"
+                # Admin's picture is served by the login service, to admins only (never public).
+                path = (PRIVATE_THUMBS if slug == "admin" else OUT) / f"{slug}.jpg"
                 await page.screenshot(path=str(path), type="jpeg", quality=86)
                 await page.close()
-                print("wrote", path.relative_to(OUT.parent.parent.parent))
+                print("wrote", path)
         await browser.close()
 
 

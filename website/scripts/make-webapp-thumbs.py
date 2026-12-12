@@ -260,10 +260,10 @@ async def code(browser, theme):
 
 async def rides(browser, theme):
     async with Page(browser, "https://private.learnfromdata.ai/rides/app/?embed=1", 1300, theme, wait="#map canvas") as p:
-        await p.root.get_by_role("button", name="Monotone").click()
+        await p.root.get_by_role("button", name="Colour").click()
         await p.page.wait_for_timeout(5000)
         world = await p.lift("#map", keep_bg=True, hide=".mapboxgl-control-container")
-    body = f"""<div class="print" style="inset:0;border-radius:0"><img src="{world}" style="object-position:58% 40%;transform:scale(1.25)"></div>"""
+    body = f"""<div class="print" style="inset:0;border-radius:0"><img src="{world}" style="object-position:58% 40%;transform:scale(1.25);filter:saturate(.6) brightness(.97) contrast(.95)"></div>"""
     return stage(theme, "#a77bc2", body)
 
 

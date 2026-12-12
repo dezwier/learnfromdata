@@ -150,3 +150,38 @@
 :root.lfd-embed[data-theme='dark'] .btn.primary {
   color: #07080b;
 }
+
+/* On a phone the site's page scrolls and the frame is as tall as the app (lib/gateway.ts view):
+   no screen-tall minimum, the sections as a row at the top rather than a bar fixed to the
+   frame's bottom (off screen now), and the dialogs over the part of the frame on screen. */
+:root.lfd-flow body,
+:root.lfd-flow #root,
+:root.lfd-flow .app {
+  min-height: 0;
+}
+:root.lfd-flow .modal-backdrop {
+  bottom: auto;
+  top: var(--lfd-view-top, 0px);
+  height: var(--lfd-view-h, 100vh);
+}
+:root.lfd-flow :is(.modal, .modal-concept-edit) {
+  max-height: calc(var(--lfd-view-h, 100vh) - 2rem);
+}
+@media (max-width: 768px) {
+  :root.lfd-flow .app-chrome .app-nav {
+    position: static;
+    padding: 0;
+    border-top: none;
+    background: none;
+    backdrop-filter: none;
+    flex-wrap: wrap;
+  }
+  :root.lfd-flow .app-chrome .app-nav .tab {
+    flex: none;
+    min-height: 0;
+    padding: 0.4rem 0.65rem;
+  }
+  :root.lfd-flow .main--with-bottom-nav {
+    padding-bottom: 1.5rem;
+  }
+}

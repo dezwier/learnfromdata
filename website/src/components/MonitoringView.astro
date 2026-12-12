@@ -67,7 +67,7 @@ const views = [
   })();
 </script>
 <script>
-  import { fillUnderHeader, followTheme, loadFrame } from "../lib/frames";
+  import { fillUnderHeader, flowFrames, followTheme, loadFrame, narrowScreen } from "../lib/frames";
 
   fillUnderHeader();
   followTheme([...document.querySelectorAll<HTMLIFrameElement>("iframe[data-frame]")]);
@@ -94,27 +94,10 @@ const views = [
   window.addEventListener("hashchange", () => {
     show();
     // On a phone the page scrolls (flow): a new view starts at its top.
-    if (narrow.matches) window.scrollTo(0, 0);
+    if (narrowScreen().matches) window.scrollTo(0, 0);
   });
   show();
-
-  // On a phone the page itself scrolls, not the frames (BaseLayout flow): each frame is as tall as
-  // its content, which it reports ({type: "lfd-height"}). iOS gave swipes to the page while a
-  // frame was settling, so a frame that scrolled itself would not move for its first seconds.
-  const narrow = matchMedia("(max-width: 900px)");
-  const frames = [...document.querySelectorAll<HTMLIFrameElement>("iframe[data-frame]")];
-  const fit = (frame: HTMLIFrameElement) => {
-    const h = Number(frame.dataset.contentH);
-    frame.style.height = narrow.matches && h > 0 ? `${h}px` : "";
-  };
-  window.addEventListener("message", (e) => {
-    if (e.origin !== location.origin || e.data?.type !== "lfd-height") return;
-    const frame = frames.find((f) => f.contentWindow === e.source);
-    if (!frame) return;
-    frame.dataset.contentH = String(e.data.height);
-    fit(frame);
-  });
-  narrow.addEventListener("change", () => frames.forEach(fit));
+  flowFrames([...document.querySelectorAll<HTMLIFrameElement>("iframe[data-frame]")]);
 </script>
 
 <style>

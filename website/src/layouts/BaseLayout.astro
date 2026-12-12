@@ -16,8 +16,9 @@ interface Props {
   /** Full-screen app view (artifacts): main fills the viewport under the header, no footer. */
   fill?: boolean;
   /** With fill: on a phone the page itself scrolls and each frame is as tall as its content (it
-   *  says how tall: {type: "lfd-height"}). iOS hands a swipe to the page rather than to a frame
-   *  while the frame is still settling, so a frame that scrolls itself does not move. */
+   *  says how tall: {type: "lfd-height"}; lib/frames.ts flowFrames). iOS hands a swipe to the page
+   *  rather than to a frame while the frame is still settling, so a frame that scrolls itself does
+   *  not move. */
   flow?: boolean;
   /** The share image (og:image, 1200×630 JPEG) instead of the product's, e.g. an app page's. */
   ogImage?: { path: string; alt: string };

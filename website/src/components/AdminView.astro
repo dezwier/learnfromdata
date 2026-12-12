@@ -21,7 +21,7 @@ const { app } = Astro.props;
 <iframe class="artifact-app" data-frame data-src={`/admin/${app.slug}/app/?embed=1`} title={`${app.name} admin`}></iframe>
 
 <script>
-  import { fillUnderHeader, followTheme, loadFrame } from "../lib/frames";
+  import { fillUnderHeader, flowFrames, followTheme, loadFrame } from "../lib/frames";
 
   // Links from when usage lived here (#hosting, #ai, #railway, #google, #openai) go to App Monitoring.
   const usage = ["hosting", "ai", "railway", "google", "openai"];
@@ -33,6 +33,7 @@ const { app } = Astro.props;
     const frame = document.querySelector<HTMLIFrameElement>("iframe[data-frame]");
     if (frame) {
       followTheme([frame]);
+      flowFrames([frame]); // phones: the page scrolls, the frame is as tall as its content
       loadFrame(frame);
     }
   }

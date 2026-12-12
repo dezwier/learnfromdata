@@ -116,7 +116,8 @@
     const signedIn = Boolean(state.token);
     $("mode").hidden = !signedIn;
     for (const b of $("mode").querySelectorAll("button")) b.classList.toggle("active", b.dataset.mode === state.mode);
-    $("login").hidden = signedIn;
+    // Inside the site its top bar has Log in already; the panel's note links to it too.
+    $("login").hidden = signedIn || document.documentElement.classList.contains("lfd-embed");
     $("upload").hidden = state.mode !== "mine";
     const note = $("note");
     note.hidden = state.mode === "mine" && state.rides.features.length > 0;

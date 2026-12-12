@@ -62,20 +62,36 @@
   </label>
 </div>
 
-<section id="ride" class="ride" hidden aria-live="polite">
-  <div class="ride-head">
-    <h2 id="ride-name"></h2>
-    <button type="button" class="icon" id="ride-close" aria-label="Close">×</button>
+<section id="drawer" class="drawer" hidden aria-live="polite">
+  <header class="drawer-head">
+    <span class="dot" id="drawer-dot"></span>
+    <div class="drawer-names">
+      <h2 id="drawer-title"></h2>
+      <p class="muted" id="drawer-sub"></p>
+    </div>
+    <button type="button" class="chip" id="drawer-chip" hidden></button>
+    <button type="button" class="icon" id="drawer-close" aria-label="Close">×</button>
+  </header>
+  <div class="drawer-stats" id="drawer-stats"></div>
+  <div class="drawer-body">
+    <div class="chart" id="drawer-chart" hidden></div>
+    <div class="photos" id="drawer-photos"></div>
   </div>
-  <p class="muted" id="ride-when"></p>
-  <button type="button" class="chip" id="ride-travel" hidden></button>
-  <div class="ride-stats" id="ride-stats"></div>
 </section>
+
+<div id="viewer" class="viewer" hidden role="dialog" aria-label="Photo">
+  <div class="viewer-stage" id="viewer-stage"></div>
+  <button type="button" class="viewer-btn prev" id="viewer-prev" aria-label="Previous">‹</button>
+  <button type="button" class="viewer-btn next" id="viewer-next" aria-label="Next">›</button>
+  <button type="button" class="viewer-btn close" id="viewer-close" aria-label="Close">×</button>
+  <p class="viewer-meta"><span id="viewer-count"></span> <span id="viewer-when"></span></p>
+</div>
 
 <div id="toast" class="toast" hidden></div>
 
 <script src="map.js"></script>
 <script src="settings.js"></script>
+<script src="drawer.js"></script>
 <script src="rides.js"></script>
 </body>
 </html>

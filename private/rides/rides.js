@@ -6,11 +6,11 @@
   const $ = (id) => document.getElementById(id);
   const number = new Intl.NumberFormat("en");
   const month = new Intl.DateTimeFormat("en", { month: "short", year: "numeric" });
-  const day = new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
   const wide = () => window.matchMedia("(min-width: 721px)").matches;
 
-  const state = { token: null, rides: null, travels: [], travelId: null, rider: null };
+  const state = { token: null, rides: null, travels: [], travelId: null, rider: null, drawer: 0 };
   const mine = () => Boolean(state.token);
+  const base = () => (mine() ? "v1" : "v1/example");
 
   // ---- API ----
   async function api(path, options = {}) {
@@ -31,8 +31,24 @@
     }
   }
 
+  // A file the API serves (an /api/... path): through this site's api/, and with the token as a
+  // blob when it needs one. A signed link (https://...) opens as it is.
+  async function viewUrl(url) {
+    if (!url) return null;
+    const path = url.replace(/^https?:\/\/[^/]+(?=\/api\/v1\/images\/files\/)/, "");
+    if (!path.startsWith("/api/")) return url;
+    if (path.startsWith("/api/v1/images/files/")) return `api/${path.slice(5)}`;
+    try {
+      const res = await fetch(`api/${path.slice(5)}`, { headers: state.token ? { Authorization: `Bearer ${state.token}` } : {} });
+      if (!res.ok) return null;
+      const blob = URL.createObjectURL(await res.blob());
+      RideDrawer.keepBlob(blob);
+      return blob;
+    } catch (e) { return null; }
+  }
+
   async function load() {
-    const prefix = mine() ? "v1" : "v1/example";
+    const prefix = base();
     showLoading();
     try {
       const [rides, stories] = await Promise.all([
@@ -50,8 +66,9 @@
     state.travelId = null;
     RideMap.setRides(state.rides);
     RideMap.setTravel(null);
-    closeRide();
+    closeDrawer();
     render();
+    RideMap.setCovers(state.travels.map((t) => ({ id: t.id, title: t.title, lngLat: t.middle, src: t.cover })), chooseTravel);
     RideMap.fit(overview());
   }
 
@@ -83,32 +100,45 @@
     }
     return (stories.items || []).map((s) => {
       const own = members.get(s.id) || [];
+      const first = s.first_activity_at, last = s.last_activity_at;
       return {
         id: s.id, title: s.title || "Travel", color: s.route_color || "#5E8B73",
-        first: s.first_activity_at, last: s.last_activity_at, distance: s.distance_m,
-        rides: own.length, bounds: boundsOf(own),
+        first, last, distance: s.distance_m, rides: own.length, bounds: boundsOf(own),
+        middle: middleOf(own), cover: s.image_url || null,
       };
     });
   }
 
+  // Where a travel's cover sits: halfway along its middle ride (by date).
+  function middleOf(rides) {
+    if (!rides.length) return null;
+    const sorted = [...rides].sort((a, b) => String(a.properties?.started_at).localeCompare(String(b.properties?.started_at)));
+    let c = sorted[Math.floor(sorted.length / 2)].geometry?.coordinates;
+    while (Array.isArray(c) && Array.isArray(c[0])) c = c[Math.floor(c.length / 2)];
+    return Array.isArray(c) && c.length >= 2 ? [c[0], c[1]] : null;
+  }
+
   function totals() {
     let rides = 0, km = 0, climb = 0;
+    const days = new Set();
     for (const f of state.rides.features) {
       const p = f.properties || {};
       if (state.travelId && p.story_id !== state.travelId) continue;
       rides++;
+      if (p.started_at) days.add(String(p.started_at).slice(0, 10));
       km += (p.distance_m || 0) / 1000;
       climb += p.elevation_m || 0;
     }
-    return { rides, km, climb };
+    return { rides, km, climb, days: days.size };
   }
 
   // ---- view ----
   // What the open panel covers, from its layout (not its slide transform).
   function panelInset() {
     const panel = $("panel");
-    if (document.body.classList.contains("panel-closed")) return { top: 0, left: 0 };
-    return wide() ? { left: panel.offsetLeft + panel.offsetWidth } : { top: panel.offsetTop + panel.offsetHeight };
+    const bottom = state.drawer;
+    if (document.body.classList.contains("panel-closed")) return { top: 0, left: 0, bottom };
+    return wide() ? { left: panel.offsetLeft + panel.offsetWidth, bottom } : { top: panel.offsetTop + panel.offsetHeight, bottom };
   }
 
   function showLoading() {
@@ -159,13 +189,16 @@
     return li;
   }
 
+  function travelSpan(t) {
+    if (!t.first) return "";
+    const from = month.format(new Date(t.first));
+    const to = t.last ? month.format(new Date(t.last)) : from;
+    return from === to ? from : `${from} – ${to}`;
+  }
+
   function travelLine(t) {
     const parts = [];
-    if (t.first) {
-      const from = month.format(new Date(t.first));
-      const to = t.last ? month.format(new Date(t.last)) : from;
-      parts.push(from === to ? from : `${from} – ${to}`);
-    }
+    if (t.first) parts.push(travelSpan(t));
     if (t.distance) parts.push(`${number.format(Math.round(t.distance / 1000))} km`);
     parts.push(`${t.rides} ${t.rides === 1 ? "ride" : "rides"}`);
     return parts.join(" · ");
@@ -174,36 +207,32 @@
   function chooseTravel(id) {
     state.travelId = id;
     RideMap.setTravel(id);
+    RideMap.select(null);
     const travel = state.travels.find((t) => t.id === id);
-    RideMap.fit(travel ? travel.bounds : overview());
     if (!wide()) togglePanel(false);
     render();
+    if (travel) RideDrawer.showTravel({ ...travel, span: travelSpan(travel) }, totals(), base());
+    else closeDrawer();
+    // After the drawer has said how tall it is, so the travel fits above it.
+    requestAnimationFrame(() => RideMap.fit(travel ? travel.bounds : overview()));
   }
 
   function showRide(p) {
     RideMap.select(p.id);
-    $("ride-name").textContent = p.name || "Ride";
-    $("ride-when").textContent = p.started_at ? day.format(new Date(p.started_at)) : "";
-    const chip = $("ride-travel");
-    chip.hidden = !p.story_id || !p.story_title;
-    chip.textContent = p.story_title || "";
-    chip.onclick = () => chooseTravel(p.story_id);
-    const stats = [];
-    if (p.distance_m) stats.push([`${(p.distance_m / 1000).toFixed(1)}`, "km"]);
-    if (p.duration_s) stats.push([duration(p.duration_s), "moving"]);
-    if (p.elevation_m) stats.push([number.format(Math.round(p.elevation_m)), "m climbed"]);
-    $("ride-stats").innerHTML = stats.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join("");
-    $("ride").hidden = false;
+    if (!wide()) togglePanel(false);
+    RideDrawer.showRide(p, base());
   }
 
-  function closeRide() {
+  function closeDrawer() {
     RideMap.select(null);
-    $("ride").hidden = true;
+    RideDrawer.close();
   }
 
-  function duration(s) {
-    const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60);
-    return h ? `${h}h ${m}m` : `${m}m`;
+  // The drawer's height (0: closed): the camera keeps the map's middle above it.
+  function drawerHeight(px) {
+    if (px === state.drawer) return;
+    state.drawer = px;
+    RideMap.setInset(panelInset());
   }
 
   function togglePanel(open) {
@@ -259,13 +288,20 @@
     if (!token || token.startsWith("__")) {
       toast("The map needs a Mapbox token (MAPBOX_TOKEN on the site).", true);
     } else {
-      RideMap.create($("map"), token, { onRide: showRide, onEmpty: closeRide, initialLook: MapSettings.get() });
+      RideMap.create($("map"), token, { onRide: showRide, onEmpty: closeDrawer, initialLook: MapSettings.get() });
       RideMap.setInset(panelInset(), false);
     }
     MapSettings.attach($("looks"), (look) => RideMap.setLook(look));
     $("panel-open").inert = true;
     window.addEventListener("resize", () => RideMap.setInset(panelInset(), false));
-    $("ride-close").onclick = closeRide;
+    RideDrawer.init({
+      json: (path) => api(path),
+      viewUrl,
+      onTravel: chooseTravel,
+      onClose: () => RideMap.select(null),
+      onPoint: (lngLat) => RideMap.setPoint(lngLat),
+      onHeight: drawerHeight,
+    });
     $("panel-close").onclick = () => togglePanel(false);
     $("panel-open").onclick = () => togglePanel(true);
     $("login").onclick = logIn;

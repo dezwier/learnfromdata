@@ -50,7 +50,9 @@
   let rides = { type: "FeatureCollection", features: [] };
   let travelId = null;
   let selectedId = null;
-  let inset = { top: 0, left: 0 };
+  let inset = { top: 0, left: 0, bottom: 0 };
+  let point = null;
+  let covers = [];
   let look = "monotone";
   const opacity = () => (travelId ? ["case", ["==", ["get", "story_id"], travelId], 0.95, 0.22] : 0.95);
 
@@ -121,13 +123,13 @@
   // cosine of the centre's latitude.
   function worldZoom(lat = 30) {
     const box = map.getContainer();
-    const free = Math.min(box.clientWidth - inset.left, box.clientHeight - inset.top);
+    const free = Math.min(box.clientWidth - inset.left, box.clientHeight - inset.top - inset.bottom);
     const across = (0.8 * free * Math.cos((lat * Math.PI) / 180) * Math.PI) / 512;
     return Math.max(0, Math.min(2.2, Math.log2(across)));
   }
 
   function padding() {
-    return { top: inset.top, left: inset.left, right: 0, bottom: 0 };
+    return { top: inset.top, left: inset.left, right: 0, bottom: inset.bottom };
   }
 
   window.RideMap = {
@@ -158,7 +160,51 @@
       setInterval(applyConfig, 10 * 60 * 1000);
     },
     setRides(collection) { rides = withGlobeScale(collection); paint(); },
-    setTravel(id) { travelId = id || null; paint(); },
+    setTravel(id) {
+      travelId = id || null;
+      paint();
+      for (const c of covers) {
+        c.el.classList.toggle("faded", Boolean(travelId) && c.id !== travelId);
+        c.el.classList.toggle("chosen", c.id === travelId);
+        c.marker.getElement().style.zIndex = c.id === travelId ? 2 : "";
+      }
+    },
+
+    // One photo per travel on the map: [{id, lngLat, src}]; a click calls onPick(id).
+    setCovers(list, onPick) {
+      if (!map) return;
+      covers.forEach((c) => c.marker.remove());
+      covers = (list || []).filter((c) => c.lngLat && c.src).map((c) => {
+        // Mapbox sets the pin's own transform and opacity: the look lives on the button inside.
+        const pin = document.createElement("div");
+        const el = document.createElement("button");
+        el.type = "button";
+        el.className = "cover";
+        el.setAttribute("aria-label", c.title || "Travel");
+        el.title = c.title || "";
+        const img = document.createElement("img");
+        img.alt = "";
+        img.src = c.src;
+        img.onerror = () => marker.remove();
+        el.append(img);
+        pin.append(el);
+        el.onclick = (e) => { e.stopPropagation(); onPick(c.id); };
+        const marker = new mapboxgl.Marker({ element: pin }).setLngLat(c.lngLat).addTo(map);
+        return { id: c.id, el, marker };
+      });
+    },
+
+    // The spot under the elevation chart's cursor, or null.
+    setPoint(lngLat) {
+      if (!map) return;
+      if (!lngLat) { point?.remove(); point = null; return; }
+      if (!point) {
+        const el = document.createElement("div");
+        el.className = "track-point";
+        point = new mapboxgl.Marker({ element: el });
+      }
+      point.setLngLat(lngLat).addTo(map);
+    },
     select(id) { selectedId = id || null; paint(); },
 
     setLook(next) {
@@ -173,7 +219,7 @@
     // The part of the screen the side panel covers ({top} on phones, {left} on laptops): the
     // camera slides so its centre stays in the middle of what is left.
     setInset(next, animate = true) {
-      inset = { top: next.top || 0, left: next.left || 0 };
+      inset = { top: next.top || 0, left: next.left || 0, bottom: next.bottom || 0 };
       if (!map) return;
       if (animate) map.easeTo({ padding: padding(), duration: 450, easing: (t) => 1 - Math.pow(1 - t, 3) });
       else map.setPadding(padding());
@@ -183,7 +229,7 @@
     fit(bounds) {
       if (!map) return;
       bounds = bounds || EUROPE;
-      const pad = { top: inset.top + 70, bottom: 90, right: 70, left: inset.left + 60 };
+      const pad = { top: inset.top + 70, bottom: inset.bottom + 50, right: 70, left: inset.left + 60 };
       const box = [[bounds?.[0], bounds?.[1]], [bounds?.[2], bounds?.[3]]];
       const camera = bounds && map.cameraForBounds(box, { padding: pad, maxZoom: 13 });
       // Rides across much of the world: the whole globe in the free space, centred on them.

@@ -64,8 +64,8 @@
         "line-border-color": BORDER, "line-emissive-strength": 1, ...extra,
       },
     });
-    map.addLayer(line(LINE, 4.5, 0.45, { "line-opacity": opacity() }));
-    map.addLayer({ ...line(SELECTED, 8.5, 0.6, { "line-opacity": 1 }), filter: ["==", ["get", "id"], ""] });
+    map.addLayer(line(LINE, 3.4, 0.35, { "line-opacity": opacity() }));
+    map.addLayer({ ...line(SELECTED, 6.5, 0.5, { "line-opacity": 1 }), filter: ["==", ["get", "id"], ""] });
   }
 
   function paint() {

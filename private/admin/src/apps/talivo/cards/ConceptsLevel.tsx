@@ -60,7 +60,7 @@ export function ConceptsLevel({ filters, dims, ready }: LevelProps) {
     if (column === sortBy) setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
     else {
       setSortBy(column)
-      setSortDir(column === 'created_at' ? 'desc' : 'asc')
+      setSortDir(column === 'created_at' || column === 'lemma_count' ? 'desc' : 'asc')
     }
   }
 
@@ -130,7 +130,7 @@ export function ConceptsLevel({ filters, dims, ready }: LevelProps) {
                 <SortHeader label="Type" column="word_type" {...header} />
                 <SortHeader label="Topics" {...header} />
                 <SortHeader label="Image" {...header} />
-                <SortHeader label="Lemmas" {...header} />
+                <SortHeader label="Lemmas" column="lemma_count" {...header} />
                 <SortHeader label="Created" column="created_at" {...header} />
                 <th aria-label="Actions" />
               </tr>

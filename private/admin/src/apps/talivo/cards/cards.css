@@ -272,6 +272,10 @@
   vertical-align: middle;
 }
 
+.concepts-col-pack {
+  width: 3.25rem;
+}
+
 .concepts-col-id,
 .concepts-col-cefr {
   width: 3.75rem;
@@ -309,8 +313,8 @@
 @container (max-width: 900px) {
   .concepts-col-created,
   .concepts-col-lemmas,
-  .concepts-table :is(th, td):nth-child(7),
-  .concepts-table :is(th, td):nth-child(8) {
+  .concepts-table :is(th, td):nth-child(8),
+  .concepts-table :is(th, td):nth-child(9) {
     display: none;
   }
 }
@@ -318,8 +322,8 @@
 @container (max-width: 700px) {
   .concepts-col-cefr,
   .concepts-col-type,
-  .concepts-table :is(th, td):nth-child(3),
-  .concepts-table :is(th, td):nth-child(4) {
+  .concepts-table :is(th, td):nth-child(4),
+  .concepts-table :is(th, td):nth-child(5) {
     display: none;
   }
 

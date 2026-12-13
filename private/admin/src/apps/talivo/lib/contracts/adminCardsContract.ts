@@ -101,6 +101,8 @@ export type ConceptRow = {
   user_id: number | null
   created_at: string
   topics: CardsTopicRef[]
+  /** Its number in its (lowest) pack; null outside the packs. */
+  pack_position: number | null
   image_url: string | null
   image_models: string[]
   image_state: 'current' | 'older' | 'none'

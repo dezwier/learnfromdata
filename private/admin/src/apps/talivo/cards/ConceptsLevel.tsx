@@ -26,7 +26,7 @@ export function ConceptsLevel({ filters, dims, ready }: LevelProps) {
     enabled: ready,
     placeholderData: keepPreviousData,
   })
-  const [sortBy, setSortBy] = useState('id')
+  const [sortBy, setSortBy] = useState('pack')
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [skip, setSkip] = useState(0)
   const [skipFor, setSkipFor] = useState(filters)
@@ -104,7 +104,7 @@ export function ConceptsLevel({ filters, dims, ready }: LevelProps) {
         <div className="chart-panel-header">
           <div className="chart-panel-header-text">
             <h2>Concepts</h2>
-            <p className="muted">Hover Image to preview, regenerate or upload one.</p>
+            <p className="muted"># is the concept's number in its pack. Hover Image to preview, regenerate or upload one.</p>
           </div>
         </div>
         {message && <p className="muted">{message}</p>}
@@ -112,6 +112,7 @@ export function ConceptsLevel({ filters, dims, ready }: LevelProps) {
         <div className="table-wrap cards-table-wrap concepts-table-wrap">
           <table className="data-table cards-table concepts-table">
             <colgroup>
+              <col className="concepts-col-pack" />
               <col className="concepts-col-id" />
               <col />
               <col className="concepts-col-cefr" />
@@ -124,6 +125,7 @@ export function ConceptsLevel({ filters, dims, ready }: LevelProps) {
             </colgroup>
             <thead>
               <tr>
+                <SortHeader label="#" column="pack" {...header} />
                 <SortHeader label="ID" column="id" {...header} />
                 <SortHeader label="Term" column="term" {...header} />
                 <SortHeader label="CEFR" column="cefr" {...header} />
@@ -138,6 +140,7 @@ export function ConceptsLevel({ filters, dims, ready }: LevelProps) {
             <tbody>
               {items.map((row) => (
                 <tr key={row.id}>
+                  <td title="Number in its pack">{row.pack_position ?? '—'}</td>
                   <td>{row.id}</td>
                   <td title={row.description ?? undefined}>
                     <strong>{row.term}</strong>
@@ -175,7 +178,7 @@ export function ConceptsLevel({ filters, dims, ready }: LevelProps) {
               ))}
               {rows.isPending && (
                 <tr>
-                  <td colSpan={9} className="muted">
+                  <td colSpan={10} className="muted">
                     Loading…
                   </td>
                 </tr>

@@ -109,8 +109,19 @@ export function ConceptsLevel({ filters, dims, ready }: LevelProps) {
         </div>
         {message && <p className="muted">{message}</p>}
         {rows.isError && <p className="error">{errMessage(rows.error)}</p>}
-        <div className="table-wrap cards-table-wrap">
-          <table className="data-table cards-table">
+        <div className="table-wrap cards-table-wrap concepts-table-wrap">
+          <table className="data-table cards-table concepts-table">
+            <colgroup>
+              <col className="concepts-col-id" />
+              <col />
+              <col className="concepts-col-cefr" />
+              <col className="concepts-col-type" />
+              <col className="concepts-col-topics" />
+              <col className="concepts-col-image" />
+              <col className="concepts-col-lemmas" />
+              <col className="concepts-col-created" />
+              <col className="concepts-col-actions" />
+            </colgroup>
             <thead>
               <tr>
                 <SortHeader label="ID" column="id" {...header} />
@@ -130,12 +141,12 @@ export function ConceptsLevel({ filters, dims, ready }: LevelProps) {
                   <td>{row.id}</td>
                   <td title={row.description ?? undefined}>
                     <strong>{row.term}</strong>
-                    {row.description && <span className="muted cards-cell-sub cards-cell-clip">{row.description}</span>}
+                    {row.description && <span className="muted concepts-description">{row.description}</span>}
                   </td>
                   <td>{row.cefr ?? '—'}</td>
                   <td>{row.word_type ?? '—'}</td>
-                  <td className="cards-cell-sub">
-                    <span className="cards-cell-clip">{row.topics.map((t) => t.name).join(', ') || '—'}</span>
+                  <td className="concepts-topics" title={row.topics.map((t) => t.name).join(', ') || undefined}>
+                    {row.topics.map((t) => t.name).join(', ') || '—'}
                   </td>
                   <td title={row.image_models.join(', ') || undefined}>
                     <StateChip state={row.image_state} />

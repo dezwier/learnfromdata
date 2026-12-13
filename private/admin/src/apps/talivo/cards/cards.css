@@ -257,6 +257,90 @@
   white-space: nowrap;
 }
 
+/* Concepts: the table is as wide as the panel and every row is one line.
+   Term and Topics take the room that is left and clip; the rest on hover. */
+.concepts-table {
+  table-layout: fixed;
+}
+
+.concepts-table th,
+.concepts-table td {
+  padding-inline: 0.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.concepts-col-id,
+.concepts-col-cefr {
+  width: 3.75rem;
+}
+
+.concepts-col-type {
+  width: 5.5rem;
+}
+
+.concepts-col-topics {
+  width: 14%;
+}
+
+.concepts-col-image {
+  width: 9.5rem;
+}
+
+.concepts-col-lemmas {
+  width: 5rem;
+}
+
+.concepts-col-created {
+  width: 6.25rem;
+}
+
+.concepts-col-actions {
+  width: 11.5rem;
+}
+
+/* A narrow panel drops the columns the filters already show. */
+.concepts-table-wrap {
+  container-type: inline-size;
+}
+
+@container (max-width: 900px) {
+  .concepts-col-created,
+  .concepts-col-lemmas,
+  .concepts-table :is(th, td):nth-child(7),
+  .concepts-table :is(th, td):nth-child(8) {
+    display: none;
+  }
+}
+
+@container (max-width: 700px) {
+  .concepts-col-cefr,
+  .concepts-col-type,
+  .concepts-table :is(th, td):nth-child(3),
+  .concepts-table :is(th, td):nth-child(4) {
+    display: none;
+  }
+
+  .concepts-col-image {
+    width: 2.25rem;
+  }
+
+  .concepts-table .cards-state-chip {
+    font-size: 0;
+  }
+}
+
+.concepts-description {
+  margin-left: 0.5rem;
+  font-size: 0.8rem;
+}
+
+.concepts-topics {
+  font-size: 0.8rem;
+}
+
 /* Language pair grid */
 .cards-pair-grid-wrap {
   height: 100%;

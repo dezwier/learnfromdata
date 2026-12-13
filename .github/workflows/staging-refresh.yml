@@ -1,0 +1,111 @@
+# Every app's staging gets a scrubbed copy of production's data, once a week, without anyone's
+# machine: this runs each app's `make staging-refresh` (shared/deploy/README.md, "Staging") on a
+# runner. The app's staging_scrub.sql also switches off the scheduled jobs that fill data through
+# paid APIs, so a refresh never starts those on staging.
+#
+# Secrets: RAILWAY_API_TOKEN, a Railway workspace token (it reads production and writes staging of
+# every app's project). railway ssh needs an SSH key registered with Railway: the run makes one,
+# registers it with the token and removes it at the end. If Railway refuses that (it asks for a
+# 2FA code), register a key by hand (`railway ssh keys add`) and store its private half as
+# RAILWAY_SSH_KEY.
+#
+# These repos are public, so this log is too: the steps print progress only, never data or
+# variables. The dump stays on the runner's disk, which is gone when the job ends.
+name: Staging refresh
+
+on:
+  schedule:
+    - cron: "0 3 * * 1" # Mondays 03:00 UTC
+  workflow_dispatch:
+    inputs:
+      app:
+        description: One app's slug (apps.json); empty for all.
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  apps:
+    name: Which apps
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      apps: ${{ steps.list.outputs.apps }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: apps.json
+          sparse-checkout-cone-mode: false
+      - id: list
+        env:
+          ONLY: ${{ inputs.app }}
+        run: |
+          # Apps with a backend: [{slug, repo}], from apps.json.
+          APPS="$(jq -c --arg only "$ONLY" '[.apps[] | select(.kind == "app" and .backend_dir != null)
+            | select($only == "" or .slug == $only) | {slug, repo: .github}]' apps.json)"
+          [ "$APPS" != "[]" ] || { echo "::error::no app '$ONLY' in apps.json"; exit 1; }
+          echo "apps=$APPS" >> "$GITHUB_OUTPUT"
+
+  refresh:
+    name: ${{ matrix.app.slug }}
+    needs: apps
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJson(needs.apps.outputs.apps) }}
+    concurrency:
+      group: staging-refresh-${{ matrix.app.slug }}
+      cancel-in-progress: false
+    env:
+      RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
+    steps:
+      - name: Token present
+        run: |
+          [ -n "$RAILWAY_API_TOKEN" ] || { echo "::error::Set the secret RAILWAY_API_TOKEN (a Railway workspace token)."; exit 1; }
+
+      # The app's Makefile expects learnfromdata next to it.
+      - uses: actions/checkout@v5
+        with:
+          path: learnfromdata
+          sparse-checkout: shared/deploy
+      - uses: actions/checkout@v5
+        with:
+          repository: ${{ matrix.app.repo }}
+          ref: development # what staging runs; its scrub file is the one that fits
+          path: app
+
+      - name: Tools
+        run: |
+          npm install -g @railway/cli >/dev/null
+          python3 -m pip install -q boto3
+          railway --version
+
+      - name: SSH key for railway ssh
+        env:
+          RAILWAY_SSH_KEY: ${{ secrets.RAILWAY_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf 'Host *\n  StrictHostKeyChecking accept-new\n' > ~/.ssh/config
+          if [ -n "$RAILWAY_SSH_KEY" ]; then
+            printf '%s\n' "$RAILWAY_SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+            ssh-keygen -y -f ~/.ssh/id_ed25519 > ~/.ssh/id_ed25519.pub
+          else
+            ssh-keygen -q -t ed25519 -N "" -C "staging-refresh-$GITHUB_RUN_ID-${{ matrix.app.slug }}" -f ~/.ssh/id_ed25519
+            railway ssh keys add --key ~/.ssh/id_ed25519.pub --name "staging-refresh-$GITHUB_RUN_ID-${{ matrix.app.slug }}" >/dev/null \
+              || { echo "::error::Railway did not register the run's SSH key. Register one by hand and store its private half as RAILWAY_SSH_KEY."; exit 1; }
+            echo "REGISTERED_KEY=$(ssh-keygen -lf ~/.ssh/id_ed25519.pub | cut -d' ' -f2)" >> "$GITHUB_ENV"
+          fi
+
+      - name: Refresh staging from production
+        working-directory: app
+        env:
+          STAGING_REFRESH_YES: "1"
+        run: make staging-refresh
+
+      - name: Remove the run's SSH key
+        if: always() && env.REGISTERED_KEY != ''
+        run: railway ssh keys remove "$REGISTERED_KEY" >/dev/null || echo "::warning::Could not remove the run's SSH key from Railway (staging-refresh-$GITHUB_RUN_ID-${{ matrix.app.slug }}); remove it by hand."

@@ -97,12 +97,16 @@ Each app has a Railway **`staging`** environment that deploys `development`, so 
 
 **A real test runs on real data.** The environments never share writes: production holds what users do, staging what you test. `make staging-refresh` (`deploy staging-refresh`) replaces staging with a copy of production:
 
-1. `pg_dump` in production's Postgres container and `pg_restore` in staging's, through `railway ssh` (no public database port); the dump sits in a private temp folder on this Mac and is deleted after.
+1. `pg_dump` in production's Postgres container and `pg_restore` in staging's, through `railway ssh` (no public database port); the dump sits in a private temp folder on the machine that runs it and is deleted after.
 2. The app's `scripts/staging_scrub.sql` runs on the copy before anything uses it: device tokens (no push to real phones), third-party OAuth tokens (Cycle Travels' Strava accounts) and queued `lfd_jobs` go. Users, emails and Firebase ids stay, so you sign in as yourself. A failing scrub stops the refresh and says so.
 3. The media bucket is mirrored into the staging bucket ([`staging_media.py`](staging_media.py), each environment with its own token), and listed volume folders are copied (Mesozoica's `/data` images).
 4. The API redeploys, so the migrations on `development` run on the copy: the migration is tested on production's data before it reaches production.
 
 New tables that hold anything reaching a person (tokens, webhooks, outgoing messages) belong in the app's scrub.
+
+**Every Monday at 03:00 UTC it runs by itself**, for every app with a backend in `apps.json`: [`staging-refresh.yml`](../../.github/workflows/staging-refresh.yml) runs each app's `make staging-refresh` on a GitHub runner, with the app's `development` checkout (its scrub file). So what you test on staging is gone on Monday morning; `make staging-refresh` by hand still works in between, and the workflow's "Run workflow" button takes one app's slug. It needs the repo secret `RAILWAY_API_TOKEN` (a Railway workspace token). `railway ssh` needs an SSH key registered with Railway: each run makes one, registers it with the token and removes it afterwards; if Railway refuses that, register a key by hand and store its private half as `RAILWAY_SSH_KEY`. The repos are public and so is the run's log: it shows progress only.
+
+**Staging does not fill data on a schedule.** A scheduled job that fills data through a paid API (Talivo's prefills, Encyclopia's `ranking_daily`) is switched off in the app's scrub (`lfd_cron_settings`, the admin's own setting): the next refresh brings production's data anyway, and running it on staging pays for the same work twice. To test such a job, switch it on in staging's admin (Ops); a refresh switches it off again. A new job of that kind goes into the scrub too.
 
 Promote first, then `make release` (it releases what `main` holds): the new app finds its API live, and the apps already on phones keep working because a promoted change only adds (new endpoints, new optional fields; removing something waits until the minimum version in `app_update` is past the apps that used it).
 

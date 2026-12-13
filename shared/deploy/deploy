@@ -507,7 +507,8 @@ cmd_staging_refresh() {
   [ -n "$project" ] || die "set RAILWAY_PROJECT (the app's Makefile does)"
   [ -f "$scrub" ] || die "no scrub file '$scrub' (STAGING_SCRUB)"
   local app; app="$(basename "$root")"
-  if [ "${1:-}" != -y ]; then
+  # STAGING_REFRESH_YES=1: no question (the weekly workflow, staging-refresh.yml).
+  if [ "${1:-}" != -y ] && [ "${STAGING_REFRESH_YES:-}" != 1 ]; then
     printf 'deploy: replace %s staging (database, media, volume) with a copy of production? [y/N] ' "$app"
     local answer; read -r answer; [ "$answer" = y ] || die "stopped"
   fi

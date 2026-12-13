@@ -15,7 +15,7 @@ interface Props {
 const { artifact } = Astro.props;
 ---
 
-<BaseLayout fill title={`${artifact.title} · Learn from Data`} description={artifact.blurb}>
+<BaseLayout fill wide={artifact.wide} title={`${artifact.title} · Learn from Data`} description={artifact.blurb}>
   <iframe
     class="artifact-app"
     data-artifact-app

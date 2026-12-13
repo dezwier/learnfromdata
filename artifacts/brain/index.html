@@ -24,8 +24,10 @@ html{scroll-behavior:smooth;scroll-padding-top:64px}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.anim{display:none}}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
 [hidden]{display:none!important}
-.band{padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
-.wrap{max-width:1320px;margin:0 auto}
+/* Full width, edges 1rem in like the site's wide top bar (also inside the site frame, which
+   otherwise narrows .band > .wrap to the header's content width). */
+.band,:root.lfd-embed body .band{padding-left:1rem!important;padding-right:1rem!important}
+.wrap,:root.lfd-embed body .wrap{max-width:none!important;margin:0 auto}
 h1,h2,.big{font-family:Fraunces,Georgia,serif;font-weight:500;letter-spacing:-.015em;line-height:1.08;margin:0;text-wrap:balance}
 h1{font-size:clamp(40px,5vw,64px)}
 h2{font-size:clamp(28px,3vw,38px);margin-bottom:12px}
@@ -51,7 +53,7 @@ button{cursor:pointer}
 .nav b{font:500 17px Fraunces,Georgia,serif;margin-right:10px;flex:none}
 
 /* two columns: brain | text */
-.cols{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:clamp(24px,3.2vw,52px);align-items:start}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(400px,660px);gap:clamp(24px,3.2vw,52px);align-items:start}
 .stage-col{position:sticky;top:51px;height:calc(100vh - 51px);height:calc(100dvh - 51px);padding-block:14px}
 .stage{position:relative;height:100%;border-radius:22px;overflow:hidden;background:radial-gradient(120% 90% at 50% 38%,var(--stageA),var(--stageB));border:1px solid var(--rule)}
 .stage canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab;outline:none}
@@ -166,7 +168,7 @@ svg .lbl{fill:var(--ink);font-weight:600}
 
 @media (max-width:900px){
   .cols{grid-template-columns:1fr;gap:0}
-  .stage-col{z-index:20;top:51px;height:44vh;height:44dvh;min-height:290px;padding-block:8px;margin-inline:calc(-1 * max(4vw,16px));padding-inline:8px;background:var(--bg);border-bottom:1px solid var(--rule)}
+  .stage-col{z-index:20;top:51px;height:44vh;height:44dvh;min-height:290px;padding-block:8px;margin-inline:-1rem;padding-inline:8px;background:var(--bg);border-bottom:1px solid var(--rule)}
   .stage{border-radius:16px}
   #cap{left:8px;top:8px;min-height:38px;padding:4px 6px 4px 10px}
   #cap .hint{font-size:12px}

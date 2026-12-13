@@ -12,6 +12,8 @@ export type Artifact = {
   blurb: string;
   /** A page of the site itself rather than an artifact (no /artifacts/<slug>/ page). */
   href?: string;
+  /** Uses the whole screen width: the site's top bar spans it too (BaseLayout wide). */
+  wide?: boolean;
 };
 
 export const artifacts: Artifact[] = [
@@ -61,6 +63,7 @@ export const artifacts: Artifact[] = [
     slug: "brain",
     topic: "Neuroscience",
     title: "The Brain",
+    wide: true,
     blurb:
       "A real human brain to turn around and open up. Click any of 46 parts to see what it does, follow a signal from the eye to the hand, watch the body clock reset itself, and zoom in to the single neuron.",
   },

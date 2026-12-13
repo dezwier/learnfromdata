@@ -208,6 +208,13 @@ async def pregnancy(browser, theme):
     return stage(theme, "#d47a8c", f"""<img class="abs shadow" src="{art}" style="left:50%;top:50%;width:760px;transform:translate(-50%,-50%)">""")
 
 
+async def brain(browser, theme):
+    async with Page(browser, "/artifacts/brain/embed/index.html", 1300, theme, wait="#stage.ready") as p:
+        await p.root.evaluate("() => { window.__brain.flyTo('home', 0); window.__brain.zoom(0.8) }")
+        art = await p.lift("#stage canvas", css=".stage-col{position:fixed!important;inset:0!important;height:auto!important;padding:0!important}")
+    return stage(theme, "#6f7fd0", f"""<img class="abs shadow" src="{art}" style="left:50%;top:50%;width:1180px;transform:translate(-50%,-52%)">""")
+
+
 async def llm(browser, theme):
     async with Page(browser, "/artifacts/llm/embed/index.html", 1100, theme) as p:
         arcs = await p.lift(".sent")
@@ -334,6 +341,7 @@ APPS = {
     "israel-palestine": israel_palestine,
     "neural-net": neural_net,
     "pregnancy": pregnancy,
+    "brain": brain,
     "llm": llm,
     "health": health,
     "architecture": architecture,

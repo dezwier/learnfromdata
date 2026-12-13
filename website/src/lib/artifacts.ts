@@ -58,6 +58,13 @@ export const artifacts: Artifact[] = [
       "Every dinosaur genus in Mesozoica's catalogue on one family tree, set against 170 million years. Open a family, meet who lived side by side, and watch them rise and fall.",
   },
   {
+    slug: "brain",
+    topic: "Neuroscience",
+    title: "The Brain",
+    blurb:
+      "A real human brain to turn around and open up. Click any of 46 parts to see what it does, follow a signal from the eye to the hand, watch the body clock reset itself, and zoom in to the single neuron.",
+  },
+  {
     slug: "pregnancy",
     topic: "Health",
     title: "From Conception to Birth",
@@ -119,7 +126,7 @@ export const sitePages: Artifact[] = [
 // The web apps on the homepage, in this order. Every artifact and site page is listed (checked at
 // build). Private apps (signed in only, such as Admin) are shown after PRIVATE_AFTER.
 const order = [
-  "neural-net", "dog-breeds", "llm", "budget", "israel-palestine", "dino-tree", "pregnancy", "health",
+  "neural-net", "dog-breeds", "llm", "budget", "israel-palestine", "dino-tree", "brain", "pregnancy", "health",
   "rides", "architecture", "usage", "code", "accounting",
 ];
 export const PRIVATE_AFTER = "code";

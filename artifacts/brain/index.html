@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Brain</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<style>
+/* VOICE a patient guide who knows the anatomy: plain words first, the proper name right after, and honest about what is not known
+   IDEA one real brain you can turn in your hands; the text beside it lights up the part it is talking about, and plays signals through it
+   PICTURE a 3D brain built from an average of real MRI scans (FreeSurfer fsaverage): cortex coloured by area, deep nuclei inside glass, small nuclei as glowing points, signal paths as moving light
+   COLOUR warm paper or blue-black ground; cortex areas by lobe family (frontal blues, parietal ambers, occipital pinks, temporal greens); coral for the page's own accents
+   TYPE Fraunces 500 for headings and big figures, Inter for text and every number
+   LAYOUT laptop: the brain pinned left, the text scrolling right; 900px and below: the brain as a pinned strip above the text */
+:root{color-scheme:light dark;
+--bg:light-dark(#f8f5ef,#0d0f14);--ink:light-dark(#1f1d24,#eeeaf0);--mut:light-dark(#69646f,#a29dab);--rule:light-dark(#e6dfd3,#262932);--soft:light-dark(#f0eadf,#171a21);--card:light-dark(#fffdf9,#13151b);
+--acc:light-dark(#c2452b,#ff8f6e);--accs:light-dark(#f8e3db,#33191a);
+--stageA:light-dark(#f3ede2,#1a1d26);--stageB:light-dark(#e6dccd,#090a0e);--glassui:light-dark(rgba(255,253,249,.82),rgba(19,21,27,.78))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:64px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.anim{display:none}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+[hidden]{display:none!important}
+.band{padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.wrap{max-width:1320px;margin:0 auto}
+h1,h2,.big{font-family:Fraunces,Georgia,serif;font-weight:500;letter-spacing:-.015em;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(40px,5vw,64px)}
+h2{font-size:clamp(28px,3vw,38px);margin-bottom:12px}
+h3{font:600 17px/1.3 Inter,sans-serif;margin:0 0 4px}
+p{margin:0 0 12px;max-width:66ch}
+ul,ol{max-width:66ch}
+a{color:var(--acc)}
+.kick{font-size:13px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--acc);margin:0 0 10px}
+.lede{color:var(--mut);font-size:clamp(17px,1.5vw,19px);margin-top:16px;max-width:60ch}
+.cap{font-size:13.5px;color:var(--mut);margin-bottom:10px}
+button,input{font:inherit;color:var(--ink)}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.dot{display:inline-block;flex:none;width:11px;height:11px;border-radius:50%;background:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 22%,transparent)}
+
+/* nav */
+.nav{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--rule)}
+.nav .wrap{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding-block:8px;align-items:center}
+.nav .wrap::-webkit-scrollbar{display:none}
+.nav a{flex:none;text-decoration:none;font-size:14px;color:var(--mut);padding:6px 12px;border-radius:999px;min-height:34px;display:flex;align-items:center}
+.nav a:hover{color:var(--ink);background:var(--soft)}
+.nav a.on{color:var(--bg);background:var(--ink)}
+.nav b{font:500 17px Fraunces,Georgia,serif;margin-right:10px;flex:none}
+
+/* two columns: brain | text */
+.cols{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:clamp(24px,3.2vw,52px);align-items:start}
+.stage-col{position:sticky;top:51px;height:calc(100vh - 51px);height:calc(100dvh - 51px);padding-block:14px}
+.stage{position:relative;height:100%;border-radius:22px;overflow:hidden;background:radial-gradient(120% 90% at 50% 38%,var(--stageA),var(--stageB));border:1px solid var(--rule)}
+.stage canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab;outline:none}
+.stage canvas:active{cursor:grabbing}
+.labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.chip{position:absolute;left:0;top:0;white-space:nowrap;font:600 12px/1 Inter,sans-serif;padding:5px 8px;border-radius:999px;background:var(--glassui);border:1px solid var(--rule);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#tip{position:absolute;left:0;top:0;pointer-events:none;max-width:220px;padding:7px 10px;border-radius:10px;background:var(--ink);color:var(--bg);font-size:12.5px;line-height:1.3;z-index:3}
+#tip b{display:block;font-weight:600}#tip em{font-style:normal;opacity:.75}
+#cap{position:absolute;left:12px;top:12px;right:12px;display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 8px 6px 14px;border-radius:14px;background:var(--glassui);border:1px solid var(--rule);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);width:fit-content;max-width:calc(100% - 24px)}
+#cap .hint{font-size:13px;color:var(--mut);padding-right:6px}
+#cap .nm{display:flex;flex-direction:column;line-height:1.25}
+#cap .nm b{font-weight:600;font-size:14.5px}#cap .nm em{font-style:normal;font-size:12.5px;color:var(--mut)}
+#cap button{flex:none;width:32px;height:32px;border-radius:50%;border:1px solid var(--rule);background:var(--card);font-size:15px;line-height:1;display:grid;place-items:center;padding:0}
+#cap button:hover{background:var(--soft)}
+#cap button:disabled{opacity:.35;cursor:default}
+#cap .step-btn{font-size:20px;background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tools{position:absolute;left:12px;right:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}
+.tool{display:flex;align-items:center;gap:8px;min-height:40px;padding:4px 6px;border-radius:999px;background:var(--glassui);border:1px solid var(--rule);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-size:13px}
+.tool>span{color:var(--mut);padding-left:8px}
+.tool button{border:0;background:transparent;min-height:32px;padding:0 11px;border-radius:999px;font-size:13px}
+.tool button:hover{background:var(--soft)}
+.tool button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.tool input[type=range]{width:92px;accent-color:var(--acc);margin-right:8px}
+.tool .ico{width:32px;padding:0;font-size:17px}
+#legend{position:absolute;left:12px;top:66px;display:flex;flex-wrap:wrap;gap:4px 12px;padding:8px 12px;border-radius:12px;background:var(--glassui);border:1px solid var(--rule);font-size:12.5px;max-width:calc(100% - 24px)}
+#legend span{display:flex;align-items:center;gap:7px}
+#legend .dot{width:9px;height:9px;box-shadow:none}
+.stage .wait,.stage .fail{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:var(--mut);font-size:14px;pointer-events:none}
+.stage .fail{display:none}
+.stage.ready .wait,.stage.failed .wait{display:none}
+.stage.failed .fail{display:grid}
+.stage.failed .tools,.stage.failed #cap{display:none}
+
+/* text column */
+.text{padding-block:clamp(28px,4vw,56px) 80px}
+.text>section{padding-top:clamp(40px,5vw,72px)}
+.text>section:first-child{padding-top:0}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:2px solid var(--ink);margin:26px 0 22px}
+.facts div{padding:12px 12px 12px 0;border-bottom:1px solid var(--rule)}
+.facts .big{font-size:clamp(24px,2.4vw,32px);font-variant-numeric:tabular-nums}
+.facts span{display:block;font-size:13px;color:var(--mut);margin-top:4px;line-height:1.35}
+.note{padding:14px 16px;border-radius:14px;background:var(--soft);font-size:14.5px;margin:16px 0}
+.note p:last-child{margin-bottom:0}
+.ref{display:inline;border:0;padding:0 3px;margin:0 -1px;border-radius:5px;background:linear-gradient(transparent 62%,var(--accs) 62%);color:inherit;font-weight:500;text-align:left}
+.ref:hover,.ref.on{background:var(--acc);color:var(--bg)}
+.storeys{list-style:none;padding:0;margin:14px 0;counter-reset:s;max-width:66ch}
+.storeys li{counter-increment:s;display:grid;grid-template-columns:34px 1fr;gap:4px 10px;padding:12px 0;border-top:1px solid var(--rule)}
+.storeys li::before{content:counter(s);font:500 22px Fraunces,Georgia,serif;color:var(--acc)}
+.rules{list-style:none;padding:0;margin:16px 0;max-width:66ch}
+.rules li{padding:12px 0;border-top:1px solid var(--rule)}
+.rules b:first-child{display:block}
+
+/* parts */
+.group{margin-top:26px}
+.part{border:1px solid var(--rule);border-radius:14px;background:var(--card);margin-top:8px;overflow:hidden}
+.part.open{border-color:color-mix(in srgb,var(--c) 60%,var(--rule));box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 16%,transparent)}
+.part-head{width:100%;display:flex;align-items:center;gap:12px;padding:11px 14px;border:0;background:transparent;text-align:left;min-height:52px}
+.part-head:hover{background:var(--soft)}
+.part-head .nm{flex:1;display:flex;flex-direction:column;line-height:1.3}
+.part-head b{font-weight:600;font-size:15px}
+.part-head em{font-style:normal;font-size:13.5px;color:var(--mut)}
+.chev{flex:none;width:9px;height:9px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(45deg);margin-right:4px;transition:transform .2s}
+.part.open .chev{transform:rotate(225deg)}
+.part-body{padding:2px 16px 14px 37px;font-size:15px}
+.part-body ul{margin:0;padding-left:18px}
+.part-body li{margin-bottom:6px}
+.dmg{color:var(--mut)}
+.dmg b{display:block;font-size:12px;letter-spacing:.07em;text-transform:uppercase;color:var(--ink)}
+
+/* journeys */
+.journey{border:1px solid var(--rule);border-radius:18px;background:var(--card);padding:18px 18px 8px;margin-top:14px}
+.journey.on{border-color:color-mix(in srgb,var(--c) 70%,var(--rule))}
+.journey header{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;margin-bottom:8px}
+.journey h3{font:500 22px/1.2 Fraunces,Georgia,serif}
+.journey .cap{margin:2px 0 0}
+.play{flex:none;border:1px solid var(--ink);background:var(--ink);color:var(--bg);border-radius:999px;min-height:38px;padding:0 15px;font-size:13.5px;font-weight:600}
+.steps{list-style:none;padding:0;margin:10px 0 0}
+.steps li{display:grid;grid-template-columns:28px 1fr;gap:10px;padding:10px 8px;margin:0 -8px;border-top:1px solid var(--rule);border-radius:10px;cursor:pointer;font-size:15px}
+.steps li:hover{background:var(--soft)}
+.steps li.on{background:color-mix(in srgb,var(--c) 16%,var(--card));border-top-color:transparent}
+.steps .n{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:600 12.5px Inter,sans-serif;border:1.5px solid var(--rule);color:var(--mut)}
+.steps li.on .n{background:var(--c);border-color:var(--c);color:#111}
+
+/* figures */
+figure{margin:18px 0;padding:14px;border:1px solid var(--rule);border-radius:16px;background:var(--card)}
+figure svg{display:block;width:100%;height:auto}
+figcaption{font-size:13.5px;color:var(--mut);margin-top:8px}
+svg text{font:13px Inter,sans-serif;fill:var(--mut)}
+.wide text{font-size:15px}
+svg .lbl{fill:var(--ink);font-weight:600}
+.two{display:grid;gap:14px}
+.two figure{margin:0}
+.two svg{max-width:560px;margin:0 auto}
+
+/* chemicals */
+.chem{display:grid;grid-template-columns:150px 1fr;gap:2px 14px;width:100%;text-align:left;padding:12px 10px;margin:0 -10px;border:0;border-top:1px solid var(--rule);background:transparent;border-radius:10px;font-size:15px}
+.chem:hover:not(:disabled),.chem.on{background:var(--soft)}
+.chem:disabled{cursor:default;color:inherit}
+.chem b{grid-row:span 3;font:500 20px/1.2 Fraunces,Georgia,serif}
+.chem em{font-style:normal;color:var(--mut);font-size:14px}
+.chem i{font-style:normal;font-size:12.5px;font-weight:600;color:var(--acc)}
+.chem.everywhere i{color:var(--mut)}
+
+.theories{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.theories div{padding:14px;border-radius:14px;background:var(--soft);font-size:14.5px}
+.theories b{display:block;margin-bottom:2px}
+.myths{list-style:none;padding:0;margin:14px 0}
+.myths li{padding:12px 0;border-top:1px solid var(--rule)}
+.myths s{color:var(--mut);display:block;text-decoration-thickness:1px}
+.src{font-size:13.5px;color:var(--mut)}
+.src li{margin-bottom:5px}
+
+@media (max-width:900px){
+  .cols{grid-template-columns:1fr;gap:0}
+  .stage-col{z-index:20;top:51px;height:44vh;height:44dvh;min-height:290px;padding-block:8px;margin-inline:calc(-1 * max(4vw,16px));padding-inline:8px;background:var(--bg);border-bottom:1px solid var(--rule)}
+  .stage{border-radius:16px}
+  #cap{left:8px;top:8px;min-height:38px;padding:4px 6px 4px 10px}
+  #cap .hint{font-size:12px}
+  #cap .hint .long{display:none}
+  .tools{left:6px;right:6px;bottom:6px;gap:5px}
+  .tool{min-height:34px;font-size:12px;padding:2px 3px}
+  .tool>span{display:none}
+  .tool button{min-height:30px;padding:0 9px;font-size:12px}
+  .tool input[type=range]{width:64px;margin-inline:8px}
+  #legend{display:none}
+  .facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .theories{grid-template-columns:1fr}
+  .chem{grid-template-columns:1fr}
+  .chem b{grid-row:auto}
+  html{scroll-padding-top:calc(44vh + 70px)}
+}
+</style>
+</head>
+<body>
+
+<nav class="nav band" aria-label="Sections"><div class="wrap">
+  <b>The Brain</b>
+  <a href="#big">Big picture</a>
+  <a href="#parts">Parts</a>
+  <a href="#flow">In, through, out</a>
+  <a href="#journeys">Journeys</a>
+  <a href="#neurons">Neurons</a>
+  <a href="#chem">Chemistry</a>
+  <a href="#learn">Learning</a>
+  <a href="#mind">Consciousness</a>
+  <a href="#myths">Myths</a>
+</div></nav>
+
+<main class="band"><div class="wrap cols">
+
+<div class="stage-col">
+  <div class="stage" id="stage">
+    <canvas aria-label="A 3D model of the human brain. Drag to rotate, click a part to read about it." tabindex="0"></canvas>
+    <div class="labels" aria-hidden="true"></div>
+    <div id="tip" hidden></div>
+    <div id="cap" aria-live="polite"></div>
+    <div id="legend" hidden></div>
+    <div class="tools">
+      <div class="tool" role="group" aria-label="Colour by"><button data-mode="areas" aria-pressed="true">Areas</button><button data-mode="lobes" aria-pressed="false">Lobes</button></div>
+      <div class="tool"><span>Glass</span><input id="glass" type="range" min="0" max="100" value="0" aria-label="Cortex from solid to glass"></div>
+      <div class="tool" id="halves" role="group" aria-label="Halves shown"><button data-hide="" aria-pressed="true">Both</button><button data-hide="R" aria-pressed="false">Left</button><button data-hide="L" aria-pressed="false">Right</button></div>
+      <div class="tool"><button class="ico" id="zoom-out" aria-label="Zoom out">−</button><button class="ico" id="zoom-in" aria-label="Zoom in">+</button><button id="reset">Reset</button></div>
+    </div>
+    <div class="wait">Loading the brain…</div>
+    <div class="fail">The 3D brain could not load here (it needs WebGL).<br>Everything in the text still reads on its own.</div>
+  </div>
+</div>
+
+<div class="text">
+
+<section id="start">
+  <p class="kick">Neuroscience</p>
+  <h1>The brain, and how it works</h1>
+  <p class="lede">A real human brain you can turn around, open up and read. Click any part to learn what it does. Then follow a signal from the eye to the hand, watch the body clock reset itself, and zoom in to the single cell.</p>
+  <div class="facts">
+    <div><div class="big">86 billion</div><span>neurons, give or take 8 billion</span></div>
+    <div><div class="big">~100 trillion</div><span>connections between them</span></div>
+    <div><div class="big">20 watts</div><span>a dim light bulb's worth of power</span></div>
+    <div><div class="big">1.4 kg</div><span>2% of your weight, 20% of your energy</span></div>
+  </div>
+  <div class="note">
+    <p><b>How to use this page.</b> The brain stays in view while you read. Words <button class="ref" data-part="hippocampus">marked like this</button> light up that part. The <b>Glass</b> slider lets you see inside, and <b>Left</b> or <b>Right</b> shows one half only so you can look at the inner face.</p>
+    <p>The model is the average of 40 people's MRI scans, so shapes and places are true. The borders between areas are drawn sharper than they really are: in a living brain they blend, and differ from person to person.</p>
+  </div>
+</section>
+
+<section id="big">
+  <p class="kick">The big picture</p>
+  <h2>Four storeys, built one on top of the other</h2>
+  <p>The brain is easiest to understand from the bottom up, which is also roughly the order in which it evolved and in which it grows in the womb.</p>
+  <ol class="storeys">
+    <li><div><b>The <button class="ref" data-on="midbrain,pons,medulla" data-hide="R" data-view="medial" data-glass="0.55">brainstem</button> keeps you alive and awake.</b> A stalk the size of your thumb on top of the spinal cord. Breathing, heartbeat, swallowing, sleep and waking. Every signal between brain and body passes through it.</div></li>
+    <li><div><b>The <button class="ref" data-part="cerebellum">cerebellum</button> makes movement smooth.</b> The 'little brain' at the back. It corrects errors while you move and learns skills until they are automatic.</div></li>
+    <li><div><b>The <button class="ref" data-on="thalamus,hippocampus,amygdala,striatum,pallidum,accumbens,hypothalamus">deep structures</button> relay, remember, feel and choose.</b> Clusters of neurons in the core: the thalamus passes the senses on, the hypothalamus runs the body, the hippocampus stores events, the amygdala flags what matters, the basal ganglia select the next action.</div></li>
+    <li><div><b>The <button class="ref" data-on="prefrontal,orbitofrontal,premotor,broca,motor,somato,parietal,precuneus,v1,visual,auditory,sts,temporal,fusiform,mtl,insula,acc,pcc" data-view="left" data-glass="0">cerebral cortex</button> perceives, thinks, plans and speaks.</b> The wrinkled outer sheet, by far the largest part in humans. It is only 2 to 4 mm thick but would cover about four sheets of A4 if flattened. Two thirds of it is hidden in the folds.</div></li>
+  </ol>
+  <h3>Three things to know before going in</h3>
+  <ul class="rules">
+    <li><b>There are two halves, and they are crossed.</b> The left half of the cerebrum feels and moves the right side of the body and sees the right half of the world, and the other way round. Nobody is sure why. The halves look alike but specialise a little: language mostly left, spatial attention and faces mostly right. They talk through the <button class="ref" data-part="callosum">corpus callosum</button>.</li>
+    <li><b>Grey matter computes, white matter connects.</b> Grey matter is where the neurons' cell bodies and their connections are: the cortex and the deep clusters. White matter is the cabling between them: long fibres wrapped in fatty insulation. A young adult has roughly 150,000 km of insulated fibre, enough to go round the Earth nearly four times.</li>
+    <li><b>The cortex is divided into four lobes,</b> named after the skull bones above them: frontal, parietal, temporal and occipital. Press <b>Lobes</b> under the brain to see them. The deep groove between frontal and parietal is the central sulcus; the long one above the temporal lobe is the lateral sulcus.</li>
+  </ul>
+</section>
+
+<section id="parts">
+  <p class="kick">The parts</p>
+  <h2><span id="n-parts">46</span> parts, what they do, and what is worth knowing</h2>
+  <p>Click a part on the brain, or open a card here. Each has its proper name, a nickname to remember it by, what happens when it fails, and a few things that tend to surprise people.</p>
+  <p class="cap">A caution that applies to every card: no part does its job alone. 'The hippocampus stores memories' is shorthand for 'memory fails without it'. Real functions belong to networks of parts working together.</p>
+  <div id="parts-list"></div>
+</section>
+
+<section id="flow">
+  <p class="kick">In, through, out</p>
+  <h2>What is actually going on in there</h2>
+  <p>Seen from far enough away, the brain does one thing: it takes in signals from the body and the world, and sends out signals to muscles and glands, in whatever way kept your ancestors alive. Everything else, including thought, is what happens in between. A dozen principles cover most of it.</p>
+  <ul class="rules">
+    <li><b>1. Inside, everything is the same kind of signal.</b> The brain sits in a dark, silent skull. It never touches light or sound. Eyes, ears, skin, nose and tongue each convert their kind of energy into the same thing: brief electrical pulses in nerve fibres. What makes a pulse 'sight' or 'sound' is only where it arrives.</li>
+    <li><b>2. The senses enter through one gate.</b> All of them except smell pass through the <button class="ref" data-part="thalamus">thalamus</button>, which sends each to its own first patch of cortex: <button class="ref" data-part="v1">sight</button> at the back, <button class="ref" data-part="auditory">hearing</button> at the side, <button class="ref" data-part="somato">touch</button> on top.</li>
+    <li><b>3. The brain is full of maps.</b> Neighbouring points on the retina go to neighbouring points in the visual cortex. The touch strip is a map of the skin, the motor strip a map of the muscles, the auditory cortex a map of pitch. Important regions (fingertips, lips, the centre of gaze) get far more than their fair share.</li>
+    <li><b>4. Simple features first, meaning later.</b> From each first patch, signals pass through a chain of areas that combine them: edges become shapes, shapes become objects, objects become 'my coffee cup'. In the <button class="ref" data-on="parietal,temporal,sts,precuneus,pcc" data-view="left" data-glass="0">association areas</button> the senses merge with each other and with memory.</li>
+    <li><b>5. More flows down than up.</b> At every step there are as many or more fibres going backwards as forwards. The brain constantly predicts what the senses are about to report, and mostly passes on the difference. What you experience is its best guess, checked against the senses. This is why you can read s_ntences w_th l_tters m_ssing, why illusions work, and why you do not notice your blind spot.</li>
+    <li><b>6. There is no centre where it all comes together.</b> No screen, no little person watching. Colour, shape, motion and location of the same object are handled in different places at the same time. How this becomes one seamless experience is called the binding problem, and it is not solved.</li>
+    <li><b>7. Value and urgency are stamped on everything.</b> The <button class="ref" data-part="amygdala">amygdala</button>, <button class="ref" data-part="orbitofrontal">orbitofrontal cortex</button>, <button class="ref" data-part="insula">insula</button> and <button class="ref" data-part="accumbens">nucleus accumbens</button> label what comes in as good, bad, urgent or irrelevant. Emotion is not the opposite of reasoning. People who lose these labels can reason perfectly and still cannot decide.</li>
+    <li><b>8. Deciding is a competition.</b> Many possible actions are prepared at once. The <button class="ref" data-part="prefrontal">prefrontal cortex</button> biases the contest toward your current goals, and the <button class="ref" data-on="striatum,pallidum,stn,sn">basal ganglia</button> release the winner while holding the rest back.</li>
+    <li><b>9. Movement goes out through one strip.</b> The <button class="ref" data-part="premotor">premotor</button> areas plan, the <button class="ref" data-part="cerebellum">cerebellum</button> refines, the <button class="ref" data-part="motor">primary motor cortex</button> issues the command, and the <button class="ref" data-part="spinal">spinal cord</button> turns it into the precise firing of muscles. Much of walking and balance never needs the cortex at all.</li>
+    <li><b>10. The body is in the loop.</b> The <button class="ref" data-part="hypothalamus">hypothalamus</button> and brainstem run a second set of outputs: heart, gut, sweat, hormones. And they listen to the body's answers. A racing heart is both a result of fear and part of what fear feels like.</li>
+    <li><b>11. A few chemical dials set the mode.</b> Small clusters deep in the brainstem spray <button class="ref" data-on="lc,raphe,vta,sn,basalforebrain">noradrenaline, serotonin, dopamine and acetylcholine</button> across the whole brain. They do not carry messages. They change how every other circuit behaves: alert or drowsy, exploring or exploiting, learning or not.</li>
+    <li><b>12. It is slow, so it lives slightly in the future.</b> Nerve signals travel at 1 to 120 metres per second, a millionth of the speed of electricity in a wire. Your awareness of an event lags reality by roughly a tenth of a second. The brain hides this by predicting ahead, which is the only reason you can hit a tennis ball.</li>
+  </ul>
+</section>
+
+<section id="journeys">
+  <p class="kick">Journeys</p>
+  <h2>Follow a signal through the brain</h2>
+  <p>Eight things your brain does, step by step. Press play and the path lights up on the brain; use the arrows above the brain, your arrow keys, or click any step. Paths are drawn on the left half, which serves your right side.</p>
+  <div id="journeys-list"></div>
+</section>
+
+<section id="neurons">
+  <p class="kick">Zooming in</p>
+  <h2>One neuron, one spike, one synapse</h2>
+  <p>Everything above is done by cells called neurons passing signals to each other. A neuron has three parts: branches that receive (dendrites), a cell body that adds it all up, and one long cable that sends (the axon).</p>
+  <figure>
+    <svg class="wide" viewBox="0 0 720 210" role="img" aria-label="A neuron: dendrites on the left, cell body, a long insulated axon, and terminals on the right. A pulse travels along the axon.">
+      <g fill="none" stroke="#7c9cff" stroke-width="3" stroke-linecap="round">
+        <path d="M132 96 C100 80 84 52 60 40 M96 70 C88 50 92 34 84 18 M110 82 C90 84 62 78 34 84"/>
+        <path d="M132 118 C104 130 86 156 58 168 M92 142 C84 160 88 178 78 194 M106 128 C80 128 56 134 30 126"/>
+        <path d="M150 86 C150 60 164 44 162 22 M156 58 C170 50 184 44 196 30"/>
+      </g>
+      <circle cx="152" cy="106" r="27" fill="#7c9cff"/><circle cx="152" cy="106" r="10" fill="#3d57b8"/>
+      <path id="axon" d="M178 108 C230 112 250 108 300 108 H590" fill="none" stroke="#7c9cff" stroke-width="4"/>
+      <g fill="#f2c66d"><rect x="226" y="99" width="62" height="18" rx="9"/><rect x="298" y="99" width="62" height="18" rx="9"/><rect x="370" y="99" width="62" height="18" rx="9"/><rect x="442" y="99" width="62" height="18" rx="9"/><rect x="514" y="99" width="62" height="18" rx="9"/></g>
+      <g fill="none" stroke="#7c9cff" stroke-width="3" stroke-linecap="round"><path d="M590 108 C610 100 624 84 646 76 M590 108 C612 108 628 110 650 108 M590 108 C610 118 624 132 646 142"/></g>
+      <g fill="#7c9cff"><circle cx="650" cy="74" r="6"/><circle cx="655" cy="108" r="6"/><circle cx="650" cy="144" r="6"/></g>
+      <g fill="none" stroke="#2fcf95" stroke-width="3" stroke-linecap="round"><path d="M668 70 C684 66 700 70 716 60 M672 108 H716 M668 148 C684 152 700 148 716 158"/></g>
+      <circle class="anim" r="7" fill="#ff8f6e"><animateMotion dur="2.2s" repeatCount="indefinite"><mpath href="#axon"/></animateMotion></circle>
+      <text x="62" y="206" text-anchor="middle" class="lbl">Dendrites</text><text x="62" y="12" text-anchor="middle">signals in</text>
+      <text x="152" y="152" text-anchor="middle" class="lbl">Cell body</text>
+      <text x="400" y="90" text-anchor="middle" class="lbl">Axon</text><text x="400" y="138" text-anchor="middle">wrapped in myelin, with gaps the pulse jumps between</text>
+      <text x="716" y="176" text-anchor="end" class="lbl">Terminals</text><text x="716" y="194" text-anchor="end">signal out, to the next cell</text>
+    </svg>
+    <figcaption>A neuron in the cortex is a few hundredths of a millimetre across, but its axon can be a metre long. A typical one receives several thousand connections and makes several thousand of its own.</figcaption>
+  </figure>
+
+  <h3>The spike</h3>
+  <p>A resting neuron is a tiny battery: pumps in its membrane keep it at about −70 millivolts inside. Incoming signals nudge that voltage up or down. If it reaches a threshold of roughly −55 mV at the start of the axon, channels snap open, charged sodium rushes in, and the voltage flips to about +30 mV for a thousandth of a second. That flip, the action potential or spike, travels down the axon like a flame along a fuse.</p>
+  <div class="two">
+    <figure>
+      <svg viewBox="0 0 500 200" role="img" aria-label="Graph of an action potential: voltage rises from minus 70 millivolts past a threshold, spikes to plus 30, falls below rest and recovers, within about 4 milliseconds.">
+        <line x1="40" y1="20" x2="40" y2="172" stroke="currentColor" opacity=".25"/><line x1="40" y1="172" x2="486" y2="172" stroke="currentColor" opacity=".25"/>
+        <line x1="40" y1="129" x2="486" y2="129" stroke="#ff8f6e" stroke-dasharray="4 5"/>
+        <text x="484" y="124" text-anchor="end" fill="#ff8f6e" style="fill:#e0633f">threshold −55 mV</text>
+        <text x="34" y="150" text-anchor="end">−70</text><text x="34" y="30" text-anchor="end">+30</text><text x="34" y="66" text-anchor="end">0</text>
+        <path id="ap" d="M40,146.5 H112 C128,146.5 136,136 142,129 C151,112 153,26 164,26 C178,26 186,158 232,158 C290,158 330,146.5 400,146.5 H486" fill="none" stroke="#7c9cff" stroke-width="3"/>
+        <circle class="anim" r="5.5" fill="#ff8f6e"><animateMotion dur="3s" repeatCount="indefinite"><mpath href="#ap"/></animateMotion></circle>
+        <text x="76" y="140" text-anchor="middle">rest</text><text x="186" y="22" class="lbl">spike</text><text x="250" y="178" text-anchor="middle" dy="12">brief dip: cannot fire again yet</text>
+        <text x="40" y="190">0</text><text x="216" y="190" text-anchor="middle">2 ms</text><text x="392" y="190" text-anchor="middle">4 ms</text>
+      </svg>
+      <figcaption>All or nothing: every spike of a neuron is the same size. A stronger stimulus does not make bigger spikes, only more of them per second, up to a few hundred.</figcaption>
+    </figure>
+    <figure>
+      <svg viewBox="0 0 500 200" role="img" aria-label="A synapse: the sending terminal releases transmitter molecules across a narrow gap to receptors on the receiving cell.">
+        <path d="M170 0 V40 C170 70 120 78 120 112 C120 140 380 140 380 112 C380 78 330 70 330 40 V0" fill="#7c9cff" opacity=".9"/>
+        <g fill="#fff" stroke="#3d57b8" stroke-width="2"><circle cx="190" cy="92" r="11"/><circle cx="232" cy="72" r="11"/><circle cx="270" cy="100" r="11"/><circle cx="312" cy="82" r="11"/><circle cx="250" cy="118" r="9"/></g>
+        <path d="M90 200 V176 C90 158 410 158 410 176 V200" fill="#2fcf95" opacity=".9"/>
+        <g fill="#0e7a55"><rect x="164" y="156" width="14" height="14" rx="3"/><rect x="214" y="152" width="14" height="14" rx="3"/><rect x="264" y="151" width="14" height="14" rx="3"/><rect x="314" y="153" width="14" height="14" rx="3"/></g>
+        <g class="anim" fill="#ff8f6e">
+          <circle r="3.5"><animate attributeName="cy" values="128;152" dur="1.4s" repeatCount="indefinite"/><animate attributeName="cx" values="200;172" dur="1.4s" repeatCount="indefinite"/></circle>
+          <circle r="3.5"><animate attributeName="cy" values="128;150" dur="1.4s" begin=".2s" repeatCount="indefinite"/><animate attributeName="cx" values="240;222" dur="1.4s" begin=".2s" repeatCount="indefinite"/></circle>
+          <circle r="3.5"><animate attributeName="cy" values="128;149" dur="1.4s" begin=".4s" repeatCount="indefinite"/><animate attributeName="cx" values="262;271" dur="1.4s" begin=".4s" repeatCount="indefinite"/></circle>
+          <circle r="3.5"><animate attributeName="cy" values="128;151" dur="1.4s" begin=".1s" repeatCount="indefinite"/><animate attributeName="cx" values="300;320" dur="1.4s" begin=".1s" repeatCount="indefinite"/></circle>
+        </g>
+        <text x="392" y="60" class="lbl">sending terminal</text><text x="392" y="76">packets of transmitter</text>
+        <text x="420" y="146" class="lbl">gap</text><text x="420" y="194" class="lbl" text-anchor="end" dx="70">receiving cell</text>
+        <text x="20" y="150">receptors</text>
+      </svg>
+      <figcaption>The synapse: a gap of about 20 millionths of a millimetre. The spike cannot jump it, so the terminal releases a chemical, which opens receptors on the other side within half a millisecond.</figcaption>
+    </figure>
+  </div>
+  <h3>From spikes to computing</h3>
+  <ul class="rules">
+    <li><b>A neuron is a voter, not a wire.</b> Each incoming synapse pushes its voltage slightly up (excitation) or down (inhibition). It fires only if, within a few thousandths of a second, the pushes up beat the pushes down. Thousands of inputs become one yes-or-no output.</li>
+    <li><b>Meaning is in the pattern.</b> No single neuron holds your grandmother. A memory, a face or a plan is a pattern of activity across many thousands of neurons, and the same neuron takes part in many patterns.</li>
+    <li><b>Insulation makes it fast.</b> Bare axons conduct at about 1 metre per second. Wrapped in myelin, the pulse jumps from gap to gap at up to 120 metres per second. In multiple sclerosis the immune system strips the myelin, and signals slow down or fail.</li>
+    <li><b>Half the brain's cells are not neurons.</b> Glial cells, about as numerous as neurons (not ten times more, as old textbooks said), make the myelin, feed neurons, mop up used transmitter, and act as the brain's immune system. They also take part in shaping synapses.</li>
+    <li><b>The power bill.</b> Most of the brain's 20 watts goes to the pumps that recharge neurons after each spike and each synaptic signal. That is why brain tissue starts to die within minutes without blood, and why a brain scan showing blood flow is a picture of where synapses are busy.</li>
+  </ul>
+</section>
+
+<section id="chem">
+  <p class="kick">Chemistry</p>
+  <h2>The messenger chemicals</h2>
+  <p>More than a hundred substances carry signals across synapses. Two do nearly all the fast work. A handful of others are made by tiny clusters of cells and spread widely to set the brain's overall state. Click one to see where it comes from.</p>
+  <div id="chem-list"></div>
+  <p class="cap" style="margin-top:14px">Most drugs that affect the mind work by imitating, blocking or prolonging one of these. None of the chemicals has a single meaning: what dopamine or serotonin does depends on where it is released and which receptor it meets.</p>
+</section>
+
+<section id="learn">
+  <p class="kick">Learning</p>
+  <h2>A brain that rewires itself</h2>
+  <p>The wiring is not fixed. Using a connection changes it, and that is what learning is.</p>
+  <ul class="rules">
+    <li><b>Synapses that are used get stronger.</b> When one neuron repeatedly helps to fire another, the synapse between them grows more receptors and, within hours, physically enlarges. Unused ones weaken and disappear. This was proposed by Donald Hebb in 1949 and first seen in the <button class="ref" data-part="hippocampus">hippocampus</button> in 1973.</li>
+    <li><b>A child's brain overbuilds, then prunes.</b> Nearly all neurons are present at birth. Connections then multiply furiously: a three-year-old has far more synapses than an adult. Through childhood and the teens about half are removed again, keeping those that experience has used. You are, in part, what was not pruned.</li>
+    <li><b>Some windows close.</b> There are periods when a circuit must get its input or never develop properly. A child whose eye is covered or misaligned in the first years can stay blind in it for life although the eye is healthy. Hearing the sounds of a language before the age of about one shapes which sounds you can tell apart later.</li>
+    <li><b>The cabling matures last.</b> Insulation of the long fibres goes on into the mid-twenties, back of the brain first and the <button class="ref" data-part="prefrontal">prefrontal cortex</button> last.</li>
+    <li><b>Adults keep learning, more slowly.</b> Adult brains grow almost no new neurons, but synapses change for life. After a stroke, neighbouring areas can take over lost functions with months of practice. Maps in the cortex shift with use: the left-hand finger area of a violinist is enlarged.</li>
+    <li><b>Sleep is part of learning.</b> During sleep the day's patterns are replayed and moved into long-term storage, and synapses are scaled back to make room. A night without sleep cuts the ability to form new memories by a large fraction.</li>
+    <li><b>Ageing.</b> From midlife the brain slowly shrinks, mostly through loss of connections and insulation, not of neurons. Processing speed drops; vocabulary and knowledge keep growing into the sixties and seventies. Physical exercise is the best-supported way to slow the decline.</li>
+  </ul>
+</section>
+
+<section id="mind">
+  <p class="kick">Consciousness</p>
+  <h2>Where is the 'you' in all this?</h2>
+  <p>This is the part science understands least. It helps to separate two questions.</p>
+  <h3>Being awake at all</h3>
+  <p>This one is well understood. Wakefulness is switched on by the <button class="ref" data-on="reticular,lc,raphe,thalamus,hypothalamus,basalforebrain" data-hide="R" data-view="medial">ascending arousal system</button>: small clusters in the upper brainstem, hypothalamus and basal forebrain that keep the thalamus and cortex in a state where they can work. Damage a few cubic centimetres there and a person is in coma, however healthy the cortex.</p>
+  <h3>Being aware of something</h3>
+  <p>What you are aware of, the redness of red or the sound of a voice, depends on the cortex and its loops with the thalamus. Much has been learned from cases where processing happens without awareness:</p>
+  <ul class="rules">
+    <li><b>Most of what the brain does is unconscious.</b> Balance, grammar, recognising a face, the reach for the ball: you get the results, not the workings.</li>
+    <li><b>Blindsight.</b> People with a destroyed <button class="ref" data-part="v1">primary visual cortex</button> say they see nothing in part of their view, yet can point to objects there and walk around obstacles. Seeing and being aware of seeing use different routes.</li>
+    <li><b>Neglect.</b> After damage to the right <button class="ref" data-part="parietal">parietal lobe</button>, the left half of the world can vanish from awareness although the eyes and visual cortex work.</li>
+    <li><b>Split brains.</b> With the <button class="ref" data-part="callosum">corpus callosum</button> cut, each half can know things the other does not. The speaking half confidently explains actions it did not start. Our sense of being one unified mind may partly be a story told after the fact.</li>
+    <li><b>The cerebellum is not needed.</b> It holds four fifths of all neurons, yet people who lose it stay fully conscious. Sheer numbers of neurons are not what matters; the kind of wiring is.</li>
+    <li><b>Deciding before you know it.</b> In Benjamin Libet's 1983 experiment, brain activity leading to a finger movement began about half a second before the movement, and a third of a second before people reported deciding to move. What this means for free will is fiercely argued; the build-up may just be background noise crossing a threshold.</li>
+  </ul>
+  <h3>The theories</h3>
+  <p>These are serious, testable proposals, and they disagree. Large experiments designed to pit them against each other, published from 2023, embarrassed each of them on some predictions and settled nothing.</p>
+  <div class="theories">
+    <div><b>Global workspace</b>Information becomes conscious when it is broadcast across the whole cortex, especially via the <button class="ref" data-on="prefrontal,parietal,acc,thalamus" data-view="left" data-glass="0.4">prefrontal and parietal</button> areas, so that memory, language and planning can all use it at once. Unbroadcast processing stays unconscious.</div>
+    <div><b>Integrated information</b>Consciousness is a property of any system whose parts are richly interconnected so that the whole carries more information than the parts. It places the core at the <button class="ref" data-on="parietal,precuneus,pcc,visual,temporal" data-view="backLeft" data-glass="0">back of the cortex</button>, and implies a matter of degree.</div>
+    <div><b>Predictive processing</b>What you experience is the brain's running prediction of the causes of its inputs, including inputs from inside the body. Emotion and the sense of self are predictions about the body, built around the <button class="ref" data-on="insula,acc,hypothalamus" data-view="left" data-xray>insula</button> and brainstem.</div>
+    <div><b>Higher-order and recurrent theories</b>Either: a state is conscious when the brain also represents itself as being in that state. Or: awareness arises when signals loop back within the sensory cortex itself, with no need for the front of the brain.</div>
+  </div>
+  <div class="note">
+    <p><b>What nobody knows.</b> Even a complete account of which activity goes with which experience would leave a question open: why should any of this be accompanied by an inner feeling at all, and not just happen in the dark? The philosopher David Chalmers named this the hard problem in 1995. Some scientists think it will dissolve as the details are filled in, the way 'what is life?' did. Others think it needs something new. At present that is an honest disagreement.</p>
+  </div>
+</section>
+
+<section id="myths">
+  <p class="kick">Myths</p>
+  <h2>Things people believe about the brain</h2>
+  <ul class="myths">
+    <li><s>We only use 10% of our brains.</s>All of it is used, and most of it is active over a day, even in sleep. No region can be damaged without some loss. The tissue is far too expensive to carry as spare.</li>
+    <li><s>People are left-brained (logical) or right-brained (creative).</s>The halves do specialise, but everyone uses both for nearly everything, and scans of over a thousand people found no sign of personal 'dominant' sides.</li>
+    <li><s>The brain has ten times more glial cells than neurons.</s>When they were finally counted properly in 2009, the ratio was about one to one.</li>
+    <li><s>You are born with all the brain cells you will ever have, and alcohol kills them.</s>The first half is nearly true: adults make few if any new neurons. But moderate drinking does not kill them. Heavy long-term drinking damages their branches and the white matter.</li>
+    <li><s>Memory works like a video recording.</s>Memories are rebuilt each time from fragments, and change with each retelling. Confidence and accuracy are only loosely related.</li>
+    <li><s>Depression is a simple lack of serotonin.</s>Drugs that raise serotonin help many people, but studies have not found that depressed people have less of it. The causes are more varied, and not fully known.</li>
+    <li><s>Each of us has a learning style: visual, auditory or hands-on.</s>People have preferences, but teaching to the preferred style has not been shown to improve learning.</li>
+    <li><s>We have five senses.</s>You also sense balance, the position of your limbs, temperature, pain, and the state of your insides. Counts range from nine to over twenty, depending on how you split them.</li>
+    <li><s>A bigger brain is a smarter brain.</s>Elephants and whales have bigger ones. Neanderthals' were at least as large as ours. Within humans, size explains only a small part of differences in test scores. What counts is the number of neurons in the cortex and how they are wired.</li>
+  </ul>
+</section>
+
+<section id="about">
+  <p class="kick">About this page</p>
+  <h2>Sources and limits</h2>
+  <ul class="src">
+    <li><b>The 3D model</b> is built from FreeSurfer's <i>fsaverage</i> template (Fischl and colleagues, Martinos Center, Massachusetts General Hospital): the cortical surface with the Desikan-Killiany atlas of areas (Desikan et al., 2006), and the deep structures from its automatic segmentation (Fischl et al., 2002). Parts too small for the atlas are placed by hand at their textbook positions; eyes and spinal cord are drawn in for orientation.</li>
+    <li><b>Numbers:</b> neuron and glia counts from Azevedo et al. (2009) and Herculano-Houzel; the 24.2-hour clock from Czeisler et al. (1999); fibre length from Marner et al. (2003); general facts from Kandel's <i>Principles of Neural Science</i> and Purves' <i>Neuroscience</i>.</li>
+    <li><b>Simplified on purpose:</b> each card names what a part is best known for. Real functions are shared across networks, the borders are fuzzy, and many details are still being worked out. Where the science is unsettled, the text says so.</li>
+    <li>This is an explainer, not medical advice.</li>
+  </ul>
+</section>
+
+</div>
+</div></main>
+
+<script type="module" src="app.js?v=1"></script>
+</body>
+</html>

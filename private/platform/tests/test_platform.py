@@ -228,6 +228,7 @@ def fake_get(seen):
 
 def test_collect_llm_totals_per_app_feature_and_day(monkeypatch):
     monkeypatch.setenv("PRIVATE_GATE_SECRET", "gate")
+    monkeypatch.delenv("OPENAI_ADMIN_KEY", raising=False)
     seen = []
     out = llm.collect_llm("7d", key="k", get=fake_get(seen), now=NOW)
     # The private accounting service also needs the gate; the public apps only the usage key.
@@ -251,6 +252,44 @@ def test_collect_llm_without_key_reads_nothing():
     seen = []
     out = llm.collect_llm("24h", key="", get=fake_get(seen), now=NOW)
     assert seen == [] and out["errors"] == ["LFD_USAGE_KEY is not set"]
+
+
+def costs_page(seen, pages):
+    def get(url, headers):
+        seen.append((url, headers))
+        return pages[len(seen) - 1]
+    return get
+
+
+def bucket(day, *values):
+    start = int(datetime.fromisoformat(day).replace(tzinfo=timezone.utc).timestamp())
+    return {"object": "bucket", "start_time": start, "end_time": start + 86400,
+            "results": [{"amount": {"value": v, "currency": "usd"}} for v in values]}
+
+
+def test_collect_llm_adds_the_account_and_what_no_app_recorded():
+    seen = []
+    pages = [{"data": [bucket("2026-12-03", 2.0, 1.5), bucket("2026-11-01", 9.0)], "has_more": True, "next_page": "p2"},
+             {"data": [bucket("2026-12-04", 0.01)], "has_more": False, "next_page": None}]
+    out = llm.collect_llm("7d", key="k", get=fake_get([]), now=NOW, admin_key="adm",
+                          get_costs=costs_page(seen, pages))
+    start = int(datetime(2026, 11, 28, tzinfo=timezone.utc).timestamp())
+    assert seen[0] == (f"{llm.COSTS_URL}?start_time={start}&bucket_width=1d&limit=7", {"Authorization": "Bearer adm"})
+    assert seen[1][0].endswith("&page=p2") and len(seen) == 2
+    account = out["account"]
+    assert account["costUsd"] == 3.51 and account["daily"][-2:] == [["2026-12-03", 3.5], ["2026-12-04", 0.01]]
+    # Dec 3: 3.50 billed, 0.50 recorded. Dec 4: the apps' estimate (0.023) is over OpenAI's 0.01.
+    assert account["unrecordedDaily"][-2:] == [["2026-12-03", 3.0], ["2026-12-04", 0.0]]
+    assert account["unrecordedUsd"] == 3.0
+
+
+def test_collect_llm_without_admin_key_or_when_openai_fails_has_no_account():
+    assert llm.collect_llm("7d", key="k", get=fake_get([]), now=NOW, admin_key="")["account"] is None
+
+    def down(url, headers):
+        raise llm.UsageError("HTTP 401")
+    out = llm.collect_llm("7d", key="k", get=fake_get([]), now=NOW, admin_key="adm", get_costs=down)
+    assert out["account"] is None and "OpenAI account: HTTP 401" in out["errors"]
 
 
 def test_llm_endpoint_is_public_with_errors_hidden(monkeypatch):

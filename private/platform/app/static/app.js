@@ -790,6 +790,19 @@ function renderLlm() {
     kpi("Tokens", int(apps.reduce((s, a) => s + a.tokens, 0)), "input + output"),
     kpi("Images", int(apps.reduce((s, a) => s + a.images, 0)), "generated"),
   );
+  // The whole account, from OpenAI itself: more than the apps recorded when something called
+  // OpenAI without lfd-llm (a script, a test with the key).
+  const account = llm.account;
+  if (account) {
+    kpis.firstChild.firstChild.textContent = ONLY ? "Recorded by this app" : "Recorded by the apps";
+    kpis.firstChild.after(
+      kpi("Billed by OpenAI", usd(account.costUsd), "the whole account, all apps"),
+      kpi("Not recorded", usd(account.unrecordedUsd), "billed, but no app recorded it"),
+    );
+  }
+  $("#llm-note").textContent = account
+    ? "one key for all apps; each app records its own calls, OpenAI reports what it billed"
+    : "one key for all apps; each app records its own calls";
   $("#llm-chart-title").textContent = ONLY ? "Cost per day, by feature" : "Cost per day, by app";
   $("#llm-range").textContent = `${llm.days[0]} – ${llm.days[llm.days.length - 1]}`;
 
@@ -845,6 +858,7 @@ function drawLlmChart() {
   const bars = ONLY
     ? Object.entries(apps[0].dailyByFeature).map(([f, pts], i) => ({ label: f, color: SERVICE_COLORS[i % SERVICE_COLORS.length], pts }))
     : apps.map((a) => ({ label: a.name, color: a.color, pts: a.daily }));
+  if (llm.account && !ONLY && llm.account.unrecordedUsd > 0) bars.push({ label: "Not recorded", color: ink, pts: llm.account.unrecordedDaily });
   const label = (d) => new Date(`${d}T00:00:00Z`).toLocaleDateString([], { day: "numeric", month: "short", timeZone: "UTC" });
   charts.llm?.destroy();
   charts.llm = new Chart(document.getElementById("c-llm"), {

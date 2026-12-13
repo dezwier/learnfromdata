@@ -47,6 +47,9 @@ translation; see `AI_SERVICE` in `app/gcp.py`). Each view lists only the provide
   `GET /api/v1/internal/llm-usage?days=N` (shared `lfd-llm`, see `shared/llm/SPEC.md`) with
   `X-Usage-Key: $LFD_USAGE_KEY`. The apps share one OpenAI key, so OpenAI's own usage pages
   cannot split it per app; each app records every call itself. App API bases: `app/apps.py`.
+  It also reads what OpenAI billed the whole account per UTC day (`GET /v1/organization/costs`, with
+  `OPENAI_ADMIN_KEY`) and shows "Billed by OpenAI" and "Not recorded": what was billed but no app
+  recorded, such as a script that called OpenAI without `lfd-llm`. Without the key, both are left out.
 - Google Cloud cost per app (`GET /api/google?kind=ai|hosting`, public without project ids): `app/gcp.py` queries the
   Cloud Billing export of the **Archipelago** billing account in BigQuery
   (`talivo-367f8.billing_export`, EU; standard usage cost), as the service account
@@ -73,7 +76,8 @@ translation; see `AI_SERVICE` in `app/gcp.py`). Each view lists only the provide
 - Charts: Chart.js 4.5.1 (MIT), vendored in `app/static/` so the private origin loads no third-party script.
 
 Variables: `RAILWAY_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` (an account API token
-with only Account Analytics: Read), `LFD_USAGE_KEY` (same value as on each app's API), `GOOGLE_BILLING_TABLE`
+with only Account Analytics: Read), `LFD_USAGE_KEY` (same value as on each app's API), `OPENAI_ADMIN_KEY` (an OpenAI admin key, read only,
+to read the account's costs; not the apps' `OPENAI_API_KEY`), `GOOGLE_BILLING_TABLE`
 (`talivo-367f8.billing_export.gcp_billing_export_v1_0129CC_3B3A18_0EEA76`), `GOOGLE_BILLING_CREDENTIALS` (the service
 account's JSON key, raw or base64), `PRIVATE_GATE_SECRET` (references `private-accounting`'s), `GITHUB_TOKEN` (Status: a fine-grained
 token, public repositories, no permissions; without it GitHub allows 60 requests an hour, too few), `PORT=8080`.

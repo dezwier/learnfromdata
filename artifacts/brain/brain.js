@@ -60,14 +60,14 @@ export function createBrain(stage, model, { parts, nodes, lobes }) {
   head.position.set(-0.4, 0.7, 1);
   scene.add(camera);
 
-  // The page scrolls with the wheel; the brain zooms only on pinch or ctrl + wheel.
-  canvas.addEventListener("wheel", (e) => { if (!e.ctrlKey && !e.metaKey) e.stopImmediatePropagation(); }, { capture: true });
+  // Scrolling over the brain zooms it (the page scrolls everywhere else).
   const controls = new OrbitControls(camera, canvas);
   controls.target.copy(CENTER);
   controls.enablePan = false;
   controls.enableDamping = true;
   controls.dampingFactor = 0.09;
   controls.rotateSpeed = 0.75;
+  controls.zoomSpeed = 0.8;
   controls.minDistance = 150;
   controls.maxDistance = 620;
   controls.autoRotate = !still;

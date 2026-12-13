@@ -1,6 +1,6 @@
 // The page around the 3D brain: part cards, journeys, messenger chemicals, and the links in the text.
-import { PARTS, GROUPS, LOBES, NODES, JOURNEYS, TRANSMITTERS } from "./content.js?v=1";
-import { createBrain, loadModel } from "./brain.js?v=1";
+import { PARTS, GROUPS, LOBES, NODES, JOURNEYS, TRANSMITTERS } from "./content.js?v=2";
+import { createBrain, loadModel } from "./brain.js?v=2";
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -82,7 +82,7 @@ const cap = $("#cap");
 const tip = $("#tip");
 function caption() {
   if (!current) {
-    cap.innerHTML = `<span class="hint">Drag to turn · <span class="long">pinch or ctrl + scroll to zoom · </span>click a part</span>`;
+    cap.innerHTML = `<span class="hint">Drag to turn · <span class="long">scroll to zoom · </span>click a part</span>`;
   } else if (current.kind === "part") {
     const p = byId.get(current.id);
     cap.innerHTML = `<i class="dot" style="--c:${p.color}"></i><span class="nm"><b>${p.name}</b><em>${p.plain}</em></span><button class="x" aria-label="Clear selection">✕</button>`;

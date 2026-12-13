@@ -189,6 +189,8 @@ ios_lane_env() {
     || die "asc.env or match.env in $keys is incomplete (README.md, \"Secrets\")"
   [ -x /opt/homebrew/opt/ruby/bin/ruby ] || die "fastlane needs Homebrew's Ruby: brew install ruby"
   export PATH="/opt/homebrew/opt/ruby/bin:$PATH"
+  # fastlane wants a UTF-8 locale; a shell without one (an agent's, cron's) gets a warning per lane.
+  export LC_ALL="${LC_ALL:-en_US.UTF-8}" LANG="${LANG:-en_US.UTF-8}"
   export BUNDLE_GEMFILE="$DEPLOY_DIR/Gemfile" BUNDLE_PATH="$HOME/.cache/learnfromdata/bundle"
   bundle check >/dev/null 2>&1 || bundle install --quiet || die "bundle install failed"
 }

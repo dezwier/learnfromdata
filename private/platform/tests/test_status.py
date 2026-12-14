@@ -59,7 +59,11 @@ class FakeGitHub:
     def __init__(self):
         self.calls = []
 
-    def get(self, path, ttl=None, raw=False):
+    def get(self, path, ttl=None, raw=False, keep=None):
+        value = self._answer(path, raw)
+        return keep(value) if keep is not None and value is not None else value
+
+    def _answer(self, path, raw=False):
         self.calls.append(path)
         if path.endswith("/branches/development"):
             if "talivo" not in path:
@@ -208,7 +212,7 @@ def test_drift_when_history_was_rewritten_compares_the_folder():
     class Rewritten:
         """main no longer holds the deployed commit; api/ differs, web/ does not."""
 
-        def get(self, path, ttl=None, raw=False):
+        def get(self, path, ttl=None, raw=False, keep=None):
             if "/compare/" in path:
                 return None  # no common ancestor
             ref = path.split("ref=")[1]
@@ -229,7 +233,7 @@ def test_watch_patterns_decide_what_counts_as_behind():
         def __init__(self, files):
             self.files = files
 
-        def get(self, path, ttl=None, raw=False):
+        def get(self, path, ttl=None, raw=False, keep=None):
             assert "/compare/" in path
             return {"ahead_by": 3, "files": [{"filename": f} for f in self.files]}
 
@@ -252,7 +256,7 @@ def test_watch_pattern_matching():
 def test_store_builds_get_their_tag_commit_and_how_far_their_branch_is():
     """Live builds against production (a release ships what production holds), test builds against main."""
     class Tags:
-        def get(self, path, ttl=None, raw=False):
+        def get(self, path, ttl=None, raw=False, keep=None):
             if path.endswith("/branches/main") or path.endswith("/branches/development"):
                 return {"commit": {"sha": MAIN, "commit": {"committer": {"date": "x"}, "message": "m"}}}
             if "matching-refs/tags/v1.4.8" in path:
@@ -276,3 +280,60 @@ def test_store_builds_get_their_tag_commit_and_how_far_their_branch_is():
     assert stores["android"]["internal"]["commit"]["tag"] == "v1.4.9-beta"
     assert stores["android"]["internal"]["commit"]["ref"] == "development"
     assert stores["android"]["old"]["commit"] is None
+
+
+# ---- the GitHub cache keeps only what Status reads (whole answers held the service near 1 GB)
+
+
+class _Res:
+    def __init__(self, body: str):
+        self.body = body.encode()
+
+    def read(self):
+        return self.body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+def _big_compare() -> dict:
+    return {
+        "ahead_by": 2, "behind_by": 1, "status": "diverged",
+        "base_commit": {"sha": PROD, "commit": {"committer": {"date": "2026-12-09T09:00:00Z"}, "message": "x" * 5000}},
+        "commits": [{"sha": MAIN, "commit": {"message": "m" * 2000}} for _ in range(50)],
+        "files": [{"filename": f"api/app/f{i}.py", "patch": "+" * 3000, "status": "modified"} for i in range(100)],
+    }
+
+
+def test_github_cache_keeps_only_what_compare_reads(monkeypatch):
+    import json as _json
+
+    big = _big_compare()
+    monkeypatch.setattr(status.urllib.request, "urlopen", lambda req, timeout: _Res(_json.dumps(big)))
+    monkeypatch.setattr(status.GitHub, "_cache", {})
+    gh = status.GitHub()
+
+    c = status.compare(gh, "dezwier/talivo", PROD, MAIN)
+
+    assert c == {
+        "ahead_by": 2, "behind_by": 1,
+        "files": [{"filename": f"api/app/f{i}.py"} for i in range(100)],
+        "base_commit": {"commit": {"committer": {"date": "2026-12-09T09:00:00Z"}}},
+    }
+    (cached,) = status.GitHub._cache.values()
+    assert cached[1] == c
+    assert len(_json.dumps(cached[1])) * 50 < len(_json.dumps(big))
+    assert status._under(c["files"], "api")
+
+
+def test_slim_runs_keep_what_status_reads():
+    run = {"name": "Backend", "status": "completed", "conclusion": "success", "event": "push",
+           "head_branch": "development", "head_sha": MAIN, "created_at": "2026-12-14T19:06:26Z",
+           "html_url": "https://github.com/x", "repository": {"big": "x" * 5000}, "actor": {"login": "x"}}
+    slim = status._slim_runs({"workflow_runs": [run], "total_count": 1})
+    assert slim == {"workflow_runs": [{k: run[k] for k in status._RUN_FIELDS}]}
+    assert status._latest_runs(slim) == status._latest_runs({"workflow_runs": [run]})
+    assert status._slim_runs({}) == {"workflow_runs": []}

@@ -59,8 +59,12 @@ class GitHub:
     _cache: dict[str, tuple[float, object]] = {}
     _lock = threading.Lock()
 
-    def get(self, path: str, ttl: float | None = GITHUB_TTL, raw: bool = False):
-        """The JSON (or text, raw=True) at path; None for a 404 or 422 (no such branch or commit)."""
+    def get(self, path: str, ttl: float | None = GITHUB_TTL, raw: bool = False, keep=None):
+        """The JSON (or text, raw=True) at path; None for a 404 or 422 (no such branch or commit).
+
+        ``keep`` picks what of the answer to cache and return: GitHub's answers carry far more than
+        Status reads (a comparison lists every commit and every file's diff, about 100 KB), and a
+        cache of 2,000 whole answers held the service at most of a gigabyte."""
         key = f"{raw}:{path}"
         with self._lock:
             hit = self._cache.get(key)
@@ -78,6 +82,8 @@ class GitHub:
             with urllib.request.urlopen(req, timeout=self.timeout) as res:
                 body = res.read().decode()
                 value = body if raw else json.loads(body)
+            if keep is not None and value is not None:
+                value = keep(value)
         except urllib.error.HTTPError as e:
             if e.code in (404, 422):
                 value = None
@@ -163,10 +169,27 @@ def _watch_dirs(patterns: list[str]) -> list[str] | None:
     return out or None
 
 
+def _slim_compare(c: dict) -> dict:
+    """What Status reads of a comparison: the counts, the changed paths, the base commit's date."""
+    date = ((c.get("base_commit") or {}).get("commit") or {}).get("committer", {}).get("date")
+    return {
+        "ahead_by": c.get("ahead_by"), "behind_by": c.get("behind_by"),
+        "files": [{"filename": f["filename"]} for f in c.get("files") or []],
+        "base_commit": {"commit": {"committer": {"date": date}}},
+    }
+
+
+_RUN_FIELDS = ("name", "status", "conclusion", "event", "head_branch", "head_sha", "created_at", "html_url")
+
+
+def _slim_runs(res: dict) -> dict:
+    return {"workflow_runs": [{k: r.get(k) for k in _RUN_FIELDS} for r in res.get("workflow_runs") or []]}
+
+
 def compare(gh: GitHub, repo: str, base: str, head: str) -> dict | None:
     """head against base. Kept for good when both are commit ids (they never change)."""
     fixed = all(re.fullmatch(r"[0-9a-f]{40}", x) for x in (base, head))
-    return gh.get(f"repos/{repo}/compare/{base}...{head}", ttl=None if fixed else GITHUB_TTL)
+    return gh.get(f"repos/{repo}/compare/{base}...{head}", ttl=None if fixed else GITHUB_TTL, keep=_slim_compare)
 
 
 def _branch(gh: GitHub, repo: str, name: str) -> dict | None:
@@ -224,13 +247,13 @@ def repo_status(gh: GitHub, app: App) -> dict:
 
     head = dev or live
     # pushes and manual reruns (a push touching no watched path runs nothing; a dispatch fixes that)
-    runs = (gh.get(f"repos/{repo}/actions/runs?branch={work}&per_page=40") or {}).get("workflow_runs", [])
+    runs = (gh.get(f"repos/{repo}/actions/runs?branch={work}&per_page=40", keep=_slim_runs) or {}).get("workflow_runs", [])
     out["ci"] = _latest_runs({"workflow_runs": [r for r in runs if r.get("event") in CI_EVENTS]})
     # main has no CI of its own (it only takes development's commits): the branch pushes of its commit
     # (not a release tag's run)
     if live and work != LIVE:
         sha = live["sha"]
-        res = gh.get(f"repos/{repo}/actions/runs?head_sha={sha}&event=push&per_page=40") or {}
+        res = gh.get(f"repos/{repo}/actions/runs?head_sha={sha}&event=push&per_page=40", keep=_slim_runs) or {}
         pushes = [r for r in res.get("workflow_runs", []) if not (r.get("head_branch") or "").startswith("v")]
         out["mainCi"] = _latest_runs({"workflow_runs": pushes}, sha)
 
@@ -247,7 +270,7 @@ def repo_status(gh: GitHub, app: App) -> dict:
                     "appChanged": _under(c.get("files") or [], app.flutter_dir) if c["ahead_by"] else False,
                     "releasedAt": c["base_commit"]["commit"]["committer"]["date"],
                 }
-        release_runs = (gh.get(f"repos/{repo}/actions/workflows/release.yml/runs?per_page=1") or {}).get("workflow_runs", [])
+        release_runs = (gh.get(f"repos/{repo}/actions/workflows/release.yml/runs?per_page=1", keep=_slim_runs) or {}).get("workflow_runs", [])
         out["mobile"] = {
             "version": pubspec_version(pubspec),
             "public": tags["public"],
@@ -361,15 +384,16 @@ def drift(gh: GitHub, row: dict, heads: dict[tuple[str, str], dict | None]) -> d
 def folder_tree(gh: GitHub, repo: str, sha: str, folder: str | None) -> str | None:
     """The git tree id of a folder at a commit (the whole repo without a folder): equal ids, equal code."""
     if not re.fullmatch(r"[0-9a-f]{40}", sha):
-        commit = gh.get(f"repos/{repo}/commits/{sha}", ttl=None)
+        commit = gh.get(f"repos/{repo}/commits/{sha}", ttl=None, keep=lambda c: {"sha": c["sha"]})
         if not commit:
             return None
         sha = commit["sha"]
     if not folder:
-        commit = gh.get(f"repos/{repo}/git/commits/{sha}", ttl=None)
+        commit = gh.get(f"repos/{repo}/git/commits/{sha}", ttl=None, keep=lambda c: {"tree": {"sha": c["tree"]["sha"]}})
         return commit["tree"]["sha"] if commit else None
     parent, _, name = folder.rpartition("/")
-    entries = gh.get(f"repos/{repo}/contents/{parent}?ref={sha}" if parent else f"repos/{repo}/contents?ref={sha}", ttl=None)
+    entries = gh.get(f"repos/{repo}/contents/{parent}?ref={sha}" if parent else f"repos/{repo}/contents?ref={sha}", ttl=None,
+                     keep=lambda es: [{k: e.get(k) for k in ("name", "type", "sha")} for e in es] if isinstance(es, list) else [])
     return next((e["sha"] for e in entries or [] if e.get("name") == name and e.get("type") == "dir"), None)
 
 
@@ -477,7 +501,7 @@ def tag_commit(gh: GitHub, repo: str, name: str | None, kind: str) -> dict | Non
             continue
         sha = obj["sha"]
         if obj["type"] == "tag":  # an annotated tag: its commit
-            tag = gh.get(f"repos/{repo}/git/tags/{sha}", ttl=None)
+            tag = gh.get(f"repos/{repo}/git/tags/{sha}", ttl=None, keep=lambda t: {"object": {"sha": t["object"]["sha"]}})
             sha = tag["object"]["sha"] if tag else None
         return {"tag": f"v{m[0]}{suffix}", "sha": sha} if sha else None
     return None

@@ -169,13 +169,17 @@ def android_status(package: str) -> dict | None:
         # An edit is dropped when another one opens for the same app (a second instance during a
         # deploy, a release running): a 400 or 409 then, so open a fresh one and try again.
         s = _play_session()
-        for attempt in range(3):
-            try:
-                return once(s)
-            except StoreError as e:
-                if attempt == 2 or not any(f"HTTP {c}" in str(e) for c in (400, 409)):
-                    raise
-                time.sleep(1.5 * (attempt + 1))
+        try:
+            for attempt in range(3):
+                try:
+                    return once(s)
+                except StoreError as e:
+                    if attempt == 2 or not any(f"HTTP {c}" in str(e) for c in (400, 409)):
+                        raise
+                    time.sleep(1.5 * (attempt + 1))
+        finally:
+            if hasattr(s, "close"):
+                s.close()  # one left open every 5 minutes added up
     return _cached(f"android:{package}", read)
 
 

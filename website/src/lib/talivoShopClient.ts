@@ -3,7 +3,8 @@
  * "sold out"; this asks the shop's API what can be bought now and, when a set can, swaps the
  * waitlist for a buy button that goes to Stripe Checkout. Without an answer it stays sold out.
  */
-import { euros } from "./talivoShop";
+import { initLanguagePicker } from "./talivoLanguagePicker";
+import { FALLBACK_LANGUAGES, euros, type ShopLanguage } from "./talivoShop";
 
 type ShopSet = {
   sku: string;
@@ -27,6 +28,17 @@ export function initShop(root: HTMLElement): void {
   const say = (text: string) => {
     if (status) status.textContent = text;
   };
+  const pickers = [...root.querySelectorAll<HTMLElement>("[data-lang-picker]")].map((el) =>
+    initLanguagePicker(el, FALLBACK_LANGUAGES),
+  );
+  void fetch(`${api}/api/v1/shop/languages`)
+    .then((res) => (res.ok ? res.json() : null))
+    .then((body: { languages: ShopLanguage[] } | null) => {
+      for (const picker of pickers) picker.setLanguages(body?.languages ?? []);
+    })
+    .catch(() => {
+      /* The short list stays. */
+    });
 
 
   const show = (set: ShopSet | undefined) => {
@@ -106,7 +118,7 @@ export function initShop(root: HTMLElement): void {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: String(data.get("email") ?? ""),
-          wish: String(data.get("wish") ?? ""),
+          wish: pickers.length === 2 ? `${pickers[0].name()} for ${pickers[1].name()} speakers` : "",
           honeypot: String(data.get("company") ?? ""),
         }),
       });

@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """The Talivo shop's pictures: real card faces and a walnut A7 box, drawn from a card export.
 
-    python3 website/scripts/make-talivo-box.py ~/Downloads/talivo-flashcards-lt-en-a7-landscape-….pdf
+    python3 website/scripts/make-talivo-box.py ~/Downloads/talivo-flashcards-it-en-a7-landscape-….pdf
+
+The export: the A1.1 Vocab deck in the app, A7 landscape with its title card (the page's example
+language is Italian, lib/talivoShop.ts EXAMPLE). The cards in CARDS are found by their English word.
 
 Needs macOS (PDFKit renders the pages, through `swift`), Pillow, NumPy and SciPy. Writes into
 website/public/work/talivo/shop/:
 
-- cards/<name>-front.jpg and -back.jpg: card faces without the 3 mm bleed (PAGES below);
+- cards/<name>-front.jpg and -back.jpg: card faces without the 3 mm bleed (CARDS below);
+- cards/guide.jpg: the How to practise card;
 - box-open.jpg: a flat lay, the open box with the A1.1 title card, its lid and three cards;
 - box-closed.png: the closed box with the engraved logo, on transparency.
 
@@ -28,24 +32,22 @@ OUT = ROOT / "public" / "work" / "talivo" / "shop"
 LOGO = ROOT / "public" / "work" / "logos" / "talivo.png"
 SANS = "/System/Library/Fonts/Avenir Next.ttc"
 
-# Pages of an A1.1 export (0-based): the title card and its back, then each card's two faces.
-PAGES = {
-    "title": (0, 1),
-    "water": (2, 3),
-    "bread": (4, 5),
-    "milk": (6, 7),
-    "coffee": (8, 9),
-    "tea": (10, 11),
-    "egg": (12, 13),
-    "apple": (14, 15),
-    "eat": (18, 19),
-    "drink": (20, 21),
-    "like": (24, 25),
-}
-GUIDE_PAGE = 402  # How to practise (the Leitner boxes), the export's last card but one
+# The cards shown, by their English word: the flip cards (lib/talivoShop.ts FLIP_CARDS) and the flat lay.
+CARDS = ("cat", "dog", "bread", "coffee")
+# Page 0 and 1 are the title card; a card's faces are pages 2k and 2k+1, found by its English
+# word; the How to practise card by its heading.
 
 SCALE = 4  # render scale: a 111 mm page is 1258 px wide
 BLEED_PT = 3 / 25.4 * 72
+
+TEXT_SWIFT = r"""
+import PDFKit
+let doc = PDFDocument(url: URL(fileURLWithPath: CommandLine.arguments[1]))!
+for p in 0..<doc.pageCount {
+  let text = (doc.page(at: p)?.string ?? "").replacingOccurrences(of: "\u{1e}", with: " ")
+  print("\u{1e}\(p)\n\(text)")
+}
+"""
 
 RENDER_SWIFT = r"""
 import PDFKit
@@ -80,6 +82,33 @@ def render_pages(pdf: Path, pages: list[int], into: Path) -> None:
         ["swift", str(script), str(pdf), str(into), str(SCALE), ",".join(map(str, pages))],
         check=True,
     )
+
+
+def find_pages(pdf: Path) -> tuple[dict[str, tuple[int, int]], int]:
+    """{word: (front page, back page)} for CARDS, and the How to practise page."""
+    with tempfile.TemporaryDirectory() as tmp:
+        script = Path(tmp) / "text.swift"
+        script.write_text(TEXT_SWIFT)
+        out = subprocess.run(["swift", str(script), str(pdf)], check=True, capture_output=True, text=True).stdout
+    texts = {}
+    for chunk in out.split("\x1e")[1:]:
+        number, _, text = chunk.partition("\n")
+        texts[int(number)] = text
+    found = {}
+    for word in CARDS:
+        # The English face has the word alone on a line (its examples are sentences); the
+        # other face of its card (pages 2k and 2k+1) is the language learnt.
+        english = next(
+            (p for p in sorted(texts) if p >= 2 and any(line.strip().lower() == word for line in texts[p].splitlines())),
+            None,
+        )
+        if english is None:
+            sys.exit(f"No card for {word!r} in {pdf.name}")
+        found[word] = (english ^ 1, english)
+    guide = next((p for p in sorted(texts) if "how to practise" in texts[p].lower()), None)
+    if guide is None:
+        sys.exit(f"No How to practise card in {pdf.name}")
+    return found, guide
 
 
 def trim_bleed(im: Image.Image) -> Image.Image:
@@ -210,7 +239,7 @@ def lid(seed: int) -> Image.Image:
     ink = logo.getchannel("A")
     wood = engrave(wood, ink, ((OUTER[0] - lw) // 2, int(OUTER[1] * 0.25)))
     font = ImageFont.truetype(SANS, int(3.6 * MM), index=2)  # Demi Bold
-    text = "A1.1  VOCAB  ·  200  CARDS"
+    text = "A1.1  VOCAB  ·  100  CARDS"
     tm = Image.new("L", OUTER, 0)
     d = ImageDraw.Draw(tm)
     track = 0.9 * MM
@@ -266,18 +295,25 @@ def linen(w: int, h: int) -> Image.Image:
 
 def main(pdf: Path) -> None:
     (OUT / "cards").mkdir(parents=True, exist_ok=True)
-    pages = sorted({p for pair in PAGES.values() for p in pair} | {GUIDE_PAGE})
+    cards, guide_page = find_pages(pdf)
+    print("pages:", cards, "guide:", guide_page)
+    title = (0, 1)
+    pages = sorted({p for pair in cards.values() for p in pair} | set(title) | {guide_page})
     with tempfile.TemporaryDirectory() as tmp:
         render_pages(pdf, pages, Path(tmp))
         faces = {p: trim_bleed(Image.open(Path(tmp) / f"p{p}.png")) for p in pages}
 
-    for name, (front, back) in PAGES.items():
+    keep = {f"{n}-{side}.jpg" for n in cards for side in ("front", "back")} | {"guide.jpg"}
+    for old in (OUT / "cards").glob("*.jpg"):
+        if old.name not in keep:
+            old.unlink()
+    for name, (front, back) in cards.items():
         for side, p in (("front", front), ("back", back)):
             im = faces[p]
             im.resize((1000, round(1000 * im.height / im.width)), Image.LANCZOS).save(
                 OUT / "cards" / f"{name}-{side}.jpg", quality=84, optimize=True, progressive=True
             )
-    guide = faces[GUIDE_PAGE]
+    guide = faces[guide_page]
     guide.resize((1000, round(1000 * guide.height / guide.width)), Image.LANCZOS).save(
         OUT / "cards" / "guide.jpg", quality=84, optimize=True, progressive=True
     )
@@ -288,13 +324,13 @@ def main(pdf: Path) -> None:
     full = Image.new("L", OUTER, 0)
     ImageDraw.Draw(full).rounded_rectangle((0, 0, OUTER[0] - 1, OUTER[1] - 1), CORNER, fill=255)
     place(scene, lid(seed=11), full, (1700, 520), 8, shadow=(30, (14, 28), 0.5))
-    place(scene, open_box(faces[PAGES["title"][0]], seed=4), full, (800, 640), -5, shadow=(34, (16, 34), 0.6))
+    place(scene, open_box(faces[title[0]], seed=4), full, (800, 640), -5, shadow=(34, (16, 34), 0.6))
     for name, side, centre, angle in (
-        ("apple", 0, (980, 1390), -9),
+        ("cat", 0, (980, 1390), -9),
         ("coffee", 1, (1560, 1290), 5),
-        ("drink", 0, (1900, 1420), -3),
+        ("dog", 0, (1900, 1420), -3),
     ):
-        face, mask = card_face(faces[PAGES[name][side]])
+        face, mask = card_face(faces[cards[name][side]])
         place(scene, face, mask, centre, angle, shadow=(16, (6, 14), 0.45))
     scene.resize((1800, 1320), Image.LANCZOS).save(OUT / "box-open.jpg", quality=84, optimize=True, progressive=True)
 

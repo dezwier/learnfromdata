@@ -2,7 +2,8 @@
 // The card shop: the A1.1 set in a walnut box. Static first (sold out), then the shop's API
 // (scripts/talivoShop.ts) says what can be bought; checkout is Stripe's page.
 import FlipCards from "./FlipCards.astro";
-import { LEVELS, SHOP, SHOP_API_BASE, SHOP_FAQ, WAITLIST_LANGUAGES, euros } from "../../lib/talivoShop";
+import { EXAMPLE, LEVELS, SHOP, SHOP_API_BASE, SHOP_FAQ, euros } from "../../lib/talivoShop";
+import LanguagePicker from "./LanguagePicker.astro";
 ---
 
 <section id="shop" class="tv-shop scroll-mt-24">
@@ -58,13 +59,10 @@ import { LEVELS, SHOP, SHOP_API_BASE, SHOP_FAQ, WAITLIST_LANGUAGES, euros } from
           <span>Your email</span>
           <input name="email" required type="email" autocomplete="email" />
         </label>
-        <label>
-          <span>Language you want to learn</span>
-          <input name="wish" list="tv-languages" maxlength="100" placeholder="Lithuanian" />
-          <datalist id="tv-languages">
-            {WAITLIST_LANGUAGES.map((l) => <option value={l} />)}
-          </datalist>
-        </label>
+        <div class="tv-lang-pair">
+          <LanguagePicker id="tv-learn" name="learn" label="I want to learn" code={EXAMPLE.code} />
+          <LanguagePicker id="tv-speak" name="speak" label="I speak" code="en" />
+        </div>
         <button type="submit">Tell me when it's back</button>
       </form>
       <p class="tv-form-status" data-shop-status role="status"></p>
@@ -86,7 +84,7 @@ import { LEVELS, SHOP, SHOP_API_BASE, SHOP_FAQ, WAITLIST_LANGUAGES, euros } from
     <div class="tv-band-copy">
       <p class="kicker">Two sides</p>
       <h3>The language you learn on one side, yours on the other.</h3>
-      <p>Tap a card to turn it over. Shown: Lithuanian and English.</p>
+      <p>Tap a card to turn it over. Shown: {EXAMPLE.language} and {EXAMPLE.native}.</p>
     </div>
     <FlipCards />
   </div>

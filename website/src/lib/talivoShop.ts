@@ -8,7 +8,7 @@ export const SHOP_API_BASE = (
 /** Shown as is until the API answers; the API's sets then replace price and availability. */
 export const SHOP = {
   level: "A1.1",
-  cards: 200,
+  cards: 100,
   priceCents: 1999,
   shippingCents: 500,
   shipsWithinDays: 7,
@@ -19,12 +19,13 @@ export const euros = (cents: number) => `€${(cents / 100).toFixed(2)}`;
 
 export type CardFace = { name: string; front: string; back: string };
 
-/** Real cards of the A1.1 set (Lithuanian ⇄ English), drawn by scripts/make-talivo-box.py. */
+/** The example set on the page: its language, and real cards of it, drawn by scripts/make-talivo-box.py. */
+export const EXAMPLE = { code: "it", language: "Italian", native: "English" };
 export const FLIP_CARDS: CardFace[] = [
-  { name: "coffee", front: "Kava", back: "Coffee" },
-  { name: "apple", front: "Obuolys", back: "Apple" },
-  { name: "drink", front: "Gerti", back: "Drink" },
-  { name: "bread", front: "Duona", back: "Bread" },
+  { name: "cat", front: "Gatto", back: "Cat" },
+  { name: "dog", front: "Cane", back: "Dog" },
+  { name: "bread", front: "Pane", back: "Bread" },
+  { name: "coffee", front: "Caffè", back: "Coffee" },
 ];
 
 /** The CEFR packs, as boxes: A1.1 now, the next ones later. */
@@ -37,26 +38,31 @@ export const LEVELS: { level: string; words: string; now?: boolean }[] = [
   { level: "C1", words: "Fine shades" },
 ];
 
-/** Suggestions for the waitlist's language field; any language can be typed. */
-export const WAITLIST_LANGUAGES = [
-  "Lithuanian",
-  "Dutch",
-  "French",
-  "German",
-  "Spanish",
-  "Italian",
-  "Portuguese",
-  "Polish",
-  "Swedish",
-  "Greek",
-  "Turkish",
-  "Arabic",
-  "Amharic",
-  "Japanese",
-  "Korean",
-  "Mandarin",
-  "Latin",
+/** A language as the app lists it (GET /api/v1/shop/languages): living, ancient or fictional. */
+export type ShopLanguage = { code: string; name: string; category: string };
+
+/** The picker's sections, in the app's order and with its names. */
+export const LANGUAGE_SECTIONS: { category: string; label: string }[] = [
+  { category: "living", label: "Living languages" },
+  { category: "ancient", label: "Ancient languages" },
+  { category: "fictional", label: "Fantasy languages" },
 ];
+
+/** Until the API answers (or without it): a few of the app's languages. */
+export const FALLBACK_LANGUAGES: ShopLanguage[] = [
+  ["it", "Italian"], ["en", "English"], ["nl", "Dutch"], ["fr", "French"], ["de", "German"],
+  ["es", "Spanish"], ["pt", "Portuguese"], ["lt", "Lithuanian"], ["pl", "Polish"], ["sv", "Swedish"],
+  ["el", "Greek"], ["tr", "Turkish"], ["ar", "Arabic"], ["jp", "Japanese"], ["zh", "Chinese"],
+].map(([code, name]) => ({ code, name, category: "living" }))
+  .concat([
+    { code: "la", name: "Latin", category: "ancient" },
+    { code: "sa", name: "Sanskrit", category: "ancient" },
+    { code: "ev", name: "Elvish (Sindarin)", category: "fictional" },
+  ]);
+
+/** The app's flag (or logo) for a language: public/work/talivo/flags, from scripts/sync-talivo-flags.py. */
+export const flagUrl = (code: string) => `/work/talivo/flags/${code}.png`;
+export const GLOBE_URL = "/work/talivo/flags/_globe.svg";
 
 export const SHOP_FAQ: { q: string; a: string }[] = [
   {

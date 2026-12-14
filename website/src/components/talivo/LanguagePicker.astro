@@ -1,0 +1,45 @@
+---
+/** The app's language picker for the shop's forms (script: lib/talivoLanguagePicker.ts). */
+import { FALLBACK_LANGUAGES, flagUrl } from "../../lib/talivoShop";
+
+interface Props {
+  id: string;
+  name: string;
+  label: string;
+  code: string;
+}
+const { id, name, label, code } = Astro.props;
+const start = FALLBACK_LANGUAGES.find((l) => l.code === code) ?? FALLBACK_LANGUAGES[0];
+---
+
+<div class="tv-lang" data-lang-picker data-name={start.name}>
+  <span class="tv-lang-label" id={`${id}-label`}>{label}</span>
+  <input type="hidden" name={name} value={start.code} data-lang-value />
+  <button
+    type="button"
+    class="tv-lang-button"
+    aria-haspopup="listbox"
+    aria-expanded="false"
+    aria-labelledby={`${id}-label ${id}-button`}
+    id={`${id}-button`}
+    data-lang-button
+  >
+    <img class="tv-flag" src={flagUrl(start.code)} alt="" width="24" />
+    <span data-lang-name>{start.name}</span>
+    <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" /></svg>
+  </button>
+  <div class="tv-lang-pop" hidden data-lang-pop>
+    <input
+      type="search"
+      class="tv-lang-search"
+      placeholder="Search languages"
+      aria-label={`Search: ${label}`}
+      role="combobox"
+      aria-expanded="true"
+      aria-controls={`${id}-list`}
+      autocomplete="off"
+      data-lang-search
+    />
+    <ul class="tv-lang-list" role="listbox" id={`${id}-list`} aria-labelledby={`${id}-label`} data-lang-list></ul>
+  </div>
+</div>

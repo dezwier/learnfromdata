@@ -1,0 +1,44 @@
+---
+// Where Stripe Checkout returns after paying: /talivo/shop/thanks/?session_id=cs_...
+import BaseLayout from "../../../layouts/BaseLayout.astro";
+import { SHOP_API_BASE } from "../../../lib/talivoShop";
+import "../../../styles/talivo.css";
+---
+
+<BaseLayout product="talivo" title="Thank you · Talivo cards" description="Your Talivo cards order." noindex>
+  <section class="tv-thanks" data-api={SHOP_API_BASE}>
+    <img alt="" src="/work/talivo/shop/box-closed.png" />
+    <p class="kicker">Talivo cards</p>
+    <h1 class="tv-h2" data-thanks-title>Thank you for your order</h1>
+    <p class="tv-sub" data-thanks-body>
+      We sent a confirmation to your email. We pack every box by hand and mail you again when yours is in the post.
+    </p>
+    <p><a class="tv-button" href="/talivo">Back to Talivo</a></p>
+  </section>
+</BaseLayout>
+
+<script>
+  type Status = { status: string; quantity: number; title: string; ships_within_days: number | null };
+
+  const root = document.querySelector<HTMLElement>(".tv-thanks");
+  const id = new URLSearchParams(location.search).get("session_id");
+  if (root && id) {
+    fetch(`${root.dataset.api}/api/v1/shop/orders/${encodeURIComponent(id)}`)
+      .then((res) => (res.ok ? (res.json() as Promise<Status>) : null))
+      .then((order) => {
+        if (!order) return;
+        const title = root.querySelector("[data-thanks-title]")!;
+        const body = root.querySelector("[data-thanks-body]")!;
+        const what = order.quantity > 1 ? `${order.quantity} sets of ${order.title}` : order.title;
+        if (order.status === "paid" || order.status === "shipped") {
+          body.textContent = `${what}: paid. We post it within ${order.ships_within_days ?? 7} days and mail you when it is on its way.`;
+        } else if (order.status === "pending") {
+          title.textContent = "Almost there";
+          body.textContent = `${what}: we are waiting for the payment to come through. You get an email as soon as it does.`;
+        }
+      })
+      .catch(() => {
+        /* The generic thanks stays. */
+      });
+  }
+</script>

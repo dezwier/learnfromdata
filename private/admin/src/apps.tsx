@@ -8,6 +8,7 @@ import { CardsTab } from './apps/talivo/cards/CardsTab'
 import { LearnTab } from './apps/talivo/learn/LearnTab'
 import { GuidesTab } from './apps/talivo/guides/GuidesTab'
 import { ReportTab } from './apps/talivo/report/ReportTab'
+import { ShopTab } from './apps/talivo/shop/ShopTab'
 import { talivoConfigEditors } from './apps/talivo/config/editors'
 import studio from './studio-apps.json'
 
@@ -43,6 +44,7 @@ const OWN: Record<string, Partial<Pick<AdminApp, 'pages' | 'configEditors'>>> = 
       { id: 'learn', label: 'Learn', component: LearnTab },
       { id: 'guides', label: 'Guides', component: GuidesTab },
       { id: 'report', label: 'Report', component: ReportTab },
+      { id: 'shop', label: 'Shop', component: ShopTab },
     ],
     configEditors: talivoConfigEditors,
   },

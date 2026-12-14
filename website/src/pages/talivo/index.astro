@@ -1,0 +1,61 @@
+---
+// Talivo: the app (hero, screens, what it does) and the card shop (#shop), then contact.
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import TalivoHero from "../../components/talivo/TalivoHero.astro";
+import CardShop from "../../components/talivo/CardShop.astro";
+import PhoneStrip from "../../components/PhoneStrip.astro";
+import PromoGrid from "../../components/PromoGrid.astro";
+import ShotLightbox from "../../components/ShotLightbox.astro";
+import LegalNav from "../../components/LegalNav.astro";
+import StoreButtons from "../../components/StoreButtons.astro";
+import ContactForm from "../../components/ContactForm.astro";
+import { apps } from "../../lib/apps";
+import "../../styles/talivo.css";
+
+const app = apps.find((a) => a.slug === "talivo")!;
+---
+
+<BaseLayout
+  product="talivo"
+  title="Talivo: learn any language, in the app and on cards"
+  description="Learn any language with cards from your own world: pronunciation, spaced repetition, 115+ languages. Now also printed: the A1.1 set in a walnut box."
+  ogImage={{ path: "/og/talivo.jpg?v=2", alt: "Talivo" }}
+>
+  <a class="back-link" href="/#apps">
+    <svg aria-hidden="true" fill="none" viewBox="0 0 16 16"><path d="M12.5 8h-9M7.5 4l-4 4 4 4" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"></path></svg>
+    All mobile apps
+  </a>
+
+  <TalivoHero />
+
+  <section class="tv-section">
+    <p class="kicker">Inside the app</p>
+    <h2 class="tv-h2">Your words, your pictures, your pace.</h2>
+    <PhoneStrip gallery="talivo" shots={app.shots} />
+    <PromoGrid blocks={app.features ?? []} />
+  </section>
+
+  <CardShop />
+
+  <section class="tv-section tv-app-again">
+    <div>
+      <p class="kicker">Start today</p>
+      <h2 class="tv-h2">Waiting for the next batch? Start in the app.</h2>
+      <p class="tv-sub">Talivo is free to download. Start with the same A1.1 words, with sound.</p>
+    </div>
+    <StoreButtons appStoreUrl={app.appStoreUrl} playStoreUrl={app.playStoreUrl} />
+  </section>
+
+  <LegalNav product="talivo" current="/talivo" />
+
+  <section id="contact" class="scroll-mt-24 pt-16">
+    <p class="kicker mb-5">Contact</p>
+    <h2 class="font-serif text-4xl tracking-tight md:text-5xl">Send feedback</h2>
+    <p class="mt-4 max-w-2xl text-lg leading-relaxed text-[var(--muted)]">
+      A question about an order, a language pair you want, or an idea for the app. We read every message.
+    </p>
+    <ContactForm source="learnfromdata.ai/talivo" />
+  </section>
+
+  <ShotLightbox galleries={{ talivo: app.shots }} />
+</BaseLayout>

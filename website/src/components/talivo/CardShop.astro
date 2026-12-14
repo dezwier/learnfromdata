@@ -1,0 +1,158 @@
+---
+// The card shop: the A1.1 set in a walnut box. Static first (sold out), then the shop's API
+// (scripts/talivoShop.ts) says what can be bought; checkout is Stripe's page.
+import FlipCards from "./FlipCards.astro";
+import { LEVELS, SHOP, SHOP_API_BASE, SHOP_FAQ, WAITLIST_LANGUAGES, euros } from "../../lib/talivoShop";
+---
+
+<section id="shop" class="tv-shop scroll-mt-24">
+  <div class="tv-shop-head">
+    <p class="kicker">Talivo cards · New</p>
+    <h2>Hold the words in your hands.</h2>
+    <p>
+      The {SHOP.level} set: {SHOP.cards} everyday words to start a language, printed on sturdy A7 cards and packed in a
+      walnut box. The same cards as in the app, for the kitchen table, the train or the fridge door.
+    </p>
+  </div>
+
+  <div class="tv-shop-grid">
+    <figure class="tv-shop-photo">
+      <img
+        alt="An open walnut box with the A1.1 title card on top of the stack, its engraved lid beside it, and three cards: apple, coffee and drink"
+        src="/work/talivo/shop/box-open.jpg"
+        width="1800"
+        height="1320"
+      />
+    </figure>
+
+    <div class="tv-buy" data-shop data-api={SHOP_API_BASE}>
+      <p class="tv-buy-level">{SHOP.level} · {SHOP.cards} cards</p>
+      <h3>Talivo cards in a walnut box</h3>
+      <p class="tv-price">
+        <span data-shop-price>{euros(SHOP.priceCents)}</span>
+        <small>+ <span data-shop-shipping>{euros(SHOP.shippingCents)}</span> shipping</small>
+      </p>
+      <p class="tv-state">
+        <span class="tv-pill tv-pill--out" data-shop-state>Sold out</span>
+        <span data-shop-note>The first batch is gone. Leave your email and we write when the next one is ready.</span>
+      </p>
+
+      <form class="tv-form" data-shop-buy hidden>
+        <label>
+          <span>Language pair</span>
+          <select data-shop-set></select>
+        </label>
+        <label class="tv-qty">
+          <span>Sets</span>
+          <select data-shop-qty>
+            <option value="1">1</option>
+          </select>
+        </label>
+        <button type="submit" data-shop-buy-button>Buy now</button>
+        <p class="tv-form-hint">You pay on Stripe's secure page. We only get what we need to post the box and mail you about it.</p>
+      </form>
+
+      <form class="tv-form" data-shop-wait>
+        <input autocomplete="off" class="contact-honeypot" name="company" tabindex="-1" type="text" />
+        <label>
+          <span>Your email</span>
+          <input name="email" required type="email" autocomplete="email" />
+        </label>
+        <label>
+          <span>Language you want to learn</span>
+          <input name="wish" list="tv-languages" maxlength="100" placeholder="Lithuanian" />
+          <datalist id="tv-languages">
+            {WAITLIST_LANGUAGES.map((l) => <option value={l} />)}
+          </datalist>
+        </label>
+        <button type="submit">Tell me when it's back</button>
+      </form>
+      <p class="tv-form-status" data-shop-status role="status"></p>
+
+      <ul class="tv-spec">
+        <li><strong>{SHOP.cards} cards</strong>, A7 landscape (105 × 74 mm), a photo on every card</li>
+        <li><strong>Both languages</strong>: the word, its pronunciation, a meaning and an example</li>
+        <li><strong>Walnut box</strong> with an engraved lid, made to last</li>
+        <li><strong>How to practise</strong>: a guide card for the Leitner method</li>
+      </ul>
+      <p class="tv-fine">
+        Ships within {SHOP.shipsWithinDays} days to {SHOP.countries}. 14 days to change your mind.
+        <a href="/talivo/shop-terms">Shop terms</a>
+      </p>
+    </div>
+  </div>
+
+  <div class="tv-band">
+    <div class="tv-band-copy">
+      <p class="kicker">Two sides</p>
+      <h3>The language you learn on one side, yours on the other.</h3>
+      <p>Tap a card to turn it over. Shown: Lithuanian and English.</p>
+    </div>
+    <FlipCards />
+  </div>
+
+  <div class="tv-practise">
+    <img alt="The guide card: How to practise with the Leitner method, five boxes and a week's plan" loading="lazy" src="/work/talivo/shop/cards/guide.jpg" />
+    <div>
+      <p class="kicker">How to practise</p>
+      <h3>Five piles, a few minutes a day.</h3>
+      <p>
+        The set comes with a guide card for the Leitner method. Every card starts in New. Know it, and it moves up a
+        pile; miss it, and it goes back two. Each pile has its own days, so the words you know come back less and
+        less, and the hard ones keep showing up until they stick.
+      </p>
+      <p>The app does the same with its own boxes, and tells you which ones are due today.</p>
+    </div>
+  </div>
+
+  <div class="tv-levels">
+    <div>
+      <p class="kicker">More levels soon</p>
+      <h3>One box per level, from first words to fluent.</h3>
+      <p>We start with A1.1, the very first words. The next CEFR levels follow soon, so the boxes grow with you.</p>
+    </div>
+    <ol class="tv-level-row">
+      {
+        LEVELS.map((l) => (
+          <li class={l.now ? "tv-level tv-level--now" : "tv-level"}>
+            <span class="tv-level-code">{l.level}</span>
+            <span class="tv-level-words">{l.words}</span>
+            <span class="tv-level-tag">{l.now ? "Sold out" : "Soon"}</span>
+          </li>
+        ))
+      }
+    </ol>
+  </div>
+
+  <div class="tv-maker">
+    <img alt="The closed walnut box, the Talivo logo engraved in the lid" loading="lazy" src="/work/talivo/shop/box-closed.png" />
+    <div>
+      <p class="kicker">Made in Belgium</p>
+      <h3>A small company, just starting out.</h3>
+      <p>
+        Talivo is made by Learn from Data, a small Belgian company. We print the cards in small batches, pack every box
+        by hand and post it ourselves. When a batch is gone, it is gone until the next one, and the waitlist hears
+        first.
+      </p>
+    </div>
+  </div>
+
+  <div class="tv-faq">
+    <h3>Questions</h3>
+    {
+      SHOP_FAQ.map((item) => (
+        <details>
+          <summary>{item.q}</summary>
+          <p>{item.a}</p>
+        </details>
+      ))
+    }
+  </div>
+</section>
+
+<script>
+  import { initShop } from "../../lib/talivoShopClient";
+
+  const root = document.querySelector<HTMLElement>("[data-shop]");
+  if (root) initShop(root);
+</script>

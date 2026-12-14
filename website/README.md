@@ -23,6 +23,7 @@ The homepage has two card grids. Each card links to its own page.
 
 **Apps** are listed in [`src/lib/apps.ts`](src/lib/apps.ts): name, status (`live`, `soon`, `dev`), tint colour, screenshots and store links.
 - Talivo and Mesozoica have hand-built pages (`src/pages/talivo`, `src/pages/mesozoica`). Every other app gets a generated detail page from `src/pages/[app].astro`, using its `intro` and `features`.
+- Talivo's page (`src/pages/talivo/index.astro`, styles `src/styles/talivo.css`) is the app and its **card shop** (`#shop`, `src/components/talivo/`): the A1.1 set in a walnut box, sold through the Talivo API's `/api/v1/shop` and Stripe Checkout (Talivo `docs/card-shop.md`). The page is static and says sold out; `src/lib/talivoShopClient.ts` asks the API what can be bought and swaps in the buy button. Its pictures (card faces, the walnut box) come from a card export: `python3 website/scripts/make-talivo-box.py <export.pdf>` (macOS).
 - To add an app, add an entry and a logo in `public/work/logos/`.
 - Apps without real screenshots can use drawn preview screens from `scripts/make-placeholder-screens.py` (`placeholderShots: true`). Real screenshots go through `scripts/make-store-shots.py`, which composes them in the store style (Cycle Travels and Encyclopia are made this way).
 
@@ -45,7 +46,7 @@ Edit [`src/lib/stores.ts`](src/lib/stores.ts):
 | Path | Served by |
 | --- | --- |
 | `/` | this site |
-| `/talivo`, `/talivo/privacy`, `/terms`, `/community`, `/delete-account`, `/delete-data`, `/talivo/contact` | this site |
+| `/talivo`, `/talivo/privacy`, `/terms`, `/community`, `/delete-account`, `/delete-data`, `/shop-terms`, `/talivo/contact`, `/talivo/shop/thanks/` (Stripe returns there) | this site |
 | `/mesozoica`, `/mesozoica/privacy`, `/terms`, `/delete-account`, `/delete-data`, `/mesozoica/contact` | this site |
 | `/artifacts/<slug>/` | standalone data pages from `../artifacts/<slug>/`, copied in at build time by `scripts/sync-artifacts.mjs` |
 | `/dino-tree/api/dinosaurs?offset=`, `/dino-tree/img/<w>/…` | Mesozoica's public catalogue and its art (scaled down by nginx's image filter on a loopback server), for the Tree of Dinosaurs artifact; cached in nginx, `MESOZOICA_API_UPSTREAM` in `start.sh` |

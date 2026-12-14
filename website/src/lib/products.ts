@@ -18,6 +18,7 @@ export const TALIVO_LEGAL_PAGES: LegalPage[] = [
   { slug: "community", file: "community-guidelines.md", title: "Community Guidelines" },
   { slug: "delete-account", file: "delete-account.md", title: "Delete account" },
   { slug: "delete-data", file: "delete-data.md", title: "Delete data" },
+  { slug: "shop-terms", file: "shop-terms.md", title: "Shop terms" },
 ];
 
 export const MESOZOICA_LEGAL_PAGES: LegalPage[] = [

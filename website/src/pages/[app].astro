@@ -11,7 +11,8 @@ import { apps, STATUS_LABEL, type App } from "../lib/apps";
 
 export function getStaticPaths() {
   return apps
-    .filter((app) => app.href === `/${app.slug}`)
+    // Talivo has its own page (pages/talivo/index.astro): the app and its card shop.
+    .filter((app) => app.href === `/${app.slug}` && app.slug !== "talivo")
     .map((app) => ({ params: { app: app.slug }, props: { app } }));
 }
 

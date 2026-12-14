@@ -2541,3 +2541,16 @@ tr.lfd-total td { font-weight: 600; }
 .lfd-cohorts .lfd-badge { margin-left: 8px; }
 td.lfd-up { color: #3f8f5f; }
 td.lfd-down { color: #b35454; }
+
+/* Talivo: the card shop (apps/talivo/shop) */
+.shop-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.shop-add label { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; }
+.shop-order { display: flex; flex-wrap: wrap; gap: 4px 24px; align-items: baseline; }
+.shop-order address { font-style: normal; display: flex; flex-direction: column; }
+.shop-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.shop-actions input:not([type="checkbox"]) { flex: 1 1 14rem; min-width: 0; }
+.shop-status { text-transform: capitalize; }
+.shop-status--paid { border-color: #c9962f; color: #c9962f; }
+.shop-status--shipped { border-color: #5f9e6e; color: #5f9e6e; }
+.shop-wait { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); }
+.shop-wait-emails { font-size: 0.82rem; overflow-wrap: anywhere; margin-top: 2px; }

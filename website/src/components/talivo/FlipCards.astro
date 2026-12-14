@@ -1,0 +1,28 @@
+---
+// Real cards from the A1.1 set: tap (or hover) to turn one over.
+import { FLIP_CARDS } from "../../lib/talivoShop";
+
+const base = "/work/talivo/shop/cards";
+---
+
+<div class="tv-flip-grid">
+  {
+    FLIP_CARDS.map((card) => (
+      <button class="tv-flip" type="button" aria-label={`${card.front}: turn over for ${card.back}`} aria-pressed="false">
+        <span class="tv-flip-inner">
+          <img class="tv-flip-face" alt={`${card.front}, the Lithuanian side`} loading="lazy" src={`${base}/${card.name}-front.jpg`} />
+          <img class="tv-flip-face tv-flip-back" alt={`${card.back}, the English side`} loading="lazy" src={`${base}/${card.name}-back.jpg`} />
+        </span>
+      </button>
+    ))
+  }
+</div>
+
+<script>
+  document.querySelectorAll<HTMLButtonElement>(".tv-flip").forEach((card) => {
+    card.addEventListener("click", () => {
+      const turned = card.classList.toggle("is-turned");
+      card.setAttribute("aria-pressed", String(turned));
+    });
+  });
+</script>

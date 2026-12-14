@@ -1,0 +1,677 @@
+/* The Talivo page (pages/talivo/index.astro): the app, and the card shop in a walnut box. */
+
+:root {
+  --walnut: #4b2f1f;
+  --walnut-2: #6d4a32;
+  --leaf: #4f7a55;
+  --leaf-dim: rgba(79, 122, 85, 0.14);
+}
+
+:root[data-theme="dark"] {
+  --walnut: #c79a74;
+  --walnut-2: #a77b58;
+  --leaf: #8cc293;
+  --leaf-dim: rgba(140, 194, 147, 0.14);
+}
+
+.tv-h2 {
+  margin: 0.4rem 0 0;
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: clamp(2rem, 4.2vw, 3.2rem);
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  line-height: 1.06;
+}
+
+.tv-sub {
+  margin: 1rem 0 0;
+  max-width: 40rem;
+  color: var(--muted);
+  font-size: 1.08rem;
+  line-height: 1.65;
+}
+
+.tv-section {
+  padding-top: 4.5rem;
+}
+
+.tv-section > .tv-h2 {
+  margin-bottom: 1.6rem;
+}
+
+/* --- Hero ------------------------------------------------------------------------------- */
+
+.tv-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  align-items: center;
+  gap: 2.5rem;
+  padding-bottom: 1rem;
+}
+
+.tv-brand {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.tv-brand h1 {
+  margin: 0;
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: clamp(3.2rem, 7vw, 5.4rem);
+  font-weight: 400;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.tv-lede {
+  margin: 1.4rem 0 0;
+  max-width: 34rem;
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: clamp(1.6rem, 3vw, 2.1rem);
+  line-height: 1.2;
+}
+
+.tv-hero .tv-sub {
+  margin-bottom: 1.6rem;
+}
+
+.tv-cards-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin-top: 1.6rem;
+  padding: 0.55rem 1rem 0.55rem 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-raised);
+  text-decoration: none;
+  transition: border-color 0.2s, transform 0.2s;
+}
+
+.tv-cards-link:hover,
+.tv-cards-link:focus-visible {
+  border-color: color-mix(in srgb, var(--walnut) 45%, var(--line));
+  transform: translateY(-1px);
+}
+
+.tv-cards-link img {
+  width: 3.6rem;
+  height: auto;
+}
+
+.tv-cards-link strong {
+  display: block;
+  font-size: 0.95rem;
+}
+
+.tv-cards-link span span {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.tv-cards-link svg {
+  width: 1rem;
+  height: 1rem;
+  color: var(--muted);
+}
+
+.tv-hero-phones {
+  position: relative;
+  height: clamp(26rem, 44vw, 36rem);
+}
+
+.tv-phone {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  width: auto;
+  border-radius: 1.6rem;
+  box-shadow: 0 30px 60px -24px rgba(20, 14, 8, 0.45), 0 0 0 1px var(--line);
+}
+
+.tv-phone--back {
+  right: 0;
+  transform: translateY(1.6rem) rotate(5deg) scale(0.9);
+  opacity: 0.92;
+}
+
+.tv-phone--front {
+  right: 32%;
+  transform: rotate(-3deg);
+}
+
+/* --- Shop -------------------------------------------------------------------------------- */
+
+.tv-shop {
+  margin-top: 5rem;
+  padding-top: 4rem;
+  border-top: 1px solid var(--line);
+}
+
+.tv-shop-head {
+  max-width: 46rem;
+}
+
+.tv-shop-head h2 {
+  margin: 0.5rem 0 0;
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: clamp(2.4rem, 5.4vw, 4.2rem);
+  font-weight: 400;
+  letter-spacing: -0.025em;
+  line-height: 1.02;
+}
+
+.tv-shop-head p:last-child {
+  margin: 1.1rem 0 0;
+  color: var(--muted);
+  font-size: 1.1rem;
+  line-height: 1.65;
+}
+
+.tv-shop-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(19rem, 0.85fr);
+  gap: 2rem;
+  align-items: start;
+  margin-top: 2.4rem;
+}
+
+.tv-shop-photo {
+  margin: 0;
+  overflow: hidden;
+  border-radius: 1.4rem;
+  border: 1px solid var(--line);
+  background: #ece6dd;
+}
+
+.tv-shop-photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.tv-buy {
+  position: sticky;
+  top: 5.5rem;
+  padding: 1.6rem;
+  border: 1px solid var(--line);
+  border-radius: 1.4rem;
+  background: var(--surface-raised);
+}
+
+.tv-buy-level {
+  margin: 0;
+  color: var(--walnut-2);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.tv-buy h3 {
+  margin: 0.45rem 0 0;
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: 1.9rem;
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.tv-price {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  margin: 0.9rem 0 0;
+}
+
+.tv-price > span {
+  font-size: 2rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.tv-price small {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.tv-state {
+  margin: 0.9rem 0 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+
+.tv-pill {
+  display: inline-block;
+  margin-right: 0.45rem;
+  padding: 0.12rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  vertical-align: 0.08em;
+}
+
+.tv-pill--out {
+  background: color-mix(in srgb, var(--walnut) 14%, transparent);
+  color: var(--walnut);
+}
+
+.tv-pill--in {
+  background: var(--leaf-dim);
+  color: var(--leaf);
+}
+
+.tv-form {
+  display: grid;
+  gap: 0.8rem;
+  margin-top: 1.2rem;
+}
+
+.tv-form[hidden] {
+  display: none;
+}
+
+.tv-form label {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.88rem;
+}
+
+.tv-form input:not(.contact-honeypot),
+.tv-form select {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--bg);
+  color: var(--ink);
+  padding: 0.65rem 0.8rem;
+  font: inherit;
+  font-size: 16px; /* no zoom on iOS */
+}
+
+.tv-form button,
+.tv-button {
+  display: inline-block;
+  border: 0;
+  border-radius: 0.7rem;
+  background: var(--walnut);
+  color: #fbf6ef;
+  padding: 0.8rem 1.2rem;
+  font: inherit;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+:root[data-theme="dark"] .tv-form button,
+:root[data-theme="dark"] .tv-button {
+  color: #1a1209;
+}
+
+.tv-form button:hover,
+.tv-form button:focus-visible,
+.tv-button:hover {
+  background: color-mix(in srgb, var(--walnut) 85%, var(--ink));
+}
+
+.tv-form button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.tv-form-hint,
+.tv-fine {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.tv-form-status {
+  min-height: 1.2rem;
+  margin: 0.6rem 0 0;
+  color: var(--leaf);
+  font-size: 0.9rem;
+}
+
+.tv-spec {
+  display: grid;
+  gap: 0.55rem;
+  margin: 1.3rem 0;
+  padding: 1.1rem 0 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.tv-spec li {
+  position: relative;
+  padding-left: 1.3rem;
+}
+
+.tv-spec li::before {
+  content: "";
+  position: absolute;
+  left: 0.15rem;
+  top: 0.5em;
+  width: 0.5rem;
+  height: 0.35rem;
+  border-radius: 1px;
+  background: var(--walnut-2);
+}
+
+.tv-fine a {
+  color: var(--gold);
+}
+
+/* Two sides: the flip cards */
+
+.tv-band {
+  display: grid;
+  grid-template-columns: minmax(14rem, 0.6fr) minmax(0, 1.4fr);
+  gap: 2rem;
+  align-items: center;
+  margin-top: 4.5rem;
+}
+
+.tv-band h3,
+.tv-practise h3,
+.tv-levels h3,
+.tv-maker h3,
+.tv-faq h3 {
+  margin: 0.5rem 0 0;
+  font-family: "Instrument Serif", Georgia, serif;
+  font-size: clamp(1.7rem, 3vw, 2.3rem);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1.12;
+}
+
+.tv-band p:not(.kicker),
+.tv-practise p:not(.kicker),
+.tv-levels p:not(.kicker),
+.tv-maker p:not(.kicker) {
+  margin: 0.9rem 0 0;
+  color: var(--muted);
+  line-height: 1.65;
+}
+
+.tv-flip-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.tv-flip {
+  aspect-ratio: 105 / 74;
+  padding: 0;
+  border: 0;
+  background: none;
+  perspective: 1200px;
+  cursor: pointer;
+}
+
+.tv-flip-inner {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transform-style: preserve-3d;
+}
+
+.tv-flip.is-turned .tv-flip-inner {
+  transform: rotateY(180deg);
+}
+
+@media (hover: hover) {
+  .tv-flip:hover .tv-flip-inner {
+    transform: rotateY(180deg);
+  }
+
+  .tv-flip.is-turned:hover .tv-flip-inner {
+    transform: rotateY(0deg);
+  }
+}
+
+.tv-flip-face {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 0.7rem;
+  object-fit: cover;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  box-shadow: 0 14px 30px -16px rgba(20, 14, 8, 0.5), 0 0 0 1px rgba(20, 14, 8, 0.06);
+}
+
+.tv-flip-back {
+  transform: rotateY(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tv-flip-inner {
+    transition: none;
+  }
+}
+
+/* How to practise, and the maker */
+
+.tv-practise,
+.tv-maker {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 2.5rem;
+  align-items: center;
+  margin-top: 4.5rem;
+}
+
+.tv-practise img {
+  width: 100%;
+  border-radius: 0.9rem;
+  box-shadow: 0 24px 48px -26px rgba(20, 14, 8, 0.5);
+  transform: rotate(-1.5deg);
+}
+
+.tv-maker {
+  grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr);
+  padding: 2rem;
+  border: 1px solid var(--line);
+  border-radius: 1.4rem;
+  background: var(--surface-raised);
+}
+
+.tv-maker img {
+  width: 100%;
+  max-width: 22rem;
+  justify-self: center;
+}
+
+/* Levels */
+
+.tv-levels {
+  display: grid;
+  grid-template-columns: minmax(14rem, 0.7fr) minmax(0, 1.3fr);
+  gap: 2rem;
+  align-items: center;
+  margin-top: 4.5rem;
+}
+
+.tv-level-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.8rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tv-level {
+  display: grid;
+  gap: 0.2rem;
+  padding: 1rem 1.1rem;
+  border: 1px dashed var(--line);
+  border-radius: 0.9rem;
+  color: var(--muted);
+}
+
+.tv-level--now {
+  border: 0;
+  background: linear-gradient(160deg, #6b462e, #3d2618);
+  color: #f3e7d9;
+  box-shadow: 0 16px 30px -18px rgba(40, 24, 12, 0.7);
+}
+
+.tv-level-code {
+  /* Outfit, not the serif: Instrument Serif's 1 reads as an l (A1 -> Al). */
+  font-size: 1.6rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.tv-level-words {
+  font-size: 0.88rem;
+}
+
+.tv-level-tag {
+  margin-top: 0.4rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+/* FAQ */
+
+.tv-faq {
+  max-width: 48rem;
+  margin-top: 4.5rem;
+}
+
+.tv-faq details {
+  border-bottom: 1px solid var(--line);
+}
+
+.tv-faq details:first-of-type {
+  margin-top: 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.tv-faq summary {
+  padding: 1rem 0;
+  font-size: 1.05rem;
+  cursor: pointer;
+}
+
+.tv-faq details p {
+  margin: 0 0 1.1rem;
+  color: var(--muted);
+  line-height: 1.65;
+}
+
+/* Back to the app */
+
+.tv-app-again {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin-top: 4.5rem;
+  margin-bottom: 2rem;
+  padding: 2.2rem;
+  border-radius: 1.4rem;
+  background: linear-gradient(135deg, #24483e, #16302a);
+  color: #f1f5ef;
+}
+
+.tv-app-again .kicker {
+  color: #b9dcb4;
+}
+
+.tv-app-again .tv-sub {
+  color: rgba(241, 245, 239, 0.78);
+}
+
+/* Thank-you page */
+
+.tv-thanks {
+  max-width: 36rem;
+  margin: 3rem auto 2rem;
+  text-align: center;
+}
+
+.tv-thanks img {
+  width: 14rem;
+  margin: 0 auto 1rem;
+}
+
+.tv-thanks .tv-sub {
+  margin-inline: auto;
+}
+
+.tv-thanks .tv-button {
+  margin-top: 1.5rem;
+}
+
+/* --- Narrow screens --------------------------------------------------------------------- */
+
+@media (max-width: 900px) {
+  .tv-hero,
+  .tv-shop-grid,
+  .tv-band,
+  .tv-practise,
+  .tv-maker,
+  .tv-levels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tv-hero-phones {
+    height: 26rem;
+  }
+
+  .tv-phone--front {
+    right: auto;
+    left: 8%;
+  }
+
+  .tv-phone--back {
+    right: 6%;
+  }
+
+  .tv-buy {
+    position: static;
+  }
+
+  .tv-maker img {
+    max-width: 16rem;
+  }
+}
+
+@media (max-width: 540px) {
+  .tv-flip-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tv-level-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tv-hero-phones {
+    height: 22rem;
+  }
+
+  .tv-app-again,
+  .tv-maker {
+    padding: 1.4rem;
+  }
+}

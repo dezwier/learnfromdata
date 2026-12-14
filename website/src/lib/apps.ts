@@ -58,7 +58,7 @@ export const apps: App[] = [
     status: "live",
     platform: "iOS & Android",
     tagline: "Learn any language with cards from your own world: pronunciation, spaced repetition, 115+ languages.",
-    tint: "#65826a",
+    tint: "#a07a3c",
     frame: "phone",
     shots: talivoShots,
     appStoreUrl: TALIVO_APP_STORE_URL,

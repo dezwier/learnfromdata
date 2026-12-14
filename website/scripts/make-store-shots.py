@@ -5,6 +5,7 @@ phone screenshot in a rounded phone shape with a Dynamic Island.
 
 Usage (from website/):
     python3 scripts/make-store-shots.py cycletravels ~/Downloads
+    python3 scripts/make-store-shots.py talivo ../../talivo/marketing/app-store/source
 Needs Pillow. Output: public/work/<app>/NN-<name>.jpg, 800x1738.
 """
 import sys
@@ -19,6 +20,26 @@ PHONE = (77, 295, 645, 1398)  # x, y, w, h: same geometry as the Talivo/Mesozoic
 RADIUS = 74
 
 APPS = {
+    "talivo": {
+        # walnut and gold; the sources are the App Store captures in talivo/marketing/app-store/source
+        "logo": "/Users/desiredewaele/git/talivo/app/assets/images/app_logo_mark_transparant.png",
+        "logo_mode": "color",
+        "ground": "#1e130c",
+        "vignette": "#120b06",
+        "blocks": [
+            (0, 0, W, 780, "#4a2f1c"),
+            (0, 0, 165, 780, "#3a2415"),
+            (0, 780, W, H, "#1e130c"),
+            (575, 780, W, 1260, "#5c3c1d"),
+            (0, 1200, 290, H, "#2a1a10"),
+        ],
+        "shots": [
+            ("01-learn-vocabulary.jpg", "01-learn-vocabulary", "Master vocabulary that sticks"),
+            ("02-card-napoleon.jpg", "02-card-napoleon", "Culture on every card"),
+            ("03-course-linguistics.jpg", "03-course-linguistics", "Grammar from A1 to C2"),
+            ("04-progress-community.jpg", "04-progress-community", "Track progress. Join the club."),
+        ],
+    },
     "cycletravels": {
         "logo": "/Users/desiredewaele/git/cycle_travels/frontend/assets/images/logo_transparent.png",
         # patchwork blocks: (x0, y0, x1, y1, colour)
@@ -98,7 +119,7 @@ def white_mark(path, size):
 
 
 def compose(cfg, src, title):
-    canvas = Image.new("RGB", (W, H), "#16231e")
+    canvas = Image.new("RGB", (W, H), cfg.get("ground", "#16231e"))
     d = ImageDraw.Draw(canvas)
     for x0, y0, x1, y1, c in cfg["blocks"]:
         d.rectangle((x0, y0, x1, y1), fill=c)
@@ -106,7 +127,7 @@ def compose(cfg, src, title):
     shade = Image.new("L", (W, H), 0)
     ImageDraw.Draw(shade).rectangle((0, 0, W, H), fill=0)
     grad = Image.linear_gradient("L").resize((W, H)).point(lambda v: int(v * 0.35))
-    canvas = Image.composite(Image.new("RGB", (W, H), "#0d1512"), canvas, grad)
+    canvas = Image.composite(Image.new("RGB", (W, H), cfg.get("vignette", "#0d1512")), canvas, grad)
 
     if cfg.get("logo_mode") == "color":
         mark = Image.open(cfg["logo"]).convert("RGBA")

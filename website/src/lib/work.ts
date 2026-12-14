@@ -4,11 +4,10 @@ export type Shot = {
 };
 
 export const talivoShots: Shot[] = [
-  { src: "/work/talivo/01-cards-vocabulary.jpg", alt: "Talivo vocabulary cards" },
+  { src: "/work/talivo/01-learn-vocabulary.jpg", alt: "Talivo vocabulary review" },
   { src: "/work/talivo/02-card-napoleon.jpg", alt: "Talivo Napoleon quote card" },
-  { src: "/work/talivo/03-course-linguistics.jpg", alt: "Talivo linguistics course" },
-  { src: "/work/talivo/04-talks-agent.jpg", alt: "Talivo talks agent" },
-  { src: "/work/talivo/05-progress-community.jpg", alt: "Talivo progress and community" },
+  { src: "/work/talivo/03-course-linguistics.jpg", alt: "Talivo grammar course" },
+  { src: "/work/talivo/04-progress-community.jpg", alt: "Talivo progress and community" },
 ];
 
 export const mesozoicaShots: Shot[] = [

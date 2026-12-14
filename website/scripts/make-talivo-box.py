@@ -326,9 +326,10 @@ def main(pdf: Path) -> None:
     place(scene, lid(seed=11), full, (1700, 520), 8, shadow=(30, (14, 28), 0.5))
     place(scene, open_box(faces[title[0]], seed=4), full, (800, 640), -5, shadow=(34, (16, 34), 0.6))
     for name, side, centre, angle in (
-        ("cat", 0, (980, 1390), -9),
-        ("dog", 0, (1560, 1290), 5),
-        ("coffee", 1, (1900, 1420), -3),
+        # Side 1 (English) has its photo on the left, side 0 (Italian) on the right.
+        ("cat", 1, (980, 1390), -9),
+        ("dog", 1, (1560, 1290), 5),
+        ("coffee", 0, (1900, 1420), -3),
     ):
         face, mask = card_face(faces[cards[name][side]])
         place(scene, face, mask, centre, angle, shadow=(16, (6, 14), 0.45))

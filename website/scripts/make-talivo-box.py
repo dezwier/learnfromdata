@@ -327,8 +327,8 @@ def main(pdf: Path) -> None:
     place(scene, open_box(faces[title[0]], seed=4), full, (800, 640), -5, shadow=(34, (16, 34), 0.6))
     for name, side, centre, angle in (
         ("cat", 0, (980, 1390), -9),
-        ("coffee", 1, (1560, 1290), 5),
-        ("dog", 0, (1900, 1420), -3),
+        ("dog", 0, (1560, 1290), 5),
+        ("coffee", 1, (1900, 1420), -3),
     ):
         face, mask = card_face(faces[cards[name][side]])
         place(scene, face, mask, centre, angle, shadow=(16, (6, 14), 0.45))

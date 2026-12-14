@@ -59,10 +59,7 @@ import LanguagePicker from "./LanguagePicker.astro";
           <span>Your email</span>
           <input name="email" required type="email" autocomplete="email" />
         </label>
-        <div class="tv-lang-pair">
-          <LanguagePicker id="tv-learn" name="learn" label="I want to learn" code={EXAMPLE.code} />
-          <LanguagePicker id="tv-speak" name="speak" label="I speak" code="en" />
-        </div>
+        <LanguagePicker id="tv-learn" name="learn" label="I want to learn" code={EXAMPLE.code} />
         <button type="submit">Tell me when it's back</button>
       </form>
       <p class="tv-form-status" data-shop-status role="status"></p>

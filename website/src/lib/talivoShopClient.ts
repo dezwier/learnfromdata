@@ -118,7 +118,7 @@ export function initShop(root: HTMLElement): void {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: String(data.get("email") ?? ""),
-          wish: pickers.length === 2 ? `${pickers[0].name()} for ${pickers[1].name()} speakers` : "",
+          wish: pickers[0]?.name() ?? "",
           honeypot: String(data.get("company") ?? ""),
         }),
       });

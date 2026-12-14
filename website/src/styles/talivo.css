@@ -325,12 +325,6 @@
 }
 
 /* The app's language picker (LanguagePicker.astro): flags, sections, search. */
-.tv-lang-pair {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.8rem;
-}
-
 .tv-lang {
   position: relative;
   display: grid;
@@ -404,11 +398,6 @@
   overflow: hidden;
 }
 
-.tv-lang + .tv-lang .tv-lang-pop {
-  left: auto;
-  right: 0;
-}
-
 .tv-lang-pop[hidden] {
   display: none;
 }
@@ -467,15 +456,6 @@
 }
 
 @media (max-width: 540px) {
-  .tv-lang-pair {
-    grid-template-columns: 1fr;
-  }
-
-  .tv-lang + .tv-lang .tv-lang-pop {
-    left: 0;
-    right: auto;
-  }
-
   .tv-lang-pop {
     width: 100%;
   }

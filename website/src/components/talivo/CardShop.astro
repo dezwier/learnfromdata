@@ -57,7 +57,7 @@ import LanguagePicker from "./LanguagePicker.astro";
         <input autocomplete="off" class="contact-honeypot" name="company" tabindex="-1" type="text" />
         <label>
           <span>Your email</span>
-          <input name="email" required type="email" autocomplete="email" />
+          <input name="email" required type="text" inputmode="email" autocomplete="email" autocapitalize="off" autocorrect="on" spellcheck="false" pattern=" *[^@ ]+@[^@ ]+[.][^@ ]+ *" title="An email address, like name@example.com" />
         </label>
         <LanguagePicker id="tv-learn" name="learn" label="I want to learn" code={EXAMPLE.code} />
         <button type="submit">Tell me when it's back</button>

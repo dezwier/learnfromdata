@@ -27,7 +27,7 @@ const apiBase = (import.meta.env.PUBLIC_API_BASE_URL || "https://archipelago-pro
   />
   <label>
     <span>Email</span>
-    <input id="email" name="email" required type="email" />
+    <input id="email" name="email" required type="text" inputmode="email" autocomplete="email" autocapitalize="off" autocorrect="on" spellcheck="false" pattern=" *[^@ ]+@[^@ ]+[.][^@ ]+ *" title="An email address, like name@example.com" />
   </label>
   <label>
     <span>Message</span>
@@ -54,7 +54,7 @@ const apiBase = (import.meta.env.PUBLIC_API_BASE_URL || "https://archipelago-pro
 
     const data = new FormData(form);
     const payload = {
-      email: String(data.get("email") ?? ""),
+      email: String(data.get("email") ?? "").trim(),
       message: String(data.get("message") ?? ""),
       app_version: String(data.get("appVersion") ?? "") || null,
       honeypot: String(data.get("company") ?? ""),

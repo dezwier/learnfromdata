@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useState } from 'react'
 import './App.css'
 import { appFor, pagesFor } from './apps'
-import { GATEWAY } from './lib/gateway'
+import { GATEWAY, tellPage } from './lib/gateway'
 import { CURRENT, pathFor, routeFromPathname } from './lib/route'
 import {
   applyTheme,
@@ -24,6 +24,7 @@ function App() {
     setVisited((v) => ({ ...v, [next]: true }))
     const path = pathFor(CURRENT.slug, next)
     if (window.location.pathname !== path) window.history.pushState(null, '', path)
+    tellPage(next)
   }
 
   useEffect(() => {
@@ -31,6 +32,7 @@ function App() {
       const next = pick(routeFromPathname(window.location.pathname).page)
       setPage(next)
       setVisited((v) => ({ ...v, [next]: true }))
+      tellPage(next)
     }
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)

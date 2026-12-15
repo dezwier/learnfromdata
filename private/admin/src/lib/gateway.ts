@@ -81,3 +81,12 @@ export function gatewayFetch(input: string, init: RequestInit = {}): Promise<Res
     return res
   })
 }
+
+/**
+ * Tell the site's page which page (tab) is open, so it keeps it in its address
+ * (/admin/<app>/#<page>) and a reload opens it again (website AdminView.astro).
+ */
+export function tellPage(page: string): void {
+  if (window.parent === window) return
+  window.parent.postMessage({ type: 'lfd-page', page }, window.location.origin)
+}

@@ -2735,3 +2735,59 @@ td.lfd-down { color: #b35454; }
   .view-nav-btn { width: auto; flex: 0 0 auto; border-radius: 999px; padding: 0.35rem 0.7rem; white-space: nowrap; }
   .view-nav + .learn-filters-details { margin-top: 0.6rem; padding-top: 0.6rem; }
 }
+
+/* The platform's views (Monitoring → Resources, Costs): charts two by two, one on a phone. */
+.platform-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.platform-charts > .panel { margin: 0; }
+.platform-chart { height: 240px; }
+.platform-unit { font-size: 0.8rem; font-weight: 400; }
+@media (max-width: 900px) { .platform-charts { grid-template-columns: minmax(0, 1fr); } }
+
+/* Costs (shared/platform: Hosting, Storage, AI): a provider's heading, its notes, and the cost
+   bars (one per service, as long as its cost against the largest). */
+.cost-provider { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 12px; }
+.cost-provider .muted { margin: 0; font-size: 0.85rem; }
+.cost-note { font-size: 0.8rem; margin: 12px 0 0; max-width: 760px; }
+.cost-bars { display: flex; flex-direction: column; }
+.cost-row { display: grid; grid-template-columns: minmax(110px, 180px) 1fr minmax(80px, auto); gap: 12px; align-items: center; padding: 6px 0; }
+.cost-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--app-text); }
+.cost-track { position: relative; height: 12px; background: var(--border); border-radius: 6px; overflow: hidden; }
+.cost-bar { position: absolute; inset: 0 auto 0 0; border-radius: 6px; }
+.cost-val { color: var(--muted); font-size: 0.85rem; text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) {
+  .cost-row { grid-template-columns: 1fr; gap: 4px; }
+  .cost-val { text-align: left; }
+}
+
+/* ---- Monitoring → Status (src/shared/platform/StatusView.tsx): state badges, commits, branch heads.
+   Tones from the theme: ok = --success, bad = --error, busy = --link, warn = amber mixed with the text colour. */
+.status-badges { display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: middle; }
+.status-badge {
+  --status-tone: var(--muted);
+  display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border-radius: 999px;
+  font-size: 0.75rem; font-weight: 500; line-height: 1.5; white-space: nowrap;
+  color: var(--status-tone);
+  background: color-mix(in srgb, var(--status-tone) 14%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--status-tone) 28%, var(--border));
+}
+.status-badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
+.status-badge--ok { --status-tone: var(--success); }
+.status-badge--bad { --status-tone: var(--error); }
+.status-badge--busy { --status-tone: var(--link); }
+.status-badge--busy::before { animation: status-pulse 1s ease-in-out infinite; }
+.status-badge--warn { --status-tone: color-mix(in srgb, #d08a1c 80%, var(--app-text)); }
+.status-badge--neutral { --status-tone: var(--muted); }
+.status-badge-link { text-decoration: none; }
+.status-badge-link:hover .status-badge { border-color: var(--status-tone); }
+@keyframes status-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .status-badge--busy::before { animation: none; } }
+.status-commit { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.status-commit .muted, .status-line .muted, .status-badges + .muted { margin: 0; font-size: 0.82rem; }
+.status-sha { font-size: 0.82rem; padding: 0 4px; border-radius: 4px; background: var(--code-bg, var(--surface)); color: var(--app-text); }
+.status-msg { display: block; max-width: 36rem; margin: 2px 0 0; font-size: 0.8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status-intro { margin-bottom: 0; }
+.status-line { margin: 12px 0 0; font-size: 0.9rem; }
+.status-note { margin: 8px 0 0; }
+.status-nowrap { white-space: nowrap; }
+.status-env-inline { display: none; }
+@media (max-width: 640px) { .status-env-inline { display: inline; } }

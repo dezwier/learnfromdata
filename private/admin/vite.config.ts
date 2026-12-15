@@ -24,6 +24,13 @@ export default defineConfig(({ command, mode }) => {
       rewrite: (p: string) => p.replace(new RegExp(`^/admin/${slug}`), ''),
     }
   }
+  // The platform service's data (Monitoring, Costs): nginx serves it at /admin/_platform/ to
+  // admins; in dev, the same answers from its public address.
+  proxy['^/admin/_platform/'] = {
+    target: env.ADMIN_DEV_PLATFORM_URL?.trim() || 'https://learnfromdata.ai',
+    changeOrigin: true,
+    rewrite: (p: string) => p.replace(/^\/admin\/_platform/, '/monitoring/app'),
+  }
   return {
     base: command === 'build' ? '/admin/_app/' : '/',
     plugins: [react()],

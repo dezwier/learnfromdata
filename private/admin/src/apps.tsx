@@ -3,6 +3,11 @@ import { CronsPage, OpsPage } from './shared/OpsPage'
 import { ConfigPage } from './shared/ConfigPage'
 import { AnalyticsPage } from './shared/AnalyticsPage'
 import type { ConfigEditor } from './shared/configData'
+import { ResourcesView } from './shared/platform/ResourcesView'
+import { StatusView } from './shared/platform/StatusView'
+import { HostingCostsView } from './shared/platform/HostingCostsView'
+import { StorageCostsView } from './shared/platform/StorageCostsView'
+import { AiCostsView } from './shared/platform/AiCostsView'
 import { CardsTab } from './apps/talivo/cards/CardsTab'
 import { LearnTab } from './apps/talivo/learn/LearnTab'
 import { GuidesReading } from './apps/talivo/guides/GuidesReading'
@@ -32,13 +37,21 @@ export type AdminApp = {
 /** The views every app has, per tab. */
 export const SHARED_VIEWS: Record<SectionId, View[]> = {
   analytics: [{ id: 'activity', label: 'Users', component: AnalyticsPage }],
-  monitoring: [{ id: 'jobs', label: 'Jobs', component: OpsPage }],
+  monitoring: [
+    { id: 'status', label: 'Status', component: StatusView },
+    { id: 'resources', label: 'Resources', component: ResourcesView, ownSidebar: true },
+    { id: 'jobs', label: 'Jobs', component: OpsPage },
+  ],
   config: [
     { id: 'settings', label: 'Settings', component: ConfigPage },
     { id: 'crons', label: 'Crons', component: CronsPage },
     { id: 'users', label: 'Users', component: UsersPage },
   ],
-  costs: [],
+  costs: [
+    { id: 'hosting', label: 'Hosting', component: HostingCostsView },
+    { id: 'storage', label: 'Storage', component: StorageCostsView },
+    { id: 'ai', label: 'AI models', component: AiCostsView },
+  ],
 }
 
 /** The app's own views and editors; an app without an entry has only the shared views. */

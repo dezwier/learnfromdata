@@ -10,15 +10,17 @@ each app's API mounts.
 
 Every app has the same tabs, by what you come to do, each a list of views in its sidebar: the
 shared views first, then the app's own (`OWN` in `private/admin/src/apps.tsx`; the tabs in
-`src/sections.ts`). The address names the view (`/admin/<app>/app/<view>`), and a tab opens on
+`src/sections.ts`). Status, Resources and Costs draw the platform service's data (`private/platform`, the
+same as App Monitoring), which nginx serves to admins at `/admin/_platform/`
+(`src/shared/platform/`). The address names the view (`/admin/<app>/app/<view>`), and a tab opens on
 the view last open in it. Old addresses (`ops`, `report`, `learn`) open where those pages went.
 
 | Tab | Shared views | Talivo's own |
 | --- | --- | --- |
 | Analytics: how the app is used, read only | Users (below, "Analytics") | Learning, Reading |
-| Monitoring: is everything running smoothly | Jobs (below, "Ops": queue, failed jobs, own figures) | |
+| Monitoring: is everything running smoothly | Status (deploys, health, repo, releases, stores), Resources (Railway CPU, memory, volume, egress), Jobs (below, "Ops": queue, failed jobs, own figures) | |
 | Config: decisions | Settings ("Config"), Crons ("Ops": the scheduled jobs), Users ("Users") | Cards, Guides, Reports, Shop |
-| Costs: what the app costs | (to come, from App Monitoring) | |
+| Costs: what the app costs | Hosting (Railway, Google Cloud), Storage (Cloudflare R2), AI models (OpenAI, Google AI) | |
 
 ## Users
 

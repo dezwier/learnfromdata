@@ -9,13 +9,14 @@ describe('apps', () => {
     expect(appFor('talivo')?.name).toBe('Talivo')
     expect(ids('talivo')).toEqual({
       analytics: ['activity', 'learning', 'reading'],
-      monitoring: ['jobs'],
+      monitoring: ['status', 'resources', 'jobs'],
       config: ['settings', 'crons', 'users', 'cards', 'guides', 'reports', 'shop'],
+      costs: ['hosting', 'storage', 'ai'],
     })
   })
   it('gives every other app the shared views', () => {
     for (const slug of ['mesozoica', 'encyclopia', 'cycletravels']) {
-      expect(ids(slug)).toEqual({ analytics: ['activity'], monitoring: ['jobs'], config: ['settings', 'crons', 'users'] })
+      expect(ids(slug)).toEqual({ analytics: ['activity'], monitoring: ['status', 'resources', 'jobs'], config: ['settings', 'crons', 'users'], costs: ['hosting', 'storage', 'ai'] })
     }
   })
   it('names every view once, over all tabs', () => {

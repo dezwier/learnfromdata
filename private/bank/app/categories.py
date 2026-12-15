@@ -36,9 +36,10 @@ CURRENT_ACCOUNT = "Rekening courant"
 BIG_EVENTS = ("Dividends", "Stocks", CURRENT_ACCOUNT)
 # What you plan (the Planned mode): the big, regular amounts.
 PLAN = {"in": ["Salary", "Rent", "Dividends"],
-        "out": ["Mortgage", "Bunq", "Credit card", "Syndicus", "Other recurring", "Life"]}
-# Plan lines that stand for several categories.
-PLAN_GROUPS = {"Other recurring": ["Utilities", "Subscriptions", "Insurance"]}
+        "out": ["Mortgage", "Bunq", "Credit card", "Syndicus", "Recurring", "Life"]}
+# Lines that stand for several categories (spending): in the plan and on the page.
+RECURRING = "Recurring"
+PLAN_GROUPS = {RECURRING: ["Utilities", "Subscriptions", "Insurance"]}
 # Life: every other expense, the ones that don't come back each month (not a category of its own:
 # in the plan it stands for the rest of your spending, without the big one-offs).
 LIFE = "Life"
@@ -254,3 +255,15 @@ def all_categories() -> dict[str, list[str]]:
         "spending": [c for c, _ in OUT_RULES] + EXTRA_OUT + [OTHER_OUT],
         "both": [TRANSFER],
     }
+
+
+def group(amount: float, category: str) -> str:
+    """The line spending is shown on, the same as in the plan: Recurring for utilities,
+    subscriptions and insurance; the plan's own lines, the big one-offs and moved money as they
+    are; Life for everything else. Income keeps its category."""
+    if amount >= 0 or category in (TRANSFER, OTHER_OWN) or category in BIG_EVENTS:
+        return category
+    for name, members in PLAN_GROUPS.items():
+        if category in members:
+            return name
+    return category if category in PLAN["out"] else LIFE

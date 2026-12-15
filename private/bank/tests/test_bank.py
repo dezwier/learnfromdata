@@ -207,7 +207,7 @@ def test_demo_overview(monkeypatch):
         assert ov["income"] > 0 and ov["spending"] > 0
         assert ov["balances"][-1]["balance"] == ov["balance"] == 20650
         names = {cat["name"] for cat in ov["spending_categories"]}
-        assert {"Groceries", "Rent", "Eating out"} <= names
+        assert {"Life", "Recurring"} <= names and not {"Groceries", "Eating out"} & names
         assert TRANSFER not in names
         txs = c.get("/api/transactions", params={"start": f"{today.year}-01-01"}).json()["transactions"]
         assert any(t["pending"] for t in txs)
@@ -346,4 +346,14 @@ def test_plan_from_what_happened_puts_the_rest_in_life():
                          (-90, "Utilities"), (-30, "Insurance")]]
     s = reports.summarize(rows, date(2026, 3, 1), date(2026, 3, 31))
     assert reports.plan_from(s) == {("in", "Salary"): 3000, ("in", "Dividends"): 10000, ("out", "Mortgage"): 1000,
-                                    ("out", "Other recurring"): 120, ("out", "Life"): 110}
+                                    ("out", "Recurring"): 120, ("out", "Life"): 110}
+
+
+def test_spending_is_shown_on_the_plan_lines():
+    g = categories.group
+    assert g(-50, "Utilities") == g(-9, "Subscriptions") == g(-30, "Insurance") == "Recurring"
+    assert g(-1000, "Mortgage") == "Mortgage" and g(-200, "Bunq") == "Bunq"
+    assert g(-60, "Groceries") == g(-40, "Eating out") == g(-900, "Taxes") == g(-5, "Other spending") == "Life"
+    assert g(-5000, "Stocks") == "Stocks" and g(-400, "Rekening courant") == "Rekening courant"
+    assert g(-100, TRANSFER) == TRANSFER
+    assert g(30, "Refunds") == "Refunds" and g(3000, "Salary") == "Salary"

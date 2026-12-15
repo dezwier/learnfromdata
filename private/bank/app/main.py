@@ -278,7 +278,8 @@ def overview(start: str | None = None, end: str | None = None, account: str | No
     if mode == "plan":
         summary = reports.summarize(reports.planned(store.plans(), d_from, d_to), d_from, d_to)
     else:
-        summary = reports.summarize(txs, d_from, d_to, categories.BIG_EVENTS if mode == "daily" else ())
+        grouped = [{**t, "category": categories.group(t["amount"], t["category"])} for t in txs]
+        summary = reports.summarize(grouped, d_from, d_to, categories.BIG_EVENTS if mode == "daily" else ())
     # The balance chart walks back from today through every transaction after the period too.
     later = store.transactions(d_from.isoformat(), None, uids)
     history = reports.balance_history(chosen, later, d_from, min(d_to, date.today()))
@@ -298,6 +299,7 @@ def transactions(start: str | None = None, end: str | None = None, account: str 
         "id": t["id"], "uid": t["uid"], "day": t["day"], "amount": t["amount"], "currency": t["currency"],
         "pending": t["status"] != "BOOK", "name": reports.display_name(t), "iban": t["counterparty_iban"],
         "text": t["text"], "kind": t["kind"], "category": t["category"], "who": t["who"],
+        "group": categories.group(t["amount"], t["category"]),
     } for t in txs]}
 
 

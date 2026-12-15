@@ -341,7 +341,7 @@ function renderTx() {
   const accName = Object.fromEntries((state.status?.accounts || []).map((a) => [a.uid, a.name || a.product || ibanFmt(a.iban)]));
   const rows = state.txs.filter((t) =>
     (!state.txKind || (state.txKind === "in" ? t.amount > 0 : t.amount < 0)) &&
-    (!state.txCat || t.category === state.txCat) &&
+    (!state.txCat || t.category === state.txCat || t.group === state.txCat) &&
     (!q || `${t.name} ${t.text} ${t.iban} ${t.category}`.toLowerCase().includes(q)));
   const shown = rows.slice(0, state.txShown);
   const sum = rows.filter((t) => !t.pending).reduce((a, t) => a + t.amount, 0);
@@ -519,7 +519,7 @@ async function loadData(opts = {}) {
   $("#in-total").textContent = money0(o.income);
   renderCats();
   pivot($("#pivot"), o);
-  const cats = [...new Set(state.txs.map((x) => x.category))].sort();
+  const cats = [...new Set(state.txs.flatMap((x) => [x.category, x.group]))].sort();
   if (state.txCat && !cats.includes(state.txCat)) state.txCat = "";
   $("#tx-cat").replaceChildren(h("option", { value: "" }, "Every category"), ...cats.map((c) => h("option", { value: c }, c)));
   $("#tx-cat").value = state.txCat;

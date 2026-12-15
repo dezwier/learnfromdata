@@ -1,6 +1,8 @@
 import { FilterSidebar } from "../../../components/FilterSidebar";
 import { MultiSelectDropdown } from "../../../components/MultiSelectDropdown";
 import { useResolvedCssVar } from "../../../lib/theme";
+import { GuidesGenerate } from "./GuidesGenerate";
+import { NO_LATEST, useGuideSettings } from "./guideRuns";
 import { GuidesGrammarCharts } from "./GuidesGrammarCharts";
 import { GuidesPairTable } from "./GuidesPairTable";
 import { useGuidesAnalytics } from "./hooks/useGuidesAnalytics";
@@ -9,6 +11,7 @@ export function GuidesTab() {
   const chartForegroundColor = useResolvedCssVar("--app-text", "#e8eaef");
   const a = useGuidesAnalytics(chartForegroundColor);
   const overviewLoading = a.overviewQuery.isPending;
+  const gen = useGuideSettings();
 
   return (
     <div className="analytics learn-layout">
@@ -113,7 +116,17 @@ export function GuidesTab() {
       </FilterSidebar>
 
       <div className="learn-charts-main">
-        <GuidesPairTable {...a} />
+        <GuidesGenerate
+          rows={a.sortedPairRows}
+          loading={overviewLoading || a.overviewQuery.isFetching}
+          natives={a.selectedNative}
+          learning={a.selectedLearning}
+          cefr={a.selectedCefr}
+          catalogModels={a.selectedModels}
+          textModel={a.overviewQuery.data?.text_model}
+          gen={gen}
+        />
+        <GuidesPairTable {...a} gen={gen} blocked={a.selectedModels.length ? NO_LATEST : undefined} />
         <h2 className="learn-chapter-title">Language Features</h2>
         <GuidesGrammarCharts {...a} />
       </div>

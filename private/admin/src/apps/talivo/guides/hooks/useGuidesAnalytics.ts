@@ -38,8 +38,9 @@ export function useGuidesAnalytics(chartForegroundColor: string) {
   const [selectedModels, setSelectedModels] = useState<string[]>([]);
   const [selectedPairKey, setSelectedPairKey] = useState("");
   const [selectedRowCefr, setSelectedRowCefr] = useState("");
-  const [pairSortKey, setPairSortKey] = useState<GuidesPairSortKey>("user_count");
-  const [pairSortDir, setPairSortDir] = useState<"asc" | "desc">("desc");
+  // Generation order (Talivo guide_queue): earlier CEFR, then most users, then most reads.
+  const [pairSortKey, setPairSortKey] = useState<GuidesPairSortKey>("cefr");
+  const [pairSortDir, setPairSortDir] = useState<"asc" | "desc">("asc");
 
   const [languageFeaturePrimaryOnly, setLanguageFeaturePrimaryOnly] = useState(false);
   const [languageFeatureCategory, setLanguageFeatureCategory] = useState("");

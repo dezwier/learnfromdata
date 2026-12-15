@@ -71,7 +71,16 @@ export type GrammarPairOverviewRow = {
   article_count: number
   quiz_article_count: number
   quiz_question_count: number
+  /** Lessons by article: by the current text model, only by another, none yet. */
+  lessons: GuideStates
+  /** Lessons by quiz: on the current text model's article, only on another's, none yet. */
+  quizzes: GuideStates
+  /** What this row's generate buttons make (the latest catalog generation only). */
+  lessons_to_make: number
+  quizzes_to_make: number
 }
+
+export type GuideStates = { current: number; older: number; missing: number }
 
 export type GrammarPairOverviewLanguageRow = {
   language_code: string
@@ -84,6 +93,8 @@ export type GrammarPairOverviewResponse = {
   native_languages: GrammarPairOverviewLanguageRow[]
   learning_languages: GrammarPairOverviewLanguageRow[]
   models: string[]
+  /** The text model generating makes lessons and quizzes with. */
+  text_model: string
 }
 
 function buildQuery(params: ListQuery): string {

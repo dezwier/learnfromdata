@@ -116,6 +116,7 @@ export function GeneratePanel({
   blocked,
   settings,
   onSettings,
+  refreshKey = ['admin', 'cards'],
 }: {
   jobType: RunJobType
   /** Button text, e.g. "Generate images". */
@@ -132,6 +133,8 @@ export function GeneratePanel({
   /** Max, kept by the level so its row buttons use it too. */
   settings: GenerateSettings
   onSettings: (next: GenerateSettings) => void
+  /** The queries a finished run reloads (default: the Cards tab's). */
+  refreshKey?: readonly unknown[]
 }) {
   const queryClient = useQueryClient()
   const { maxItems } = settings
@@ -143,9 +146,9 @@ export function GeneratePanel({
   // A run that just ended changed the counts: reload the level's charts and table.
   const wasActive = useRef(active)
   useEffect(() => {
-    if (wasActive.current && !active) void queryClient.invalidateQueries({ queryKey: ['admin', 'cards'] })
+    if (wasActive.current && !active) void queryClient.invalidateQueries({ queryKey: refreshKey })
     wasActive.current = active
-  }, [active, queryClient])
+  }, [active, queryClient, refreshKey])
 
   const start = useMutation({
     mutationFn: () => startRun({ jobType, maxItems, filters }),

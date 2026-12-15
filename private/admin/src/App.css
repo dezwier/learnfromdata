@@ -867,6 +867,44 @@ select {
   margin-left: 0.35rem;
 }
 
+/* Lessons and quizzes of a row: a state bar, the count by the current model, its ▶ button. */
+.guides-pair-table .col-state {
+  white-space: nowrap;
+  width: 13rem;
+}
+
+.guides-pair-table .col-state > * {
+  vertical-align: middle;
+}
+
+.guides-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: 8.5rem;
+}
+
+.guides-state-bar {
+  display: flex;
+  flex: 1;
+  height: 10px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--border, #c9d0da);
+}
+
+.guides-state-count {
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  min-width: 3.2rem;
+}
+
+.guides-row-btn {
+  display: inline-block;
+  width: 3.6rem;
+  margin-left: 0.4rem;
+}
+
 .guides-pair-name {
   font-weight: 500;
 }

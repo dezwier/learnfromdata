@@ -14,7 +14,10 @@ import {
 function App() {
   const app = appFor(CURRENT.slug)
   const pages = app ? pagesFor(app) : []
-  const pick = (id: string) => (pages.some((p) => p.id === id) ? id : (pages[0]?.id ?? ''))
+  const pick = (asked: string) => {
+    const id = app?.pageAliases?.[asked] ?? asked
+    return pages.some((p) => p.id === id) ? id : (pages[0]?.id ?? '')
+  }
 
   const [page, setPage] = useState(() => pick(CURRENT.page))
   const [visited, setVisited] = useState<Record<string, boolean>>(() => ({ [pick(CURRENT.page)]: true }))

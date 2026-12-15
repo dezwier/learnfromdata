@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Line } from 'react-chartjs-2'
+import { appFor } from '../apps'
 import { ChartStatus } from '../components/ChartStatus'
 import { ApiError, apiFetch } from '../lib/api'
 import { chartTheme } from '../lib/chartTheme'
+import { CURRENT } from '../lib/route'
 import { adminPath } from './adminApi'
 import { change, percent, type Active, type EventList, type Retention } from './analyticsData'
 
@@ -16,6 +18,19 @@ const RANGES = [
 const notFound = (count: number, error: Error) => !(error instanceof ApiError && error.status === 404) && count < 2
 
 /** How the app is used (lfd-admin analytics, from lfd-analytics): active people, retention, events. */
+/** The app's own part of the page (AdminApp.analyticsSection), below the shared panels. */
+function AppSection() {
+  const section = appFor(CURRENT.slug)?.analyticsSection
+  if (!section) return null
+  const Section = section.component
+  return (
+    <>
+      <h2 className="lfd-app-section-title">{section.title}</h2>
+      <Section />
+    </>
+  )
+}
+
 export function AnalyticsPage() {
   const [days, setDays] = useState<number>(30)
   const [signedIn, setSignedIn] = useState(false)
@@ -64,6 +79,7 @@ export function AnalyticsPage() {
             endpoint, and <code>lfd_analytics</code> in the app.
           </p>
         </section>
+        <AppSection />
       </div>
     )
   }
@@ -258,6 +274,7 @@ export function AnalyticsPage() {
           </div>
         )}
       </section>
+      <AppSection />
     </div>
   )
 }

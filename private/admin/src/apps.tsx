@@ -27,6 +27,10 @@ export type AdminApp = {
   pages: Page[]
   /** The app's own editors for some settings on the Config page, by key. */
   configEditors?: Record<string, ConfigEditor>
+  /** The app's own part of the Analytics page, below the shared figures. */
+  analyticsSection?: { title: string; component: ComponentType }
+  /** Old page ids that now open another page (a bookmark of a page that moved). */
+  pageAliases?: Record<string, string>
 }
 
 export const SHARED_PAGES: Page[] = [
@@ -37,16 +41,17 @@ export const SHARED_PAGES: Page[] = [
 ]
 
 /** The app's own pages and editors, after the shared ones; an app without an entry has only the shared pages. */
-const OWN: Record<string, Partial<Pick<AdminApp, 'pages' | 'configEditors'>>> = {
+const OWN: Record<string, Partial<Pick<AdminApp, 'pages' | 'configEditors' | 'analyticsSection' | 'pageAliases'>>> = {
   talivo: {
     pages: [
       { id: 'cards', label: 'Cards', component: CardsTab },
-      { id: 'learn', label: 'Learn', component: LearnTab },
       { id: 'guides', label: 'Guides', component: GuidesTab },
       { id: 'report', label: 'Report', component: ReportTab },
       { id: 'shop', label: 'Shop', component: ShopTab },
     ],
     configEditors: talivoConfigEditors,
+    analyticsSection: { title: 'Learning', component: LearnTab },
+    pageAliases: { learn: 'analytics' },
   },
 }
 
@@ -59,6 +64,8 @@ export const APPS: AdminApp[] = studio.apps
     adminApi: '/api/v1/admin/lfd',
     pages: OWN[a.slug]?.pages ?? [],
     configEditors: OWN[a.slug]?.configEditors,
+    analyticsSection: OWN[a.slug]?.analyticsSection,
+    pageAliases: OWN[a.slug]?.pageAliases,
   }))
 
 export function appFor(slug: string): AdminApp | undefined {

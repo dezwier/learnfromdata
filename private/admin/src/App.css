@@ -2436,6 +2436,8 @@ tr.ops-tone--bad td:first-child .ops-path-label {
 
 /* ---- Shared pages (Users, Ops) */
 .lfd-page { display: flex; flex-direction: column; gap: 16px; }
+/* The app's own part of a shared page (Analytics: AdminApp.analyticsSection). */
+.lfd-app-section-title { margin: 12px 0 0; font-size: 1.15rem; font-weight: 600; }
 .lfd-page > .panel { margin: 0; }
 .lfd-page h2 { margin: 0; }
 .lfd-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }

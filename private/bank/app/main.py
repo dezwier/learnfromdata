@@ -257,7 +257,7 @@ def _period(start: str | None, end: str | None) -> tuple[date, date]:
 
 def _scope(account: str | None) -> tuple[list[dict], set[str]]:
     every = store.accounts()
-    own = {a["iban"] for a in every if a["iban"]}
+    own = categories.own_markers(every)
     if account and account != "all":
         chosen = [a for a in every if a["uid"] == account]
         if not chosen:

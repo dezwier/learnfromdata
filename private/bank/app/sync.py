@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import threading
 import time
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -127,8 +128,23 @@ def sync_account(eb: EnableBanking, account: dict, psu: Psu | None) -> dict:
     return res
 
 
+_reading = threading.Lock()
+
+
 def sync_all(psu: Psu | None = None, eb: EnableBanking | None = None) -> dict:
-    """Read every account of every active bank login."""
+    """Read every account of every active bank login. One read at a time: a read asked for while
+    another runs (the first read after logging in, the page opening, the schedule) waits for it
+    and doesn't go to the bank again."""
+    if not _reading.acquire(blocking=False):
+        with _reading:
+            return {"accounts": 0, "new": 0, "errors": [], "joined": True}
+    try:
+        return _sync_all(psu, eb)
+    finally:
+        _reading.release()
+
+
+def _sync_all(psu: Psu | None, eb: EnableBanking | None) -> dict:
     accounts = [a for a in store.accounts() if a["link_status"] == "active"]
     if not accounts:
         return {"accounts": 0, "new": 0, "errors": []}

@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections import defaultdict
 from datetime import date, timedelta
 
-from .categories import TRANSFER, categorize, counterparty_key
+from .categories import TRANSFER, categorize, counterparty_key, merchant
 
 
 def months_between(start: date, end: date) -> list[str]:
@@ -25,10 +25,12 @@ def label(txs: list[dict], own_ibans: set[str], mine: dict[str, str]) -> list[di
     """Each transaction with its category and the key your own rules use for its counterparty."""
     out = []
     for t in txs:
-        out.append({**t,
-                    "category": categorize(t["amount"], t.get("counterparty") or "", t.get("text") or "",
+        # A card payment has no counterparty: the shop is in the message.
+        who = (t.get("counterparty") or "").replace("?", " ").strip() or merchant(t.get("text") or "")
+        out.append({**t, "counterparty": who,
+                    "category": categorize(t["amount"], who, t.get("text") or "",
                                            t.get("counterparty_iban") or "", own_ibans, mine),
-                    "who": counterparty_key(t.get("counterparty") or "", t.get("counterparty_iban") or "")})
+                    "who": counterparty_key(who, t.get("counterparty_iban") or "")})
     return out
 
 

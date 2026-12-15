@@ -224,3 +224,31 @@ def test_network_failure_is_logged_so_the_schedule_waits(monkeypatch):
     assert res["errors"] == ["The bank could not be reached."]
     assert store.last_fetch(ok=False) is not None
     assert not sync.due(datetime.now(sync.TZ))  # logged: no retry until the next slot
+
+
+def test_card_payments_and_own_names():
+    from app.categories import merchant, own_markers
+    assert merchant("AH 3024 BE9000 GENT Betaling met Apple Pay via Debit Mastercard 04-12-2026 om 16.33 uur") == "AH 3024"
+    assert merchant("CCV*DE PAPEGAAI BE9000 GENT Betaling met KBC-Debetkaart") == "DE PAPEGAAI"
+    assert merchant("Dott bike bill 1 2 NL1013CR Amsterdam Betaling met Apple Pay") == "Dott bike bill 1 2"
+    assert merchant("globaltips LTLT-03231 Vilnius Betaling met Apple Pay") == "globaltips"
+    assert merchant("PIRCIUPIU KARCEMA LTUNKNOWN VARENOS R. Betaling met Apple Pay") == "PIRCIUPIU KARCEMA"
+    assert merchant("Geldopneming via Debit Mastercard OSH-BRANCH 1 OSH KG") == "Cash withdrawal"
+    assert merchant("Huur april") == ""
+    own = own_markers([{"iban": "BE12 3456 7890 1234", "name": "PEETERS JOSé"}])
+    assert categorize(-44, "J. PEETERS", "Refund uber", "NL00BUNQ0000000000", own) == TRANSFER
+    assert categorize(-305, "PEETERS JOSé", "Woningkrediet Terugbetaling", "BE00", own) == "Housing"
+    assert categorize(-25000, "BOLERO 1234567", "") == TRANSFER
+    assert categorize(-955, "", "KBC-Kredietkaart Afrekening 100") == "Credit card"
+    assert categorize(-20, "A. Janssens  Jose Peeters CJ", "", "NL28", own) == categories.OTHER_OUT
+    assert categorize(-1, "", "BE1234567890 1234", "BE12 3456 7890 1234".replace(" ", ""), own) == TRANSFER
+    assert categorize(-14, "Tesla?BE?Supercharger", "") == "Transport"
+    assert categorize(-216, "Cash withdrawal", "Geldopneming via Debit Mastercard") == "Cash"
+    assert categorize(-46, "AH 3024", "") == "Groceries"
+
+
+def test_label_uses_the_shop_of_a_card_payment():
+    t = {"amount": -46.0, "counterparty": "", "counterparty_iban": "",
+         "text": "AH 3024 BE9000 GENT Betaling met Apple Pay via Debit Mastercard"}
+    (out,) = reports.label([t], set(), {"ah 3024": "Eating out"})
+    assert out["who"] == "ah 3024" and out["category"] == "Eating out" and reports.display_name(out) == "AH 3024"

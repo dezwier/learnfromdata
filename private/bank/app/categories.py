@@ -18,51 +18,70 @@ OTHER_OUT = "Other spending"
 # Spending: (category, words). A word matches at a word start in the counterparty's name or the
 # message, case and accents ignored. The first category with a match wins, so the narrow ones
 # come first.
+# Your own brokerage account: money in and out is moved between your own accounts.
+BROKERS = ["bolero", "degiro", "saxo bank", "keytrade", "meesman", "trade republic", "lynx ", "rebel ",
+           "medirect", "easyvest"]
+# A loan repayment goes to your own name but is a cost (see `categorize`).
+LOAN = re.compile(r"krediet|lening|hypothe|credit|pret ")
+
 OUT_RULES: list[tuple[str, list[str]]] = [
-    ("Cash", ["geldopname", "retrait", "cash withdrawal", "atm ", "bancontact cash"]),
+    ("Cash", ["geldopname", "geldopneming", "retrait", "cash withdrawal", "atm ", "bancontact cash"]),
     ("Bank fees", ["beheerskosten", "aanrekening kosten", "frais de gestion", "bankkosten", "kbc-plus", "kbc plus",
                    "rekeningkosten", "kosten kaart", "kredietkaart bijdrage"]),
+    ("Credit card", ["kredietkaart afrekening", "afrekening kredietkaart", "decompte carte de credit",
+                     "mastercard silver afrekening", "mastercard gold afrekening", "mastercard afrekening",
+                     "visa afrekening", "visa classic afrekening"]),
     ("Taxes", ["fod financien", "spf finances", "belastingdienst", "vlabel", "belasting", "impot", "fiscaal",
-               "onroerende voorheffing", "verkeersbelasting", "gemeentebelasting"]),
+               "onroerende voorheffing", "verkeersbelasting", "gemeentebelasting", "compte citoyen", "myminfin",
+               "bedrijfsvoorheffing", "btw-", "btw ", "tva ", "xerius", "liantis", "acerta", "ucm ", "securex",
+               "sociale bijdrage", "rsvz", "inasti", "perception et recouvrement", "inningscentrum",
+               "roerende voorheffing"]),
     ("Subscriptions", ["netflix", "spotify", "disney", "apple.com", "itunes", "icloud", "google one",
                        "youtube", "microsoft", "adobe", "audible", "openai", "chatgpt", "anthropic", "claude.ai",
-                       "dropbox", "github", "patreon", "streamz", "hbo", "videoland", "deezer"]),
+                       "dropbox", "github", "patreon", "streamz", "hbo", "videoland", "deezer", "cursor", "notion", "figma",
+                       "linkedin", "railway", "vercel", "google workspace", "canva", "midjourney"]),
     ("Groceries", ["colruyt", "delhaize", "aldi", "lidl", "carrefour", "albert heijn", "okay ", "spar ",
                    "bio-planet", "bioplanet", "jumbo", "intermarche", "match ", "cora ", "proxy delhaize",
                    "ad delhaize", "louis delhaize", "e5 ", "comarkt", "renmans", "slagerij", "bakkerij",
-                   "boulangerie", "boucherie", "crf ", "markt"]),
+                   "boulangerie", "boucherie", "crf ", "markt", "ah ", "coop", "migros", "albert ", "billa", "rewe",
+                   "edeka", "conad", "esselunga", "auchan", "monoprix", "franprix", "maxima", "rimi ", "iki ",
+                   "mercadona", "tesco", "kaufland", "penny ", "netto "]),
     ("Eating out", ["restaurant", "resto", "brasserie", "bistro", "cafe", "café", "bar ", "pizza", "sushi",
                     "mcdonald", "burger king", "quick ", "deliveroo", "uber eats", "ubereats", "takeaway",
                     "just eat", "starbucks", "panos", "exki", "le pain quotidien", "frituur", "friterie",
-                    "kfc", "domino"]),
+                    "kfc", "domino", "ristorante", "trattoria", "osteria", "pizzeria", "gasthaus", "taverne",
+                    "pub ", "coffee", "koffie", "kavine", "restoranas", "karcema", "bakery", "lunch", "eetcafe", "friet", "prosciutteria", "gelato"]),
     ("Transport", ["nmbs", "sncb", "de lijn", "stib", "mivb", " tec ", "uber", "bolt ", "q8", "texaco", "esso",
                    "shell", "lukoil", "dats 24", "dats24", "gabriels", "octa+", "maes ", "totalenergies station",
                    "parking", "interparking", "indigo", "be-mobile", "4411", "poppy", "cambio", "blue-bike",
                    "ryanair", "brussels airlines", "klm", "lufthansa", "transavia", "eurostar", "thalys",
                    "flixbus", "tesla supercharger", "allego", "ionity", "shell recharge", "viapass", "telepeage",
-                   "garage", "autokeuring", "carglass", "d'ieteren", "vab", "touring"]),
+                   "garage", "autokeuring", "carglass", "d'ieteren", "vab", "touring", "tesla", "supercharger",
+                   "charging", "laadpaal", "leasing", "autostrad", "direz", "sanef", "aprr", "vinci autoroute",
+                   "peage", "toll ", "aspit", "banden", "dott ", "lime ", "felyx", "unipark", "parkeren", "q-park", "easypark"]),
     ("Utilities", ["engie", "electrabel", "luminus", "eneco", "mega ", "bolt energie", "octa+ energie",
                    "totalenergies power", "fluvius", "water-link", "watergroep", "farys", "pidpa", "aquafin",
                    "vivaqua", "swde", "proximus", "telenet", "orange belgium", "base ", "mobile vikings",
                    "scarlet", "voo", "edpnet", "hey!", "digi "]),
-    ("Housing", ["huur", "loyer", "rent ", "hypotheek", "hypothecaire", "woonkrediet", "credit logement",
-                 "syndic", "immo", "notaris", "notaire"]),
+    ("Housing", ["huur", "loyer", "rent ", "hypotheek", "hypothecaire", "woonkrediet", "woningkrediet", "woonlening", "credit logement",
+                 "syndic", "immo", "notaris", "notaire", "vme ", "acp "]),
     ("Insurance", ["verzekering", "assurance", "insurance", "ag insurance", "ethias", "axa", "p&v", "baloise",
                    "allianz", "dkv", "vivium", "argenta assur", "federale verzekering", "kbc verzekeringen"]),
     ("Health", ["apotheek", "pharmacie", "pharmacy", "ziekenhuis", "hopital", "hôpital", "uz ", "az ",
                 "dokter", "huisarts", "tandarts", "dentist", "kinesitherapie", "kine ", "opticien", "optiek",
                 "mutualiteit", "mutualite", "ziekenfonds", "cm ", "solidaris", "helan", "partena", "lmn",
-                "hospitalisatie"]),
+                "hospitalisatie", "farmaline", "newpharma", "medi-market"]),
     ("Shopping", ["amazon", "bol.com", "zalando", "coolblue", "ikea", "hema", "action", "zara", "h&m",
                   "decathlon", "mediamarkt", "media markt", "fnac ", "vanden borre", "kruidvat", "di ",
                   "primark", "c&a", "jbc", "ici paris", "planet parfum", "brico", "gamma", "hubo", "aveve",
                   "torfs", "schoenen", "veritas", "standaard boekhandel", "club ", "aliexpress", "temu",
                   "shein", "apple store", "krefel", "x2o", "kwantum", "casa ", "maisons du monde", "etsy",
-                  "vinted", "2dehands", "paypal"]),
+                  "vinted", "2dehands", "paypal", "cos ", "uniqlo", "tuincentrum", "eurotuin", "buttinette",
+                  "onlyprint", "copy", "drukkerij", "bloemen", "fleur"]),
     ("Leisure", ["kinepolis", "cinema", "bioscoop", "ticketmaster", "proximus go for music", "fnac spectacles",
                  "sportoase", "basic-fit", "basic fit", "jims", "fitness", "zwembad", "piscine", "museum",
                  "musee", "booking.com", "airbnb", "hotel", "camping", "steam", "playstation", "nintendo",
-                 "xbox", "bol.com cadeau"]),
+                 "xbox", "bol.com cadeau", "loterij", "nationaleloterij", "lotto", "resort", "ski", "swim", "theater", "concert"]),
     ("Children", ["kinderopvang", "creche", "crèche", "school", "ecole", "école", "speelplein", "jeugdbeweging",
                   "chiro", "scouts", "kdv", "onthaalouder", "kinderdagverblijf"]),
     ("Gifts & donations", ["gift", "donatie", "don ", "11.11.11", "artsen zonder grenzen", "unicef",
@@ -76,21 +95,22 @@ IN_RULES: list[tuple[str, list[str]]] = [
     ("Child benefit", ["groeipakket", "kidslife", "fons ", "infino", "myfamily", "parentia", "kinderbijslag",
                        "allocations familiales"]),
     ("Refunds", ["terugbetaling", "remboursement", "refund", "teruggave", "restitution", "mutualiteit",
-                 "ziekenfonds", "solidaris", "helan", "partena", "cm "]),
+                 "ziekenfonds", "solidaris", "helan", "partena", "cm ", "verzekering", "paypal"]),
     ("Taxes", ["fod financien", "spf finances", "belastingdienst", "belasting", "impot"]),
     ("Interest", ["interest", "intrest", "rente ", "getrouwheidspremie", "basisrente", "prime de fidelite"]),
-    ("Investments", ["dividend", "coupon", "bolero", "degiro", "saxo", "keytrade", "meesman", "aandelen"]),
+    ("Investments", ["dividend", "coupon", "aandelen"]),
 ]
 
 
 def fold(text: str) -> str:
     """Lower case, accents dropped, runs of spaces as one, with a space at both ends."""
     text = unicodedata.normalize("NFKD", text or "")
-    text = "".join(c for c in text if not unicodedata.combining(c)).lower()
+    text = "".join(c for c in text if not unicodedata.combining(c)).lower().replace("?", " ")
     return " " + re.sub(r"\s+", " ", text).strip() + " "
 
 
 _COMPILED: dict[int, list[tuple[str, re.Pattern]]] = {}
+_BROKER_RULES = [(TRANSFER, BROKERS)]
 
 
 def _compiled(rules: list[tuple[str, list[str]]]) -> list[tuple[str, re.Pattern]]:
@@ -108,6 +128,46 @@ def _compiled(rules: list[tuple[str, list[str]]]) -> list[tuple[str, re.Pattern]
     return _COMPILED[key]
 
 
+_CARD = re.compile(r"\s+(?:Betaling met|Paiement avec|Payment with)\b.*$", re.I | re.S)
+# The place after the shop's name: country + postcode ("BE9000 GENT", "NL1013CR Amsterdam",
+# "LTLT-03231 Vilnius", "LTUNKNOWN ...").
+_PLACE = re.compile(r"\s+[A-Z]{2}(?:[A-Z]{2}-?)?(?:\d[\dA-Z-]*|UNKNOWN)(?:\s.*)?$", re.S)
+
+
+def merchant(text: str) -> str:
+    """Who a card payment or cash withdrawal was with, from its message, when the bank gives no name:
+    "AH 3024 BE9000 GENT Betaling met Apple Pay via ..." -> "AH 3024"."""
+    text = (text or "").strip()
+    if re.match(r"(geldopneming|geldopname|retrait)\b", text, re.I):
+        return "Cash withdrawal"
+    if not _CARD.search(text):
+        return ""
+    shop = _PLACE.sub("", _CARD.sub("", text)).strip()
+    shop = re.sub(r"^[A-Z]{2,4}\*\s*", "", shop)  # payment processor prefix: "CCV*DE PAPEGAAI"
+    return shop.replace("?", " ").strip()
+
+
+def _name_tokens(name: str) -> tuple[str, ...]:
+    return tuple(sorted(re.findall(r"[a-z0-9]+", fold(name))))
+
+
+def own_markers(accounts: list[dict]) -> set[str]:
+    """What marks money as moved between your own accounts: their account numbers, and the names on
+    them (also as "J. PEETERS" for "PEETERS JOSE"), for your accounts that aren't linked here."""
+    out: set[str] = set()
+    for a in accounts:
+        if a.get("iban"):
+            out.add(a["iban"].replace(" ", "").upper())
+        tokens = list(_name_tokens(a.get("name") or ""))
+        if len(tokens) < 2:
+            continue
+        out.add("~" + " ".join(tokens))
+        for i, first in enumerate(tokens):  # each word in turn as the first name, as an initial
+            rest = tokens[:i] + tokens[i + 1:] + [first[0]]
+            out.add("~" + " ".join(sorted(rest)))
+    return out
+
+
 def counterparty_key(name: str, iban: str = "") -> str:
     """How a counterparty is recognised for your own rules: its name, else its account number."""
     name = fold(name).strip()
@@ -120,11 +180,16 @@ def categorize(amount: float, counterparty: str, text: str, counterparty_iban: s
     iban = (counterparty_iban or "").replace(" ", "").upper()
     if iban and iban in own_ibans:
         return TRANSFER
+    if (counterparty and "~" + " ".join(_name_tokens(counterparty)) in own_ibans
+            and not LOAN.search(fold(text))):
+        return TRANSFER
     if mine:
         key = counterparty_key(counterparty, iban)
         if key in mine:
             return mine[key]
     haystack = fold(f"{counterparty} {text}")
+    if _compiled(_BROKER_RULES)[0][1].search(haystack):
+        return TRANSFER
     for category, pattern in _compiled(IN_RULES if amount > 0 else OUT_RULES):
         if pattern.search(haystack):
             return category

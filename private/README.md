@@ -13,6 +13,7 @@ a login check. Old `learnfromdata.ai/private/...` links redirect there.
 | `admin/` | none: built into the website image (`learnfromdata-web`) | `private.learnfromdata.ai/admin/<app>/`: Admin, one for every app, see `shared/admin/SPEC.md` |
 | `platform/` | `private-platform` | App Monitoring: public at `learnfromdata.ai/monitoring/<app>/` |
 | `code/` | `private-code` | public only: `learnfromdata.ai/code/` (Code Analysis, lines of code over time), see `code/README.md` |
+| `bank/` | `private-bank` | `private.learnfromdata.ai/bank/`: your KBC accounts (Enable Banking), admins only, see `bank/README.md` |
 | `rides/` | none: static files in the website image (`learnfromdata-web`) | `private.learnfromdata.ai/rides/`: Ride Map, open to everyone (an example rider's travels for visitors, their own Cycle Travels rides once signed in), see `rides/README.md` |
 
 ## App Monitoring and Admin: two apps
@@ -84,6 +85,7 @@ Secrets live only in Railway variables, never in git:
 
 - `private-auth`: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `PRIVATE_SESSION_KEY`, `PRIVATE_ADMINS`
 - `private-accounting`: `PRIVATE_GATE_SECRET`, `ACCOUNTING_SECRET` (Fernet key for users' Yuki keys), and a volume on `/data` (users connect their own Yuki key in the app)
+- `private-bank`: `PRIVATE_GATE_SECRET`, `ENABLEBANKING_APP_ID`, `ENABLEBANKING_PRIVATE_KEY`, and a volume on `/data`
 - `learnfromdata-web`: `PRIVATE_GATE_SECRET` (same value as on `private-accounting`)
 
 The Google OAuth client lives in Google Cloud project `learnfromdata` (APIs & Services >

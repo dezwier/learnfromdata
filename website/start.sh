@@ -8,6 +8,7 @@ PRIVATE_AUTH_UPSTREAM=${PRIVATE_AUTH_UPSTREAM:-http://private-auth.railway.inter
 ACCOUNTING_UPSTREAM=${ACCOUNTING_UPSTREAM:-http://private-accounting.railway.internal:8080}
 PLATFORM_UPSTREAM=${PLATFORM_UPSTREAM:-http://private-platform.railway.internal:8080}
 CODE_UPSTREAM=${CODE_UPSTREAM:-http://private-code.railway.internal:8080}
+BANK_UPSTREAM=${BANK_UPSTREAM:-http://private-bank.railway.internal:8080}
 PRIVATE_GATE_SECRET=${PRIVATE_GATE_SECRET:-}
 # Admin (private server, /admin/<app>/): the Talivo API and the credentials nginx adds on the
 # way there (the browser never holds them). TALIVO_ADMIN_GATEWAY_KEY must match the API's
@@ -34,7 +35,7 @@ MESOZOICA_API_UPSTREAM=${MESOZOICA_API_UPSTREAM:-https://mesozoica-production.up
 
 CONF=/etc/nginx/conf.d/default.conf
 sed -i "s/listen 80;/listen $PORT;/; s/listen \[::\]:80;/listen [::]:$PORT;/" "$CONF"
-sed -i "s#__PRIVATE_AUTH_UPSTREAM__#$PRIVATE_AUTH_UPSTREAM#g; s#__ACCOUNTING_UPSTREAM__#$ACCOUNTING_UPSTREAM#g; s#__PLATFORM_UPSTREAM__#$PLATFORM_UPSTREAM#g; s#__CODE_UPSTREAM__#$CODE_UPSTREAM#g" "$CONF"
+sed -i "s#__PRIVATE_AUTH_UPSTREAM__#$PRIVATE_AUTH_UPSTREAM#g; s#__ACCOUNTING_UPSTREAM__#$ACCOUNTING_UPSTREAM#g; s#__PLATFORM_UPSTREAM__#$PLATFORM_UPSTREAM#g; s#__CODE_UPSTREAM__#$CODE_UPSTREAM#g; s#__BANK_UPSTREAM__#$BANK_UPSTREAM#g" "$CONF"
 sed -i "s#__PRIVATE_GATE_SECRET__#$PRIVATE_GATE_SECRET#g" "$CONF"
 sed -i "s#__TALIVO_API_UPSTREAM__#$TALIVO_API_UPSTREAM#g; s#__TALIVO_API_CLIENT_KEY__#$TALIVO_API_CLIENT_KEY#g" "$CONF"
 sed -i "s#__TALIVO_ADMIN_GATEWAY_KEY__#$TALIVO_ADMIN_GATEWAY_KEY#g" "$CONF"

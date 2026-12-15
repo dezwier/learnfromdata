@@ -1,0 +1,211 @@
+import importlib
+import time
+from datetime import date, datetime
+
+import jwt
+import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+
+from app import categories, reports, store, sync
+from app.categories import TRANSFER, categorize
+from app.enablebanking import token
+
+
+@pytest.fixture(autouse=True)
+def db(tmp_path, monkeypatch):
+    monkeypatch.setenv("BANK_DB", str(tmp_path / "bank.db"))
+    yield
+
+
+# -- categories ---------------------------------------------------------------------
+def test_categories_from_name_and_message():
+    assert categorize(-54.2, "", "BETALING MET DEBETKAART 12/03 COLRUYT GENT") == "Groceries"
+    assert categorize(-12, "Deliveroo", "") == "Eating out"
+    assert categorize(-30, "Uber Eats", "") == "Eating out"  # before Transport's "uber"
+    assert categorize(-15, "Uber BV", "") == "Transport"
+    assert categorize(3400, "Studio NV", "Loon 03/2026") == "Salary"
+    assert categorize(-1150, "Immo X", "Huur april") == "Housing"
+    assert categorize(-100, "", "Geldopname aan automaat") == "Cash"
+    assert categorize(-9, "Unknown shop", "") == categories.OTHER_OUT
+    assert categorize(9, "Someone", "") == categories.OTHER_IN
+
+
+def test_short_words_only_as_whole_words():
+    assert categorize(-500, "", "Sparen voor later") == categories.OTHER_OUT  # not "spar"
+    assert categorize(-20, "Spar Gent", "") == "Groceries"
+    assert categorize(-50, "", "parentheses rentree") == categories.OTHER_OUT  # not "rent"
+
+
+def test_own_transfers_and_my_rules_win():
+    own = {"BE71096123456769"}
+    assert categorize(-500, "", "Loon", "BE71 0961 2345 6769", own) == TRANSFER
+    assert categorize(-20, "Colruyt Gent", "", mine={"colruyt gent": "Eating out"}) == "Eating out"
+    assert categorize(-20, "", "", "BE12000000000001", mine={"BE12000000000001": "Housing"}) == "Housing"
+
+
+# -- reading from the bank ----------------------------------------------------------------
+def test_normalize_signs_sides_and_ids():
+    raw = [
+        {"transaction_amount": {"amount": "12.50", "currency": "EUR"}, "credit_debit_indicator": "DBIT",
+         "status": "BOOK", "booking_date": "2026-03-02", "creditor": {"name": "Colruyt"},
+         "debtor": {"name": "Me"}, "entry_reference": "abc", "remittance_information": ["Card", "payment"]},
+        {"transaction_amount": {"amount": "3400", "currency": "EUR"}, "credit_debit_indicator": "CRDT",
+         "status": "BOOK", "booking_date": "2026-03-25", "debtor": {"name": "Studio NV"},
+         "debtor_account": {"iban": "BE12 0000 0000 0004"}},
+        # two identical coffees without an id
+        {"transaction_amount": {"amount": "3.2"}, "credit_debit_indicator": "DBIT", "status": "BOOK",
+         "booking_date": "2026-03-03", "creditor": {"name": "Cafe"}},
+        {"transaction_amount": {"amount": "3.2"}, "credit_debit_indicator": "DBIT", "status": "BOOK",
+         "booking_date": "2026-03-03", "creditor": {"name": "Cafe"}},
+        {"transaction_amount": {"amount": "9"}, "credit_debit_indicator": "DBIT", "status": "PDNG",
+         "value_date": "2026-03-04", "creditor": {"name": "Shop"}, "entry_reference": "x"},
+    ]
+    out = sync.normalize("acc", raw)
+    assert [t["amount"] for t in out] == [-12.5, 3400, -3.2, -3.2, -9]
+    assert out[0]["id"] == "acc:abc" and out[0]["counterparty"] == "Colruyt" and out[0]["text"] == "Card payment"
+    assert out[1]["counterparty"] == "Studio NV" and out[1]["counterparty_iban"] == "BE12000000000004"
+    assert out[2]["id"] != out[3]["id"]
+    assert sync.normalize("acc", raw)[3]["id"] == out[3]["id"]  # the same id on the next read
+    assert out[4]["status"] == "PDNG" and out[4]["day"] == "2026-03-04"
+
+
+def test_pick_balance_prefers_booked():
+    found = sync.pick_balance([
+        {"balance_amount": {"amount": "10"}, "balance_type": "CLAV", "reference_date": "2026-03-01"},
+        {"balance_amount": {"amount": "12"}, "balance_type": "CLBD", "reference_date": "2026-03-01"},
+    ])
+    assert found == (12.0, "CLBD", "2026-03-01")
+
+
+def test_pending_ones_are_replaced_booked_ones_kept():
+    store.save_link("s", "KBC", "BE", "2030-01-01T00:00:00+00:00", [{"uid": "a", "iban": "BE1"}])
+    book = {"id": "a:1", "day": "2026-01-01", "amount": -5, "status": "BOOK"}
+    assert store.save_transactions("a", [book, {"id": "a:p1", "day": "2026-01-02", "amount": -1, "status": "PDNG"}]) == 1
+    assert store.save_transactions("a", [book, {"id": "a:p2", "day": "2026-01-03", "amount": -2, "status": "PDNG"}]) == 0
+    ids = {t["id"] for t in store.transactions()}
+    assert ids == {"a:1", "a:p2"}
+
+
+def test_a_new_login_keeps_the_history_of_the_same_account():
+    store.save_link("s1", "KBC", "BE", "2030-01-01", [{"uid": "old", "iban": "BE1"}])
+    store.save_transactions("old", [{"id": "old:1", "day": "2026-01-01", "amount": -5, "status": "BOOK"}])
+    store.save_balance("old", 100, "CLBD", "2026-01-01")
+    store.save_link("s2", "KBC", "BE", "2030-06-01", [{"uid": "new", "iban": "BE1"}])
+    assert [a["uid"] for a in store.accounts()] == ["new"]
+    assert [(t["uid"], t["id"]) for t in store.transactions()] == [("new", "new:1")]
+    assert [link["session_id"] for link in store.links()] == ["s2"]
+
+
+def test_login_state_is_used_once():
+    store.save_state("st", "KBC", "BE")
+    assert store.take_state("st")["aspsp"] == "KBC"
+    assert store.take_state("st") is None
+
+
+# -- the schedule ---------------------------------------------------------------------
+def test_schedule_due_after_a_slot_and_capped(monkeypatch):
+    now = datetime(2026, 3, 10, 12, 0, tzinfo=sync.TZ)
+    assert sync.due(now)  # 06:30 and 11:30 have passed, nothing read yet
+    monkeypatch.setattr(time, "time", lambda: now.timestamp())
+    store.log_fetch("a", attended=False, ok=True)
+    assert not sync.due(now)
+    assert not sync.due(datetime(2026, 3, 10, 6, 0, tzinfo=sync.TZ))  # before the first slot
+    later = datetime(2026, 3, 10, 22, 0, tzinfo=sync.TZ)
+    assert sync.due(later)
+    for _ in range(3):
+        store.log_fetch("a", attended=False, ok=True)
+    assert not sync.due(later)  # four unattended reads today already
+    assert sync.next_slot(later) == datetime(2026, 3, 11, 6, 30, tzinfo=sync.TZ)
+
+
+# -- reports ---------------------------------------------------------------------------
+def _txs():
+    own = {"BESAV"}
+    rows = [
+        {"id": "1", "uid": "cur", "day": "2026-01-25", "amount": 3000, "status": "BOOK", "counterparty": "Studio NV",
+         "counterparty_iban": "", "text": "Loon"},
+        {"id": "2", "uid": "cur", "day": "2026-01-03", "amount": -50, "status": "BOOK", "counterparty": "Colruyt",
+         "counterparty_iban": "", "text": ""},
+        {"id": "3", "uid": "cur", "day": "2026-02-03", "amount": -70, "status": "BOOK", "counterparty": "Colruyt",
+         "counterparty_iban": "", "text": ""},
+        {"id": "4", "uid": "cur", "day": "2026-02-02", "amount": -500, "status": "BOOK", "counterparty": "",
+         "counterparty_iban": "BESAV", "text": "Sparen"},
+        {"id": "5", "uid": "sav", "day": "2026-02-02", "amount": 500, "status": "BOOK", "counterparty": "",
+         "counterparty_iban": "BECUR", "text": "Sparen"},
+        {"id": "6", "uid": "cur", "day": "2026-02-10", "amount": -20, "status": "PDNG", "counterparty": "Lidl",
+         "counterparty_iban": "", "text": ""},
+    ]
+    return reports.label(rows, own | {"BECUR"}, {})
+
+
+def test_summary_totals_and_breakdowns():
+    s = reports.summarize(_txs(), date(2026, 1, 1), date(2026, 2, 28))
+    assert (s["income"], s["spending"], s["net"]) == (3000, 120, 2880)
+    assert s["transfers"] == 500 and s["pending"] == 1
+    assert [m["month"] for m in s["months"]] == ["2026-01", "2026-02"]
+    assert s["months"][0] == {"month": "2026-01", "income": 3000, "spending": 50, "net": 2950}
+    groceries = s["spending_categories"][0]
+    assert groceries["name"] == "Groceries" and groceries["total"] == 120 and groceries["count"] == 2
+    assert groceries["months"] == {"2026-01": 50, "2026-02": 70}
+    assert groceries["who"][0]["name"] == "Colruyt"
+    assert s["income_categories"][0]["name"] == "Salary"
+
+
+def test_balance_history_walks_back_from_today():
+    accounts = [{"uid": "cur", "balance": 1000, "balance_date": "2026-02-05"}]
+    txs = [{"uid": "cur", "day": "2026-02-03", "amount": -70, "status": "BOOK"},
+           {"uid": "cur", "day": "2026-02-01", "amount": 200, "status": "BOOK"}]
+    h = {p["day"]: p["balance"] for p in reports.balance_history(accounts, txs, date(2026, 1, 31), date(2026, 2, 5))}
+    assert h["2026-02-05"] == 1000
+    assert h["2026-02-03"] == 1000 and h["2026-02-02"] == 1070
+    assert h["2026-02-01"] == 1070 and h["2026-01-31"] == 870
+
+
+# -- Enable Banking's token ---------------------------------------------------------------
+def test_token_is_signed_for_enable_banking():
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    pem = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                            serialization.NoEncryption()).decode()
+    t = token("app-123", pem, now=1_700_000_000)
+    assert jwt.get_unverified_header(t)["kid"] == "app-123"
+    body = jwt.decode(t, key.public_key(), algorithms=["RS256"], audience="api.enablebanking.com",
+                      options={"verify_exp": False})
+    assert body["iss"] == "enablebanking.com" and body["exp"] - body["iat"] == 3600
+
+
+# -- the API --------------------------------------------------------------------------
+def _client(monkeypatch, gate="", demo=False):
+    monkeypatch.setenv("PRIVATE_GATE_SECRET", gate)
+    monkeypatch.setenv("BANK_DEMO", "1" if demo else "")
+    from fastapi.testclient import TestClient
+
+    import app.main as main
+    importlib.reload(main)
+    return TestClient(main.app)
+
+
+def test_gate_and_origin(monkeypatch):
+    with _client(monkeypatch, gate="s3cret") as c:
+        assert c.get("/api/status").status_code == 403
+        assert c.get("/api/status", headers={"x-private-gate": "s3cret"}).status_code == 200
+        assert c.put("/api/rules", json={"who": "x", "category": "Housing"},
+                     headers={"x-private-gate": "s3cret"}).status_code == 403
+        assert c.put("/api/rules", json={"who": "x", "category": "Housing"},
+                     headers={"x-private-gate": "s3cret", "origin": "https://private.learnfromdata.ai"}).status_code == 200
+        assert c.get("/health").text == "ok"
+
+
+def test_demo_overview(monkeypatch):
+    with _client(monkeypatch, demo=True) as c:
+        st = c.get("/api/status").json()
+        assert st["demo"] and len(st["accounts"]) == 2
+        today = date.today()
+        ov = c.get("/api/overview", params={"start": f"{today.year}-01-01", "end": today.isoformat()}).json()
+        assert ov["income"] > 0 and ov["spending"] > 0
+        assert ov["balances"][-1]["balance"] == ov["balance"] == 20650
+        names = {cat["name"] for cat in ov["spending_categories"]}
+        assert {"Groceries", "Housing", "Eating out"} <= names
+        assert TRANSFER not in names
+        txs = c.get("/api/transactions", params={"start": f"{today.year}-01-01"}).json()["transactions"]
+        assert any(t["pending"] for t in txs)

@@ -59,6 +59,13 @@ APPS: list[dict] = [
         # Made by website/scripts/make-webapp-thumbs.py (one dark picture, for both themes).
         "thumb": {"light": "/thumbs/admin.jpg", "dark": "/thumbs/admin.jpg"},
     },
+    {
+        "name": "Bank",
+        "path": "/bank/",
+        "topic": "Finance",
+        "blurb": "Your KBC accounts, read four times a day: balances, income and spending "
+                 "per month and per category, and every transaction.",
+    },
 ]
 
 

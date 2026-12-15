@@ -1,0 +1,9 @@
+fastapi>=0.110
+uvicorn[standard]>=0.29
+httpx>=0.27
+python-dotenv>=1.0
+# Enable Banking's API wants a JWT signed with the app's private RSA key (RS256).
+pyjwt[crypto]>=2.8
+# Belgian time for the sync schedule (the slim image has no time zone files).
+tzdata>=2024.1
+pytest>=8

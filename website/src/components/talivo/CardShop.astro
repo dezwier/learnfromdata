@@ -81,28 +81,17 @@ import PackPicker from "./PackPicker.astro";
     </div>
   </div>
 
-  <div class="tv-band">
-    <div class="tv-band-copy">
-      <p class="kicker">Two sides</p>
-      <h3>The language you learn on one side, yours on the other.</h3>
-      <p>Tap a card to turn it over. Shown: Italian and Lithuanian, with English on the back.</p>
-    </div>
-    <FlipCards cards={FLIP_CARDS.slice(0, 2)} />
-  </div>
-
-  <div class="tv-band">
-    <div class="tv-band-copy">
-      <p class="kicker">Any language</p>
-      <h3>Every language in its own script.</h3>
-      <p>
-        Amharic in its own letters, Japanese in kanji and kana, each with the word in Latin letters and how to say
-        it. Turn a card over for the English.
-      </p>
-    </div>
-    <FlipCards cards={FLIP_CARDS.slice(2)} />
-  </div>
-
   <div class="tv-practise">
+    <div class="tv-practise-copy">
+      <p class="kicker">How to practise</p>
+      <h3>Five piles, a few minutes a day.</h3>
+      <p>
+        The set comes with a guide card for the Leitner method. Every card starts in New. Know it, and it moves up a
+        pile; miss it, and it goes back two. Each pile has its own days, so the words you know come back less and
+        less, and the hard ones keep showing up until they stick.
+      </p>
+      <p>The app does the same with its own boxes, and tells you which ones are due today.</p>
+    </div>
     <div class="tv-practise-cards">
       <figure>
         <img
@@ -125,16 +114,27 @@ import PackPicker from "./PackPicker.astro";
         <figcaption>Back: which boxes today</figcaption>
       </figure>
     </div>
-    <div class="tv-practise-copy">
-      <p class="kicker">How to practise</p>
-      <h3>Five piles, a few minutes a day.</h3>
-      <p>
-        The set comes with a guide card for the Leitner method. Every card starts in New. Know it, and it moves up a
-        pile; miss it, and it goes back two. Each pile has its own days, so the words you know come back less and
-        less, and the hard ones keep showing up until they stick.
-      </p>
-      <p>The app does the same with its own boxes, and tells you which ones are due today.</p>
+  </div>
+
+  <div class="tv-band">
+    <div class="tv-band-copy">
+      <p class="kicker">Two sides</p>
+      <h3>The language you learn on one side, yours on the other.</h3>
+      <p>Tap a card to turn it over. Shown: Italian and Lithuanian, with English on the back.</p>
     </div>
+    <FlipCards cards={FLIP_CARDS.slice(0, 2)} />
+  </div>
+
+  <div class="tv-band">
+    <div class="tv-band-copy">
+      <p class="kicker">Any language</p>
+      <h3>Every language in its own script.</h3>
+      <p>
+        Amharic in its own letters, Japanese in kanji and kana, each with the word in Latin letters and how to say
+        it. Turn a card over for the English.
+      </p>
+    </div>
+    <FlipCards cards={FLIP_CARDS.slice(2)} />
   </div>
 </section>
 

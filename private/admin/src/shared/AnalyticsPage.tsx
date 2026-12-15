@@ -7,6 +7,7 @@ import { ApiError, apiFetch } from '../lib/api'
 import { chartTheme } from '../lib/chartTheme'
 import { CURRENT } from '../lib/route'
 import { adminPath } from './adminApi'
+import { UsersOverTime } from './UsersOverTime'
 import { change, percent, type Active, type EventList, type Retention } from './analyticsData'
 
 const RANGES = [
@@ -73,6 +74,7 @@ export function AnalyticsPage() {
   if (active.error instanceof ApiError && active.error.status === 404) {
     return (
       <div className="lfd-page">
+        <UsersOverTime />
         <section className="panel">
           <p className="muted">
             This app doesn't record analytics yet. See learnfromdata shared/analytics/SPEC.md: a table, the events
@@ -99,6 +101,7 @@ export function AnalyticsPage() {
 
   return (
     <div className="lfd-page">
+      <UsersOverTime />
       <section className="panel">
         <div className="lfd-head">
           <div>

@@ -1,23 +1,12 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Line } from 'react-chartjs-2'
-import { ChartStatus } from '../components/ChartStatus'
 import { apiFetch } from '../lib/api'
-import { chartTheme } from '../lib/chartTheme'
 import { adminPath } from './adminApi'
-import { PAGE_SIZE, formatCell, runningTotal, shortId, usersQuery, type Sort, type UserItem, type UserList } from './usersData'
+import { PAGE_SIZE, formatCell, shortId, usersQuery, type Sort, type UserItem, type UserList } from './usersData'
 
-const RANGES = [
-  { days: 30, label: '30 days' },
-  { days: 90, label: '90 days' },
-  { days: 365, label: '1 year' },
-] as const
-
-/** Users of the app: sign-ups over time, the list, make admin, delete (lfd-admin). */
+/** Users of the app: the list, make admin, delete (lfd-admin). Users over time is on Analytics. */
 export function UsersPage() {
   const qc = useQueryClient()
-  const [days, setDays] = useState<number>(30)
-  const [cumulative, setCumulative] = useState(true)
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState<Sort>('created_at')
@@ -25,47 +14,16 @@ export function UsersPage() {
   const [page, setPage] = useState(0)
   const [selected, setSelected] = useState<UserItem | null>(null)
 
-  const overTime = useQuery({
-    queryKey: ['lfd-admin', 'users-over-time', days],
-    queryFn: () =>
-      apiFetch<{ buckets: { date: string; count: number }[]; before: number }>(adminPath(`users/over-time?days=${days}`)),
-  })
   const list = useQuery({
     queryKey: ['lfd-admin', 'users', search, sort, dir, page],
     queryFn: () => apiFetch<UserList>(adminPath(`users?${usersQuery({ search, sort, dir, page })}`)),
     placeholderData: keepPreviousData,
   })
 
-  const lineData = useMemo(() => {
-    const buckets = overTime.data?.buckets ?? []
-    const daily = buckets.map((b) => b.count)
-    return {
-      labels: buckets.map((b) => b.date),
-      datasets: [
-        {
-          label: cumulative ? 'Users' : 'Sign-ups',
-          data: cumulative ? runningTotal(overTime.data?.before ?? 0, daily) : daily,
-          borderColor: chartTheme.line.borderColor,
-          backgroundColor: chartTheme.line.backgroundColor,
-          tension: 0.15,
-          fill: true,
-          pointRadius: 0,
-        },
-      ],
-    }
-  }, [overTime.data, cumulative])
-
   const items = list.data?.items ?? []
   const columns = list.data?.columns ?? []
   const total = list.data?.total ?? 0
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
-  const signUps = (overTime.data?.buckets ?? []).reduce((n, b) => n + b.count, 0)
-  const rangeLabel = RANGES.find((r) => r.days === days)?.label ?? `${days} days`
-  const summary = !overTime.data
-    ? 'Users over time (UTC).'
-    : cumulative
-      ? `${overTime.data.before + signUps} users, ${signUps} joined in the last ${rangeLabel}.`
-      : `${signUps} new users in the last ${rangeLabel}, per day (UTC).`
 
   function sortBy(column: Sort) {
     if (sort === column) setDir(dir === 'asc' ? 'desc' : 'asc')
@@ -79,50 +37,6 @@ export function UsersPage() {
 
   return (
     <div className="lfd-page">
-      <section className="panel">
-        <div className="lfd-head">
-          <div>
-            <h2>Users over time</h2>
-            <p className="muted">{summary}</p>
-          </div>
-        </div>
-        <div className="lfd-controls">
-          <div className="lfd-seg" role="group" aria-label="Range">
-            {RANGES.map((r) => (
-              <button
-                key={r.days}
-                type="button"
-                className={r.days === days ? 'active' : undefined}
-                aria-pressed={r.days === days}
-                onClick={() => setDays(r.days)}
-              >
-                {r.label}
-              </button>
-            ))}
-          </div>
-          <label className="lfd-check">
-            <input type="checkbox" checked={cumulative} onChange={(e) => setCumulative(e.target.checked)} />
-            Cumulative
-          </label>
-        </div>
-        <div className="chart-wrap">
-          <ChartStatus loading={overTime.isLoading} error={overTime.error?.message}>
-            <Line
-              data={lineData}
-              options={{
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: { legend: { display: false } },
-                scales: {
-                  x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 5 } },
-                  y: { beginAtZero: !cumulative, grid: { display: false }, ticks: { precision: 0 } },
-                },
-              }}
-            />
-          </ChartStatus>
-        </div>
-      </section>
-
       <section className="panel">
         <div className="lfd-head">
           <div>

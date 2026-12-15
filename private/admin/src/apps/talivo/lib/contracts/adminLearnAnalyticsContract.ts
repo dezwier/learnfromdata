@@ -78,6 +78,12 @@ export type GrammarPairOverviewRow = {
   /** What this row's generate buttons make (the latest catalog generation only). */
   lessons_to_make: number
   quizzes_to_make: number
+  /** The pair's catalog (its lesson list): by the current text model, another (or unrecorded), none. */
+  catalog_state: 'current' | 'older' | 'missing'
+  /** The text model that wrote it, when recorded. */
+  catalog_model: string | null
+  /** 1 on the row of a pair with users and no catalog: what its catalog button makes. */
+  catalog_to_make: number
 }
 
 export type GuideStates = { current: number; older: number; missing: number }

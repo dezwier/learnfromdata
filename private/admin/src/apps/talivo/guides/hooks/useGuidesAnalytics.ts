@@ -26,6 +26,7 @@ export type GuidesPairSortKey =
   | "cefr"
   | "user_count"
   | "read_count"
+  | "catalog_state"
   | "lesson_count"
   | "article_count"
   | "quiz_article_count"
@@ -303,6 +304,7 @@ export function useGuidesAnalytics(chartForegroundColor: string) {
 export type GuidesAnalyticsState = ReturnType<typeof useGuidesAnalytics>;
 
 const CEFR_ORDER = ["A1", "A2", "B1", "B2", "C1", "C2"];
+const CATALOG_RANK: Record<string, number> = { current: 0, older: 1, missing: 2 };
 
 function cefrRank(cefr: string): number {
   const index = CEFR_ORDER.indexOf(cefr.trim().toUpperCase());
@@ -323,6 +325,8 @@ export function sortPairRows(
     let cmp = 0;
     if (key === "pair") {
       cmp = a.pair_key.localeCompare(b.pair_key);
+    } else if (key === "catalog_state") {
+      cmp = (CATALOG_RANK[a.catalog_state] ?? 2) - (CATALOG_RANK[b.catalog_state] ?? 2);
     } else if (key === "cefr") {
       cmp = cefrRank(a.cefr) - cefrRank(b.cefr);
       if (cmp === 0) cmp = a.cefr.localeCompare(b.cefr);

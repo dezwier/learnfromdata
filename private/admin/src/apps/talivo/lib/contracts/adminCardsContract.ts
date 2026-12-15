@@ -191,6 +191,7 @@ export type RunJobType =
   | 'grammar_breakdown_prefill'
   | 'grammar_articles'
   | 'grammar_article_quiz'
+  | 'grammar_catalog'
 export type RunStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled'
 
 export type Run = {

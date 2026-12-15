@@ -1,5 +1,5 @@
 import type { GrammarPairOverviewRow } from "../lib/contracts/adminLearnAnalyticsContract";
-import { GuideLegend, GuideRowButton, StateBar } from "./GuidesGenerate";
+import { CatalogCell, GuideLegend, GuideRowButton, StateBar } from "./GuidesGenerate";
 import type { GuideGenerateState } from "./guideRuns";
 import type { GuidesAnalyticsState, GuidesPairSortKey } from "./hooks/useGuidesAnalytics";
 import { pairLabel, pairRowKey } from "./hooks/useGuidesAnalytics";
@@ -9,6 +9,7 @@ const SORT_COLUMNS: { key: GuidesPairSortKey; label: string; className: string }
   { key: "cefr", label: "CEFR", className: "col-cefr" },
   { key: "user_count", label: "Users", className: "col-num" },
   { key: "read_count", label: "Reads", className: "col-num" },
+  { key: "catalog_state", label: "Catalog", className: "col-catalog" },
   { key: "lesson_count", label: "Lessons", className: "col-state" },
   { key: "quiz_article_count", label: "Quizzes", className: "col-state" },
   { key: "quiz_question_count", label: "Questions", className: "col-num" },
@@ -52,7 +53,8 @@ export function GuidesPairTable(a: GuidesPairTableProps) {
             </button>
           </div>
           <p className="muted">
-            Per native→learning pair and CEFR. Users: learners at that level or later (an A2
+            Per native→learning pair and CEFR. Catalog: the pair&apos;s lesson list (its model on
+            hover); only missing ones are made, as a new one would be a new course. Users: learners at that level or later (an A2
             learner counts for A1). ▶ makes the row&apos;s missing lessons or quizzes, then
             those of an older model, in generation order (earlier CEFR, users, reads). Hover a
             pair for its names; select a row for its language features below.
@@ -153,6 +155,9 @@ function PairRow({
       <td className="col-cefr">{row.cefr}</td>
       <td className="col-num">{row.user_count.toLocaleString()}</td>
       <td className="col-num">{row.read_count.toLocaleString()}</td>
+      <td className="col-catalog">
+        <CatalogCell row={row} model={textModel} gen={gen} blocked={blocked} />
+      </td>
       <td className="col-state">
         <StateBar states={row.lessons} model={textModel} />
         <GuideRowButton row={row} kind="lessons" gen={gen} blocked={blocked} />

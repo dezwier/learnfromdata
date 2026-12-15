@@ -879,6 +879,15 @@ select {
   width: 1%;
 }
 
+.guides-pair-table .col-catalog {
+  width: 1%;
+}
+
+.guides-pair-table .col-catalog .cards-state-dot {
+  vertical-align: middle;
+  margin-right: 0.35rem;
+}
+
 /* Lessons and quizzes of a row: a state bar, the count by the current model, its ▶ button. */
 .guides-pair-table .col-state {
   width: 1%;

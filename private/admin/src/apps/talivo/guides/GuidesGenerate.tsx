@@ -20,7 +20,11 @@ const GUIDE_STATES: State[] = ['current', 'older', 'missing']
  */
 
 const toMake = (row: GrammarPairOverviewRow, kind: GuideKind) =>
-  kind === 'lessons' ? row.lessons_to_make ?? 0 : row.quizzes_to_make ?? 0
+  kind === 'catalogs'
+    ? row.catalog_to_make ?? 0
+    : kind === 'lessons'
+      ? row.lessons_to_make ?? 0
+      : row.quizzes_to_make ?? 0
 
 export function GuidesGenerate({
   rows,
@@ -47,6 +51,19 @@ export function GuidesGenerate({
   const count = (kind: GuideKind) => (loading ? undefined : rows.reduce((n, r) => n + toMake(r, kind), 0))
   return (
     <>
+      <GeneratePanel
+        jobType={GUIDE_JOBS.catalogs}
+        title="Generate catalogs"
+        what="catalogs (pairs with users and no lesson list)"
+        candidates={count('catalogs')}
+        candidatesLoading={loading}
+        filters={guideFilters(natives, learning, [])}
+        model={textModel}
+        blocked={blocked}
+        settings={gen.settings.catalogs}
+        onSettings={(next) => gen.setSettings('catalogs', next)}
+        refreshKey={REFRESH_KEY}
+      />
       <GeneratePanel
         jobType={GUIDE_JOBS.lessons}
         title="Generate lessons"
@@ -115,6 +132,33 @@ export function StateBar({ states, model }: { states: GuideStates | undefined; m
   )
 }
 
+/** A pair's catalog: a dot in the state colour (its model on hover), and ▶ when it has none. */
+export function CatalogCell({
+  row,
+  model,
+  gen,
+  blocked,
+}: {
+  row: GrammarPairOverviewRow
+  model?: string
+  gen: GuideGenerateState
+  blocked?: string
+}) {
+  const state: State = row.catalog_state ?? 'missing'
+  const by =
+    state === 'missing'
+      ? 'No catalog yet'
+      : row.catalog_model
+        ? `Catalog by ${row.catalog_model}`
+        : 'Catalog by an older model (not recorded)'
+  return (
+    <>
+      <span className="cards-state-dot" style={{ background: STATE_COLORS[state] }} title={`${by} · ${stateLabel(state, model)}`} />
+      {(row.catalog_to_make ?? 0) > 0 && <GuideRowButton row={row} kind="catalogs" gen={gen} blocked={blocked} />}
+    </>
+  )
+}
+
 /** A row's own generate button: its pair and level only, with the kind's max. */
 export function GuideRowButton({
   row,
@@ -132,11 +176,19 @@ export function GuideRowButton({
     <span className="guides-row-btn" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
       <RowGenerateButton
         jobType={GUIDE_JOBS[kind]}
-        filters={guideFilters([row.native_language_code], [row.learning_language_code], [row.cefr])}
+        filters={guideFilters(
+          [row.native_language_code],
+          [row.learning_language_code],
+          kind === 'catalogs' ? [] : [row.cefr],
+        )}
         count={toMake(row, kind)}
         settings={gen.settings[kind]}
         blocked={blocked}
-        what={`${kind} for ${row.native_language_name} → ${row.learning_language_name} ${row.cefr}`}
+        what={
+          kind === 'catalogs'
+            ? `the catalog of ${row.native_language_name} → ${row.learning_language_name}`
+            : `${kind} for ${row.native_language_name} → ${row.learning_language_name} ${row.cefr}`
+        }
       />
     </span>
   )

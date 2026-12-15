@@ -2,7 +2,9 @@ import { Bar } from "react-chartjs-2";
 import type { GuidesAnalyticsState } from "./hooks/useGuidesAnalytics";
 import { pairLabel } from "./hooks/useGuidesAnalytics";
 
-export function GuidesGrammarCharts(a: GuidesAnalyticsState) {
+/** The Language Features charts: lemmas per feature (Config → Guides) and article reading
+ * (Analytics → Reading); `only` picks one. */
+export function GuidesGrammarCharts(a: GuidesAnalyticsState & { only?: "lemmas" | "reading" }) {
   const {
     selectedPair,
     languageFeaturePrimaryOnly,
@@ -27,8 +29,11 @@ export function GuidesGrammarCharts(a: GuidesAnalyticsState) {
     ? `${pairLabel(selectedPair)} ${selectedPair.cefr}`
     : "the selected pair";
 
+  const pickHint = a.only === "reading" ? "Pick a pair in the filters." : "Select a language pair in the table.";
+
   return (
     <div className="learn-grammar-charts-row">
+      {a.only !== "reading" && (
       <section className="panel learn-grammar-chart-panel">
         <div className="chart-panel-header">
           <div className="chart-panel-header-text">
@@ -68,7 +73,7 @@ export function GuidesGrammarCharts(a: GuidesAnalyticsState) {
             </div>
           ) : !selectedPair ? (
             <div className="chart-loading">
-              <p className="muted">Select a language pair in the table.</p>
+              <p className="muted">{pickHint}</p>
             </div>
           ) : languageFeatureNoCatalogForPair ? (
             <div className="chart-loading">
@@ -83,6 +88,8 @@ export function GuidesGrammarCharts(a: GuidesAnalyticsState) {
           )}
         </div>
       </section>
+      )}
+      {a.only !== "lemmas" && (
       <section className="panel learn-grammar-chart-panel">
         <div className="chart-panel-header">
           <div className="chart-panel-header-text">
@@ -130,7 +137,7 @@ export function GuidesGrammarCharts(a: GuidesAnalyticsState) {
             </div>
           ) : !selectedPair ? (
             <div className="chart-loading">
-              <p className="muted">Select a language pair in the table.</p>
+              <p className="muted">{pickHint}</p>
             </div>
           ) : languageFeatureNoCatalogForPair ? (
             <div className="chart-loading">
@@ -153,6 +160,7 @@ export function GuidesGrammarCharts(a: GuidesAnalyticsState) {
           )}
         </div>
       </section>
+      )}
     </div>
   );
 }

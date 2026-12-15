@@ -2709,3 +2709,29 @@ td.lfd-down { color: #b35454; }
 .shop-status--shipped { border-color: #5f9e6e; color: #5f9e6e; }
 .shop-wait { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); }
 .shop-wait-emails { font-size: 0.82rem; overflow-wrap: anywhere; margin-top: 2px; }
+
+/* A tab's views (components/ViewNav), at the top of its sidebar: a column of buttons, or on a
+   phone a row of chips that scrolls, always shown above the folded filters. */
+.view-nav { display: flex; flex-direction: column; gap: 2px; }
+.view-nav-btn {
+  display: flex; align-items: center; gap: 0.55rem; width: 100%;
+  padding: 0.45rem 0.65rem; border: 1px solid transparent; border-radius: 8px;
+  background: transparent; color: var(--muted, inherit); font: inherit; font-size: 0.92rem;
+  text-align: left; cursor: pointer;
+}
+.view-nav-btn:hover { background: var(--surface-hover); color: var(--app-text); }
+.view-nav-btn:focus-visible { outline: 2px solid var(--tab-active-border); outline-offset: 1px; }
+.view-nav-btn.active {
+  background: var(--tab-active-bg); color: var(--app-text); font-weight: 600;
+  border-color: color-mix(in srgb, var(--tab-active-border) 45%, transparent);
+}
+.view-nav-btn.active .tab-icon { color: var(--tab-active-border); opacity: 1; }
+.view-nav + .learn-filters-details {
+  margin-top: 0.9rem; padding-top: 0.9rem; border-top: 1px solid var(--border);
+}
+@media (max-width: 800px) {
+  .view-nav { flex-direction: row; overflow-x: auto; scrollbar-width: none; gap: 6px; }
+  .view-nav::-webkit-scrollbar { display: none; }
+  .view-nav-btn { width: auto; flex: 0 0 auto; border-radius: 999px; padding: 0.35rem 0.7rem; white-space: nowrap; }
+  .view-nav + .learn-filters-details { margin-top: 0.6rem; padding-top: 0.6rem; }
+}

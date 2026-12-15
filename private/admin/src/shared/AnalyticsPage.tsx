@@ -1,12 +1,9 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Line } from 'react-chartjs-2'
-import { appFor } from '../apps'
 import { ChartStatus } from '../components/ChartStatus'
-import { FilterSidebar } from '../components/FilterSidebar'
 import { ApiError, apiFetch } from '../lib/api'
 import { chartTheme } from '../lib/chartTheme'
-import { CURRENT } from '../lib/route'
 import { adminPath } from './adminApi'
 import { UsersOverTime } from './UsersOverTime'
 import { change, percent, type Active, type EventList, type Retention } from './analyticsData'
@@ -19,76 +16,8 @@ const RANGES = [
 
 const notFound = (count: number, error: Error) => !(error instanceof ApiError && error.status === 404) && count < 2
 
-type View = 'users' | 'app'
-
-const viewKey = () => `lfd-admin-analytics-view:${CURRENT.slug}`
-
-function savedView(): View {
-  try {
-    return localStorage.getItem(viewKey()) === 'app' ? 'app' : 'users'
-  } catch {
-    return 'users'
-  }
-}
-
-/**
- * Analytics. With an app's own section (AdminApp.analyticsSection, Talivo's Learning) a sidebar,
- * as on Cards, switches between Users (the shared panels) and that section, which puts the switch
- * at the top of its own sidebar; the choice is kept per app. Without one, just the shared panels.
- */
-export function AnalyticsPage() {
-  const section = appFor(CURRENT.slug)?.analyticsSection
-  const [view, setView] = useState<View>(savedView)
-  if (!section) return <SharedPanels />
-
-  function choose(next: View) {
-    setView(next)
-    try {
-      localStorage.setItem(viewKey(), next)
-    } catch {
-      // Private mode: the choice lasts until the page reloads.
-    }
-  }
-
-  const options: { id: View; label: string }[] = [
-    { id: 'users', label: 'Users' },
-    { id: 'app', label: section.title },
-  ]
-  const switcher = (
-    <div className="learn-filter-field">
-      <span>Show</span>
-      <div className="scope-toggle cards-level-toggle" role="group" aria-label="Show">
-        {options.map((o) => (
-          <button
-            key={o.id}
-            type="button"
-            className={view === o.id ? 'scope-toggle-btn active' : 'scope-toggle-btn'}
-            aria-pressed={view === o.id}
-            onClick={() => choose(o.id)}
-          >
-            {o.label}
-          </button>
-        ))}
-      </div>
-    </div>
-  )
-
-  if (view === 'app') {
-    const Section = section.component
-    return <Section switcher={switcher} />
-  }
-  return (
-    <div className="analytics learn-layout">
-      <FilterSidebar>{switcher}</FilterSidebar>
-      <div className="learn-charts-main">
-        <SharedPanels />
-      </div>
-    </div>
-  )
-}
-
 /** How the app is used (lfd-admin analytics, from lfd-analytics): users, active people, retention, events. */
-function SharedPanels() {
+export function AnalyticsPage() {
   const [days, setDays] = useState<number>(30)
   const [signedIn, setSignedIn] = useState(false)
   const [eventDays, setEventDays] = useState<7 | 30>(7)

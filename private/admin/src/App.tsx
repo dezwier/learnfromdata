@@ -1,7 +1,9 @@
 import { useEffect, useId, useLayoutEffect, useState } from 'react'
 import './App.css'
-import { appFor, pagesFor } from './apps'
+import { appFor, sectionsFor } from './apps'
+import { FilterSidebar } from './components/FilterSidebar'
 import { TabIcon } from './components/TabIcon'
+import { ViewNav } from './components/ViewNav'
 import { GATEWAY, tellPage } from './lib/gateway'
 import { CURRENT, pathFor, routeFromPathname } from './lib/route'
 import {
@@ -10,33 +12,80 @@ import {
   setThemePreference,
   type ThemePreference,
 } from './lib/theme'
+import { VIEW_ALIASES, type Section, type View } from './sections'
 
-/** One app's admin: the shared pages (Users, Ops), then the app's own, as tabs. */
+const rememberKey = (section: string) => `lfd-admin-view:${CURRENT.slug}:${section}`
+
+/** The view last open in a tab (kept per app in this browser), else its first. */
+function remembered(section: Section): string {
+  try {
+    const id = localStorage.getItem(rememberKey(section.id))
+    if (id && section.views.some((v) => v.id === id)) return id
+  } catch {
+    // Private mode: start at the first view.
+  }
+  return section.views[0].id
+}
+
+/** One view, with its tab's list of views in a sidebar (its own, or one the shell adds). */
+function ViewFrame({ section, view, onPick }: { section: Section; view: View; onPick: (id: string) => void }) {
+  const Component = view.component
+  const nav =
+    section.views.length > 1 ? (
+      <ViewNav label={section.label} views={section.views} current={view.id} onPick={onPick} />
+    ) : undefined
+  if (view.ownSidebar) return <Component nav={nav} />
+  if (!nav) return <Component />
+  return (
+    <div className="analytics learn-layout">
+      <FilterSidebar nav={nav} />
+      <div className="learn-charts-main">
+        <Component />
+      </div>
+    </div>
+  )
+}
+
+/** One app's admin: four tabs (sections.ts), each a list of views in its sidebar. The address
+ * names the view; a tab opens on the view last open in it. */
 function App() {
   const app = appFor(CURRENT.slug)
-  const pages = app ? pagesFor(app) : []
-  const pick = (asked: string) => {
-    const id = app?.pageAliases?.[asked] ?? asked
-    return pages.some((p) => p.id === id) ? id : (pages[0]?.id ?? '')
+  const sections = app ? sectionsFor(app) : []
+  const sectionOf = (id: string) => sections.find((s) => s.views.some((v) => v.id === id))
+  const pick = (asked: string): string => {
+    const id = VIEW_ALIASES[asked] ?? asked
+    if (sectionOf(id)) return id
+    const section = sections.find((s) => s.id === id) ?? sections[0]
+    return section ? remembered(section) : ''
   }
 
-  const [page, setPage] = useState(() => pick(CURRENT.page))
+  const [view, setView] = useState(() => pick(CURRENT.page))
   const [visited, setVisited] = useState<Record<string, boolean>>(() => ({ [pick(CURRENT.page)]: true }))
+  const current = sectionOf(view)
+
+  function show(next: string) {
+    setView(next)
+    setVisited((v) => ({ ...v, [next]: true }))
+    const section = sectionOf(next)
+    if (section) {
+      try {
+        localStorage.setItem(rememberKey(section.id), next)
+      } catch {
+        // Private mode: not remembered.
+      }
+    }
+    tellPage(next)
+  }
 
   function go(next: string) {
-    setPage(next)
-    setVisited((v) => ({ ...v, [next]: true }))
+    show(next)
     const path = pathFor(CURRENT.slug, next)
     if (window.location.pathname !== path) window.history.pushState(null, '', path)
-    tellPage(next)
   }
 
   useEffect(() => {
     function onPopState() {
-      const next = pick(routeFromPathname(window.location.pathname).page)
-      setPage(next)
-      setVisited((v) => ({ ...v, [next]: true }))
-      tellPage(next)
+      show(pick(routeFromPathname(window.location.pathname).page))
     }
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
@@ -68,16 +117,16 @@ function App() {
       <header className="app-chrome">
         {!GATEWAY && <h1 className="app-chrome-title">{app.name}</h1>}
         <nav className="app-nav tabs" aria-label="Sections">
-          {pages.map((p) => (
+          {sections.map((s) => (
             <button
-              key={p.id}
+              key={s.id}
               type="button"
-              className={page === p.id ? 'tab active' : 'tab'}
-              aria-current={page === p.id ? 'page' : undefined}
-              onClick={() => go(p.id)}
+              className={current?.id === s.id ? 'tab active' : 'tab'}
+              aria-current={current?.id === s.id ? 'page' : undefined}
+              onClick={() => go(current?.id === s.id ? view : remembered(s))}
             >
-              <TabIcon id={p.id} />
-              <span className="tab-label">{p.label}</span>
+              <TabIcon id={s.id} />
+              <span className="tab-label">{s.label}</span>
             </button>
           ))}
         </nav>
@@ -108,13 +157,15 @@ function App() {
         )}
       </header>
       <main className="main main--with-bottom-nav">
-        {pages.map(
-          ({ id, component: Page }) =>
-            visited[id] && (
-              <div key={id} className="tab-panel" hidden={page !== id}>
-                <Page />
-              </div>
-            ),
+        {sections.flatMap((s) =>
+          s.views.map(
+            (v) =>
+              visited[v.id] && (
+                <div key={v.id} className="tab-panel" hidden={view !== v.id}>
+                  <ViewFrame section={s} view={v} onPick={go} />
+                </div>
+              ),
+          ),
         )}
       </main>
     </div>

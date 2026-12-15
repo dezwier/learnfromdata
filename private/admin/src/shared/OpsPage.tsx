@@ -11,14 +11,18 @@ function when(value: string | null | undefined): string {
   return value ? value.slice(0, 16).replace('T', ' ') : '—'
 }
 
-/** Is the app keeping up? Its job queue, scheduled jobs (editable when the app keeps their
- * settings) and own figures (lfd-admin GET ops). */
-export function OpsPage() {
-  const ops = useQuery({
+function useOps() {
+  return useQuery({
     queryKey: ['lfd-admin', 'ops'],
     queryFn: () => apiFetch<Ops>(adminPath('ops')),
     refetchInterval: 30_000,
   })
+}
+
+/** Monitoring → Jobs: is the app keeping up? Its job queue, own figures and latest failed jobs
+ * (lfd-admin GET ops). */
+export function OpsPage() {
+  const ops = useOps()
   const data = ops.data
   const { rows, total } = queueRows(data?.queue ?? null)
 
@@ -111,6 +115,16 @@ export function OpsPage() {
         </section>
       )}
 
+    </div>
+  )
+}
+
+/** Config → Crons: the scheduled jobs, when each runs and how its last run went; editable when
+ * the app keeps their settings (lfd-admin GET ops). */
+export function CronsPage() {
+  const data = useOps().data
+  return (
+    <div className="lfd-page">
       <section className="panel">
         <h2>Scheduled jobs</h2>
         {data && data.scheduled === null && <p className="muted">This app has no scheduled jobs.</p>}

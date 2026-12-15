@@ -7,7 +7,7 @@ import { FilterSidebar } from "../../../components/FilterSidebar";
 import { formatExerciseTypeLabel } from "../lib/exerciseTypeLabels";
 import type { LearnAnalyticsState } from "./hooks/useLearnAnalytics";
 
-export function LearnTabExerciseCharts(a: LearnAnalyticsState & { switcher?: ReactNode }) {
+export function LearnTabExerciseCharts(a: LearnAnalyticsState & { nav?: ReactNode }) {
   const {
     from,
     setFrom,
@@ -41,8 +41,7 @@ export function LearnTabExerciseCharts(a: LearnAnalyticsState & { switcher?: Rea
   return (
       <section className="learn-chapter learn-chapter--exercises">
         <div className="analytics learn-layout">
-          <FilterSidebar>
-            {a.switcher}
+          <FilterSidebar nav={a.nav}>
             <div className="learn-filters-stack">
               <div className="learn-filter-field">
                 <span>From</span>

@@ -1,58 +1,62 @@
-import type { ComponentType, ReactNode } from 'react'
 import { UsersPage } from './shared/UsersPage'
-import { OpsPage } from './shared/OpsPage'
+import { CronsPage, OpsPage } from './shared/OpsPage'
 import { ConfigPage } from './shared/ConfigPage'
 import { AnalyticsPage } from './shared/AnalyticsPage'
 import type { ConfigEditor } from './shared/configData'
 import { CardsTab } from './apps/talivo/cards/CardsTab'
 import { LearnTab } from './apps/talivo/learn/LearnTab'
+import { GuidesReading } from './apps/talivo/guides/GuidesReading'
 import { GuidesTab } from './apps/talivo/guides/GuidesTab'
 import { ReportTab } from './apps/talivo/report/ReportTab'
 import { ShopTab } from './apps/talivo/shop/ShopTab'
 import { talivoConfigEditors } from './apps/talivo/config/editors'
+import { SECTION_LABELS, SECTION_ORDER, type Section, type SectionId, type View } from './sections'
 import studio from './studio-apps.json'
 
 /**
- * Every app in the admin. The shared pages (Users, Ops, Config, Analytics) call the app's lfd-admin router at
- * `adminApi`; an app's own pages call its API however they like. nginx forwards
- * /admin/<slug>/(api|assets)/ to that app's API with its keys (website/nginx.conf).
+ * Every app in the admin. The shared views call the app's lfd-admin router at `adminApi`; an
+ * app's own views call its API however they like. nginx forwards /admin/<slug>/(api|assets)/ to
+ * that app's API with its keys (website/nginx.conf).
  */
-export type Page = { id: string; label: string; component: ComponentType }
-
 export type AdminApp = {
   slug: string
   name: string
   /** The app's lfd-admin router, under /admin/<slug>/. */
   adminApi: string
-  pages: Page[]
-  /** The app's own editors for some settings on the Config page, by key. */
+  /** The app's own views, per tab, after the shared ones. */
+  views: Partial<Record<SectionId, View[]>>
+  /** The app's own editors for some settings on Config → Settings, by key. */
   configEditors?: Record<string, ConfigEditor>
-  /** The app's own view on the Analytics page, next to Users in its sidebar's switch. The
-   * component lays out its own sidebar (FilterSidebar) and puts `switcher` at its top. */
-  analyticsSection?: { title: string; component: ComponentType<{ switcher?: ReactNode }> }
-  /** Old page ids that now open another page (a bookmark of a page that moved). */
-  pageAliases?: Record<string, string>
 }
 
-export const SHARED_PAGES: Page[] = [
-  { id: 'users', label: 'Users', component: UsersPage },
-  { id: 'ops', label: 'Ops', component: OpsPage },
-  { id: 'config', label: 'Config', component: ConfigPage },
-  { id: 'analytics', label: 'Analytics', component: AnalyticsPage },
-]
+/** The views every app has, per tab. */
+export const SHARED_VIEWS: Record<SectionId, View[]> = {
+  analytics: [{ id: 'activity', label: 'Users', component: AnalyticsPage }],
+  monitoring: [{ id: 'jobs', label: 'Jobs', component: OpsPage }],
+  config: [
+    { id: 'settings', label: 'Settings', component: ConfigPage },
+    { id: 'crons', label: 'Crons', component: CronsPage },
+    { id: 'users', label: 'Users', component: UsersPage },
+  ],
+  costs: [],
+}
 
-/** The app's own pages and editors, after the shared ones; an app without an entry has only the shared pages. */
-const OWN: Record<string, Partial<Pick<AdminApp, 'pages' | 'configEditors' | 'analyticsSection' | 'pageAliases'>>> = {
+/** The app's own views and editors; an app without an entry has only the shared views. */
+const OWN: Record<string, Partial<Pick<AdminApp, 'views' | 'configEditors'>>> = {
   talivo: {
-    pages: [
-      { id: 'cards', label: 'Cards', component: CardsTab },
-      { id: 'guides', label: 'Guides', component: GuidesTab },
-      { id: 'report', label: 'Report', component: ReportTab },
-      { id: 'shop', label: 'Shop', component: ShopTab },
-    ],
+    views: {
+      analytics: [
+        { id: 'learning', label: 'Learning', component: LearnTab, ownSidebar: true },
+        { id: 'reading', label: 'Reading', component: GuidesReading, ownSidebar: true },
+      ],
+      config: [
+        { id: 'cards', label: 'Cards', component: CardsTab, ownSidebar: true },
+        { id: 'guides', label: 'Guides', component: GuidesTab, ownSidebar: true },
+        { id: 'reports', label: 'Reports', component: ReportTab, ownSidebar: true },
+        { id: 'shop', label: 'Shop', component: ShopTab },
+      ],
+    },
     configEditors: talivoConfigEditors,
-    analyticsSection: { title: 'Learning', component: LearnTab },
-    pageAliases: { learn: 'analytics' },
   },
 }
 
@@ -63,16 +67,19 @@ export const APPS: AdminApp[] = studio.apps
     slug: a.slug,
     name: a.name,
     adminApi: '/api/v1/admin/lfd',
-    pages: OWN[a.slug]?.pages ?? [],
+    views: OWN[a.slug]?.views ?? {},
     configEditors: OWN[a.slug]?.configEditors,
-    analyticsSection: OWN[a.slug]?.analyticsSection,
-    pageAliases: OWN[a.slug]?.pageAliases,
   }))
 
 export function appFor(slug: string): AdminApp | undefined {
   return APPS.find((a) => a.slug === slug)
 }
 
-export function pagesFor(app: AdminApp): Page[] {
-  return [...SHARED_PAGES, ...app.pages]
+/** The app's tabs, each with its views (shared first); a tab without views is left out. */
+export function sectionsFor(app: AdminApp): Section[] {
+  return SECTION_ORDER.map((id) => ({
+    id,
+    label: SECTION_LABELS[id],
+    views: [...SHARED_VIEWS[id], ...(app.views[id] ?? [])],
+  })).filter((s) => s.views.length > 0)
 }

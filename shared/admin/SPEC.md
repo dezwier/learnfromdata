@@ -2,9 +2,23 @@
 
 One admin for every studio app, at `private.learnfromdata.ai/admin/<app>/`, behind the site's
 Google login, for `PRIVATE_ADMINS` only (`private/README.md`). It is its own app (a card on the
-homepage, shown only to admins), apart from App Monitoring (usage and cost, `/usage/`). Every app gets the same **Users**, **Ops**, **Config** and **Analytics** pages; an app
-can add its own pages next to them. The UI is [`private/admin`](../../private/admin/), the API
-side is [`lfd-admin`](python/) (Python), which each app's API mounts.
+homepage, shown only to admins), apart from App Monitoring (usage and cost, `/monitoring/`). The UI is
+[`private/admin`](../../private/admin/), the API side is [`lfd-admin`](python/) (Python), which
+each app's API mounts.
+
+## Tabs
+
+Every app has the same tabs, by what you come to do, each a list of views in its sidebar: the
+shared views first, then the app's own (`OWN` in `private/admin/src/apps.tsx`; the tabs in
+`src/sections.ts`). The address names the view (`/admin/<app>/app/<view>`), and a tab opens on
+the view last open in it. Old addresses (`ops`, `report`, `learn`) open where those pages went.
+
+| Tab | Shared views | Talivo's own |
+| --- | --- | --- |
+| Analytics: how the app is used, read only | Users (below, "Analytics") | Learning, Reading |
+| Monitoring: is everything running smoothly | Jobs (below, "Ops": queue, failed jobs, own figures) | |
+| Config: decisions | Settings ("Config"), Crons ("Ops": the scheduled jobs), Users ("Users") | Cards, Guides, Reports, Shop |
+| Costs: what the app costs | (to come, from App Monitoring) | |
 
 ## Users
 
@@ -106,10 +120,10 @@ With editable jobs, the scheduler loads them the same way, so a change applies a
    `learnfromdata-web`), plus a client key if its API wants one (Talivo).
 3. `apps.json` at the repo root: the app with its `admin` line, then `python3 scripts/sync_apps.py`. The
    admin and the site's strip read it from there; the Apps list check fails while step 2 is missing.
-   Pages and setting editors of its own (`configEditors`) go in `OWN` in `private/admin/src/apps.tsx`.
+   Views and setting editors of its own (`configEditors`) go in `OWN` in `private/admin/src/apps.tsx`.
 
 | App | Status |
 | --- | --- |
-| Talivo | Users, Ops (jobs editable, `lfd_cron_settings`; its own Prefill panel with live logs, `lfd_job_logs`), Config (quotas, Leitner bins, languages, exercise flows, XP and milestones, with their own editors), and its own Cards, Learn, Guides, Report |
+| Talivo | Users, Ops (jobs editable, `lfd_cron_settings`; its own Prefill panel with live logs, `lfd_job_logs`), Config (quotas, Leitner bins, languages, exercise flows, XP and milestones, with their own editors), and its own Learning, Reading (Analytics) and Cards, Guides, Reports, Shop (Config) |
 | Mesozoica, Encyclopia | Users, Ops (jobs editable, `lfd_cron_settings`), Config (minimum app version, AI allowance per user) |
 | Cycle Travels | Users (UUID ids, joined from `joined_since`, no admin flag), Ops (job queue; no scheduled jobs), Config (minimum app version) |

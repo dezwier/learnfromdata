@@ -1,4 +1,5 @@
 import { ChartStatus } from "../../../components/ChartStatus";
+import type { ViewProps } from "../../../sections";
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Line } from 'react-chartjs-2'
@@ -64,7 +65,7 @@ function appendReportFilters(
   }
 }
 
-export function ReportTab() {
+export function ReportTab({ nav }: ViewProps) {
   const queryClient = useQueryClient()
   const defaultTo = useMemo(() => formatISODate(new Date()), [])
   const [from, setFrom] = useState(LINE_CHART_DEFAULT_FROM)
@@ -234,7 +235,7 @@ export function ReportTab() {
 
   return (
     <div className="analytics learn-layout report-tab">
-      <FilterSidebar>
+      <FilterSidebar nav={nav}>
         <div className="learn-filters-stack">
           <div className="learn-filter-field">
             <span>From</span>

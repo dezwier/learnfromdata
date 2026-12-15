@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import type { ViewProps } from '../../../sections'
 import { useQuery } from '@tanstack/react-query'
 import { FilterSidebar } from '../../../components/FilterSidebar'
 import {
@@ -31,7 +32,7 @@ function useDebounced<T>(value: T, ms: number): T {
   return debounced
 }
 
-export function CardsTab() {
+export function CardsTab({ nav }: ViewProps) {
   const [level, setLevel] = useState<CardsLevel>('concepts')
   const [filters, setFilters] = useState<CardsFilters | null>(null)
   const dims = useQuery({ queryKey: ['admin', 'cards', 'dimensions'], queryFn: getCardsDimensions, staleTime: 5 * 60_000 })
@@ -48,7 +49,7 @@ export function CardsTab() {
   const props = { filters: applied, onFilters: setFilters, dims: dims.data, ready }
   return (
     <div className="analytics learn-layout cards-tab">
-      <FilterSidebar>
+      <FilterSidebar nav={nav}>
         <CardsSidebar
           level={level}
           onLevel={setLevel}

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { ChartStatus } from "../../../components/ChartStatus";
 import { Bar, Line } from "react-chartjs-2";
 import type { Breakdown } from "../lib/contracts/adminLearnAnalyticsContract";
@@ -6,7 +7,7 @@ import { FilterSidebar } from "../../../components/FilterSidebar";
 import { formatExerciseTypeLabel } from "../lib/exerciseTypeLabels";
 import type { LearnAnalyticsState } from "./hooks/useLearnAnalytics";
 
-export function LearnTabExerciseCharts(a: LearnAnalyticsState) {
+export function LearnTabExerciseCharts(a: LearnAnalyticsState & { switcher?: ReactNode }) {
   const {
     from,
     setFrom,
@@ -41,6 +42,7 @@ export function LearnTabExerciseCharts(a: LearnAnalyticsState) {
       <section className="learn-chapter learn-chapter--exercises">
         <div className="analytics learn-layout">
           <FilterSidebar>
+            {a.switcher}
             <div className="learn-filters-stack">
               <div className="learn-filter-field">
                 <span>From</span>

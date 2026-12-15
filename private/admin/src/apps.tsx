@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react'
+import type { ComponentType, ReactNode } from 'react'
 import { UsersPage } from './shared/UsersPage'
 import { OpsPage } from './shared/OpsPage'
 import { ConfigPage } from './shared/ConfigPage'
@@ -27,8 +27,9 @@ export type AdminApp = {
   pages: Page[]
   /** The app's own editors for some settings on the Config page, by key. */
   configEditors?: Record<string, ConfigEditor>
-  /** The app's own part of the Analytics page, below the shared figures. */
-  analyticsSection?: { title: string; component: ComponentType }
+  /** The app's own view on the Analytics page, next to Users in its sidebar's switch. The
+   * component lays out its own sidebar (FilterSidebar) and puts `switcher` at its top. */
+  analyticsSection?: { title: string; component: ComponentType<{ switcher?: ReactNode }> }
   /** Old page ids that now open another page (a bookmark of a page that moved). */
   pageAliases?: Record<string, string>
 }

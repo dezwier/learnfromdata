@@ -3,16 +3,19 @@ import {
   ago,
   appOf,
   behindBadge,
+  branchBadges,
   ciSummary,
   problems,
   serviceBadges,
   storeRows,
   synced,
   type CiRun,
+  type RepoStatus,
   type ServiceRow,
   type ServicesPart,
   type Stores,
 } from './statusData'
+import { appHeads, appPageHref, deployCheck, servicesSummary } from './statusAllData'
 
 const row = (over: Partial<ServiceRow> = {}): ServiceRow => ({
   service: 'api',
@@ -170,5 +173,65 @@ describe('problems', () => {
   })
   it('nothing while the parts are coming', () => {
     expect(problems(undefined, undefined, undefined)).toEqual([])
+  })
+})
+
+describe('branchBadges', () => {
+  const repo = (over: Partial<RepoStatus> = {}): RepoStatus => ({
+    repo: 'learnfromdata/talivo',
+    development: { name: 'development', sha: 'd1', date: '2026-12-15T10:00:00Z', message: null },
+    main: { name: 'main', sha: 'm1', date: '2026-12-14T10:00:00Z', message: null },
+    work: 'development',
+    promote: { ahead: 3, behind: 0, backendChanged: true },
+    ci: [run()],
+    mainCi: [],
+    mobile: null,
+    ...over,
+  })
+  const texts = (r: RepoStatus, name: 'main' | 'development') => branchBadges(r, name).map((b) => `${b.tone}:${b.text}`)
+  it('main behind development, development ahead with its CI', () => {
+    expect(texts(repo(), 'main')).toEqual(['warn:3 behind development'])
+    expect(texts(repo(), 'development')).toEqual(['warn:3 ahead', 'ok:CI green'])
+  })
+  it('a repo with main alone', () => {
+    expect(texts(repo({ development: null, promote: null, work: 'main' }), 'main')).toEqual(['ok:CI green'])
+    expect(texts(repo({ development: null, promote: null, work: 'main' }), 'development')).toEqual([])
+  })
+})
+
+describe('all apps', () => {
+  it('appHeads: the mobile apps first, from the first part in', () => {
+    const part = {
+      apps: [
+        { slug: 'learnfromdata', name: 'learnfromdata', color: '#111', mobile: false },
+        { slug: 'talivo', name: 'Talivo', color: '#000', mobile: true },
+      ],
+    }
+    expect(appHeads(undefined, part).map((a) => a.slug)).toEqual(['talivo', 'learnfromdata'])
+    expect(appHeads(undefined, undefined)).toEqual([])
+  })
+  it('appPageHref keeps the prefix and swaps the app', () => {
+    expect(appPageHref('/hub/all/app/status', 'talivo')).toBe('/hub/talivo/#status')
+    expect(appPageHref('/admin/all/app/', 'mesozoica')).toBe('/admin/mesozoica/#status')
+    expect(appPageHref('/', 'talivo')).toBe('/hub/talivo/#status')
+  })
+  it('servicesSummary: up, deploying, down', () => {
+    const t = (rows: ServiceRow[]) => {
+      const b = servicesSummary(rows, false)
+      return `${b.tone}:${b.text}`
+    }
+    expect(t([row(), row({ service: 'web' })])).toBe('ok:2/2 up')
+    expect(t([row(), row({ service: 'web', state: 'deploying', health: null })])).toBe('busy:deploying (1/2 up)')
+    expect(t([row(), row({ service: 'web', health: { up: false, code: 502, ms: null } })])).toBe('bad:1/2 up')
+    expect(t([row(), row({ service: 'web', state: 'none', health: null })])).toBe('warn:1/2 up')
+    expect(servicesSummary([row()], false).href).toBe(row().railway)
+  })
+  it('deployCheck: deployed, some behind, the newest behind, nothing from git', () => {
+    const text = (rows: ServiceRow[], mobile = false) => deployCheck(rows, mobile).check?.text
+    expect(text([row(), row({ service: 'web' })])).toBe('deployed')
+    expect(text([row(), row({ service: 'web', deployedAt: '2026-12-01T10:00:00Z', drift: { behind: 2, changed: true } })])).toBe('1/2 deployed')
+    expect(text([row({ drift: { behind: 2, changed: false } })])).toBe('2 behind main')
+    expect(deployCheck([row({ drift: { behind: 2, changed: false } })], true).check?.tone).toBe('warn')
+    expect(deployCheck([row({ image: true })], false)).toEqual({ newest: null, check: null })
   })
 })

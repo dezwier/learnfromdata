@@ -24,13 +24,15 @@ WORKDIR /app/private/admin
 COPY private/admin/package.json private/admin/package-lock.json ./
 RUN npm ci
 COPY private/admin/ ./
-RUN npm run build && test -f dist/index.html
+RUN npm run build && test -f dist/index.html && test -f dist-hub/hub.html
 
 FROM --platform=linux/amd64 nginx:alpine
 
 COPY --from=build /app/website/dist /usr/share/nginx/html
 # Outside the public root, so learnfromdata.ai itself can never serve it.
 COPY --from=admin /app/private/admin/dist /usr/share/nginx/admin
+# The hub (private/admin src/hub): the public part, its own build, served on learnfromdata.ai at /hub/.
+COPY --from=admin /app/private/admin/dist-hub /usr/share/nginx/hub
 # Ride Map (private/rides): static files, served on the private host at /rides/app/.
 COPY private/rides/ /usr/share/nginx/rides/
 COPY website/nginx.conf /etc/nginx/conf.d/default.conf

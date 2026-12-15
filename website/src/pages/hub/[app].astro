@@ -1,0 +1,31 @@
+---
+// The hub, public: Monitoring and Costs of the studio's apps, at learnfromdata.ai/hub/<slug>/
+// (and /hub/all/). See src/components/HubView.astro.
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import HubView from "../../components/HubView.astro";
+import { studioApps, type StudioApp } from "../../lib/private";
+
+export function getStaticPaths() {
+  return [
+    { params: { app: "all" }, props: { app: null } },
+    ...studioApps.map((app) => ({ params: { app: app.slug }, props: { app } })),
+  ];
+}
+
+interface Props {
+  app: StudioApp | null;
+}
+
+const { app } = Astro.props;
+const title = app ? `${app.name} · Hub` : "Hub";
+---
+
+<BaseLayout
+  fill
+  flow
+  noindex
+  description="Whether the studio's apps are up, what they run and release, what they use on Railway, and what their hosting, storage and AI models cost."
+  title={`${title} · Learn from Data`}
+>
+  <HubView app={app} />
+</BaseLayout>

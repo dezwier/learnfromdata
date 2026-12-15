@@ -24,8 +24,9 @@ const { app } = Astro.props;
 <script>
   import { fillUnderHeader, flowFrames, followTheme, loadFrame } from "../lib/frames";
 
-  // Links from when usage lived here (#hosting, #ai, #railway, #google, #openai) go to App Monitoring.
-  const usage = ["hosting", "ai", "railway", "google", "openai"];
+  // Links from when usage lived here (#railway, #google, #openai) go to App Monitoring; #hosting
+  // and #ai are the admin's Costs views now.
+  const usage = ["railway", "google", "openai"];
   const hash = location.hash.slice(1);
   if (usage.includes(hash)) {
     location.replace(`https://learnfromdata.ai${location.pathname.replace(/^\/admin\//, "/monitoring/")}#${hash}`);

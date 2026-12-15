@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react'
 import { Bar } from 'react-chartjs-2'
-import { CURRENT } from '../../lib/route'
 import { useResolvedCssVar } from '../../lib/theme'
 import { RangeSwitch } from './RangeSwitch'
-import { dayLabel, daysHint, findApp, googleMoney, googleUnit, int, stackedBars, type Google, type GoogleKind } from './costsData'
+import { dayLabel, type BarSeries } from './costsData'
 import { fxNote, type Fx, type RangeId } from './platformData'
 
 /** A Costs view's first panel: its title, what it shows, the range, and how dollars become euros. */
@@ -76,9 +75,10 @@ export function PanelTitle({ title, aside }: { title: string; aside?: ReactNode 
   )
 }
 
-/** Horizontal bars, one per row, as long as its cost against the largest. */
-export function CostBars({ rows }: { rows: { name: string; color: string; value: number; text: string }[] }) {
-  const max = Math.max(0.01, ...rows.map((r) => r.value))
+/** Horizontal bars, one per row, as long as its cost against the largest; a projection, when
+ * given, as a faint bar behind it. */
+export function CostBars({ rows }: { rows: { name: string; color: string; value: number; projected?: number; text: string }[] }) {
+  const max = Math.max(0.01, ...rows.map((r) => Math.max(r.value, r.projected ?? 0)))
   return (
     <div className="cost-bars">
       {rows.map((r, i) => (
@@ -87,6 +87,9 @@ export function CostBars({ rows }: { rows: { name: string; color: string; value:
             {r.name}
           </span>
           <div className="cost-track">
+            {r.projected != null && (
+              <div className="cost-bar cost-bar--projected" style={{ width: `${(Math.max(0, r.projected) / max) * 100}%`, background: r.color }} />
+            )}
             <div className="cost-bar" style={{ width: `${(Math.max(0, r.value) / max) * 100}%`, background: r.color }} />
           </div>
           <span className="cost-val">{r.text}</span>
@@ -100,23 +103,48 @@ export function CostNote({ children }: { children: ReactNode }) {
   return <p className="muted cost-note">{children}</p>
 }
 
-/** Cost per UTC day, stacked by feature or service. */
+/** All apps: a table row that heads an app's rows, its dot in its own colour (none: what is no app's). */
+export function AppRow({
+  app,
+  span,
+  aside,
+  muted,
+  children,
+}: {
+  app: { name: string; color?: string }
+  span: number
+  aside?: string
+  muted?: boolean
+  children?: ReactNode
+}) {
+  return (
+    <tr className="cost-app-row">
+      <td colSpan={span} className={muted ? 'muted' : undefined}>
+        {app.color && <span className="cost-dot" style={{ background: app.color }} />}
+        {app.name}
+        {aside && <span className="muted"> · {aside}</span>}
+      </td>
+      {children}
+    </tr>
+  )
+}
+
+/** Cost per UTC day, stacked by feature, service or app (costsData stackedBars, googleAppBars, llmAppBars). */
 export function DailyCostChart({
   title,
   unit,
   days,
-  byKey,
+  bars,
   format,
 }: {
   title: string
   unit: string
   days: string[]
-  byKey: Record<string, [string, number][]>
+  bars: BarSeries[]
   format: (v: number) => string
 }) {
   const ink = useResolvedCssVar('--muted', '#8b95a8')
   const grid = useResolvedCssVar('--border', '#252b38')
-  const bars = stackedBars(byKey)
   return (
     <section className="panel">
       <PanelTitle title={title} aside={unit} />
@@ -143,67 +171,5 @@ export function DailyCostChart({
         />
       </div>
     </section>
-  )
-}
-
-/**
- * Google Cloud for the current app: its non-AI services under Hosting, its AI services under AI.
- * The caller decides whether it is shown (costsData googleShown).
- */
-export function GoogleCosts({ data, error, kind }: { data?: Google; error?: string; kind: GoogleKind }) {
-  const ai = kind === 'ai'
-  const name = ai ? 'Google AI' : 'Google Cloud'
-  const sub = ai ? 'Gemini, Vertex AI, speech and other AI services' : 'Firebase, Cloud Run, storage and other services'
-  if (error || !data) return <ProviderPanel name={name} sub={sub} error={`Could not load Google billing: ${error ?? 'no answer'}`} />
-  const failed = data.errors.length ? `Google billing: ${data.errors.join('; ')}` : undefined
-  const app = data.connected ? findApp(data.apps, CURRENT.slug) : undefined
-  if (!app) return <ProviderPanel name={name} sub={sub} error={failed} />
-  const fmt = (v: number) => googleMoney(v, data.currency, data.fx)
-  const days = data.days.length
-  const services = new Set(app.breakdown.map((r) => r.service)).size
-  return (
-    <>
-      <ProviderPanel name={name} sub={sub} error={failed}>
-        <Figures
-          items={[
-            { label: ai ? 'Google AI cost' : 'Google Cloud cost', value: fmt(app.cost), hint: daysHint(days) },
-            { label: 'Per day', value: fmt(app.cost / Math.max(1, days)), hint: 'average' },
-            { label: 'Services', value: int(services), hint: 'with cost in this range' },
-          ]}
-        />
-      </ProviderPanel>
-      <DailyCostChart title="Cost per day, by service" unit={googleUnit(data.currency)} days={data.days} byKey={app.dailyByService} format={fmt} />
-      <section className="panel">
-        <PanelTitle title="By service and SKU" aside={data.days.length ? `${data.days[0]} – ${data.days[data.days.length - 1]}` : undefined} />
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Service</th>
-                <th>SKU</th>
-                <th className="lfd-right">Cost</th>
-              </tr>
-            </thead>
-            <tbody>
-              {app.breakdown.length === 0 && (
-                <tr>
-                  <td colSpan={3} className="muted">
-                    No cost in this range
-                  </td>
-                </tr>
-              )}
-              {app.breakdown.map((r) => (
-                <tr key={`${r.service}:${r.sku}`}>
-                  <td>{r.service}</td>
-                  <td className="muted">{r.sku}</td>
-                  <td className="num">{fmt(r.cost)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <CostNote>From Google's billing export: cost after credits (free tier, promotions). Google exports with a delay of several hours.</CostNote>
-      </section>
-    </>
   )
 }

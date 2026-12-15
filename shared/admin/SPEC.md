@@ -12,7 +12,12 @@ Every app has the same tabs, by what you come to do, each a list of views in its
 shared views first, then the app's own (`OWN` in `private/admin/src/apps.tsx`; the tabs in
 `src/sections.ts`). Status, Resources and Costs draw the platform service's data (`private/platform`, the
 same as App Monitoring), which nginx serves to admins at `/admin/_platform/`
-(`src/shared/platform/`). The address names the view (`/admin/<app>/app/<view>`), and a tab opens on
+(`src/shared/platform/`).
+
+The **hub** is the public part: Monitoring (Status, Resources) and Costs, for every app and for
+"All apps", at `learnfromdata.ai/hub/<app>/` (`/hub/all/`), from the platform's public answers. It
+is its own build (`src/hub/`, `vite.hub.config.ts`) holding nothing else of the admin. App
+Monitoring (`/monitoring/`) still shows the same and goes once the hub has replaced it. The address names the view (`/admin/<app>/app/<view>`), and a tab opens on
 the view last open in it. Old addresses (`ops`, `report`, `learn`) open where those pages went.
 
 | Tab | Shared views | Talivo's own |

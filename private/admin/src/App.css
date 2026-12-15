@@ -2758,6 +2758,12 @@ td.lfd-down { color: #b35454; }
   .cost-row { grid-template-columns: 1fr; gap: 4px; }
   .cost-val { text-align: left; }
 }
+/* All apps: the projection as a faint bar behind the cost so far, and the row that heads each app
+   in a table, with a dot in the app's colour. */
+.cost-bar--projected { opacity: 0.3; }
+.cost-app-row td { font-weight: 600; background: var(--surface-mid); }
+.cost-app-row span.muted { font-weight: 400; }
+.cost-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 8px; }
 
 /* ---- Monitoring → Status (src/shared/platform/StatusView.tsx): state badges, commits, branch heads.
    Tones from the theme: ok = --success, bad = --error, busy = --link, warn = amber mixed with the text colour. */
@@ -2791,3 +2797,23 @@ td.lfd-down { color: #b35454; }
 .status-nowrap { white-space: nowrap; }
 .status-env-inline { display: none; }
 @media (max-width: 640px) { .status-env-inline { display: inline; } }
+/* Status for every app (statusAll.tsx): one row per app; on a phone each app is a card, its cells labelled. */
+.status-all td { vertical-align: top; }
+.status-all-app { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.status-all-name { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--app-text); text-decoration: none; }
+.status-all-name:hover { color: var(--link); }
+.status-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.status-all-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0 0 4px; }
+.status-all-line:last-child { margin-bottom: 0; }
+.status-all-label { color: var(--muted); font-size: 0.82rem; }
+.status-all-age { font-size: 0.78rem; }
+.status-all-note { margin: 4px 0 0; font-size: 0.8rem; }
+@media (max-width: 640px) {
+  .status-all-wrap { overflow: visible; border: none; }
+  .status-all, .status-all tbody { display: block; }
+  .status-all thead { display: none; }
+  .status-all tbody tr { display: block; margin-bottom: 0.75rem; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); }
+  .status-all tbody td { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 0.5rem; padding: 0.5rem 0.75rem; }
+  .status-all tbody tr td:last-child { border-bottom: none; }
+  .status-all tbody td::before { content: attr(data-label); color: var(--muted); font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+}

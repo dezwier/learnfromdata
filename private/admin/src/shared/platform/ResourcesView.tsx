@@ -18,7 +18,9 @@ import {
   useUsage,
   type Measure,
   type RangeId,
+  type Series,
   type ServiceUsage,
+  MEASURES,
 } from './platformData'
 
 const CHARTS: { measure: Measure; title: string; unit: string }[] = [
@@ -28,8 +30,24 @@ const CHARTS: { measure: Measure; title: string; unit: string }[] = [
   { measure: 'NETWORK_TX_GB', title: 'Egress', unit: 'GB' },
 ]
 
+/** One line on the charts and one table row: a service (one app) or an app (all apps). */
+type Line = { key: string; label: string; color: string; environment: string; series: Series }
+
+const ENV = (s: ServiceUsage) => s.environment || 'other'
+
+/** The services' series added up, point by point (an app's line over all apps). */
+function sumSeries(services: ServiceUsage[]): Series {
+  const out = {} as Series
+  for (const m of MEASURES) {
+    const by = new Map<number, number>()
+    for (const s of services) for (const [ts, v] of s.series[m] ?? []) by.set(ts, (by.get(ts) ?? 0) + v)
+    out[m] = [...by.entries()].sort((a, b) => a[0] - b[0])
+  }
+  return out
+}
+
 function ResourceChart({
-  services,
+  lines,
   measure,
   title,
   unit,
@@ -37,7 +55,7 @@ function ResourceChart({
   loading,
   error,
 }: {
-  services: ServiceUsage[]
+  lines: Line[]
   measure: Measure
   title: string
   unit: string
@@ -49,22 +67,18 @@ function ResourceChart({
   const grid = useResolvedCssVar('--border', '#252b38')
   const datasets = useMemo(
     () =>
-      services
-        .map((s, i) => ({
-          s,
-          color: SERVICE_COLORS[i % SERVICE_COLORS.length],
-        }))
-        .filter(({ s }) => s.series[measure]?.some(([, v]) => v > 0))
-        .map(({ s, color }) => ({
-          label: serviceLabel(s),
-          data: s.series[measure].map(([x, y]) => ({ x, y })),
-          borderColor: color,
-          backgroundColor: color,
+      lines
+        .filter((l) => l.series[measure]?.some(([, v]) => v > 0))
+        .map((l) => ({
+          label: l.label,
+          data: l.series[measure].map(([x, y]) => ({ x, y })),
+          borderColor: l.color,
+          backgroundColor: l.color,
           borderWidth: 1.6,
           pointRadius: 0,
           tension: 0.25,
         })),
-    [services, measure],
+    [lines, measure],
   )
   // Pin the time axis to the data, or Chart.js rounds it out to a "nice" start well before it.
   const xs = datasets.flatMap((d) => (d.data.length ? [d.data[0].x, d.data[d.data.length - 1].x] : []))
@@ -123,17 +137,37 @@ function ResourceChart({
 }
 
 /** Monitoring → Resources: what the app's Railway services use (CPU, memory, volumes, egress),
- * in production by default. */
+ * in production by default; for "all", one line per app. */
 export function ResourcesView({ nav }: ViewProps) {
   const [range, setRange] = usePlatformRange()
   const [env, setEnv] = useState('production')
   const usage = useUsage(range)
-  const app = usage.data?.apps.find((a) => a.slug === CURRENT.slug)
-  const all = app?.services ?? []
-  const envs = [...new Set(all.map((s) => s.environment || 'other'))].sort((a, b) =>
+  const everyApp = CURRENT.slug === 'all'
+  const apps = (usage.data?.apps ?? []).filter((a) => everyApp || a.slug === CURRENT.slug)
+  const app = everyApp ? undefined : apps[0]
+  const all = apps.flatMap((a) => a.services)
+  const envs = [...new Set(all.map(ENV))].sort((a, b) =>
     a === 'production' ? -1 : b === 'production' ? 1 : a.localeCompare(b),
   )
-  const services = env === '' ? all : all.filter((s) => (s.environment || 'other') === env)
+  const keep = (list: ServiceUsage[]) => (env === '' ? list : list.filter((s) => ENV(s) === env))
+  const services = keep(all)
+  const lines: Line[] = everyApp
+    ? apps
+        .map((a) => ({
+          key: a.slug,
+          label: a.name,
+          color: a.color,
+          environment: '',
+          series: sumSeries(keep(a.services)),
+        }))
+        .filter((l) => MEASURES.some((m) => l.series[m].length))
+    : services.map((s, i) => ({
+        key: `${s.name}:${s.environment}:${i}`,
+        label: serviceLabel(s),
+        color: SERVICE_COLORS[i % SERVICE_COLORS.length],
+        environment: s.environment,
+        series: s.series,
+      }))
   const error = usage.error?.message
   const loading = usage.isPending
 
@@ -141,17 +175,17 @@ export function ResourcesView({ nav }: ViewProps) {
     {
       label: 'CPU now',
       value: `${num(
-        services.reduce((s, x) => s + (last(x.series.CPU_USAGE) ?? 0), 0),
+        lines.reduce((s, x) => s + (last(x.series.CPU_USAGE) ?? 0), 0),
         2,
       )} vCPU`,
     },
     {
       label: 'Memory now',
-      value: `${num(services.reduce((s, x) => s + (last(x.series.MEMORY_USAGE_GB) ?? 0), 0))} GB`,
+      value: `${num(lines.reduce((s, x) => s + (last(x.series.MEMORY_USAGE_GB) ?? 0), 0))} GB`,
     },
     {
       label: 'Volumes',
-      value: `${num(services.reduce((s, x) => s + (last(x.series.DISK_USAGE_GB) ?? 0), 0))} GB`,
+      value: `${num(lines.reduce((s, x) => s + (last(x.series.DISK_USAGE_GB) ?? 0), 0))} GB`,
     },
     { label: 'Services', value: String(services.length) },
   ]
@@ -185,7 +219,7 @@ export function ResourcesView({ nav }: ViewProps) {
               <div>
                 <h2>Resources</h2>
                 <p className="muted">
-                  What {app?.name ?? 'the app'}'s Railway services use
+                  What {everyApp ? 'every app' : `${app?.name ?? 'the app'}'s`} Railway services use
                   {app?.project ? ` (project ${app.project})` : ''}
                   {env ? `, in ${env}` : ', in every environment but pull requests'}.
                   {usage.data &&
@@ -195,8 +229,8 @@ export function ResourcesView({ nav }: ViewProps) {
               <RangeSwitch range={range} onChange={setRange} />
             </div>
             {error && <p className="error">Could not read Railway: {error}</p>}
-            {usage.data && !app && <p className="muted">Railway has nothing for this app.</p>}
-            {app && (
+            {usage.data && apps.length === 0 && <p className="muted">Railway has nothing for this app.</p>}
+            {apps.length > 0 && (
               <div className="lfd-figures">
                 {figures.map((f) => (
                   <div key={f.label} className="lfd-figure">
@@ -209,18 +243,18 @@ export function ResourcesView({ nav }: ViewProps) {
           </section>
           <div className="platform-charts">
             {CHARTS.map((c) => (
-              <ResourceChart key={c.measure} services={services} {...c} range={range} loading={loading} error={error} />
+              <ResourceChart key={c.measure} lines={lines} {...c} range={range} loading={loading} error={error} />
             ))}
           </div>
-          {services.length > 0 && (
+          {lines.length > 0 && (
             <section className="panel">
-              <h2>Services</h2>
+              <h2>{everyApp ? 'Apps' : 'Services'}</h2>
               <div className="table-wrap">
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Service</th>
-                      <th className="col-hide-mobile">Environment</th>
+                      <th>{everyApp ? 'App' : 'Service'}</th>
+                      {!everyApp && <th className="col-hide-mobile">Environment</th>}
                       <th className="lfd-right">CPU avg</th>
                       <th className="lfd-right">Memory avg</th>
                       <th className="lfd-right col-hide-mobile">Memory peak</th>
@@ -228,10 +262,10 @@ export function ResourcesView({ nav }: ViewProps) {
                     </tr>
                   </thead>
                   <tbody>
-                    {services.map((s) => (
-                      <tr key={`${s.name}:${s.environment}`}>
-                        <td>{s.name}</td>
-                        <td className="muted col-hide-mobile">{s.environment || '–'}</td>
+                    {lines.map((s) => (
+                      <tr key={s.key}>
+                        <td>{everyApp ? s.label : s.label.replace(/ \(.*\)$/, '')}</td>
+                        {!everyApp && <td className="muted col-hide-mobile">{s.environment || 'other'}</td>}
                         <td className="lfd-right">{num(avg(s.series.CPU_USAGE), 3)}</td>
                         <td className="lfd-right">{num(avg(s.series.MEMORY_USAGE_GB))} GB</td>
                         <td className="lfd-right col-hide-mobile">{num(peak(s.series.MEMORY_USAGE_GB))} GB</td>

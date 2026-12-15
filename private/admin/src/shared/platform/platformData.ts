@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { CURRENT } from '../../lib/route'
 
 /**
  * The platform service's data (private/platform: Railway, Cloudflare, OpenAI, Google, status),
@@ -20,6 +21,17 @@ export async function platformFetch<T>(path: string): Promise<T> {
   const body = (await res.json().catch(() => ({}))) as { detail?: string }
   if (!res.ok) throw new Error(body.detail || `HTTP ${res.status}`)
   return body as T
+}
+
+/**
+ * The slug that shows every app at once (the public hub's "All apps"): the views add up the apps,
+ * split their bars and tables per app, and count what is no app's (other buckets, Cloud projects).
+ * Any other slug shows that one app.
+ */
+export const ALL_APPS = 'all'
+
+export function isAll(slug: string = CURRENT.slug): boolean {
+  return slug === ALL_APPS
 }
 
 export type RangeId = '24h' | '7d' | '30d'

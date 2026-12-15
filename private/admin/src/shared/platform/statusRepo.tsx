@@ -2,34 +2,15 @@ import { CommitLink, ExternalLink, PartNote, StatusBadge, StatusBadges, type Par
 import {
   ago,
   behindBadge,
+  branchBadges,
   ciBadge,
-  ciSummary,
   plural,
   storeRows,
-  type Badge,
   type Branch,
   type RepoStatus,
   type StoreCommit,
   type Stores,
 } from './statusData'
-
-function branchBadges(r: RepoStatus, name: 'main' | 'development'): Badge[] {
-  const out: (Badge | null)[] = []
-  const head = r[name]!
-  if (name === 'main' && r.promote) {
-    out.push(behindBadge({ behind: r.promote.ahead, changed: r.promote.backendChanged }, 'development', 'backend'))
-  }
-  if (name === 'development' && r.promote?.ahead) {
-    out.push({
-      tone: r.promote.backendChanged ? 'warn' : 'neutral',
-      text: `${r.promote.ahead} ahead`,
-      title: `${r.promote.ahead} ahead of main: ${r.promote.backendChanged ? 'the backend changed (make promote takes it live)' : 'no backend change'}`,
-    })
-  }
-  if (name === r.work) out.push(...ciSummary(r.ci, `https://github.com/${r.repo}/actions?query=branch%3A${name}`))
-  else if (name === 'main' && r.mainCi.length) out.push(...ciSummary(r.mainCi, `https://github.com/${r.repo}/commit/${head.sha}/checks`))
-  return out.filter((b): b is Badge => !!b)
-}
 
 function BranchRow({ r, name }: { r: RepoStatus; name: 'main' | 'development' }) {
   const head: Branch | null = r[name]

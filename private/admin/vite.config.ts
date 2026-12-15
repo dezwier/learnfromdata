@@ -1,5 +1,17 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
+import type { Plugin } from 'vite'
+
+// In dev the public hub (src/hub/, built by vite.hub.config.ts) is at /hub/<app>/app/<view> too.
+const hubPages: Plugin = {
+  name: 'lfd-hub-pages',
+  configureServer(server) {
+    server.middlewares.use((req, _res, next) => {
+      if (req.url && /^\/hub\/[a-z0-9-]+\/app(\/[a-z0-9-]*)?(\?.*)?$/.test(req.url)) req.url = '/hub.html'
+      next()
+    })
+  },
+}
 
 // The build is served by the website's nginx at /admin/_app/ (assets) and /admin/<app>/app/
 // (the page). In dev, open http://localhost:5173/admin/<app>/app/: this proxy forwards
@@ -33,7 +45,7 @@ export default defineConfig(({ command, mode }) => {
   }
   return {
     base: command === 'build' ? '/admin/_app/' : '/',
-    plugins: [react()],
+    plugins: [react(), hubPages],
     server: { proxy },
   }
 })

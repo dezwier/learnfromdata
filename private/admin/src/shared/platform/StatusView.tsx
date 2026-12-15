@@ -3,6 +3,10 @@ import { CURRENT } from '../../lib/route'
 import { appOf, plural, problems, timeOf, useStatusRepos, useStatusServices, useStatusStores } from './statusData'
 import { ServicesPanel, StatusBadge, type PartStatus } from './statusParts'
 import { ReleasesPanel, RepositoryPanel } from './statusRepo'
+import { StatusAll } from './statusAll'
+
+/** The public hub's /hub/all/: every app at a glance instead of one app's panels. */
+const ALL = CURRENT.slug === 'all'
 
 function partStatus(q: UseQueryResult<{ errors: string[] }>): PartStatus {
   return { loading: q.isPending, error: q.data ? undefined : q.error?.message, errors: q.data?.errors ?? [] }
@@ -17,6 +21,10 @@ export function StatusView() {
   const reposQ = useStatusRepos()
   const storesQ = useStatusStores()
   const slug = CURRENT.slug
+  if (ALL) {
+    const status = [servicesQ, reposQ, storesQ].map(partStatus)
+    return <StatusAll services={servicesQ.data} repos={reposQ.data} stores={storesQ.data} status={status} />
+  }
 
   const svc = appOf(servicesQ.data, slug)
   const rep = appOf(reposQ.data, slug)

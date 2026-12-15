@@ -2,9 +2,11 @@ import { useQuery } from '@tanstack/react-query'
 import {
   SERVICE_COLORS,
   eur,
+  isAll,
   money,
   platformFetch,
   serviceLabel,
+  type AppUsage,
   type Fx,
   type RangeId,
   type ServiceUsage,
@@ -13,7 +15,7 @@ import {
 /**
  * The platform service's cost data for Costs (Hosting, Storage, AI): OpenAI (api/llm), Cloudflare
  * R2 (api/cloudflare) and Google Cloud (api/google). Railway's comes from useUsage (platformData).
- * Every answer lists all apps; the views keep the current one's.
+ * Every answer lists all apps; the views keep the current one's, or all of them (isAll).
  */
 
 /** [UTC day "2026-12-15", value] */
@@ -78,6 +80,8 @@ export type Cloudflare = {
   connected: boolean
   step?: number
   apps: R2App[]
+  /** Buckets that are no app's: their requests (their storage is not known); null when none. */
+  other?: R2Totals | null
   month: { start: string; cost: number; listCost: number } | null
   errors: string[]
   fx: Fx
@@ -112,6 +116,9 @@ export type Google = {
   /** The billing account's currency (EUR); null when nothing was billed. */
   currency: string | null
   apps: GoogleApp[]
+  /** Cloud projects that are no app's, as one row without their ids, and their cost per day. */
+  otherProjects?: { project: string; cost: number }[]
+  otherDaily?: DayPoint[]
   errors: string[]
   fx: Fx
 }
@@ -173,8 +180,10 @@ export function googleMoney(v: number | null | undefined, currency: string | nul
 }
 export const googleUnit = (currency: string | null): string => (!currency || currency === 'USD' ? 'EUR' : currency)
 
+export type BarSeries = { label: string; color: string; values: number[] }
+
 /** One bar series per key (feature, service), stacked per day, in the order given. */
-export function stackedBars(byKey: Record<string, DayPoint[]>): { label: string; color: string; values: number[] }[] {
+export function stackedBars(byKey: Record<string, DayPoint[]>): BarSeries[] {
   return Object.entries(byKey).map(([label, pts], i) => ({
     label: label || '–',
     color: SERVICE_COLORS[i % SERVICE_COLORS.length],
@@ -189,16 +198,81 @@ export function serviceCostRows(services: ServiceUsage[]): { name: string; color
     .sort((a, b) => b.cost - a.cost)
 }
 
-/** Google is shown for an app with Cloud projects (Hosting) or AI cost in the range (AI), or to say what failed. */
+/** The apps a view shows: every one (all apps), or the current one. */
+export function appsFor<T extends { slug: string }>(apps: T[] | undefined, slug: string): T[] {
+  if (!apps) return []
+  return isAll(slug) ? apps : apps.filter((a) => a.slug === slug)
+}
+
+const sum = <T>(items: T[], value: (x: T) => number): number => items.reduce((s, x) => s + value(x), 0)
+
+/** Google's cost of these apps; for all apps with the Cloud projects that are no app's, so it is the whole bill. */
+export function googleTotal(data: Google, apps: GoogleApp[], all: boolean): number {
+  return sum(apps, (a) => a.cost) + (all ? sum(data.otherProjects ?? [], (o) => o.cost) : 0)
+}
+
+/**
+ * Google is shown for an app with Cloud projects (Hosting) or AI cost in the range (AI), or to say
+ * what failed. All apps: as soon as an app has Cloud projects (AI: with cost in the range); Hosting
+ * also when the billing export is not connected yet, to say so.
+ */
 export function googleShown(data: Google | undefined, slug: string, kind: GoogleKind): boolean {
   if (!data) return false
   if (data.errors.length) return true
-  const app = data.connected ? findApp(data.apps, slug) : undefined
-  return Boolean(app && (kind === 'hosting' || app.cost !== 0))
+  const all = isAll(slug)
+  if (!data.connected) return all && kind === 'hosting'
+  const apps = appsFor(data.apps, slug)
+  return apps.length > 0 && (kind === 'hosting' || googleTotal(data, apps, all) !== 0)
 }
 
-/** Cloudflare is shown for an app with a bucket, or to say what failed. */
+/** Cloudflare is shown for an app with a bucket (all apps: any app with one), or to say what failed. */
 export function cloudflareShown(data: Cloudflare | undefined, slug: string): boolean {
   if (!data) return false
-  return data.errors.length > 0 || (data.connected && Boolean(findApp(data.apps, slug)))
+  return data.errors.length > 0 || (data.connected && appsFor(data.apps, slug).length > 0)
+}
+
+/** All apps' R2 figures added up, with the buckets that are no app's (their requests). */
+export function r2Totals(apps: R2Totals[], other: R2Totals | null | undefined): R2Totals {
+  const rows = other ? [...apps, other] : apps
+  return {
+    storedGb: sum(rows, (r) => r.storedGb),
+    objects: sum(rows, (r) => r.objects),
+    classA: sum(rows, (r) => r.classA),
+    classB: sum(rows, (r) => r.classB),
+  }
+}
+
+/** The apps' OpenAI figures added up. */
+export function llmTotals(apps: LlmApp[]): { costUsd: number; calls: number; tokens: number; images: number } {
+  return {
+    costUsd: sum(apps, (a) => a.costUsd),
+    calls: sum(apps, (a) => a.calls),
+    tokens: sum(apps, (a) => a.tokens),
+    images: sum(apps, (a) => a.images),
+  }
+}
+
+/** Railway's cost bars for all apps: one per app in its own colour, with its projection, the costliest first. */
+export function appCostRows(apps: AppUsage[]): { name: string; color: string; cost: number; projected: number }[] {
+  return apps
+    .map((a) => ({ name: a.name, color: a.color, cost: a.monthCost, projected: a.projectedCost }))
+    .sort((a, b) => b.projected - a.projected)
+}
+
+/** Google's cost per day for all apps: one bar series per app with cost, then the other Cloud projects. */
+export function googleAppBars(data: Google, apps: GoogleApp[]): BarSeries[] {
+  const bars = apps.filter((a) => a.cost).map((a) => ({ label: a.name, color: a.color, values: a.daily.map(([, v]) => v) }))
+  if (data.otherDaily?.some(([, v]) => v)) {
+    bars.push({ label: 'Other Cloud projects', color: SERVICE_COLORS[9], values: data.otherDaily.map(([, v]) => v) })
+  }
+  return bars
+}
+
+/** OpenAI's cost per day for all apps: one bar series per app, then what OpenAI billed that no app recorded. */
+export function llmAppBars(data: Llm, apps: LlmApp[], unrecordedColor: string): BarSeries[] {
+  const bars = apps.map((a) => ({ label: a.name, color: a.color, values: a.daily.map(([, v]) => v) }))
+  if (data.account && data.account.unrecordedUsd > 0) {
+    bars.push({ label: 'Not recorded', color: unrecordedColor, values: data.account.unrecordedDaily.map(([, v]) => v) })
+  }
+  return bars
 }

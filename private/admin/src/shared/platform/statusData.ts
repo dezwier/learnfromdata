@@ -178,15 +178,16 @@ export function serviceBadges(s: ServiceRow, mobile: boolean): Badge[] {
   }
   const d = synced(s.drift, mobile)
   const branch = s.branch ?? 'its branch'
-  if (d?.rewritten) {
-    const why = `its commit is no longer in ${branch}'s history`
-    if (mobile) out.push({ tone: 'warn', text: `not on ${branch}`, title: why })
-    else out.push(d.changed ? { tone: 'warn', text: `older than ${branch}`, title: why } : { tone: 'neutral', text: `same code as ${branch}`, title: why })
-  } else {
-    const b = behindBadge(d, branch, mobile ? 'code' : "service's folder")
-    if (b) out.push(b)
-  }
+  const b = d?.rewritten ? rewrittenBadge(d, branch, mobile) : behindBadge(d, branch, mobile ? 'code' : "service's folder")
+  if (b) out.push(b)
   return out
+}
+
+/** A running commit that is no longer in its branch's history (a force push). */
+export function rewrittenBadge(d: Drift, branch: string, mobile: boolean): Badge {
+  const title = `its commit is no longer in ${branch}'s history`
+  if (mobile) return { tone: 'warn', text: `not on ${branch}`, title }
+  return d.changed ? { tone: 'warn', text: `older than ${branch}`, title } : { tone: 'neutral', text: `same code as ${branch}`, title }
 }
 
 const failed = (r: CiRun) => r.status === 'completed' && !['success', 'skipped', 'cancelled'].includes(r.conclusion ?? '')
@@ -210,6 +211,26 @@ export function ciSummary(runs: CiRun[], allRuns: string): Badge[] {
     out.push({ tone: 'ok', text: 'CI green', title: runs.map((c) => c.workflow).join(', '), href: allRuns })
   }
   return out
+}
+
+/** A branch head's badges: how it stands to the other branch (make promote), then its CI. */
+export function branchBadges(r: RepoStatus, name: 'main' | 'development'): Badge[] {
+  const out: (Badge | null)[] = []
+  const head = r[name]
+  if (!head) return []
+  if (name === 'main' && r.promote) {
+    out.push(behindBadge({ behind: r.promote.ahead, changed: r.promote.backendChanged }, 'development', 'backend'))
+  }
+  if (name === 'development' && r.promote?.ahead) {
+    out.push({
+      tone: r.promote.backendChanged ? 'warn' : 'neutral',
+      text: `${r.promote.ahead} ahead`,
+      title: `${r.promote.ahead} ahead of main: ${r.promote.backendChanged ? 'the backend changed (make promote takes it live)' : 'no backend change'}`,
+    })
+  }
+  if (name === r.work) out.push(...ciSummary(r.ci, `https://github.com/${r.repo}/actions?query=branch%3A${name}`))
+  else if (name === 'main' && r.mainCi.length) out.push(...ciSummary(r.mainCi, `https://github.com/${r.repo}/commit/${head.sha}/checks`))
+  return out.filter((b): b is Badge => !!b)
 }
 
 const pretty = (s: string) => s.toLowerCase().replaceAll('_', ' ')

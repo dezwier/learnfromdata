@@ -3,7 +3,7 @@ import { apiFetch } from '../../../../lib/api'
 /** The Cards tab: concepts, lemmas and cards under one filter set (Talivo `admin_cards.py`). */
 
 export type CardsLevel = 'concepts' | 'lemmas' | 'cards'
-export type EntryKind = 'word' | 'phrase' | 'sentence'
+export type EntryKind = 'word' | 'sentence'
 
 export type CardsFilters = {
   topicIds: number[]

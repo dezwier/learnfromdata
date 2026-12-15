@@ -58,7 +58,6 @@ function ModelFilter({
 
 const ENTRY_KINDS: { value: EntryKind; label: string }[] = [
   { value: 'word', label: 'Word' },
-  { value: 'phrase', label: 'Phrase' },
   { value: 'sentence', label: 'Sentence' },
 ]
 

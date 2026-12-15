@@ -344,4 +344,5 @@ def test_plan_from_what_happened_puts_the_rest_in_life():
             for a, c in [(3000, "Salary"), (10000, "Dividends"), (-1000, "Mortgage"), (-5000, "Stocks"),
                          (-400, "Rekening courant"), (-62, "Groceries"), (-40, "Eating out"), (-8, "Other spending")]]
     s = reports.summarize(rows, date(2026, 3, 1), date(2026, 3, 31))
-    assert reports.plan_from(s) == {("in", "Salary"): 3000, ("out", "Mortgage"): 1000, ("out", "Life"): 110}
+    assert reports.plan_from(s) == {("in", "Salary"): 3000, ("in", "Dividends"): 10000, ("out", "Mortgage"): 1000,
+                                    ("out", "Life"): 110}

@@ -2,10 +2,10 @@
 """The Talivo page's flip cards ("Two sides"): one card from each of four exports, four languages.
 
     python3 website/scripts/make-talivo-cards.py it=~/Downloads/talivo-flashcards-it-en-….pdf \\
-        lt=~/Downloads/talivo-flashcards-lt-en-….pdf am=~/Downloads/ethiopian.pdf fr=~/Downloads/nl-fr.pdf
+        lt=~/Downloads/talivo-flashcards-lt-en-….pdf am=~/Downloads/ethiopian.pdf ja=~/Downloads/talivo-flashcards-jp-en-….pdf
 
 Each export is an A1.1 Vocab deck in the app, A7 landscape. CARDS says which card of it is shown,
-by the word on its back (the learner's own language: English, or Dutch for French). Writes
+by the word on its back (the learner's own language, English here). Writes
 website/public/work/talivo/shop/cards/<code>-<name>-front.jpg (the language learnt) and -back.jpg,
 the faces without their bleed; lib/talivoShop.ts FLIP_CARDS lists them.
 
@@ -31,7 +31,7 @@ CARDS = {
     "it": ("cat", "cat"),
     "lt": ("dog", "dog"),
     "am": ("coffee", "coffee"),
-    "fr": ("bread", "brood"),
+    "ja": ("tea", "tea"),
 }
 
 

@@ -29,7 +29,7 @@ export const FLIP_CARDS: CardFace[] = [
   { file: "it-cat", front: "Gatto", back: "Cat", language: "Italian", native: "English" },
   { file: "lt-dog", front: "Šuo", back: "Dog", language: "Lithuanian", native: "English" },
   { file: "am-coffee", front: "ቡና, Bunna", back: "Coffee", language: "Amharic", native: "English" },
-  { file: "fr-bread", front: "Pain", back: "Brood", language: "French", native: "Dutch" },
+  { file: "ja-tea", front: "お茶, Ocha", back: "Tea", language: "Japanese", native: "English" },
 ];
 
 /** A pack of the app (A1.1, A1.2, ...): on the waitlist as is, when buying as a set in stock

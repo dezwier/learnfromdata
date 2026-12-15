@@ -152,53 +152,6 @@ function monthsChart(el, months) {
   el.append(svg);
 }
 
-// ---- balance line ---------------------------------------------------------------------------
-function balanceChart(el, points) {
-  el.replaceChildren();
-  if (points.length < 2) {
-    el.append(h("div", { class: "empty" }, "Not enough history yet for a balance over time."));
-    return;
-  }
-  const W = Math.max(320, el.clientWidth || 800), H = 220, L = 56, R = 12, T = 10, B = 28;
-  const vals = points.map((p) => p.balance);
-  let lo = Math.min(0, ...vals), hi = Math.max(...vals);
-  const ticks = niceTicks(lo, hi);
-  lo = Math.min(lo, ticks[0]); hi = ticks[ticks.length - 1];
-  const x = (i) => L + (W - L - R) * (i / (points.length - 1));
-  const y = (v) => T + (H - T - B) * (1 - (v - lo) / (hi - lo || 1));
-  const svg = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Balance over time" });
-  svg.append(s("g", { class: "grid" }, ticks.map((t) => s("line", { x1: L, x2: W - R, y1: y(t), y2: y(t) }))));
-  svg.append(s("g", {}, ticks.map((t) => s("text", { x: L - 8, y: y(t) + 4, "text-anchor": "end" }, short(t)))));
-  const d = points.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.balance).toFixed(1)}`).join("");
-  svg.append(s("path", { class: "area", d: `${d}L${x(points.length - 1)},${y(Math.max(lo, 0))}L${x(0)},${y(Math.max(lo, 0))}Z` }));
-  svg.append(s("path", { class: "line", d }));
-  if (lo < 0) svg.append(s("line", { class: "base", x1: L, x2: W - R, y1: y(0), y2: y(0) }));
-  // month marks along the bottom
-  const firsts = points.map((p, i) => [p, i]).filter(([p], i) => p.day.endsWith("-01") || i === 0);
-  const every = Math.ceil(firsts.length / Math.max(1, Math.floor((W - L) / 64)));
-  firsts.forEach(([p, i], k) => {
-    if (k % every) return;
-    svg.append(s("text", { x: x(i), y: H - 8, "text-anchor": k === 0 ? "start" : "middle" },
-      monthLabel(p.day.slice(0, 7), p.day.slice(5, 7) === "01" || k === 0)));
-  });
-  const cross = s("line", { class: "cross", y1: T, y2: H - B, visibility: "hidden" });
-  const dot = s("circle", { class: "dot", r: 4.5, visibility: "hidden" });
-  svg.append(cross, dot);
-  const hit = s("rect", { x: L, y: T, width: W - L - R, height: H - T - B, fill: "transparent" });
-  hit.addEventListener("mousemove", (ev) => {
-    const box = svg.getBoundingClientRect();
-    const px = (ev.clientX - box.left) * (W / box.width);
-    const i = Math.max(0, Math.min(points.length - 1, Math.round(((px - L) / (W - L - R)) * (points.length - 1))));
-    const p = points[i];
-    cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.setAttribute("visibility", "visible");
-    dot.setAttribute("cx", x(i)); dot.setAttribute("cy", y(p.balance)); dot.setAttribute("visibility", "visible");
-    showTip(ev, `<b>${dayLabel(p.day)}</b><div class="r"><span>Balance</span><span>${money(p.balance)}</span></div>`);
-  });
-  hit.addEventListener("mouseleave", () => { hideTip(); cross.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); });
-  svg.append(hit);
-  el.append(svg);
-}
-
 // ---- categories ------------------------------------------------------------------------------
 function catList(el, cats, kind) {
   el.replaceChildren();
@@ -553,7 +506,7 @@ async function loadData(opts = {}) {
   const [start, end] = range(state.period);
   const qs = `start=${start}&end=${end}&account=${encodeURIComponent(state.account)}`;
   const plan = state.mode === "plan";
-  for (const id of ["#balance-card", "#pivot-card", "#tx-card"]) $(id).hidden = plan;
+  for (const id of ["#pivot-card", "#tx-card"]) $(id).hidden = plan;
   $("#plan-card").hidden = !plan;
   if (plan && !opts.keepPlan) loadPlan();
   const [o, t] = await Promise.all([api(`/api/overview?${qs}&mode=${state.mode}`),
@@ -562,8 +515,6 @@ async function loadData(opts = {}) {
   state.txs = t.transactions;
   renderTiles(o);
   monthsChart($("#months-chart"), o.months);
-  balanceChart($("#balance-chart"), o.balances);
-  $("#balance-note").textContent = o.balances.length && o.balances[0].day > start ? `known from ${dayLabel(o.balances[0].day)}` : "";
   $("#out-total").textContent = money0(o.spending);
   $("#in-total").textContent = money0(o.income);
   renderCats();
@@ -646,7 +597,6 @@ addEventListener("resize", () => {
   resizeT = setTimeout(() => {
     if (!state.overview) return;
     monthsChart($("#months-chart"), state.overview.months);
-    balanceChart($("#balance-chart"), state.overview.balances);
   }, 150);
 });
 

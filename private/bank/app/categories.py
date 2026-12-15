@@ -21,6 +21,15 @@ OTHER_OUT = "Other spending"
 # Your own brokerage account: money in and out is moved between your own accounts.
 BROKERS = ["bolero", "degiro", "saxo bank", "keytrade", "meesman", "trade republic", "lynx ", "rebel ",
            "medirect", "easyvest"]
+# What your company pays you, from its account to yours: income on your side, a cost on its side,
+# though both accounts are yours (see `categorize`). Other moves between them (expenses paid back)
+# stay transfers.
+PAID_TO_YOU = [("Salary", re.compile(r"(?<![a-z])(loon|salaris|salaire|wedde|bezoldiging|remuneration)(?![a-z])")),
+               ("Rent", re.compile(r"(?<![a-z])(huur|loyer)(?![a-z])")),
+               ("Dividends", re.compile(r"(?<![a-z])(dividend|dividende|vvpr)"))]
+# Categories without words of their own, to choose on the page.
+EXTRA_IN = ["Business income"]
+EXTRA_OUT = ["Salary", "Dividends"]
 # A loan repayment goes to your own name but is a cost (see `categorize`).
 LOAN = re.compile(r"krediet|lening|hypothe|credit|pret ")
 
@@ -63,8 +72,10 @@ OUT_RULES: list[tuple[str, list[str]]] = [
                    "totalenergies power", "fluvius", "water-link", "watergroep", "farys", "pidpa", "aquafin",
                    "vivaqua", "swde", "proximus", "telenet", "orange belgium", "base ", "mobile vikings",
                    "scarlet", "voo", "edpnet", "hey!", "digi "]),
-    ("Housing", ["huur", "loyer", "rent ", "hypotheek", "hypothecaire", "woonkrediet", "woningkrediet", "woonlening", "credit logement",
-                 "syndic", "immo", "notaris", "notaire", "vme ", "acp "]),
+    ("Mortgage", ["hypotheek", "hypothecaire", "woonkrediet", "woningkrediet", "woonlening", "credit logement",
+                  "credit hypothecaire", "notaris", "notaire"]),
+    ("Syndicus", ["syndic", "vme ", "acp ", "mede-eigendom", "copropriete"]),
+    ("Rent", ["huur", "loyer", "rent ", "immo"]),
     ("Insurance", ["verzekering", "assurance", "insurance", "ag insurance", "ethias", "axa", "p&v", "baloise",
                    "allianz", "dkv", "vivium", "argenta assur", "federale verzekering", "kbc verzekeringen"]),
     ("Health", ["apotheek", "pharmacie", "pharmacy", "ziekenhuis", "hopital", "hôpital", "uz ", "az ",
@@ -97,8 +108,11 @@ IN_RULES: list[tuple[str, list[str]]] = [
     ("Refunds", ["terugbetaling", "remboursement", "refund", "teruggave", "restitution", "mutualiteit",
                  "ziekenfonds", "solidaris", "helan", "partena", "cm ", "verzekering", "paypal"]),
     ("Taxes", ["fod financien", "spf finances", "belastingdienst", "belasting", "impot"]),
+    ("Dividends", ["dividend", "vvpr"]),
+    ("Rent", ["huur", "loyer"]),
+    ("Syndicus", ["syndic", "vme ", "acp "]),
     ("Interest", ["interest", "intrest", "rente ", "getrouwheidspremie", "basisrente", "prime de fidelite"]),
-    ("Investments", ["dividend", "coupon", "aandelen"]),
+    ("Investments", ["coupon", "aandelen"]),
 ]
 
 
@@ -178,10 +192,13 @@ def categorize(amount: float, counterparty: str, text: str, counterparty_iban: s
                own_ibans: frozenset[str] | set[str] = frozenset(), mine: dict[str, str] | None = None) -> str:
     """The category of one transaction. `mine`: your own rules, counterparty key -> category."""
     iban = (counterparty_iban or "").replace(" ", "").upper()
-    if iban and iban in own_ibans:
-        return TRANSFER
-    if (counterparty and "~" + " ".join(_name_tokens(counterparty)) in own_ibans
-            and not LOAN.search(fold(text))):
+    own = (bool(iban) and iban in own_ibans) or (
+        bool(counterparty) and "~" + " ".join(_name_tokens(counterparty)) in own_ibans and not LOAN.search(fold(text)))
+    if own:
+        message = fold(text)
+        for category, pattern in PAID_TO_YOU:
+            if pattern.search(message):
+                return category
         return TRANSFER
     if mine:
         key = counterparty_key(counterparty, iban)
@@ -199,7 +216,7 @@ def categorize(amount: float, counterparty: str, text: str, counterparty_iban: s
 def all_categories() -> dict[str, list[str]]:
     """Every built-in category, for the picker on the page."""
     return {
-        "income": [c for c, _ in IN_RULES] + [OTHER_IN],
-        "spending": [c for c, _ in OUT_RULES] + [OTHER_OUT],
+        "income": [c for c, _ in IN_RULES] + EXTRA_IN + [OTHER_IN],
+        "spending": [c for c, _ in OUT_RULES] + EXTRA_OUT + [OTHER_OUT],
         "both": [TRANSFER],
     }

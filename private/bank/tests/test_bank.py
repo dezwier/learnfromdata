@@ -25,7 +25,7 @@ def test_categories_from_name_and_message():
     assert categorize(-30, "Uber Eats", "") == "Eating out"  # before Transport's "uber"
     assert categorize(-15, "Uber BV", "") == "Transport"
     assert categorize(3400, "Studio NV", "Loon 03/2026") == "Salary"
-    assert categorize(-1150, "Immo X", "Huur april") == "Housing"
+    assert categorize(-1150, "Immo X", "Huur april") == "Rent"
     assert categorize(-100, "", "Geldopname aan automaat") == "Cash"
     assert categorize(-9, "Unknown shop", "") == categories.OTHER_OUT
     assert categorize(9, "Someone", "") == categories.OTHER_IN
@@ -39,7 +39,7 @@ def test_short_words_only_as_whole_words():
 
 def test_own_transfers_and_my_rules_win():
     own = {"BE71096123456769"}
-    assert categorize(-500, "", "Loon", "BE71 0961 2345 6769", own) == TRANSFER
+    assert categorize(-500, "", "Sparen", "BE71 0961 2345 6769", own) == TRANSFER
     assert categorize(-20, "Colruyt Gent", "", mine={"colruyt gent": "Eating out"}) == "Eating out"
     assert categorize(-20, "", "", "BE12000000000001", mine={"BE12000000000001": "Housing"}) == "Housing"
 
@@ -207,7 +207,7 @@ def test_demo_overview(monkeypatch):
         assert ov["income"] > 0 and ov["spending"] > 0
         assert ov["balances"][-1]["balance"] == ov["balance"] == 20650
         names = {cat["name"] for cat in ov["spending_categories"]}
-        assert {"Groceries", "Housing", "Eating out"} <= names
+        assert {"Groceries", "Rent", "Eating out"} <= names
         assert TRANSFER not in names
         txs = c.get("/api/transactions", params={"start": f"{today.year}-01-01"}).json()["transactions"]
         assert any(t["pending"] for t in txs)
@@ -237,7 +237,7 @@ def test_card_payments_and_own_names():
     assert merchant("Huur april") == ""
     own = own_markers([{"iban": "BE12 3456 7890 1234", "name": "PEETERS JOSé"}])
     assert categorize(-44, "J. PEETERS", "Refund uber", "NL00BUNQ0000000000", own) == TRANSFER
-    assert categorize(-305, "PEETERS JOSé", "Woningkrediet Terugbetaling", "BE00", own) == "Housing"
+    assert categorize(-305, "PEETERS JOSé", "Woningkrediet Terugbetaling", "BE00", own) == "Mortgage"
     assert categorize(-25000, "BOLERO 1234567", "") == TRANSFER
     assert categorize(-955, "", "KBC-Kredietkaart Afrekening 100") == "Credit card"
     assert categorize(-20, "A. Janssens  Jose Peeters CJ", "", "NL28", own) == categories.OTHER_OUT
@@ -252,3 +252,18 @@ def test_label_uses_the_shop_of_a_card_payment():
          "text": "AH 3024 BE9000 GENT Betaling met Apple Pay via Debit Mastercard"}
     (out,) = reports.label([t], set(), {"ah 3024": "Eating out"})
     assert out["who"] == "ah 3024" and out["category"] == "Eating out" and reports.display_name(out) == "AH 3024"
+
+
+def test_pay_from_your_company_is_income():
+    own = categories.own_markers([{"iban": "BE11 1111 1111 1111", "name": "PEETERS JOSé"},
+                                  {"iban": "BE22 2222 2222 2222", "name": "STUDIO PEETERS COMMV"}])
+    company, me = "BE22222222222222", "BE11111111111111"
+    assert categorize(3000, "STUDIO PEETERS COMMV", "STUDIO PEETERS COMMV Overschrijving LOON", company, own) == "Salary"
+    assert categorize(-3000, "PEETERS JOSé", "PEETERS JOSé Overschrijving LOON", me, own) == "Salary"
+    assert categorize(400, "STUDIO PEETERS COMMV", "Overschrijving HUUR", company, own) == "Rent"
+    assert categorize(5000, "STUDIO PEETERS COMMV", "Dividend 2025", company, own) == "Dividends"
+    assert categorize(40, "STUDIO PEETERS COMMV", "Onkosten maart", company, own) == TRANSFER
+    assert categorize(-100, "", "", "", own, {"parkhof": "Syndicus"}) == categories.OTHER_OUT  # no name: no rule
+    assert categorize(-100, "Parkhof", "123", "", own, {"parkhof": "Syndicus"}) == "Syndicus"
+    assert categorize(50, "VME PARKHOF", "Overschrijving", "BE00", own) == "Syndicus"
+    assert "Salary" in categories.all_categories()["spending"]

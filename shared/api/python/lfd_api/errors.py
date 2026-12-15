@@ -77,9 +77,10 @@ def add_error_handlers(
     @app.exception_handler(RequestValidationError)
     async def validation_exception_handler(request: Request, exc: RequestValidationError):
         # A validator's ValueError sits in ctx as an exception object: encode it, or the 422 is a 500.
+        # Warnings, not errors: a bad request is the caller's mistake (often a bot), not a crash for Sentry.
         errors = jsonable_encoder(exc.errors())
         if not echo_validation_body:
-            logger.error("Validation error on %s %s: %s", request.method, request.url.path, exc.errors())
+            logger.warning("Validation error on %s %s: %s", request.method, request.url.path, exc.errors())
             return JSONResponse(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, content={"detail": errors})
         body_content = None
         if "multipart/form-data" not in request.headers.get("content-type", ""):
@@ -88,9 +89,9 @@ def add_error_handlers(
                 body_content = body.decode("utf-8") if body else None
             except Exception:  # noqa: BLE001
                 body_content = None
-        logger.error("Validation error on %s %s", request.method, request.url.path)
-        logger.error("Request body: %s", body_content if body_content else "empty or multipart")
-        logger.error("Validation errors: %s", exc.errors())
+        logger.warning("Validation error on %s %s", request.method, request.url.path)
+        logger.warning("Request body: %s", body_content if body_content else "empty or multipart")
+        logger.warning("Validation errors: %s", exc.errors())
         return JSONResponse(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             content={"detail": errors, "body": body_content},

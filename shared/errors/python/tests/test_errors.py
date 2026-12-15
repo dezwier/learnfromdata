@@ -22,8 +22,22 @@ def test_off_in_development_and_tests(monkeypatch):
     init.assert_not_called()
 
 
+def _no_environment(monkeypatch):
+    for name in ("SENTRY_ENVIRONMENT", "ENVIRONMENT", "RAILWAY_ENVIRONMENT_NAME"):
+        monkeypatch.delenv(name, raising=False)
+
+
+def test_staging_from_sentry_or_railway_environment(monkeypatch):
+    for name in ("SENTRY_ENVIRONMENT", "RAILWAY_ENVIRONMENT_NAME"):
+        _no_environment(monkeypatch)
+        monkeypatch.setenv(name, "staging")
+        with mock.patch("sentry_sdk.init") as init, mock.patch("sentry_sdk.set_tag"):
+            assert lfd_errors.init(DSN, app="x-api") is True
+        assert init.call_args.kwargs["environment"] == "staging"
+
+
 def test_on_errors_only_with_railway_release(monkeypatch):
-    monkeypatch.delenv("ENVIRONMENT", raising=False)
+    _no_environment(monkeypatch)
     monkeypatch.setenv("RAILWAY_GIT_COMMIT_SHA", "abcdef1234567890")
     with mock.patch("sentry_sdk.init") as init, mock.patch("sentry_sdk.set_tag"):
         assert lfd_errors.init(DSN, app="x-api") is True

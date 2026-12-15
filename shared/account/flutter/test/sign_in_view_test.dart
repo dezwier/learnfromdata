@@ -158,6 +158,36 @@ void main() {
     expect(signedIn, 1);
   });
 
+  testWidgets('sign up with an existing email and its password signs in, keeping its username', (tester) async {
+    final saved = <String>[];
+    var signedIn = 0;
+    when(() => auth.createUserWithEmailAndPassword(email: any(named: 'email'), password: any(named: 'password')))
+        .thenThrow(FirebaseAuthException(code: 'email-already-in-use'));
+    await pump(tester, view(saveUsername: (name) async => saved.add(name), onSignedIn: () => signedIn++));
+    await fillSignUp(tester);
+    verify(() => auth.signInWithEmailAndPassword(email: 'rex@example.com', password: 'longenough')).called(1);
+    verify(() => backend.signedIn('fb')).called(1);
+    verifyNever(() => user.updateDisplayName(any()));
+    expect(saved, isEmpty);
+    expect(signedIn, 1);
+    expect(errors, isEmpty);
+  });
+
+  testWidgets('sign up with an existing email and another password says so', (tester) async {
+    var signedIn = 0;
+    when(() => auth.createUserWithEmailAndPassword(email: any(named: 'email'), password: any(named: 'password')))
+        .thenThrow(FirebaseAuthException(code: 'email-already-in-use'));
+    when(() => auth.signInWithEmailAndPassword(email: any(named: 'email'), password: any(named: 'password')))
+        .thenThrow(FirebaseAuthException(code: 'invalid-credential'));
+    await pump(tester, view(saveUsername: (_) async {}, onSignedIn: () => signedIn++));
+    await fillSignUp(tester);
+    expect(errors, [
+      'This email already has an account, with another password or with Google or Apple. Sign in instead.',
+    ]);
+    expect(signedIn, 0);
+    verifyNever(() => backend.signedIn(any()));
+  });
+
   testWidgets('no saveUsername: no Username field', (tester) async {
     await pump(tester, view());
     await tester.tap(find.text("Don't have an account? Sign up"));

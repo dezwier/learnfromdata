@@ -203,8 +203,10 @@ class SignInViewState extends State<SignInView> with SingleTickerProviderStateMi
       return;
     }
     await _run(SignInMethod.password, () async {
-      await widget.account.createAccount(address, newPassword.text, displayName: save == null ? null : name);
-      if (save != null) {
+      final created =
+          await widget.account.createAccount(address, newPassword.text, displayName: save == null ? null : name);
+      // An existing account signed in instead keeps its own username.
+      if (created && save != null) {
         try {
           await save(name);
         } catch (error) {

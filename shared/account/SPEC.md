@@ -35,16 +35,16 @@ Firebase project setting: **one account per email address** (the default). Each 
 | Action | Behaviour |
 | --- | --- |
 | Sign in with email | Firebase email/password sign-in, then the session exchange. |
-| Create account with email | Firebase creates the user, then the session exchange creates the app user. |
+| Create account with email | Firebase creates the user, then the session exchange creates the app user. An email that already has an account signs in to it when the password is that account's, keeping its username; any other password: "This email already has an account, with another password or with Google or Apple. Sign in instead." |
 | Forgot password | Firebase sends a reset email. The screen always says "If an account exists, we sent a link", so it does not reveal who is registered. |
-| Continue with Google / Apple | One button signs in or creates the account. Native picker on Android and iOS, popup on web. Cancelling is silent. |
+| Continue with Google / Apple | One button signs in or creates the account, the same on both tabs (the Sign up tab's username is not used: a new account gets one from its email). Native picker on Android and iOS, popup on web. Cancelling is silent. |
 | Email already used by another method | Message: "This email already has an account. Sign in with your original method, then link {provider} in Account settings." |
 
 `SignInView(account: ...)` is this screen, the same in every app (Talivo's): a Sign in and a Sign up tab, each a card with the fields and a filled button; under it "Or continue with" and Google and Apple side by side, the same size and shape, where `account.isAvailable` says so: Google outlined with its four-colour G, Apple in black (white in dark mode) with the Apple logo and "Apple" (both logos drawn in the package); a link to the other tab. Forgot password asks for the email in a dialog, prefilled. The Sign up tab has Username, Email and Password. Only colours (the app's theme), texts and what is above the tabs differ:
 
 | Option | |
 | --- | --- |
-| `saveUsername` | saves the Sign up tab's username once the new account is signed in (the app's profile endpoint). A refused username is said; the account stays, with the username the backend made, changeable in Profile. Without it the field is hidden |
+| `saveUsername` | saves the Sign up tab's username once a new account is signed in (not when Sign up signed in to an existing one) (the app's profile endpoint). A refused username is said; the account stays, with the username the backend made, changeable in Profile. Without it the field is hidden |
 | `onError`, `onNotice`, `errorMessage` | the app's toasts or snackbars; default a snackbar and `accountErrorMessage` |
 | `onSignedIn` | after a sign-in that went through |
 | `header`, `footer` | the app's logo above the tabs; a slot under each tab (the apps' debug quick logins) |

@@ -67,17 +67,44 @@ class AccountController extends ChangeNotifier {
         },
       );
 
-  Future<void> createAccount(String email, String password, {String? displayName}) => _guard(
+  /// Creates the account; true when it is new. An email that already has an
+  /// account with this password signs in to it instead (false), so the Sign up
+  /// tab works for someone who already signed up. Any other password for that
+  /// email is [AccountError.emailInUse].
+  Future<bool> createAccount(String email, String password, {String? displayName}) => _guard(
         SignInMethod.password,
         () async {
           _checkPassword(password);
-          final result =
-              await _auth.createUserWithEmailAndPassword(email: email.trim(), password: password);
+          final address = email.trim();
+          final UserCredential result;
+          try {
+            result = await _auth.createUserWithEmailAndPassword(email: address, password: password);
+          } on FirebaseAuthException catch (e) {
+            if (e.code != 'email-already-in-use') rethrow;
+            await _signInExisting(address, password);
+            return false;
+          }
           final name = displayName?.trim() ?? '';
           if (name.isNotEmpty) await result.user?.updateDisplayName(name);
           await _startSession(result.user);
+          return true;
         },
       );
+
+  Future<void> _signInExisting(String email, String password) async {
+    final UserCredential existing;
+    try {
+      existing = await _auth.signInWithEmailAndPassword(email: email, password: password);
+    } on FirebaseAuthException catch (e) {
+      if (AccountException.fromFirebase(e).error != AccountError.wrongPassword) rethrow;
+      throw const AccountException(
+        AccountError.emailInUse,
+        'This email already has an account, with another password or with Google or Apple. '
+        'Sign in instead.',
+      );
+    }
+    await _startSession(existing.user);
+  }
 
   /// Sends a reset link. Does not reveal whether the email is registered.
   Future<void> sendPasswordReset(String email) => _guard(SignInMethod.password, () async {

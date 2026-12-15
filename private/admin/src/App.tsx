@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useState } from 'react'
 import './App.css'
 import { appFor, pagesFor } from './apps'
+import { TabIcon } from './components/TabIcon'
 import { GATEWAY, tellPage } from './lib/gateway'
 import { CURRENT, pathFor, routeFromPathname } from './lib/route'
 import {
@@ -72,9 +73,11 @@ function App() {
               key={p.id}
               type="button"
               className={page === p.id ? 'tab active' : 'tab'}
+              aria-current={page === p.id ? 'page' : undefined}
               onClick={() => go(p.id)}
             >
-              {p.label}
+              <TabIcon id={p.id} />
+              <span className="tab-label">{p.label}</span>
             </button>
           ))}
         </nav>

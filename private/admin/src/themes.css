@@ -178,8 +178,16 @@
   }
   :root.lfd-flow .app-chrome .app-nav .tab {
     flex: none;
+    flex-direction: row;
+    gap: 0.35rem;
     min-height: 0;
-    padding: 0.4rem 0.65rem;
+    padding: 0.4rem 0.7rem 0.4rem 0.6rem;
+    font-size: 0.82rem;
+    border-radius: 999px;
+  }
+  :root.lfd-flow .app-chrome .app-nav .tab .tab-icon {
+    width: 15px;
+    height: 15px;
   }
   :root.lfd-flow .main--with-bottom-nav {
     padding-bottom: 1.5rem;

@@ -5,7 +5,7 @@ import type { CardsDimensions, CardsFilters, CardsLevel } from '../lib/contracts
 export const LEVELS: { id: CardsLevel; label: string; note: string }[] = [
   { id: 'concepts', label: 'Concepts', note: 'One per meaning, across languages: its image.' },
   { id: 'lemmas', label: 'Lemmas', note: 'One per concept and language: its text.' },
-  { id: 'cards', label: 'Cards', note: 'One per lemma and explanation language: its grammar breakdown.' },
+  { id: 'cards', label: 'Cards', note: 'One per lemma and explanation language: its lemma breakdown.' },
 ]
 
 export const EMPTY_FILTERS: CardsFilters = {

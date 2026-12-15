@@ -17,7 +17,7 @@ const CARD_STATES = ['current', 'older', 'missing'] as const
 const PAIR_USERS = [{ key: 'users', label: 'Users', color: USER_COLORS.users }]
 const LIMIT = 50
 
-/** Cards: one per lemma and explanation language; the grammar breakdown lives here. */
+/** Cards: one per lemma and explanation language; the lemma breakdown lives here. */
 export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) {
   const stats = useQuery({
     queryKey: ['admin', 'cards', 'cards', 'stats', filters],
@@ -100,7 +100,7 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
       <GeneratePanel
         jobType="grammar_breakdown_prefill"
         title="Generate breakdowns"
-        what="grammar breakdowns"
+        what="lemma breakdowns"
         candidates={s?.candidates}
         candidatesLoading={stats.isFetching}
         filters={filters}

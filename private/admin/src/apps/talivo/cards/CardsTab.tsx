@@ -17,7 +17,7 @@ import './cards.css'
 /**
  * Talivo's Cards tab: three levels under one set of filters (left).
  * Concepts (one per meaning: its image), lemmas (one per concept and language: its text),
- * cards (one per lemma and explanation language: its grammar breakdown). Each level has its
+ * cards (one per lemma and explanation language: its lemma breakdown). Each level has its
  * charts, a generate button running the nightly prefill on what the filters leave to make, and
  * its table. The filters start on A1.1.
  */

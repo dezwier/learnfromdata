@@ -161,5 +161,9 @@ run_worker(steps=[do_one_thing], sweeps=[Sweep(60, housekeeping)], idle_seconds=
 ```
 
 Steps go in priority order; when none had work the worker sleeps `idle_seconds`. Errors are
-logged and never stop the worker. On SIGTERM (a deploy) the current job finishes, then the
-worker stops, so a deploy never cuts a job in half.
+logged and never stop the worker. On SIGTERM (a deploy) the worker takes no new job and stops
+once the current one finishes. Railway kills the old container a few seconds after SIGTERM, so a
+job longer than that is cut: its lease runs out and the sweep retries or fails it. A long job
+therefore keeps a short lease that its progress renews (never a lease as long as the job), and
+stops between steps when the worker's `stop` event is set (pass your own `stop` to
+`run_queue_worker` and check it), ending as failed or retried rather than looking still running.

@@ -20,6 +20,8 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
+from . import categories
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS links (
     session_id TEXT PRIMARY KEY,
@@ -127,14 +129,7 @@ def take_state(state: str) -> dict | None:
         return dict(row) if row else None
 
 
-_COMPANY = re.compile(r"\b(comm\.?\s?v|bvba|bv|nv|srl|sprl|sa|vof|cv|scrl|asbl|vzw)\.?$", re.I)
-
-
-def is_business(a: dict) -> bool:
-    """A company's account: KBC calls the product "Business ...", or the holder is a company
-    ("... COMMV", "... BV"). It starts left out of "All accounts", which is about your own money."""
-    return bool(re.search(r"business|zakelijk|professional", a.get("product") or "", re.I)
-                or _COMPANY.search((a.get("name") or "").strip()))
+is_business = categories.is_business
 
 
 def save_link(session_id: str, aspsp: str, country: str, valid_until: str, accounts: list[dict]) -> None:

@@ -288,6 +288,8 @@ def test_money_to_an_account_out_of_view_counts():
     both = categories.own_markers([me, co], [me, co])
     mine = categories.own_markers([me, co], [me])
     assert categorize(-500, "STUDIO PEETERS COMMV", "", "BE22222222222222", both) == TRANSFER
-    assert categorize(-500, "STUDIO PEETERS COMMV", "", "BE22222222222222", mine) == categories.OTHER_OWN
-    assert categorize(80, "STUDIO PEETERS COMMV", "Onkosten", "BE22222222222222", mine) == categories.OTHER_OWN
+    assert categorize(-500, "STUDIO PEETERS COMMV", "", "BE22222222222222", mine) == "Rekening courant"
+    assert categorize(80, "STUDIO PEETERS COMMV", "Onkosten", "BE22222222222222", mine) == "Rekening courant"
+    other = categories.own_markers([me, co, {"iban": "BE33 3333 3333 3333", "name": "PEETERS JOSé"}], [me])
+    assert categorize(-50, "PEETERS JOSé", "", "BE33333333333333", other) == categories.OTHER_OWN
     assert categorize(3000, "STUDIO PEETERS COMMV", "LOON", "BE22222222222222", mine) == "Salary"

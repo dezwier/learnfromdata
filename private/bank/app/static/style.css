@@ -79,6 +79,8 @@ main { max-width: 1280px; margin: 0 auto; padding: 20px 24px 60px; display: flex
 .acc .iban { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .acc strong { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 4px; }
 .acc.total { background: var(--soft); }
+.acc.apart { border-style: dashed; }
+.acc.apart strong { color: var(--muted); }
 .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
 .tile { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
 .tile span { color: var(--muted); font-size: 13.5px; display: flex; align-items: center; gap: 6px; }

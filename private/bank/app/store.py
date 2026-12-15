@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sqlite3
 import time
 from contextlib import contextmanager
@@ -126,6 +127,16 @@ def take_state(state: str) -> dict | None:
         return dict(row) if row else None
 
 
+_COMPANY = re.compile(r"\b(comm\.?\s?v|bvba|bv|nv|srl|sprl|sa|vof|cv|scrl|asbl|vzw)\.?$", re.I)
+
+
+def is_business(a: dict) -> bool:
+    """A company's account: KBC calls the product "Business ...", or the holder is a company
+    ("... COMMV", "... BV"). It starts left out of "All accounts", which is about your own money."""
+    return bool(re.search(r"business|zakelijk|professional", a.get("product") or "", re.I)
+                or _COMPANY.search((a.get("name") or "").strip()))
+
+
 def save_link(session_id: str, aspsp: str, country: str, valid_until: str, accounts: list[dict]) -> None:
     """A new bank login: it replaces an earlier one at the same bank, keeping the history of the
     accounts it gives again (same account number) under their new id."""
@@ -143,7 +154,8 @@ def save_link(session_id: str, aspsp: str, country: str, valid_until: str, accou
                 "iban = excluded.iban, name = excluded.name, product = excluded.product, "
                 "currency = excluded.currency, kind = excluded.kind",
                 (a["uid"], session_id, a.get("iban") or "", a.get("name") or "", a.get("product") or "",
-                 a.get("currency") or "EUR", a.get("kind") or "", prev["hidden"] if prev else 0))
+                 a.get("currency") or "EUR", a.get("kind") or "",
+                 prev["hidden"] if prev else int(is_business(a))))
             if prev:  # the same account under a new id: its history moves along
                 for table in ("balances", "transactions"):
                     con.execute(f"UPDATE OR IGNORE {table} SET uid = ? WHERE uid = ?", (a["uid"], prev["uid"]))

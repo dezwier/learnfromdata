@@ -267,3 +267,12 @@ def test_pay_from_your_company_is_income():
     assert categorize(-100, "Parkhof", "123", "", own, {"parkhof": "Syndicus"}) == "Syndicus"
     assert categorize(50, "VME PARKHOF", "Overschrijving", "BE00", own) == "Syndicus"
     assert "Salary" in categories.all_categories()["spending"]
+
+
+def test_a_company_account_starts_out_of_all_accounts():
+    assert store.is_business({"product": "KBC Business PRO Account Package", "name": "X"})
+    assert store.is_business({"product": "Zichtrekening", "name": "STUDIO PEETERS COMMV"})
+    assert not store.is_business({"product": "KBC Plus Account", "name": "PEETERS JOSé"})
+    store.save_link("s", "KBC", "BE", "2030-01-01", [{"uid": "me", "iban": "BE1", "name": "PEETERS JOSé"},
+                                                    {"uid": "co", "iban": "BE2", "name": "STUDIO PEETERS BV"}])
+    assert {a["uid"]: a["hidden"] for a in store.accounts()} == {"me": 0, "co": 1}

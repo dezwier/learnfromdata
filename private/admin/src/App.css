@@ -853,7 +853,7 @@ select {
 }
 
 .guides-pair-table .col-cefr {
-  width: 4.5rem;
+  width: 1%;
   white-space: nowrap;
 }
 
@@ -871,8 +871,25 @@ select {
 .guides-pair-table th,
 .guides-pair-table td {
   white-space: nowrap;
-  padding-top: 0.3rem;
-  padding-bottom: 0.3rem;
+  padding: 0.3rem 0.45rem;
+}
+
+/* Fits its panel: below 760px the lesson and quiz bars go (the counts stay), below 620px the
+   question count too. */
+.guides-pair-table-wrap {
+  container-type: inline-size;
+}
+
+@container (max-width: 760px) {
+  .guides-pair-table .guides-state-bar {
+    display: none;
+  }
+}
+
+@container (max-width: 620px) {
+  .guides-pair-table .col-questions {
+    display: none;
+  }
 }
 
 .guides-pair-table .col-pair {
@@ -900,13 +917,12 @@ select {
 .guides-state {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  width: 7.5rem;
+  gap: 0.35rem;
 }
 
 .guides-state-bar {
   display: flex;
-  flex: 1;
+  width: 3rem;
   height: 10px;
   border-radius: 3px;
   overflow: hidden;
@@ -916,13 +932,17 @@ select {
 .guides-state-count {
   font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
-  min-width: 3.2rem;
+  min-width: 2.8rem;
 }
 
 .guides-row-btn {
   display: inline-block;
-  width: 3.6rem;
-  margin-left: 0.4rem;
+  margin-left: 0.25rem;
+}
+
+.guides-row-btn button {
+  padding: 0.1rem 0.4rem;
+  font-size: 0.75rem;
 }
 
 .guides-pair-name {

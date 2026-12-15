@@ -12,7 +12,7 @@ const SORT_COLUMNS: { key: GuidesPairSortKey; label: string; className: string }
   { key: "catalog_state", label: "Catalog", className: "col-catalog" },
   { key: "lesson_count", label: "Lessons", className: "col-state" },
   { key: "quiz_article_count", label: "Quizzes", className: "col-state" },
-  { key: "quiz_question_count", label: "Questions", className: "col-num" },
+  { key: "quiz_question_count", label: "Questions", className: "col-num col-questions" },
 ];
 
 type GuidesPairTableProps = GuidesAnalyticsState & {
@@ -71,7 +71,7 @@ export function GuidesPairTable(a: GuidesPairTableProps) {
           <p className="muted">
             {sortedPairRows.length} row{sortedPairRows.length === 1 ? "" : "s"}
           </p>
-          <div className="table-wrap">
+          <div className="table-wrap guides-pair-table-wrap">
             <table className="data-table guides-pair-table">
               <thead>
                 <tr>
@@ -167,7 +167,7 @@ function PairRow({
         <StateBar states={row.quizzes} model={textModel} />
         <GuideRowButton row={row} kind="quizzes" gen={gen} blocked={blocked} />
       </td>
-      <td className="col-num">{row.quiz_question_count.toLocaleString()}</td>
+      <td className="col-num col-questions">{row.quiz_question_count.toLocaleString()}</td>
     </tr>
   );
 }

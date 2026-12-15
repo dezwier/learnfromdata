@@ -293,3 +293,14 @@ def test_money_to_an_account_out_of_view_counts():
     other = categories.own_markers([me, co, {"iban": "BE33 3333 3333 3333", "name": "PEETERS JOSé"}], [me])
     assert categorize(-50, "PEETERS JOSé", "", "BE33333333333333", other) == categories.OTHER_OWN
     assert categorize(3000, "STUDIO PEETERS COMMV", "LOON", "BE22222222222222", mine) == "Salary"
+
+
+def test_day_to_day_leaves_out_the_big_one_offs():
+    rows = [{"uid": "a", "day": "2026-03-02", "amount": a, "status": "BOOK", "category": c, "who": c.lower(),
+             "counterparty": c, "counterparty_iban": "", "text": ""}
+            for a, c in [(3000, "Salary"), (10000, "Dividends"), (-5000, "Stocks"), (-400, "Rekening courant"),
+                         (-60, "Groceries")]]
+    s = reports.summarize(rows, date(2026, 3, 1), date(2026, 3, 31), categories.BIG_EVENTS)
+    assert (s["income"], s["spending"]) == (3000, 60)
+    assert s["left_out"] == {"in": 10000, "out": 5400, "categories": ["Dividends", "Rekening courant", "Stocks"]}
+    assert reports.summarize(rows, date(2026, 3, 1), date(2026, 3, 31))["income"] == 13000

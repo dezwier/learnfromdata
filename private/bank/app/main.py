@@ -267,12 +267,14 @@ def _scope(account: str | None) -> tuple[list[dict], set[str]]:
 
 
 @app.get("/api/overview")
-def overview(start: str | None = None, end: str | None = None, account: str | None = None):
+def overview(start: str | None = None, end: str | None = None, account: str | None = None,
+             mode: str | None = None):
+    """mode "daily": day to day, without the big one-offs (categories.BIG_EVENTS)."""
     d_from, d_to = _period(start, end)
     chosen, own = _scope(account)
     uids = [a["uid"] for a in chosen]
     txs = reports.label(store.transactions(d_from.isoformat(), d_to.isoformat(), uids), own, store.rules())
-    summary = reports.summarize(txs, d_from, d_to)
+    summary = reports.summarize(txs, d_from, d_to, categories.BIG_EVENTS if mode == "daily" else ())
     # The balance chart walks back from today through every transaction after the period too.
     later = store.transactions(d_from.isoformat(), None, uids)
     history = reports.balance_history(chosen, later, d_from, min(d_to, date.today()))

@@ -32,6 +32,8 @@ PAID_TO_YOU = [("Salary", re.compile(r"(?<![a-z])(loon|salaris|salaire|wedde|bez
 OTHER_OWN = "Other own accounts"
 # Money between you and your company's account that isn't pay: its current account with you.
 CURRENT_ACCOUNT = "Rekening courant"
+# Big one-offs, left out of income and spending when the page shows day-to-day life.
+BIG_EVENTS = ("Dividends", "Stocks", CURRENT_ACCOUNT)
 EXTRA_IN = ["Business income", "Bunq", CURRENT_ACCOUNT, OTHER_OWN]
 EXTRA_OUT = ["Bunq", "Salary", "Dividends", CURRENT_ACCOUNT, OTHER_OWN]
 # Money to and from a bunq account (yours, or one you share): its own category, before any other

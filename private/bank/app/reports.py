@@ -48,12 +48,14 @@ def _r(x: float) -> float:
     return round(x + 0.0, 2)
 
 
-def summarize(txs: list[dict], start: date, end: date) -> dict:
+def summarize(txs: list[dict], start: date, end: date, skip: tuple[str, ...] | frozenset = ()) -> dict:
     """Totals, per month, per category (with its counterparties and months) and per account.
-    `txs` are labelled (see `label`) and lie between start and end."""
+    `txs` are labelled (see `label`) and lie between start and end. `skip`: categories left out of
+    income and spending (day to day: categories.BIG_EVENTS), their sums in `left_out`."""
     months = months_between(start, end)
     booked = [t for t in txs if t["status"] == "BOOK"]
-    flows = [t for t in booked if t["category"] != TRANSFER]
+    flows = [t for t in booked if t["category"] != TRANSFER and t["category"] not in skip]
+    skipped = [t for t in booked if t["category"] in skip]
 
     income = sum(t["amount"] for t in flows if t["amount"] > 0)
     spending = -sum(t["amount"] for t in flows if t["amount"] < 0)
@@ -109,6 +111,9 @@ def summarize(txs: list[dict], start: date, end: date) -> dict:
         "spending_categories": breakdown(-1),
         "accounts": [{k: (_r(v) if isinstance(v, float) else v) for k, v in a.items()} for a in per_account.values()],
         "transfers": _r(sum(abs(t["amount"]) for t in booked if t["category"] == TRANSFER and t["amount"] < 0)),
+        "left_out": {"in": _r(sum(t["amount"] for t in skipped if t["amount"] > 0)),
+                     "out": _r(-sum(t["amount"] for t in skipped if t["amount"] < 0)),
+                     "categories": sorted({t["category"] for t in skipped})},
         "pending": len([t for t in txs if t["status"] != "BOOK"]),
     }
 

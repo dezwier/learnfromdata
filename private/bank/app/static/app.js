@@ -60,7 +60,7 @@ async function api(path, opts = {}) {
 const put = (path, body) => api(path, { method: "PUT", body: JSON.stringify(body) });
 const post = (path, body) => api(path, { method: "POST", body: JSON.stringify(body || {}) });
 
-const state = { period: "12m", account: "all", status: null, overview: null, txs: [], txKind: "", txCat: "", txQ: "", txShown: 200, whoOpen: null };
+const state = { mode: localStorage.getItem("bank-mode") === "daily" ? "daily" : "all", period: "12m", account: "all", status: null, overview: null, txs: [], txKind: "", txCat: "", txQ: "", txShown: 200, whoOpen: null };
 
 // ---- period ---------------------------------------------------------------------------
 function range(p) {
@@ -328,7 +328,16 @@ function renderAccounts() {
   sel.value = state.account;
 }
 
+function renderMode(o) {
+  $$("#mode button").forEach((b) => b.classList.toggle("on", b.dataset.m === state.mode));
+  const note = $("#mode-note");
+  const left = o.left_out || { in: 0, out: 0 };
+  note.hidden = state.mode !== "daily" || (!left.in && !left.out);
+  note.textContent = `Left out: ${money0(left.in)} in and ${money0(left.out)} out (${(left.categories || []).join(", ").toLowerCase()}).`;
+}
+
 function renderTiles(o) {
+  renderMode(o);
   const tile = (label, value, small, cls = "") => h("div", { class: "tile" }, h("span", {}, label), h("strong", { class: cls }, value), h("small", {}, small || ""));
   const months = o.months.length || 1;
   $("#tiles").replaceChildren(
@@ -426,7 +435,7 @@ $("#link").onclick = () => startLink($("#bank").value || "KBC");
 async function loadData() {
   const [start, end] = range(state.period);
   const qs = `start=${start}&end=${end}&account=${encodeURIComponent(state.account)}`;
-  const [o, t] = await Promise.all([api(`/api/overview?${qs}`), api(`/api/transactions?${qs}`)]);
+  const [o, t] = await Promise.all([api(`/api/overview?${qs}&mode=${state.mode}`), api(`/api/transactions?${qs}`)]);
   state.overview = o;
   state.txs = t.transactions;
   renderAccounts();
@@ -488,6 +497,11 @@ $("#refresh").onclick = () => refresh(false);
 $$("#periods button").forEach((b) => (b.onclick = () => {
   state.period = b.dataset.p;
   $$("#periods button").forEach((x) => x.classList.toggle("on", x === b));
+  loadData();
+}));
+$$("#mode button").forEach((b) => (b.onclick = () => {
+  state.mode = b.dataset.m;
+  localStorage.setItem("bank-mode", state.mode);
   loadData();
 }));
 $("#account").onchange = (e) => { state.account = e.target.value; loadData(); };

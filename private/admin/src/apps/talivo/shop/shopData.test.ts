@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { money, ordersFor, parseEuros, waitlistGroups, type ShopOrder, type WaitlistEntry } from './shopData'
+import { money, orderLines, ordersFor, parseEuros, waitlistGroups, type ShopOrder, type WaitlistEntry } from './shopData'
 
 const order = (id: number, status: ShopOrder['status'], paid_at: string | null): ShopOrder => ({
   id,
@@ -21,6 +21,19 @@ const order = (id: number, status: ShopOrder['status'], paid_at: string | null):
 })
 
 describe('shop admin data', () => {
+  it('lists every set of an order', () => {
+    expect(orderLines(order(1, 'paid', null))).toBe('1 × a1.1-lt-en')
+    const two = {
+      ...order(2, 'paid', null),
+      quantity: 3,
+      items: [
+        { sku: 'a1.1-lt-en', title: 'A1.1', quantity: 1 },
+        { sku: 'a1.2-lt-en', title: 'A1.2', quantity: 2 },
+      ],
+    }
+    expect(orderLines(two)).toBe('1 × a1.1-lt-en, 2 × a1.2-lt-en')
+  })
+
   it('shows euros', () => {
     expect(money(1999)).toContain('19.99')
   })

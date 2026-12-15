@@ -1,0 +1,34 @@
+---
+/**
+ * The packs to buy or wait for (A1.1, A1.2, ...), as a dropdown: ticks on the waitlist, − and +
+ * when buying, each pack a set of its own. Script: lib/talivoPackPicker.ts.
+ */
+import { FALLBACK_PACKS } from "../../lib/talivoShop";
+
+interface Props {
+  id: string;
+  label: string;
+}
+const { id, label } = Astro.props;
+const first = FALLBACK_PACKS[0];
+---
+
+<div class="tv-lang tv-packs" data-pack-picker>
+  <span class="tv-lang-label" id={`${id}-label`}>{label}</span>
+  <button
+    type="button"
+    class="tv-lang-button"
+    aria-haspopup="true"
+    aria-expanded="false"
+    aria-controls={`${id}-pop`}
+    aria-labelledby={`${id}-label ${id}-button`}
+    id={`${id}-button`}
+    data-pack-button
+  >
+    <span data-pack-summary>{first.level}</span>
+    <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" /></svg>
+  </button>
+  <div class="tv-lang-pop tv-pack-pop" id={`${id}-pop`} hidden data-pack-pop>
+    <ul class="tv-lang-list" aria-labelledby={`${id}-label`} data-pack-list></ul>
+  </div>
+</div>

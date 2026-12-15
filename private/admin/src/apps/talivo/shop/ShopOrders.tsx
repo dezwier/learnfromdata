@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { apiFetch } from '../../../lib/api'
-import { SHOP_PATH, money, ordersFor, stripePaymentUrl, when, type OrderStatus, type ShopOrder } from './shopData'
+import { SHOP_PATH, money, orderLines, ordersFor, stripePaymentUrl, when, type OrderStatus, type ShopOrder } from './shopData'
 
 const VIEWS: { id: OrderStatus | 'all'; label: string }[] = [
   { id: 'paid', label: 'To ship' },
@@ -64,7 +64,7 @@ function OrderItem({ order: o, onChanged }: { order: ShopOrder; onChanged: () =>
       <div className="lfd-list-top">
         <span>
           <strong>
-            #{o.id} · {o.quantity} × {o.sku}
+            #{o.id} · {orderLines(o)}
           </strong>
           <span className="muted"> · {money(o.amount_total_cents, o.currency)}</span>
           <span className={`lfd-badge shop-status shop-status--${o.status}`}>{o.status}</span>

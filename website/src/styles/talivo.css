@@ -469,6 +469,82 @@
   color: var(--walnut);
 }
 
+/* The packs (PackPicker.astro): a tick each on the waitlist, − and + when buying. */
+.tv-pack-option {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: 0.5rem;
+  font-size: 0.95rem;
+}
+
+.tv-pack-option:hover {
+  background: color-mix(in srgb, var(--walnut) 7%, transparent);
+}
+
+.tv-form .tv-pack-option label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: inherit;
+  cursor: pointer;
+}
+
+.tv-form .tv-pack-option input[type="checkbox"] {
+  width: 1.1rem;
+  height: 1.1rem;
+  padding: 0;
+  accent-color: var(--walnut);
+}
+
+.tv-pack-level {
+  font-weight: 600;
+}
+
+.tv-pack-meta {
+  flex: 1;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.tv-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.tv-step output {
+  min-width: 1.6rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: center;
+}
+
+.tv-form .tv-step button {
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 1.1rem;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.tv-form .tv-step button:hover:not(:disabled),
+.tv-form .tv-step button:focus-visible {
+  background: color-mix(in srgb, var(--walnut) 10%, var(--bg));
+}
+
+.tv-form .tv-step button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
 .tv-lang-none {
   padding: 0.7rem 0.6rem;
   color: var(--muted);
@@ -538,7 +614,6 @@
 
 .tv-band h3,
 .tv-practise h3,
-.tv-levels h3,
 .tv-faq h3 {
   margin: 0.5rem 0 0;
   font-family: "Instrument Serif", Georgia, serif;
@@ -549,8 +624,7 @@
 }
 
 .tv-band p:not(.kicker),
-.tv-practise p:not(.kicker),
-.tv-levels p:not(.kicker) {
+.tv-practise p:not(.kicker) {
   margin: 0.9rem 0 0;
   color: var(--muted);
   line-height: 1.65;
@@ -634,61 +708,6 @@
 }
 
 
-/* Levels */
-
-.tv-levels {
-  display: grid;
-  grid-template-columns: minmax(14rem, 0.7fr) minmax(0, 1.3fr);
-  gap: 2rem;
-  align-items: center;
-  margin-top: 3.5rem;
-}
-
-.tv-level-row {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.8rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.tv-level {
-  display: grid;
-  gap: 0.2rem;
-  padding: 1rem 1.1rem;
-  border: 1px dashed var(--line);
-  border-radius: 0.9rem;
-  color: var(--muted);
-}
-
-.tv-level--now {
-  border: 0;
-  background: linear-gradient(160deg, #6b462e, #3d2618);
-  color: #f3e7d9;
-  box-shadow: 0 16px 30px -18px rgba(40, 24, 12, 0.7);
-}
-
-.tv-level-code {
-  /* Outfit, not the serif: Instrument Serif's 1 reads as an l (A1 -> Al). */
-  font-size: 1.6rem;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1;
-}
-
-.tv-level-words {
-  font-size: 0.88rem;
-}
-
-.tv-level-tag {
-  margin-top: 0.4rem;
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  opacity: 0.8;
-}
 
 /* FAQ */
 
@@ -745,8 +764,7 @@
   .tv-hero,
   .tv-shop-grid,
   .tv-band,
-  .tv-practise,
-  .tv-levels {
+  .tv-practise {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -771,10 +789,6 @@
 @media (max-width: 540px) {
   .tv-flip-grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .tv-level-row {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .tv-hero-phones {

@@ -1,6 +1,6 @@
 /** The Talivo page's card shop: what the page shows before (or without) the shop's API. */
 
-/** The shop's API (the Talivo API): GET /api/v1/shop, POST /shop/checkout, /shop/waitlist. */
+/** The shop's API (the Talivo API): GET /api/v1/shop, /shop/packs, POST /shop/checkout, /shop/waitlist. */
 export const SHOP_API_BASE = (
   import.meta.env.PUBLIC_API_BASE_URL || "https://archipelago-production.up.railway.app"
 ).replace(/\/$/, "");
@@ -28,15 +28,15 @@ export const FLIP_CARDS: CardFace[] = [
   { name: "coffee", front: "Caffè", back: "Coffee" },
 ];
 
-/** The CEFR packs, as boxes: A1.1 now, the next ones later. */
-export const LEVELS: { level: string; words: string; now?: boolean }[] = [
-  { level: "A1.1", words: "First words", now: true },
-  { level: "A1.2", words: "Everyday basics" },
-  { level: "A2", words: "Getting around" },
-  { level: "B1", words: "Telling stories" },
-  { level: "B2", words: "Holding your own" },
-  { level: "C1", words: "Fine shades" },
-];
+/** A pack of the app (A1.1, A1.2, ...): on the waitlist as is, when buying as a set in stock
+ * (its sku, price and how many can be bought). */
+export type ShopPack = { level: string; cards: number; sku?: string; priceCents?: number; max?: number };
+
+/** The app's packs per CEFR level, as on 15 December 2026: until GET /api/v1/shop/packs answers. */
+const PACKS_PER_LEVEL: [string, number][] = [["A1", 10], ["A2", 14], ["B1", 18], ["B2", 22], ["C1", 20], ["C2", 2]];
+export const FALLBACK_PACKS: ShopPack[] = PACKS_PER_LEVEL.flatMap(([band, n]) =>
+  Array.from({ length: n }, (_, i) => ({ level: `${band}.${i + 1}`, cards: 100 })),
+);
 
 /** A language as the app lists it (GET /api/v1/shop/languages): living, ancient or fictional. */
 export type ShopLanguage = { code: string; name: string; category: string };

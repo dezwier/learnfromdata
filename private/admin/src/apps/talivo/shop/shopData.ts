@@ -23,8 +23,13 @@ export type ShopSet = {
 
 export type OrderStatus = 'pending' | 'paid' | 'shipped' | 'cancelled'
 
+export type OrderItem = { sku: string; title: string; quantity: number }
+
 export type ShopOrder = {
   id: number
+  /** The sets in the order, one line each (older API answers: only sku and quantity). */
+  items?: OrderItem[]
+  /** Its first set, and how many sets it holds in all. */
   sku: string
   quantity: number
   status: OrderStatus
@@ -100,4 +105,10 @@ export function parseEuros(text: string): number | null {
   const t = text.trim().replace(',', '.')
   if (!/^\d+(\.\d{1,2})?$/.test(t)) return null
   return Math.round(parseFloat(t) * 100)
+}
+
+/** What to pack: ``1 × a1.1-it-en, 2 × a1.2-it-en``. */
+export function orderLines(o: ShopOrder): string {
+  const items = o.items?.length ? o.items : [{ sku: o.sku, title: o.sku, quantity: o.quantity }]
+  return items.map((i) => `${i.quantity} × ${i.sku}`).join(', ')
 }

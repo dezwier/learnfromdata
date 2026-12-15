@@ -57,13 +57,15 @@ def planned(plans: list[dict], start: date, end: date) -> list[dict]:
 def plan_from(summary: dict) -> dict[tuple[str, str], float]:
     """A plan from what happened (a `summarize` result): what each planned category came to, and
     as Life the rest of the spending, without the big one-offs. Rounded to tens."""
-    from .categories import BIG_EVENTS, LIFE, PLAN
+    from .categories import BIG_EVENTS, LIFE, PLAN, PLAN_GROUPS
+    line = {member: name for name, members in PLAN_GROUPS.items() for member in members}
     out: dict[tuple[str, str], float] = {}
     life = 0.0
     for kind, cats in (("in", summary["income_categories"]), ("out", summary["spending_categories"])):
         for c in cats:
-            if c["name"] in PLAN[kind]:
-                out[(kind, c["name"])] = c["total"]
+            name = line.get(c["name"], c["name"]) if kind == "out" else c["name"]
+            if name in PLAN[kind]:
+                out[(kind, name)] = out.get((kind, name), 0.0) + c["total"]
             elif kind == "out" and c["name"] not in BIG_EVENTS:
                 life += c["total"]
     out[("out", LIFE)] = life

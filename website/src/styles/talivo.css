@@ -634,6 +634,16 @@
   margin-top: 3.5rem;
 }
 
+/* The second band: cards left, its text right. */
+.tv-band--flip {
+  grid-template-columns: minmax(0, 1.4fr) minmax(14rem, 0.6fr);
+  margin-top: 2.5rem;
+}
+
+.tv-band--flip .tv-band-copy {
+  order: 2;
+}
+
 .tv-band h3,
 .tv-practise h3 {
   margin: 0.5rem 0 0;
@@ -840,6 +850,10 @@
   .tv-practise,
   .tv-help {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tv-band--flip .tv-band-copy {
+    order: 0;
   }
 
   .tv-hero-phones {

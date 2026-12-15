@@ -1,17 +1,21 @@
 ---
-// Real cards from the A1.1 set: tap (or hover) to turn one over.
-import { EXAMPLE, FLIP_CARDS } from "../../lib/talivoShop";
+// Real cards of the app: tap (or hover) to turn one over.
+import type { CardFace } from "../../lib/talivoShop";
 
+interface Props {
+  cards: CardFace[];
+}
+const { cards } = Astro.props;
 const base = "/work/talivo/shop/cards";
 ---
 
 <div class="tv-flip-grid">
   {
-    FLIP_CARDS.map((card) => (
+    cards.map((card) => (
       <button class="tv-flip" type="button" aria-label={`${card.front}: turn over for ${card.back}`} aria-pressed="false">
         <span class="tv-flip-inner">
-          <img class="tv-flip-face" alt={`${card.front}, the ${EXAMPLE.language} side`} loading="lazy" src={`${base}/${card.name}-front.jpg`} />
-          <img class="tv-flip-face tv-flip-back" alt={`${card.back}, the English side`} loading="lazy" src={`${base}/${card.name}-back.jpg`} />
+          <img class="tv-flip-face" alt={`${card.front}, the ${card.language} side`} loading="lazy" src={`${base}/${card.file}-front.jpg`} />
+          <img class="tv-flip-face tv-flip-back" alt={`${card.back}, the ${card.native} side`} loading="lazy" src={`${base}/${card.file}-back.jpg`} />
         </span>
       </button>
     ))

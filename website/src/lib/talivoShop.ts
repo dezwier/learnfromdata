@@ -17,15 +17,19 @@ export const SHOP = {
 
 export const euros = (cents: number) => `€${(cents / 100).toFixed(2)}`;
 
-export type CardFace = { name: string; front: string; back: string };
+/** A real card of the app: its image files (cards/<file>-front.jpg, -back.jpg), the word on each side
+ * and their languages. */
+export type CardFace = { file: string; front: string; back: string; language: string; native: string };
 
-/** The example set on the page: its language, and real cards of it, drawn by scripts/make-talivo-box.py. */
+/** The example set on the page (the flat lay, the waitlist's language): drawn by scripts/make-talivo-box.py. */
 export const EXAMPLE = { code: "it", language: "Italian", native: "English" };
+
+/** The flip cards, two by two, each from another language's export: scripts/make-talivo-cards.py. */
 export const FLIP_CARDS: CardFace[] = [
-  { name: "cat", front: "Gatto", back: "Cat" },
-  { name: "dog", front: "Cane", back: "Dog" },
-  { name: "bread", front: "Pane", back: "Bread" },
-  { name: "coffee", front: "Caffè", back: "Coffee" },
+  { file: "it-cat", front: "Gatto", back: "Cat", language: "Italian", native: "English" },
+  { file: "lt-dog", front: "Šuo", back: "Dog", language: "Lithuanian", native: "English" },
+  { file: "am-coffee", front: "ቡና, Bunna", back: "Coffee", language: "Amharic", native: "English" },
+  { file: "fr-bread", front: "Pain", back: "Brood", language: "French", native: "Dutch" },
 ];
 
 /** A pack of the app (A1.1, A1.2, ...): on the waitlist as is, when buying as a set in stock

@@ -9,7 +9,6 @@ language is Italian, lib/talivoShop.ts EXAMPLE). The cards in CARDS are found by
 Needs macOS (PDFKit renders the pages, through `swift`), Pillow, NumPy and SciPy. Writes into
 website/public/work/talivo/shop/:
 
-- cards/<name>-front.jpg and -back.jpg: card faces without the 3 mm bleed (CARDS below);
 - cards/guide.jpg: the How to practise card;
 - box-open.jpg: a flat lay, the open box with the A1.1 title card, its lid and three cards;
 - box-closed.png: the closed box with the engraved logo, on transparency.
@@ -32,8 +31,8 @@ OUT = ROOT / "public" / "work" / "talivo" / "shop"
 LOGO = ROOT / "public" / "work" / "logos" / "talivo.png"
 SANS = "/System/Library/Fonts/Avenir Next.ttc"
 
-# The cards shown, by their English word: the flip cards (lib/talivoShop.ts FLIP_CARDS) and the flat lay.
-CARDS = ("cat", "dog", "bread", "coffee")
+# The cards in the flat lay, by their English word (the flip cards: make-talivo-cards.py).
+CARDS = ("cat", "dog", "coffee")
 # Page 0 and 1 are the title card; a card's faces are pages 2k and 2k+1, found by its English
 # word; the How to practise card by its heading.
 
@@ -303,16 +302,6 @@ def main(pdf: Path) -> None:
         render_pages(pdf, pages, Path(tmp))
         faces = {p: trim_bleed(Image.open(Path(tmp) / f"p{p}.png")) for p in pages}
 
-    keep = {f"{n}-{side}.jpg" for n in cards for side in ("front", "back")} | {"guide.jpg"}
-    for old in (OUT / "cards").glob("*.jpg"):
-        if old.name not in keep:
-            old.unlink()
-    for name, (front, back) in cards.items():
-        for side, p in (("front", front), ("back", back)):
-            im = faces[p]
-            im.resize((1000, round(1000 * im.height / im.width)), Image.LANCZOS).save(
-                OUT / "cards" / f"{name}-{side}.jpg", quality=84, optimize=True, progressive=True
-            )
     guide = faces[guide_page]
     guide.resize((1000, round(1000 * guide.height / guide.width)), Image.LANCZOS).save(
         OUT / "cards" / "guide.jpg", quality=84, optimize=True, progressive=True

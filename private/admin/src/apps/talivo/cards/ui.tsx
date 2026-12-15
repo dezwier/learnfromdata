@@ -173,20 +173,25 @@ export function BarsWithUsers({
   // Where the chart draws each row (px from its top), so the row actions line up with the bars.
   const [rowTops, setRowTops] = useState<number[]>([])
   const lastTops = useRef('')
+  // react-chartjs-2 registers plugins once, when the chart is made: this one must not close over
+  // `rows` (a filter that changes the row count would keep the old count, and no button shows).
   const rowPlugin = useMemo(
     () => ({
       id: 'cardsRowTops',
-      afterLayout(chart: { scales: { y?: { getPixelForTick: (i: number) => number } } }) {
+      afterLayout(chart: {
+        data: { labels?: unknown[] }
+        scales: { y?: { getPixelForValue: (i: number) => number } }
+      }) {
         const y = chart.scales.y
         if (!y) return
-        const tops = rows.map((_, i) => Math.round(y.getPixelForTick(i)))
+        const tops = (chart.data.labels ?? []).map((_, i) => Math.round(y.getPixelForValue(i)))
         const key = tops.join(',')
         if (key === lastTops.current) return
         lastTops.current = key
         queueMicrotask(() => setRowTops(tops))
       },
     }),
-    [rows],
+    [],
   )
   const bar = { borderColor: 'transparent', borderWidth: 1, borderSkipped: false as const, borderRadius: 2, barPercentage: 0.8 }
   const options = (showLabels: boolean) => ({

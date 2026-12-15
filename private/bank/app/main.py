@@ -356,8 +356,8 @@ async def put_plan(request: Request):
 
 @app.post("/api/plan/fill")
 async def fill_plan(request: Request):
-    """Start a year's plan from what happened in the last twelve whole months: every category that
-    has nothing planned yet gets that total, rounded to tens."""
+    """Start a year's plan from what happened in the last twelve whole months: every planned category
+    with nothing planned yet gets what it came to (Life: all other spending), rounded to tens."""
     year = _year((await request.json()).get("year"))
     end = date.today().replace(day=1) - timedelta(days=1)
     start = date(end.year - 1, end.month, 1) + timedelta(days=32)
@@ -368,11 +368,10 @@ async def fill_plan(request: Request):
     summary = reports.summarize(txs, start, end)
     have = {(p["kind"], p["category"]) for p in store.plans(year)}
     filled = 0
-    for kind, cats in (("in", summary["income_categories"]), ("out", summary["spending_categories"])):
-        for c in cats:
-            if c["name"] in categories.PLAN[kind] and (kind, c["name"]) not in have and round(c["total"], -1):
-                store.set_plan(year, kind, c["name"], 0, round(c["total"], -1))
-                filled += 1
+    for (kind, name), amount in reports.plan_from(summary).items():
+        if (kind, name) not in have:
+            store.set_plan(year, kind, name, 0, amount)
+            filled += 1
     return {"filled": filled, "start": start.isoformat(), "end": end.isoformat()}
 
 

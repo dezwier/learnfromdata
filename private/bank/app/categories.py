@@ -36,7 +36,10 @@ CURRENT_ACCOUNT = "Rekening courant"
 BIG_EVENTS = ("Dividends", "Stocks", CURRENT_ACCOUNT)
 # What you plan (the Planned mode): the big, regular amounts.
 PLAN = {"in": ["Salary", "Rent"],
-        "out": ["Mortgage", "Bunq", "Credit card", "Syndicus", "Utilities", "Bank fees"]}
+        "out": ["Mortgage", "Bunq", "Credit card", "Syndicus", "Utilities", "Bank fees", "Life"]}
+# Life: every other expense, the ones that don't come back each month (not a category of its own:
+# in the plan it stands for the rest of your spending, without the big one-offs).
+LIFE = "Life"
 EXTRA_IN = ["Business income", "Bunq", CURRENT_ACCOUNT, OTHER_OWN]
 EXTRA_OUT = ["Bunq", "Salary", "Dividends", CURRENT_ACCOUNT, OTHER_OWN]
 # Money to and from a bunq account (yours, or one you share): its own category, before any other

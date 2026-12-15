@@ -336,3 +336,12 @@ def test_plan_over_the_api(monkeypatch):
         assert c.get("/api/plan", params={"year": 2026}).json()["rows"][0]["amount"] == 1200
         ov = c.get("/api/overview", params={"start": "2026-01-01", "end": "2026-12-31", "mode": "plan"}).json()
         assert ov["spending"] == 1200 and len(ov["months"]) == 12
+
+
+def test_plan_from_what_happened_puts_the_rest_in_life():
+    rows = [{"uid": "a", "day": "2026-03-02", "amount": a, "status": "BOOK", "category": c, "who": c.lower(),
+             "counterparty": c, "counterparty_iban": "", "text": ""}
+            for a, c in [(3000, "Salary"), (10000, "Dividends"), (-1000, "Mortgage"), (-5000, "Stocks"),
+                         (-400, "Rekening courant"), (-62, "Groceries"), (-40, "Eating out"), (-8, "Other spending")]]
+    s = reports.summarize(rows, date(2026, 3, 1), date(2026, 3, 31))
+    assert reports.plan_from(s) == {("in", "Salary"): 3000, ("out", "Mortgage"): 1000, ("out", "Life"): 110}

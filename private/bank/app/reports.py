@@ -54,6 +54,22 @@ def planned(plans: list[dict], start: date, end: date) -> list[dict]:
     return out
 
 
+def plan_from(summary: dict) -> dict[tuple[str, str], float]:
+    """A plan from what happened (a `summarize` result): what each planned category came to, and
+    as Life the rest of the spending, without the big one-offs. Rounded to tens."""
+    from .categories import BIG_EVENTS, LIFE, PLAN
+    out: dict[tuple[str, str], float] = {}
+    life = 0.0
+    for kind, cats in (("in", summary["income_categories"]), ("out", summary["spending_categories"])):
+        for c in cats:
+            if c["name"] in PLAN[kind]:
+                out[(kind, c["name"])] = c["total"]
+            elif kind == "out" and c["name"] not in BIG_EVENTS:
+                life += c["total"]
+    out[("out", LIFE)] = life
+    return {k: round(v, -1) for k, v in out.items() if round(v, -1)}
+
+
 def display_name(t: dict) -> str:
     """Who it was with, as the page shows it: the name, else the account number, else the message."""
     if t.get("counterparty"):

@@ -21,8 +21,12 @@ side is [`lfd-admin`](python/) (Python), which each app's API mounts.
 - Each scheduled job (`crons.yaml`), one compact row: on/off, its schedule in words (UTC), its runs
   of the last week and its last run. When the app keeps admin settings for its jobs
   (`cron_defaults` + `cron_settings`), the switch saves at once and a row opens into an editor:
-  the schedule (with presets) and the job's params as typed fields; "Custom" marks a job that
-  differs from `crons.yaml`, and Reset returns it there. Otherwise the list is read-only.
+  the schedule (with presets) and the job's params as typed fields; a list param the app gives
+  choices for (`param_options`, Talivo: topics and languages of its prefills) is a dropdown of
+  checkboxes, none checked meaning null ("all"). "Custom" marks a job that differs from
+  `crons.yaml`, and Reset returns it there. Otherwise the list is read-only.
+- A run is a small bar; hovering it shows when it ran, how long it took and its summary, one line
+  each (what it made, per language or pair).
 - The app's own figures, if it has any (Talivo: database pool, latency, what to scale).
 
 An app without a queue or scheduled jobs shows that instead of an error.
@@ -83,7 +87,7 @@ With editable jobs, the scheduler loads them the same way, so a change applies a
 | `GET users/over-time?days=30\|90\|365` | `{buckets: [{date, count}], before}`, every day; `before`: users who joined earlier |
 | `PATCH users/{id}` `{is_admin}` | the user |
 | `DELETE users/{id}` | 204 |
-| `GET ops` | `{queue, failed, scheduled, figures, editable}`; `queue` and `scheduled` are null when the app has none; each scheduled job has `params`, `default` (as in `crons.yaml`) and `custom` |
+| `GET ops` | `{queue, failed, scheduled, figures, editable}`; `queue` and `scheduled` are null when the app has none; each scheduled job has `params`, `default` (as in `crons.yaml`), `custom` and `options` (`{param: [{value, label}]}`) |
 | `PUT ops/scheduled/{id}` `{enabled, schedule, params}` | saves the job's settings (the defaults again: removes them); 422 for a schedule that is not five valid cron fields |
 | `DELETE ops/scheduled/{id}` | 204, back to `crons.yaml` |
 | `GET config` | `{items: [{key, label, type, group, description, value, default, custom, updated_at, updated_by, min, max}]}`; 404 when the app has no `config` |

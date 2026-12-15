@@ -1,16 +1,20 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { createPortal } from 'react-dom'
+import { MultiSelectDropdown } from '../components/MultiSelectDropdown'
 import { apiFetch } from '../lib/api'
 import { adminPath } from './adminApi'
 import {
   SCHEDULE_PRESETS,
   ago,
+  choicesWith,
   describeCron,
   formatDuration,
   jobLabel,
   paramField,
   paramText,
   paramValue,
+  runLines,
   runState,
   sameEntry,
   type CronEntry,
@@ -175,9 +179,18 @@ function CronEditor({
   const keys = [...new Set([...Object.keys(def.params), ...Object.keys(current.params)])]
   const fields = keys.map((k) => paramField(k, def.params[k], current.params[k]))
   const [schedule, setSchedule] = useState(current.schedule)
+  const choices = job.options ?? {}
   const [texts, setTexts] = useState<Record<string, string | boolean>>(() =>
     Object.fromEntries(fields.map((f) => [f.key, paramText(f, current.params[f.key])])),
   )
+  // Params with choices: the checked values; none checked saves null ("all").
+  const [picks, setPicks] = useState<Record<string, string[]>>(() =>
+    Object.fromEntries(
+      Object.keys(choices).map((k) => [k, Array.isArray(current.params[k]) ? (current.params[k] as unknown[]).map(String) : []]),
+    ),
+  )
+  const valueOf = (key: string, text: string | boolean, field: (typeof fields)[number]) =>
+    key in choices ? (picks[key]?.length ? picks[key] : null) : paramValue(field, text)
   const [problem, setProblem] = useState<string | null>(null)
 
   let draft: CronEntry | null = null
@@ -186,7 +199,7 @@ function CronEditor({
     draft = {
       enabled: current.enabled,
       schedule: schedule.trim().split(/\s+/).join(' '),
-      params: Object.fromEntries(fields.map((f) => [f.key, paramValue(f, texts[f.key])])),
+      params: Object.fromEntries(fields.map((f) => [f.key, valueOf(f.key, texts[f.key], f)])),
     }
   } catch (e) {
     parseError = e instanceof Error ? e.message : String(e)
@@ -241,6 +254,19 @@ function CronEditor({
             const id = `cron-${job.id}-${f.key}`
             const text = texts[f.key]
             const set = (v: string | boolean) => setTexts({ ...texts, [f.key]: v })
+            if (f.key in choices) {
+              return (
+                <div key={f.key} className="lfd-param lfd-param--choices">
+                  <MultiSelectDropdown
+                    title={f.key.replace(/_/g, ' ')}
+                    options={choicesWith(choices[f.key], current.params[f.key])}
+                    selected={picks[f.key] ?? []}
+                    onChange={(next) => setPicks({ ...picks, [f.key]: next })}
+                    allSummary={(picks[f.key] ?? []).length ? `${picks[f.key].length} selected` : 'All'}
+                  />
+                </div>
+              )
+            }
             return (
               <div key={f.key} className={`lfd-param lfd-param--${f.kind}`}>
                 <label htmlFor={id}>{f.key.replace(/_/g, ' ')}</label>
@@ -299,21 +325,64 @@ function CronEditor({
   )
 }
 
+const SHOWN_RUNS = 20
+
+/** The last runs as bars, oldest left; hovering one shows when it ran and what it made. */
 function RunStrip({ runs }: { runs: Run[] }) {
+  const [tip, setTip] = useState<{ run: Run; x: number; y: number } | null>(null)
+  useEffect(() => {
+    if (!tip) return
+    const hide = () => setTip(null) // it is placed for where the bar was
+    window.addEventListener('scroll', hide, true)
+    return () => window.removeEventListener('scroll', hide, true)
+  }, [tip])
   if (runs.length === 0) return <span className="lfd-runs lfd-runs--none" aria-label="No runs in the last 7 days" />
-  const shown = runs.slice(0, 28)
+  const shown = [...runs.slice(0, SHOWN_RUNS)].reverse()
+  const show = (run: Run, el: HTMLElement) => {
+    const r = el.getBoundingClientRect()
+    setTip({ run, x: r.left + r.width / 2, y: r.bottom + 6 })
+  }
   return (
-    <span className="lfd-runs" aria-label={`${runs.length} runs in the last 7 days`}>
-      {[...shown].reverse().map((r, i) => {
+    <span className="lfd-runs" aria-label={`${runs.length} runs in the last 7 days`} onMouseLeave={() => setTip(null)}>
+      {shown.map((r, i) => {
         const state = runState(r)
+        const { head, lines } = runLines(r, STATE_LABEL[state])
         return (
           <span
             key={i}
-            className={`lfd-run lfd-run--${state}`}
-            title={`${when(r.started_at)}: ${STATE_LABEL[state]}, ${formatDuration(r.duration_s)}${r.summary ? `. ${r.summary}` : ''}`}
+            tabIndex={0}
+            className={`lfd-run lfd-run--${state}${tip?.run === r ? ' lfd-run--hover' : ''}`}
+            aria-label={[head, ...lines].join('. ')}
+            onMouseEnter={(e) => show(r, e.currentTarget)}
+            onFocus={(e) => show(r, e.currentTarget)}
+            onBlur={() => setTip(null)}
           />
         )
       })}
+      {tip && <RunTip run={tip.run} x={tip.x} y={tip.y} />}
     </span>
+  )
+}
+
+function RunTip({ run, x, y }: { run: Run; x: number; y: number }) {
+  const state = runState(run)
+  const { head, lines } = runLines(run, STATE_LABEL[state])
+  const [first, ...rest] = lines
+  // In <body>: the job list clips what overflows it, the panel's blur would place a fixed box
+  // relative to itself, and an off job's bars are faded. Kept inside the window on the right.
+  const left = Math.min(x, window.innerWidth - 170)
+  return createPortal(
+    <div className="lfd-run-tip" role="tooltip" style={{ left, top: y }}>
+      <div className="lfd-run-tip-head">{head}</div>
+      {first && <div className="lfd-run-tip-title">{first}</div>}
+      {rest.length > 0 && (
+        <ul className="lfd-run-tip-lines">
+          {rest.map((l, i) => (
+            <li key={i}>{l}</li>
+          ))}
+        </ul>
+      )}
+    </div>,
+    document.body,
   )
 }

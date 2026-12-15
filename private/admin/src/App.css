@@ -2452,8 +2452,20 @@ tr.lfd-total td { font-weight: 600; }
 .lfd-cron-last--failed { color: var(--error); }
 .lfd-cron-last--running { color: #c9962f; }
 .lfd-badge--custom { border-color: #c9962f; color: #c9962f; }
-.lfd-cron .lfd-runs { flex-wrap: nowrap; justify-content: flex-end; min-width: 60px; }
-.lfd-cron .lfd-run { width: 5px; height: 14px; }
+.lfd-cron .lfd-runs { flex-wrap: nowrap; justify-content: flex-end; min-width: 60px; gap: 3px; }
+.lfd-cron .lfd-run { width: 9px; height: 16px; cursor: default; transition: filter 0.12s ease; }
+.lfd-cron .lfd-run:focus-visible { outline: 2px solid var(--muted); outline-offset: 1px; }
+.lfd-cron .lfd-run--hover { filter: brightness(1.25); }
+.lfd-run-tip {
+  position: fixed; z-index: 60; transform: translateX(-50%); width: max-content; max-width: 320px;
+  padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border-strong, var(--border));
+  background: var(--surface-raised, var(--surface)); box-shadow: var(--shadow-card); pointer-events: none;
+  font-size: 0.8rem; line-height: 1.4; color: var(--app-text);
+}
+.lfd-run-tip-head { color: var(--muted); font-size: 0.74rem; font-variant-numeric: tabular-nums; }
+.lfd-run-tip-title { margin-top: 3px; font-weight: 500; }
+.lfd-run-tip-lines { margin: 4px 0 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
+.lfd-run-tip-lines li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lfd-runs--none { display: inline-block; width: 60px; height: 2px; border-radius: 1px; background: var(--border); }
 
 .lfd-switch {
@@ -2510,7 +2522,12 @@ tr.lfd-total td { font-weight: 600; }
 .lfd-params { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 12px; }
 .lfd-param { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .lfd-param--bool { justify-content: flex-start; }
-.lfd-param--json, .lfd-param--list { grid-column: span 2; }
+.lfd-param--json, .lfd-param--list, .lfd-param--choices { grid-column: span 2; }
+.lfd-param--choices .multi-select-dd { max-width: none; min-width: 0; }
+.lfd-param--choices .learn-filter-select-title { display: block; margin-bottom: 4px; font-size: 0.76rem; font-weight: 400; color: var(--muted); text-transform: capitalize; }
+.lfd-param--choices .multi-select-dd-trigger { min-height: 0; font-size: 0.86rem; padding: 0.3rem 0.5rem; }
+/* In the drawer (which clips) the list opens in place instead of floating. */
+.lfd-param--choices .multi-select-dd-panel { position: static; margin-top: 4px; box-shadow: none; max-height: 240px; }
 .lfd-cron-actions { display: flex; gap: 6px; align-items: center; }
 .lfd-spacer { flex: 1; }
 .lfd-cron-error { margin: 0; padding: 0 12px 8px 54px; font-size: 0.82rem; }
@@ -2525,7 +2542,7 @@ tr.lfd-total td { font-weight: 600; }
   .lfd-cron-main { flex-direction: column; gap: 0; }
   .lfd-cron-editor { padding-left: 12px; }
   .lfd-cron-error { padding-left: 12px; }
-  .lfd-param--json, .lfd-param--list { grid-column: 1 / -1; }
+  .lfd-param--json, .lfd-param--list, .lfd-param--choices { grid-column: 1 / -1; }
 }
 
 @media (max-width: 640px) {

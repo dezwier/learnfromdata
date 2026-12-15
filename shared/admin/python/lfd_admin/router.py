@@ -52,7 +52,9 @@ class AdminApp:
     recent(limit=...) (SqlRunLog or the app's own); ops_figures() -> [{label, value, hint}].
     cron_defaults() -> its JobDefs as in crons.yaml (no admin settings) and cron_settings (see
     CronSettings): together they make the scheduled jobs editable in Ops; `scheduled` should
-    then load the jobs with `overlay=cron_settings.overlay`.
+    then load the jobs with `overlay=cron_settings.overlay`. param_options() -> {job_id: {param:
+    [{value, label}]}}: the choices for a list param, which Ops shows as a dropdown of checkboxes
+    (none checked: null, "all").
     config: its lfd_config.Config, for the Config page.
     analytics: its lfd_analytics.Analytics, for the Analytics page.
     """
@@ -73,6 +75,7 @@ class AdminApp:
     admin_field: Optional[str] = "is_admin"
     cron_defaults: Optional[Callable[[], list[Any]]] = None
     cron_settings: Optional[CronSettings] = None
+    param_options: Optional[Callable[[], dict[str, dict[str, list[dict[str, Any]]]]]] = None
     config: Any = None
     analytics: Any = None
 
@@ -300,6 +303,7 @@ def admin_router(app: AdminApp) -> APIRouter:
             recent = list(app.runs.recent(limit=1000)) if app.runs is not None else []
             defaults = {j.id: _entry(j) for j in app.cron_defaults()} if editable() else {}
             stored = _overlay() if editable() else {}
+            options = app.param_options() if app.param_options and editable() else {}
             scheduled = []
             for job in app.scheduled():
                 mine = [r for r in recent if r.get("job_id") == job.id]
@@ -316,6 +320,7 @@ def admin_router(app: AdminApp) -> APIRouter:
                     "custom": bool(default and job.id in stored and _normal(stored[job.id], default) != default),
                     "last_run": _run(mine[0]) if mine else None,
                     "runs": [_run(r) for r in mine if (_naive_utc(r.get("started_at")) or datetime.min) >= week_ago],
+                    "options": options.get(job.id) or {},
                 })
 
         figures = list(app.ops_figures()) if app.ops_figures else []

@@ -32,6 +32,24 @@ export type ScheduledJob = {
   custom?: boolean
   last_run: Run | null
   runs: Run[]
+  /** Choices for list params (topics, languages): a dropdown of checkboxes; none checked is null. */
+  options?: Record<string, ParamOption[]>
+}
+
+export type ParamOption = { value: string; label: string }
+
+/** The choices for a param, with any current value that is not among them (an old pattern) kept. */
+export function choicesWith(options: ParamOption[], value: unknown): ParamOption[] {
+  const known = new Set(options.map((o) => o.value))
+  const extra = (Array.isArray(value) ? value : []).map(String).filter((v) => !known.has(v))
+  return [...options, ...extra.map((v) => ({ value: v, label: v }))]
+}
+
+/** A run's hover text as lines: when, state and duration first, then its summary's lines. */
+export function runLines(run: Run, state: string): { head: string; lines: string[] } {
+  const when = run.started_at ? run.started_at.slice(0, 16).replace('T', ' ') : '—'
+  const lines = (run.summary ?? '').split('\n').map((l) => l.trim()).filter(Boolean)
+  return { head: `${when} UTC · ${state} · ${formatDuration(run.duration_s)}`, lines }
 }
 
 export type QueueRow = { kind: string } & Record<Status, number>

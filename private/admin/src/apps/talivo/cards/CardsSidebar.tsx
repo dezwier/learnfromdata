@@ -8,7 +8,7 @@ import type {
 import { defaultFilters, EMPTY_FILTERS, LEVELS } from './filters'
 
 const MODEL_NOTES = {
-  all: 'Generate makes, with the newest model, everything it hasn’t made yet.',
+  all: 'Generate makes, with the newest model, what it hasn’t made yet, in languages users have: public topics and A1.1 first, missing before older, most users first. The nightly jobs go in the same order.',
   newest: 'Only what the newest model made: nothing left to generate.',
   model: 'Only this model’s work: generate remakes what the newest hasn’t redone yet.',
   missing: 'Only what no model made yet: generate makes it with the newest model.',

@@ -303,11 +303,13 @@ def test_scheduled_jobs_can_be_edited_and_reset(tmp_path):
         scheduled=lambda: load_jobs(yaml, overlay=settings.overlay, env={}),
         cron_defaults=lambda: load_jobs(yaml, env={}),
         cron_settings=settings,
+        param_options=lambda: {"trophies": {"topics": [{"value": "A1.1", "label": "A1.1"}]}},
     )
     body = client.get("/admin/lfd/ops").json()
     assert body["editable"] is True
     job = body["scheduled"][0]
     assert job["custom"] is False and job["params"] == {"max": 10}
+    assert job["options"] == {"topics": [{"value": "A1.1", "label": "A1.1"}]}
     assert job["default"] == {"enabled": True, "schedule": "15 0 * * *", "params": {"max": 10}}
 
     r = client.put("/admin/lfd/ops/scheduled/trophies", json={"enabled": False, "schedule": " */30  * * * * ", "params": {"max": 5}})

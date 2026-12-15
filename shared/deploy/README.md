@@ -80,9 +80,21 @@ Railway's production environment deploys each app's **`main`** branch, not `deve
 
 1. Fetches `development` and `main` from GitHub.
 2. Refuses unless the CI that ran for the push of that commit to `development` finished green (a workflow its paths skip doesn't count), and unless it is a fast-forward of `main`.
-3. Lists the commits going out and pushes the commit to `main`. Every service in the project deploys it. The app services have no watch paths, so each deploys every push, whatever it touched: Railway then always runs the branch's own commit, which App Monitoring's Status checks.
+3. Plans the commit's [Railway services file](#railway-services) against production (`railway config plan`). A plan that fails, or that would delete anything, stops here: `main` stays put.
+4. Lists the commits going out and pushes the commit to `main`. Every service in the project deploys it. The app services have no watch paths, so each deploys every push, whatever it touched: Railway then always runs the branch's own commit, which App Monitoring's Status checks.
+5. Applies the Railway services file to production when its plan showed changes (`railway config apply`; Railway redeploys the services it changes).
 
-`main` is never committed to: it only moves to commits already on `development`. Pass a commit to promote an older one than the tip (`deploy promote <sha>`). To go back, `make rollback SHA=<commit>` force-moves `main` to an earlier commit it held; Railway's "Redeploy" on an earlier deployment is quicker still. Then fix it on `development` and promote again.
+`main` is never committed to: it only moves to commits already on `development`. Pass a commit to promote an older one than the tip (`deploy promote <sha>`). To go back, `make rollback SHA=<commit>` force-moves `main` to an earlier commit it held; Railway's "Redeploy" on an earlier deployment is quicker still. Then fix it on `development` and promote again. A rollback moves only the code: a Railway services change it should undo goes back with `railway config apply` from the older file.
+
+### Railway services
+
+Each repo declares its Railway services in **`.railway/railway.ts`** (Railway's Infrastructure as Code, which replaced `railway.toml`/`railway.json` on 2027-01-01): source and branch (`development` on staging, `main` on production, by `ctx.isEnvironment("staging")`), build, start and pre-deploy commands, healthcheck, cron schedule, replicas, limits, and the volumes the services mount. It is a *partial* (`export const partial = "<app>"`): it owns only what it lists. The database, domains and every variable stay in the dashboard (`variables: { managed: false }`). Taking a service or a volume out of the file deletes it on the next apply, a volume with its data. `project("<app>", { id: "<uuid>" })` pins the file to its Railway project; `.railway/package.json` pins the `railway` SDK the file imports (`npm ci` in `.railway`; `node_modules` is gitignored).
+
+- **Production** follows `make promote` (above): planned before `main` moves, applied after.
+- **Staging** applies by hand after a change to the file reaches `development`: `railway config plan --project <id> --environment staging`, then `railway config apply` with the same options (from the repo, after `npm ci` in `.railway`).
+- **learnfromdata** has production only and no promote: after pushing a change to its file, apply it the same way with `--environment production`.
+
+A change made in the dashboard to something the file declares is undone by the next apply: change the file instead. `railway config plan` with nothing to change says "already up to date".
 
 ### Staging
 

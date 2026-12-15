@@ -57,7 +57,9 @@ export default defineRailway(() => {
   const accountingData = dataVolume("accounting-data");
   const codeData = dataVolume("code-data");
 
+  // The project id pins the file to this project (deploy promote reads it too).
   return project("learnfromdata", {
+    id: "45caa4b3-ef57-49a1-9ffa-fbcde5f6cb9d",
     variables: { managed: false },
     resources: [
       web,

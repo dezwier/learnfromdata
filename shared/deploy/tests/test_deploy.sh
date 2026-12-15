@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for shared/deploy/deploy: usage, bump, notes, secrets, monitoring-secrets and shared.
+# Tests for shared/deploy/deploy: usage, bump, notes, secrets, monitoring-secrets, shared and promote.
 # Run: shared/deploy/tests/test_deploy.sh
 set -uo pipefail
 
@@ -185,6 +185,57 @@ out="$(cd "$r/app" && PATH="$r/bin:$PATH" NO_PUB_GET=1 "$DEPLOY" shared "$sha2" 
   && pass "shared with NO_PUB_GET=1 pins without pub get (CI)" || fail "shared with NO_PUB_GET=1 pins without pub get (CI)" "code $code: $out"
 out="$(cd "$r/app" && "$DEPLOY" shared abc123 2>&1)"; code=$?
 [ $code -ne 0 ] && grep -q "40-character" <<<"$out" && pass "shared refuses a short commit" || fail "shared refuses a short commit" "code $code: $out"
+
+# ---- promote: main follows development; .railway/railway.ts is planned first and applied after.
+# Stand-ins: gh says CI passed, npm does nothing, railway logs its call and plans what RAILWAY_PLAN
+# says (ok: matches, change, destructive, fail).
+
+promote_repo() { # $1 = with a Railway file (1) or not; prints the repo path
+  local r; r="$(new_repo 1.0.0)"; mkdir -p "$r/bin"
+  printf '#!/bin/sh\necho "completed success Backend"\n' > "$r/bin/gh"
+  printf '#!/bin/sh\nexit 0\n' > "$r/bin/npm"
+  cat > "$r/bin/railway" <<EOF
+#!/bin/sh
+echo "\$*" >> "$r/railway.log"
+case "\$2" in
+  apply) echo applied; exit 0 ;;
+  plan) case "\${RAILWAY_PLAN:-ok}" in
+          ok) echo "up to date"; exit 0 ;;
+          change) printf 'Plan: 0 to add, 1 to change, 0 to destroy\n  ~ Update api\n\n'; exit 2 ;;
+          destructive) printf 'Plan: 0 to add, 0 to change, 1 to destroy\n! 1 destructive change(s)\n'; exit 2 ;;
+          *) echo "boom"; exit 1 ;;
+        esac ;;
+esac
+EOF
+  chmod +x "$r/bin/"*
+  (
+    cd "$r/app"
+    if [ "$1" = 1 ]; then
+      mkdir .railway && printf 'return project("x", {\n  id: "11111111-2222-3333-4444-555555555555",\n});\n' > .railway/railway.ts
+      echo '{}' > .railway/package.json
+    fi
+    echo change > change.txt && git add -A && git commit -qm change && git push -q origin development
+  )
+  echo "$r"
+}
+check_promote() { # name, with file, RAILWAY_PLAN, want main moved (1/0), want apply (1/0), want text
+  local r out code moved applied
+  r="$(promote_repo "$2")"
+  out="$(cd "$r/app" && PATH="$r/bin:$PATH" RAILWAY_PLAN="$3" "$DEPLOY" promote 2>&1)"; code=$?
+  [ "$(remote_ref "$r" main)" = "$(remote_ref "$r" development)" ] && moved=1 || moved=0
+  grep -q "^config apply --project 11111111-2222-3333-4444-555555555555 --environment production" "$r/railway.log" 2>/dev/null \
+    && applied=1 || applied=0
+  if [ "$moved" = "$4" ] && [ "$applied" = "$5" ] && grep -q "$6" <<<"$out" && { [ "$4" = 0 ] || [ $code -eq 0 ]; }; then
+    pass "$1"
+  else
+    fail "$1" "code $code moved $moved applied $applied: $out $(cat "$r/railway.log" 2>/dev/null)"
+  fi
+}
+check_promote "promote without a Railway file moves main" 0 ok 1 0 "Railway deploys it"
+check_promote "promote with production matching the file applies nothing" 1 ok 1 0 "production matches"
+check_promote "promote applies the Railway file after moving main" 1 change 1 1 "applying .railway/railway.ts"
+check_promote "promote stops on a Railway plan that deletes something" 1 destructive 0 0 "deletes something"
+check_promote "promote stops on a Railway plan that fails" 1 fail 0 0 "railway config plan failed"
 
 echo
 [ $fails -eq 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

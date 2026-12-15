@@ -21,9 +21,9 @@
 #                                     (private-platform), which reads the stores with them (runs anywhere)
 #   deploy shared [<commit>|status]   every learnfromdata package at one commit (default: learnfromdata's main):
 #                                     Python pins and Flutter refs; status lists the commits in use
-#   deploy promote [<commit>|status]  to production: fast-forwards main, which Railway's production
-#                                     environment deploys (default: development on GitHub, once its checks
-#                                     passed); status lists what development has that main lacks
+#   deploy promote [<commit>|status]  to production: fast-forwards main (default: development on GitHub, once
+#                                     its checks passed), which Railway's production deploys, and applies
+#                                     .railway/railway.ts there; status lists what development has that main lacks
 #   deploy rollback <commit>          main (production) back to an earlier commit
 #   deploy staging-refresh [-y]       staging gets a copy of production: database (then the app's scrub),
 #                                     media bucket, volume files; staging services redeploy (migrations)
@@ -477,8 +477,53 @@ cmd_promote() {
 $bad"
   echo "deploy: to $LIVE (production):"
   git log --format='  %h %s' "origin/$LIVE..$sha"
+  # The app's Railway services as code (.railway/railway.ts): planned before main moves, applied after.
+  local iac; iac="$(railway_iac_prepare "$sha")"
   git push -q origin "$sha:refs/heads/$LIVE"
   echo "deploy: $LIVE -> ${sha:0:7}; Railway deploys it to production now"
+  [ -z "$iac" ] || railway_iac_apply "$iac"
+}
+
+# Railway Infrastructure as Code (README.md, "Railway services"): the commit's .railway/railway.ts,
+# with its node packages, in a temporary folder; the project id is the one the file pins.
+# Prints "<dir> <project>" when production differs from the file, nothing when it matches or the
+# commit has no file. Dies on a plan that fails or would delete anything: main stays where it is.
+railway_iac_prepare() {
+  local sha="$1" tmp project code out
+  git cat-file -e "$sha:.railway/railway.ts" 2>/dev/null || return 0
+  command -v railway >/dev/null || die "no railway CLI (brew install railway, then railway login)"
+  tmp="$(mktemp -d "${TMPDIR:-/tmp}/lfd-iac.XXXXXX")"
+  git archive "$sha" .railway | tar -x -C "$tmp"
+  project="$(grep -oE 'id: "[0-9a-f-]{36}"' "$tmp/.railway/railway.ts" | head -1 | cut -d'"' -f2)"
+  [ -n "$project" ] || die ".railway/railway.ts pins no project id (project(\"<name>\", { id: \"<uuid>\", ... }))"
+  (cd "$tmp/.railway" && npm ci --silent --no-audit --no-fund >/dev/null 2>&1) \
+    || die "npm ci in .railway failed (its package-lock.json?)"
+  code=0
+  out="$(cd "$tmp" && railway config plan --project "$project" --environment production \
+    --file "$tmp/.railway/railway.ts" --detailed-exit-code 2>&1)" || code=$?
+  case "$code" in
+    0) rm -rf "$tmp"; echo "deploy: Railway services (.railway/railway.ts): production matches" >&2; return 0 ;;
+    2) ;;
+    *) rm -rf "$tmp"; die "railway config plan failed, $LIVE not moved:
+$out" ;;
+  esac
+  if grep -qi destructive <<<"$out"; then
+    rm -rf "$tmp"
+    die "the Railway plan for production deletes something, $LIVE not moved. Apply it yourself first
+(railway config apply --project $project --environment production), then promote again:
+$out"
+  fi
+  printf '%s\n' "$out" | sed -n '/^Plan:/,/^$/p' | sed 's/^/  /' >&2
+  echo "$tmp $project"
+}
+
+railway_iac_apply() {
+  local tmp="${1% *}" project="${1#* }"
+  echo "deploy: applying .railway/railway.ts to production"
+  (cd "$tmp" && railway config apply --project "$project" --environment production \
+    --file "$tmp/.railway/railway.ts" --yes) \
+    || { rm -rf "$tmp"; die "railway config apply failed; $LIVE moved already: fix .railway/railway.ts, or apply by hand"; }
+  rm -rf "$tmp"
 }
 
 cmd_rollback() {

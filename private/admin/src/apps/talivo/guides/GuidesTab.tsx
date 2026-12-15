@@ -17,6 +17,14 @@ export function GuidesTab() {
     <div className="analytics learn-layout">
       <FilterSidebar>
         <div className="learn-filters-stack">
+          <label className="cards-filter-check">
+            <input
+              type="checkbox"
+              checked={a.usersOnly}
+              onChange={(e) => a.setUsersOnly(e.target.checked)}
+            />
+            Only pairs with users
+          </label>
           <MultiSelectDropdown
             title="CEFR"
             loading={overviewLoading}

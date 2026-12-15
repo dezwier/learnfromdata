@@ -5,13 +5,13 @@ import type { GuidesAnalyticsState, GuidesPairSortKey } from "./hooks/useGuidesA
 import { pairLabel, pairRowKey } from "./hooks/useGuidesAnalytics";
 
 const SORT_COLUMNS: { key: GuidesPairSortKey; label: string; className: string }[] = [
-  { key: "pair", label: "Language pair", className: "col-pair" },
+  { key: "pair", label: "Pair", className: "col-pair" },
   { key: "cefr", label: "CEFR", className: "col-cefr" },
   { key: "user_count", label: "Users", className: "col-num" },
   { key: "read_count", label: "Reads", className: "col-num" },
   { key: "lesson_count", label: "Lessons", className: "col-state" },
   { key: "quiz_article_count", label: "Quizzes", className: "col-state" },
-  { key: "quiz_question_count", label: "Quiz questions", className: "col-num" },
+  { key: "quiz_question_count", label: "Questions", className: "col-num" },
 ];
 
 type GuidesPairTableProps = GuidesAnalyticsState & {
@@ -52,14 +52,10 @@ export function GuidesPairTable(a: GuidesPairTableProps) {
             </button>
           </div>
           <p className="muted">
-            One row per native–learning pair and CEFR. Users are learners at that
-            level or any later band on the pair (an A2 learner also counts for A1);
-            reads, lessons and quizzes are for that same combo. Lessons and quizzes
-            are coloured by the text model that made them; ▶ makes that row&apos;s
-            missing ones first, then those of an older model. Default order matches
-            generation: earlier CEFR, then most users, then most reads. Rows without
-            users or reads have nothing to make. Select a row to load language features
-            for that pair and level below.
+            Per native→learning pair and CEFR. Users: learners at that level or later (an A2
+            learner counts for A1). ▶ makes the row&apos;s missing lessons or quizzes, then
+            those of an older model, in generation order (earlier CEFR, users, reads). Hover a
+            pair for its names; select a row for its language features below.
           </p>
           <GuideLegend model={textModel} />
         </div>
@@ -149,9 +145,10 @@ function PairRow({
       tabIndex={0}
       aria-selected={selected}
     >
-      <td className="col-pair">
-        <span className="guides-pair-name">{pairLabel(row)}</span>
-        <span className="muted guides-pair-stem"> {row.pair_key}</span>
+      <td className="col-pair" title={pairLabel(row)}>
+        <span className="guides-pair-name">
+          {row.native_language_code} → {row.learning_language_code}
+        </span>
       </td>
       <td className="col-cefr">{row.cefr}</td>
       <td className="col-num">{row.user_count.toLocaleString()}</td>

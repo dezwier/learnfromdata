@@ -867,10 +867,21 @@ select {
   margin-left: 0.35rem;
 }
 
+/* Compact: one line per row; the pair shows its codes, its names on hover. */
+.guides-pair-table th,
+.guides-pair-table td {
+  white-space: nowrap;
+  padding-top: 0.3rem;
+  padding-bottom: 0.3rem;
+}
+
+.guides-pair-table .col-pair {
+  width: 1%;
+}
+
 /* Lessons and quizzes of a row: a state bar, the count by the current model, its ▶ button. */
 .guides-pair-table .col-state {
-  white-space: nowrap;
-  width: 13rem;
+  width: 1%;
 }
 
 .guides-pair-table .col-state > * {
@@ -881,7 +892,7 @@ select {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  width: 8.5rem;
+  width: 7.5rem;
 }
 
 .guides-state-bar {

@@ -36,6 +36,8 @@ export function useGuidesAnalytics(chartForegroundColor: string) {
   const [selectedNative, setSelectedNative] = useState<string[]>([]);
   const [selectedLearning, setSelectedLearning] = useState<string[]>([]);
   const [selectedModels, setSelectedModels] = useState<string[]>([]);
+  // As on the Cards tab: rows of pairs nobody learns are hidden unless asked for.
+  const [usersOnly, setUsersOnly] = useState(true);
   const [selectedPairKey, setSelectedPairKey] = useState("");
   const [selectedRowCefr, setSelectedRowCefr] = useState("");
   // Generation order (Talivo guide_queue): earlier CEFR, then most users, then most reads.
@@ -144,8 +146,13 @@ export function useGuidesAnalytics(chartForegroundColor: string) {
   });
 
   const sortedPairRows = useMemo(
-    () => sortPairRows(overviewRows, pairSortKey, pairSortDir),
-    [overviewRows, pairSortKey, pairSortDir],
+    () =>
+      sortPairRows(
+        usersOnly ? overviewRows.filter((row) => row.user_count > 0) : overviewRows,
+        pairSortKey,
+        pairSortDir,
+      ),
+    [overviewRows, usersOnly, pairSortKey, pairSortDir],
   );
 
   const languageFeatureCefrLevels = overviewQuery.data?.cefr_levels ?? [];
@@ -250,6 +257,8 @@ export function useGuidesAnalytics(chartForegroundColor: string) {
     setSelectedLearning,
     selectedModels,
     setSelectedModels,
+    usersOnly,
+    setUsersOnly,
     resolvedPairKey,
     resolvedCefr,
     selectPairRow: (pairKey: string, cefr: string) => {
@@ -313,7 +322,7 @@ export function sortPairRows(
   return [...rows].sort((a, b) => {
     let cmp = 0;
     if (key === "pair") {
-      cmp = pairLabel(a).localeCompare(pairLabel(b), undefined, { sensitivity: "base" });
+      cmp = a.pair_key.localeCompare(b.pair_key);
     } else if (key === "cefr") {
       cmp = cefrRank(a.cefr) - cefrRank(b.cefr);
       if (cmp === 0) cmp = a.cefr.localeCompare(b.cefr);

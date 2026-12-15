@@ -198,3 +198,14 @@ def test_user_exists_is_false_only_for_a_deleted_user(monkeypatch):
     assert user_exists("gone") is False
     # Firebase not answering must never hand an account to someone else.
     assert user_exists("down") is True
+
+
+def test_another_package_initialising_first_is_not_a_failure(fresh_app, monkeypatch):
+    # lfd-app-check can start the default app between our check and our initialize_app
+    def lost_the_race(*a, **k):
+        firebase_admin._apps["[DEFAULT]"] = "their app"
+        raise ValueError("The default Firebase app already exists.")
+
+    monkeypatch.setattr(firebase_admin, "initialize_app", lost_the_race)
+    monkeypatch.setattr(firebase_admin, "get_app", lambda *a, **k: firebase_admin._apps["[DEFAULT]"])
+    assert firebase.firebase_app() == "their app"

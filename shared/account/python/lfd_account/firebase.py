@@ -51,7 +51,13 @@ def firebase_app(service_account_json: str | None = None):
             return _app
         raw = (service_account_json or os.environ.get("FIREBASE_SERVICE_ACCOUNT_JSON", "")).strip()
         cred = credentials.Certificate(json.loads(raw)) if raw else None
-        _app = firebase_admin.initialize_app(cred) if cred else firebase_admin.initialize_app()
+        try:
+            _app = firebase_admin.initialize_app(cred) if cred else firebase_admin.initialize_app()
+        except ValueError:
+            # lfd-app-check started the default app meanwhile, on another thread: use that one
+            if not firebase_admin._apps:
+                raise
+            _app = firebase_admin.get_app()
     except Exception as exc:
         logger.exception("Firebase Admin init failed")
         raise FirebaseUnavailable("Firebase is not configured") from exc

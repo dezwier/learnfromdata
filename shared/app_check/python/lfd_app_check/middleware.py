@@ -73,7 +73,12 @@ def _firebase_verify(token: str) -> dict:
 
     if not firebase_admin._apps:
         raw = os.environ.get("FIREBASE_SERVICE_ACCOUNT_JSON", "").strip()
-        firebase_admin.initialize_app(credentials.Certificate(json.loads(raw)) if raw else None)
+        try:
+            firebase_admin.initialize_app(credentials.Certificate(json.loads(raw)) if raw else None)
+        except ValueError:
+            # lfd-account (sign-in) started it meanwhile, on another thread: use that one
+            if not firebase_admin._apps:
+                raise
     return app_check.verify_token(token)
 
 

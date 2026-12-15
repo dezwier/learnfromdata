@@ -86,7 +86,9 @@ def test_a_valid_token_is_verified_once():
     assert calls == ["good"]
 
 
-def test_hourly_summary(caplog):
+def test_hourly_summary(caplog, monkeypatch):
+    # the logger prints its own lines (propagate off); let caplog see them too
+    monkeypatch.setattr(logging.getLogger("lfd_app_check"), "propagate", True)
     now = [1000.0]
     client, mw = make(False, clock=lambda: now[0])
     client.get("/api/feed", headers={"X-Firebase-AppCheck": "good"})
@@ -158,3 +160,20 @@ def test_the_summary_is_printed_without_the_app_configuring_logging():
 
     assert middleware.logger.handlers
     assert middleware.logger.isEnabledFor(logging.INFO)
+
+
+def test_firebase_started_elsewhere_meanwhile_still_verifies(monkeypatch):
+    # lfd-account (sign-in) can start the default app between our check and our initialize_app
+    import firebase_admin
+    from firebase_admin import app_check
+    from lfd_app_check import middleware
+
+    monkeypatch.setattr(firebase_admin, "_apps", {})
+
+    def lost_the_race(*a, **k):
+        firebase_admin._apps["[DEFAULT]"] = "their app"
+        raise ValueError("The default Firebase app already exists.")
+
+    monkeypatch.setattr(firebase_admin, "initialize_app", lost_the_race)
+    monkeypatch.setattr(app_check, "verify_token", lambda token: {"exp": 10**12, "token": token})
+    assert middleware._firebase_verify("t") == {"exp": 10**12, "token": "t"}

@@ -1,13 +1,11 @@
 ---
-// Talivo: the app (hero, screens, what it does) and the card shop (#shop), then contact.
+// Talivo: the app (hero with its screens, what it does) and the card shop (#shop), then contact.
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import TalivoHero from "../../components/talivo/TalivoHero.astro";
 import CardShop from "../../components/talivo/CardShop.astro";
-import PhoneStrip from "../../components/PhoneStrip.astro";
 import PromoGrid from "../../components/PromoGrid.astro";
 import ShotLightbox from "../../components/ShotLightbox.astro";
 import LegalNav from "../../components/LegalNav.astro";
-import StoreButtons from "../../components/StoreButtons.astro";
 import ContactForm from "../../components/ContactForm.astro";
 import { apps } from "../../lib/apps";
 import "../../styles/talivo.css";
@@ -28,23 +26,11 @@ const app = apps.find((a) => a.slug === "talivo")!;
 
   <TalivoHero />
 
-  <section class="tv-section">
-    <p class="kicker">Inside the app</p>
-    <h2 class="tv-h2">Your words, your pictures, your pace.</h2>
-    <PhoneStrip gallery="talivo" shots={app.shots} />
+  <section class="tv-section tv-features" aria-label="What the app does">
     <PromoGrid blocks={app.features ?? []} />
   </section>
 
   <CardShop />
-
-  <section class="tv-section tv-app-again">
-    <div>
-      <p class="kicker">Start today</p>
-      <h2 class="tv-h2">Waiting for the next batch? Start in the app.</h2>
-      <p class="tv-sub">Talivo is free to download. Start with the same A1.1 words, with sound.</p>
-    </div>
-    <StoreButtons appStoreUrl={app.appStoreUrl} playStoreUrl={app.playStoreUrl} />
-  </section>
 
   <LegalNav product="talivo" current="/talivo" />
 

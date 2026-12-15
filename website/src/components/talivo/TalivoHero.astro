@@ -17,8 +17,7 @@ const [first, second] = app.shots;
     </div>
     <p class="tv-lede">Learn any language with cards from your own world.</p>
     <p class="tv-sub">
-      Turn a photo, a sign or a dinner conversation into a card. Hear how it sounds, see how it is written, and
-      review it just before you forget, in 115+ languages including Latin and Sanskrit, across 30 scripts.
+      Turn a photo, a sign or a conversation into a card, hear how it sounds, and review it just before you forget.
     </p>
     <StoreButtons appStoreUrl={app.appStoreUrl} playStoreUrl={app.playStoreUrl} />
     <a class="tv-cards-link" href="#shop">
@@ -30,8 +29,12 @@ const [first, second] = app.shots;
       <svg aria-hidden="true" fill="none" viewBox="0 0 16 16"><path d="M8 3.5v9M4 8.5l4 4 4-4" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.6"></path></svg>
     </a>
   </div>
-  <div class="tv-hero-phones" aria-hidden="true">
-    <img class="tv-phone tv-phone--back" alt="" src={second.src} />
-    <img class="tv-phone tv-phone--front" alt="" src={first.src} />
+  <div class="tv-hero-phones">
+    <button class="tv-phone tv-phone--back" data-gallery="talivo" data-index="1" aria-label={`View ${second.alt}`} type="button">
+      <img alt="" src={second.src} />
+    </button>
+    <button class="tv-phone tv-phone--front" data-gallery="talivo" data-index="0" aria-label={`View ${first.alt}`} type="button">
+      <img alt="" src={first.src} />
+    </button>
   </div>
 </section>

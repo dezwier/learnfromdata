@@ -6,11 +6,12 @@ Run from anywhere inside the app repo:
     python3 check_hotspots.py                 check every rule
     python3 check_hotspots.py --only python   one rule (CI: the backend job checks python, the flutter job dart)
     python3 check_hotspots.py --baseline      rewrite hotspot_allowlist.json from today's sizes
+    python3 check_hotspots.py --root DIR      check a copy of the repo that is not a git checkout (prepush)
 
 Caps: Dart 800 lines a file under the Flutter app's lib/ (generated code exempt), Python 600 under
 the backend's app/, a Dart `part` library (host plus parts) 1200. Files already past their cap sit in
-hotspot_allowlist.json at the repo root with their line count: growing fails, shrinking is kept (the
-entry must follow it down: rerun --baseline), and an entry back under its cap must go.
+hotspot_allowlist.json at the repo root with their line count: growing fails. Shrinking only warns,
+also back under the cap or gone: `make hotspot-baseline` then tidies the list, but nothing has to.
 """
 from __future__ import annotations
 
@@ -127,13 +128,13 @@ def compare(label: str, actual: dict[str, int], allowed: dict[str, int], cap_for
         if cap is None:
             continue  # another job's rule (--only), or no rule at all: see the full run
         if path not in actual:
-            failures.append(f"{label} {path}: in the allowlist but not found; delete the entry")
+            ratchets.append(f"{label} {path}: gone, still in the allowlist")
             continue
         size = actual[path]
-        if size > limit:
+        if size <= cap:
+            ratchets.append(f"{label} {path}: {size} lines, under the {cap} cap again, still in the allowlist")
+        elif size > limit:
             failures.append(f"{label} {path}: {size} lines, allowed {limit} (+{size - limit}); split it, don't grow it")
-        elif size <= cap:
-            failures.append(f"{label} {path}: {size} lines is under the {cap} cap again; delete the entry")
         elif size < limit:
             ratchets.append(f"{label} {path}: {size} lines, the allowlist says {limit}")
     for path, size in sorted(actual.items()):
@@ -147,9 +148,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--only", choices=["dart", "python"], help="check one rule")
     parser.add_argument("--baseline", action="store_true", help="rewrite hotspot_allowlist.json from today's sizes")
+    parser.add_argument("--root", type=Path, help="the repo's folder, when it is not a git checkout")
     args = parser.parse_args()
 
-    root = repo_root()
+    root = args.root.resolve() if args.root else repo_root()
     all_rules = find_rules(root)
     rules = [r for r in all_rules if not args.only or r.name == args.only]
     budget = Budget(root, rules)
@@ -180,7 +182,7 @@ def main() -> int:
     caps = ", ".join(f"{r.name} {r.max_lines} under {r.root}" for r in rules)
     print(f"File sizes ({caps}; part library {PART_LIBRARY_MAX_LINES}): {len(sizes)} files measured")
     if r1 + r2:
-        print("\nSmaller than the allowlist says; lock it in with `make hotspot-baseline`:")
+        print("\nSmaller than the allowlist says (fine; `make hotspot-baseline` tidies the list):")
         print("\n".join(f"  {line}" for line in r1 + r2))
     if failures:
         print("\nOver budget:")

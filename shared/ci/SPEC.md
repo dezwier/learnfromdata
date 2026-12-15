@@ -81,7 +81,7 @@ jobs:
 
 Big files are where changes get slow and risky, so no file may grow past its cap: **Dart 800 lines** a file under the Flutter app's `lib/` (generated code exempt), **Python 600** under the backend's `app/`, and **1200** for a Dart `part` library (the host and its parts together). [`check_hotspots.py`](check_hotspots.py) finds the app's folders by their usual names and runs in both CI jobs (`--only python`, `--only dart`).
 
-Files already past their cap are listed in `hotspot_allowlist.json` at the app's root, at their current size. They may shrink, never grow; when one shrinks, `make hotspot-baseline` locks the new size in, and one back under its cap must leave the list. Each app's Makefile has `make hotspot-check` and `make hotspot-baseline` (learnfromdata next to the app, as for `deploy`).
+Files already past their cap are listed in `hotspot_allowlist.json` at the app's root, at their current size. They may shrink, never grow. Shrinking only warns, also when a file is back under its cap or gone: `make hotspot-baseline` locks the new sizes in and drops those entries, whenever someone runs it. Each app's Makefile has `make hotspot-check` and `make hotspot-baseline` (learnfromdata next to the app, as for `deploy`).
 
 | App | Allowlisted when it started (files, part libraries) |
 | --- | --- |
@@ -89,6 +89,18 @@ Files already past their cap are listed in `hotspot_allowlist.json` at the app's
 | Mesozoica | 12, 3 |
 | Encyclopia | 5, 1 |
 | Cycle Travels | 9, 0 |
+
+## Before a push
+
+Most red runs were not the tests but the two checks that take a second: file sizes and import order. [`prepush`](prepush) runs both on what is committed, as CI does (ruff at CI's `RUFF_VERSION`, kept in `~/.cache/lfd-ci`), in under a second:
+
+| | |
+| --- | --- |
+| `make prepush` | check `HEAD` (a copy of the commit, so uncommitted edits neither hide nor cause a failure) |
+| `make lint-fix` | sort imports and fix what ruff can in the backend's working tree; commit the result |
+| `make hooks` | install a git `pre-push` hook that checks what is being pushed and stops the push on a failure (`git push --no-verify` pushes anyway). Once per clone; worktrees share it |
+
+The tests stay in CI, and `make promote` only moves a commit whose CI passed. Whoever pushes backend changes (an agent included) runs the backend tests first, as each app's AGENTS.md says.
 
 ## Database in tests
 

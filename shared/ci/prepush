@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+# The fast part of CI, before a push (spec: SPEC.md next to this file, "Before a push").
+#
+#   prepush                 check what is committed (HEAD): file sizes and lint, as CI runs them
+#   prepush <sha>...        check those commits instead (the pre-push hook passes what is being pushed)
+#   prepush fix             sort imports and fix what ruff can in the working tree, then show what changed
+#   prepush install         put the pre-push hook in this repo (also its worktrees)
+#
+# Run it anywhere inside an app repo, with learnfromdata checked out next to it. It checks a copy of
+# the commit, not the working tree, so uncommitted edits neither hide nor cause a failure. Ruff is
+# the version CI pins (.github/workflows/app-backend.yml), kept in ~/.cache/lfd-ci. A failure stops
+# the push; `git push --no-verify` pushes anyway.
+set -euo pipefail
+
+CI_DIR="$(cd "$(dirname "$0")" && pwd)"
+LFD_DIR="$(cd "$CI_DIR/../.." && pwd)"
+
+say() { echo "prepush: $*" >&2; }
+die() { say "$*"; exit 1; }
+
+ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || die "run it inside an app repo"
+
+backend_dir() {  # the backend folder, by the studio's names (as check_hotspots.py finds it)
+  local d
+  for d in api backend; do
+    [ -d "$ROOT/$d/app" ] && { echo "$d"; return; }
+  done
+}
+
+ruff_bin() {  # ruff at CI's pinned version
+  local version venv
+  version="$(sed -n 's/^ *RUFF_VERSION: *"\{0,1\}\([0-9.]*\)"\{0,1\}.*/\1/p' "$LFD_DIR/.github/workflows/app-backend.yml" | head -1)"
+  [ -n "$version" ] || die "no RUFF_VERSION in learnfromdata's app-backend.yml"
+  venv="${XDG_CACHE_HOME:-$HOME/.cache}/lfd-ci/ruff-$version"
+  if [ ! -x "$venv/bin/ruff" ]; then
+    say "installing ruff $version (once) in $venv"
+    python3 -m venv "$venv" >/dev/null && "$venv/bin/pip" install -q --disable-pip-version-check "ruff==$version" >&2 \
+      || { rm -rf "$venv"; die "could not install ruff $version"; }
+  fi
+  echo "$venv/bin/ruff"
+}
+
+cmd_check() {
+  local backend ruff tmp sha status=0
+  backend="$(backend_dir)"
+  local shas=("$@")
+  [ ${#shas[@]} -gt 0 ] || shas=(HEAD)
+  for sha in "${shas[@]}"; do
+    tmp="$(mktemp -d)"
+    trap 'rm -rf "$tmp"' EXIT
+    # A copy of the commit: the files CI sees, whatever the working tree holds.
+    git -C "$ROOT" archive "$sha" | tar -x -C "$tmp"
+    [ ${#shas[@]} -gt 1 ] && say "$(git -C "$ROOT" log -1 --format='%h %s' "$sha")"
+
+    python3 "$CI_DIR/check_hotspots.py" --root "$tmp" || status=1
+
+    if [ -n "$backend" ]; then
+      ruff="$(ruff_bin)"
+      if ! (cd "$tmp/$backend" && "$ruff" check --quiet --output-format concise --config "$CI_DIR/ruff.toml" .); then
+        status=1
+        say "lint failed. Fix it: make lint-fix (or: $CI_DIR/prepush fix), commit, push again"
+      fi
+    fi
+    rm -rf "$tmp"; trap - EXIT
+  done
+  [ "$status" = 0 ] && say "file sizes and lint as CI runs them: OK"
+  return "$status"
+}
+
+cmd_fix() {
+  local backend ruff
+  backend="$(backend_dir)"
+  [ -n "$backend" ] || { say "no backend folder here; nothing to fix"; return 0; }
+  ruff="$(ruff_bin)"
+  (cd "$ROOT/$backend" && "$ruff" check --fix --config "$CI_DIR/ruff.toml" .) || true
+  git -C "$ROOT" status --short -- "$backend"
+}
+
+cmd_install() {
+  local hooks hook
+  hooks="$(git -C "$ROOT" rev-parse --path-format=absolute --git-common-dir)/hooks"
+  hook="$hooks/pre-push"
+  if [ -e "$hook" ] && ! grep -q "shared/ci/prepush" "$hook"; then
+    die "$hook exists and is not this one; merge it by hand"
+  fi
+  mkdir -p "$hooks"
+  cat > "$hook" <<'HOOK'
+#!/usr/bin/env bash
+# Installed by learnfromdata shared/ci/prepush install: file sizes and lint before a push, as CI runs them.
+# git push --no-verify skips it.
+root="$(git rev-parse --show-toplevel)"
+check="$root/../learnfromdata/shared/ci/prepush"
+# The main checkout's sibling, also from a worktree elsewhere.
+[ -x "$check" ] || check="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/../learnfromdata/shared/ci/prepush"
+if [ ! -x "$check" ]; then
+  echo "pre-push: learnfromdata is not next to this repo; checks skipped" >&2
+  exit 0
+fi
+zero=0000000000000000000000000000000000000000
+shas=()
+while read -r _ local_sha _ _; do
+  [ "$local_sha" = "$zero" ] || shas+=("$local_sha")  # a deleted branch has nothing to check
+done
+[ ${#shas[@]} -eq 0 ] && exit 0
+exec "$check" "${shas[@]}"
+HOOK
+  chmod +x "$hook"
+  say "installed $hook"
+}
+
+case "${1:-}" in
+  fix) shift; cmd_fix "$@" ;;
+  install) shift; cmd_install "$@" ;;
+  -h|--help|help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) cmd_check "$@" ;;
+esac

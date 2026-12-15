@@ -73,6 +73,14 @@ CREATE TABLE IF NOT EXISTS rules (
     category TEXT NOT NULL,
     created REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS plans (
+    year INTEGER NOT NULL,
+    kind TEXT NOT NULL,                      -- in | out
+    category TEXT NOT NULL,
+    month INTEGER NOT NULL,                  -- 0: the whole year (a twelfth a month); 1-12: that month instead
+    amount REAL NOT NULL,
+    PRIMARY KEY (year, kind, category, month)
+);
 CREATE TABLE IF NOT EXISTS fetches (
     at REAL NOT NULL,
     uid TEXT,
@@ -250,6 +258,27 @@ def balance_points(uids: list[str]) -> list[dict]:
 # -- rules ------------------------------------------------------------------------
 def rules() -> dict[str, str]:
     return {r["counterparty"]: r["category"] for r in rows("SELECT * FROM rules")}
+
+
+def plans(year: int | None = None) -> list[dict]:
+    """Your plan: per year, kind and category the yearly amount (month 0) and the months set apart."""
+    if year is None:
+        return rows("SELECT * FROM plans ORDER BY year, kind, category, month")
+    return rows("SELECT * FROM plans WHERE year = ? ORDER BY kind, category, month", (year,))
+
+
+def plan_years() -> list[int]:
+    return [r["year"] for r in rows("SELECT DISTINCT year FROM plans ORDER BY year")]
+
+
+def set_plan(year: int, kind: str, category: str, month: int, amount: float | None) -> None:
+    """No amount: forget it (a month then goes back to a twelfth of the year)."""
+    with connect() as con:
+        if amount is None:
+            con.execute("DELETE FROM plans WHERE year = ? AND kind = ? AND category = ? AND month = ?",
+                        (year, kind, category, month))
+        else:
+            con.execute("INSERT OR REPLACE INTO plans VALUES (?, ?, ?, ?, ?)", (year, kind, category, month, amount))
 
 
 def set_rule(counterparty: str, category: str | None) -> None:

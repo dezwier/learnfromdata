@@ -72,12 +72,26 @@ main { max-width: 1280px; margin: 0 auto; padding: 20px 24px 60px; display: flex
 .connect p { max-width: 60ch; line-height: 1.5; }
 
 /* accounts and tiles */
-.mode { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--soft); border-radius: 14px; padding: 4px; }
+.mode { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; background: var(--soft); border-radius: 14px; padding: 4px; }
 .mode button { font: inherit; color: var(--muted); border: 0; background: none; border-radius: 11px; padding: 12px 16px; cursor: pointer; text-align: left; display: flex; flex-direction: column; gap: 2px; }
 .mode button b { font-size: 17px; font-weight: 600; }
 .mode button span { font-size: 13px; }
 .mode button.on { background: var(--card); color: var(--fg); box-shadow: 0 0 0 1.5px var(--accent) inset, 0 1px 3px rgb(0 0 0 / .1); }
 .mode-note { margin: -8px 2px 0; }
+@media (max-width: 639px) {
+  .mode button { padding: 10px 12px; }
+  .mode button b { font-size: 15px; }
+  .mode button span { display: none; }
+}
+.ghost { background: none; border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; color: var(--fg); }
+.ghost:disabled { color: var(--muted); }
+.plan-help { margin: -4px 0 12px; }
+.plan td { padding-top: 3px; padding-bottom: 3px; }
+.plan .amt-in { width: 6.5em; padding: 4px 6px; text-align: right; font-variant-numeric: tabular-nums; border-color: transparent; background: var(--soft); }
+.plan .amt-in:focus { border-color: var(--accent); outline: none; background: var(--card); }
+.plan .amt-in::placeholder { color: var(--muted); opacity: .7; }
+.plan .amt-in.apart { box-shadow: 0 0 0 1px var(--accent) inset; }
+.plan .amt-in.bad { box-shadow: 0 0 0 1.5px var(--neg, #d33) inset; }
 .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
 .tile { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
 .tile span { color: var(--muted); font-size: 13.5px; display: flex; align-items: center; gap: 6px; }

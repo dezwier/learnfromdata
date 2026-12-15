@@ -269,12 +269,15 @@ def _scope(account: str | None) -> tuple[list[dict], set[str]]:
 @app.get("/api/overview")
 def overview(start: str | None = None, end: str | None = None, account: str | None = None,
              mode: str | None = None):
-    """mode "daily": day to day, without the big one-offs (categories.BIG_EVENTS)."""
+    """mode "daily": day to day, without the big one-offs (categories.BIG_EVENTS); "plan": your plan."""
     d_from, d_to = _period(start, end)
     chosen, own = _scope(account)
     uids = [a["uid"] for a in chosen]
     txs = reports.label(store.transactions(d_from.isoformat(), d_to.isoformat(), uids), own, store.rules())
-    summary = reports.summarize(txs, d_from, d_to, categories.BIG_EVENTS if mode == "daily" else ())
+    if mode == "plan":
+        summary = reports.summarize(reports.planned(store.plans(), d_from, d_to), d_from, d_to)
+    else:
+        summary = reports.summarize(txs, d_from, d_to, categories.BIG_EVENTS if mode == "daily" else ())
     # The balance chart walks back from today through every transaction after the period too.
     later = store.transactions(d_from.isoformat(), None, uids)
     history = reports.balance_history(chosen, later, d_from, min(d_to, date.today()))
@@ -309,6 +312,67 @@ async def set_rule(request: Request):
         raise HTTPException(400, "A shorter name, please")
     store.set_rule(who, category)
     return {"ok": True}
+
+
+def _year(value) -> int:
+    try:
+        year = int(value)
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(400, "Which year?") from exc
+    if not 2000 <= year <= 2100:
+        raise HTTPException(400, "Which year?")
+    return year
+
+
+@app.get("/api/plan")
+def get_plan(year: int):
+    return {"year": _year(year), "rows": store.plans(year), "years": store.plan_years()}
+
+
+@app.put("/api/plan")
+async def put_plan(request: Request):
+    """One amount of your plan: a whole year (month 0) or one month. No amount: forget it."""
+    body = await request.json()
+    year = _year(body.get("year"))
+    kind = body.get("kind")
+    category = str(body.get("category") or "").strip()
+    month = body.get("month")
+    if kind not in ("in", "out") or not category or len(category) > 60:
+        raise HTTPException(400, "Which category?")
+    if not isinstance(month, int) or not 0 <= month <= 12:
+        raise HTTPException(400, "Which month?")
+    amount = body.get("amount")
+    if amount is not None:
+        try:
+            amount = round(float(amount), 2)
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(400, "An amount, please") from exc
+        if not 0 <= amount < 1e9:
+            raise HTTPException(400, "An amount, please")
+    store.set_plan(year, kind, category, month, amount)
+    return {"ok": True}
+
+
+@app.post("/api/plan/fill")
+async def fill_plan(request: Request):
+    """Start a year's plan from what happened in the last twelve whole months: every category that
+    has nothing planned yet gets that total, rounded to tens."""
+    year = _year((await request.json()).get("year"))
+    end = date.today().replace(day=1) - timedelta(days=1)
+    start = date(end.year - 1, end.month, 1) + timedelta(days=32)
+    start = start.replace(day=1)
+    chosen, own = _scope(None)
+    txs = reports.label(store.transactions(start.isoformat(), end.isoformat(), [a["uid"] for a in chosen]),
+                        own, store.rules())
+    summary = reports.summarize(txs, start, end)
+    have = {(p["kind"], p["category"]) for p in store.plans(year)}
+    filled = 0
+    for kind, cats in (("in", summary["income_categories"]), ("out", summary["spending_categories"])):
+        for c in cats:
+            if (kind, c["name"]) not in have and round(c["total"], -1):
+                store.set_plan(year, kind, c["name"], 0, round(c["total"], -1))
+                filled += 1
+    return {"filled": filled, "start": start.isoformat(), "end": end.isoformat()}
 
 
 @app.put("/api/accounts/{uid}")

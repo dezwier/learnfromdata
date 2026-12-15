@@ -67,6 +67,7 @@
     <section class="mode" id="mode" role="group" aria-label="What to count">
       <button data-m="all"><b>Everything</b><span>Every statement in and out</span></button>
       <button data-m="daily"><b>Day to day</b><span>Without dividends, stocks and rekening courant</span></button>
+      <button data-m="plan"><b>Planned</b><span>Your plan per category, by year</span></button>
     </section>
     <p class="muted small mode-note" id="mode-note" hidden></p>
 
@@ -80,7 +81,7 @@
       <div class="chart" id="months-chart"></div>
     </section>
 
-    <section class="card">
+    <section class="card" id="balance-card">
       <div class="card-head"><h2>Balance</h2><span class="muted small" id="balance-note"></span></div>
       <div class="chart" id="balance-chart"></div>
     </section>
@@ -96,7 +97,19 @@
       </div>
     </section>
 
-    <section class="card">
+    <section class="card" id="plan-card" hidden>
+      <div class="card-head">
+        <h2>Your plan</h2>
+        <div class="filters">
+          <select id="plan-year" aria-label="Year"></select>
+          <button class="ghost" id="plan-fill" title="Every category with nothing planned yet gets what it was in the last twelve whole months">Fill from the last 12 months</button>
+        </div>
+      </div>
+      <p class="muted small plan-help">Fill in a year per category: each month gets a twelfth. Fill in a month to plan it apart (0 for nothing that month); empty it to go back to the twelfth.</p>
+      <div class="scroll" id="plan"></div>
+    </section>
+
+    <section class="card" id="pivot-card">
       <div class="card-head"><h2>Per month and category</h2></div>
       <div class="scroll" id="pivot"></div>
     </section>

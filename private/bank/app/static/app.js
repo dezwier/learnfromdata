@@ -60,7 +60,9 @@ async function api(path, opts = {}) {
 const put = (path, body) => api(path, { method: "PUT", body: JSON.stringify(body) });
 const post = (path, body) => api(path, { method: "POST", body: JSON.stringify(body || {}) });
 
-const state = { mode: localStorage.getItem("bank-mode") === "daily" ? "daily" : "all", period: "12m", account: "all", status: null, overview: null, txs: [], txKind: "", txCat: "", txQ: "", txShown: 200, whoOpen: null };
+const MODES = ["all", "daily", "plan"];
+const state = { mode: MODES.includes(localStorage.getItem("bank-mode")) ? localStorage.getItem("bank-mode") : "all",
+  planYear: new Date().getFullYear(), plan: [], period: "12m", account: "all", status: null, overview: null, txs: [], txKind: "", txCat: "", txQ: "", txShown: 200, whoOpen: null };
 
 // ---- period ---------------------------------------------------------------------------
 function range(p) {
@@ -203,13 +205,18 @@ function catList(el, cats, kind) {
   if (!cats.length) { el.append(h("div", { class: "empty" }, "Nothing in this period.")); return; }
   const max = cats[0].total;
   for (const c of cats) {
-    const open = state.whoOpen === `${kind}:${c.name}`;
+    const planMode = state.mode === "plan";
+    const open = !planMode && state.whoOpen === `${kind}:${c.name}`;
     const row = h("button", { class: "cat", "aria-expanded": open ? "true" : "false",
-      onclick: () => { state.whoOpen = open ? null : `${kind}:${c.name}`; renderCats(); } },
+      onclick: () => {
+        if (planMode) { focusPlan(kind, c.name); return; }
+        state.whoOpen = open ? null : `${kind}:${c.name}`; renderCats();
+      } },
       h("span", { class: "label", title: c.name }, c.name),
       h("span", { class: "track" }, h("span", { class: "fill", style: `display:block;width:${(c.total / max) * 100}%;background:var(--${kind})` })),
       h("span", { class: "amt" }, money0(c.total), h("small", {}, pct(c.share))));
-    row.addEventListener("mousemove", (ev) => showTip(ev, `<b>${esc(c.name)}</b><div class="r"><span>${c.count} transaction${c.count === 1 ? "" : "s"}</span><span>${money(c.total)}</span></div>`));
+    const what = planMode ? "Planned" : `${c.count} transaction${c.count === 1 ? "" : "s"}`;
+    row.addEventListener("mousemove", (ev) => showTip(ev, `<b>${esc(c.name)}</b><div class="r"><span>${what}</span><span>${money(c.total)}</span></div>`));
     row.addEventListener("mouseleave", hideTip);
     el.append(row);
     if (open) {
@@ -246,6 +253,130 @@ function pivot(el, o) {
     o.months.map((m) => h("td", { class: `num ${m.net < 0 ? "neg" : ""}` }, money0(m.net))),
     h("td", { class: `num ${o.net < 0 ? "neg" : ""}` }, money0(o.net))));
   el.replaceChildren(h("table", { class: "pivot" }, h("thead", {}, head), h("tbody", {}, rows)));
+}
+
+// ---- the plan: a year per category, a month apart where needed ------------------------------------
+const plainNum = (x) => (x == null ? "" : String(Math.round(x)));
+function parseAmount(text) {
+  let t = String(text).replace(/[€\s]/g, "");
+  if (!t) return null;
+  if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
+  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");
+  const v = Number(t);
+  return Number.isFinite(v) && v >= 0 ? v : NaN;
+}
+function planGet(kind, cat, month) {
+  const r = state.plan.find((p) => p.kind === kind && p.category === cat && p.month === month);
+  return r ? r.amount : null;
+}
+// What a month comes to: the month set apart, else a twelfth of the year.
+function planMonth(kind, cat, month) {
+  const v = planGet(kind, cat, month);
+  return v != null ? v : (planGet(kind, cat, 0) || 0) / 12;
+}
+
+async function loadPlan() {
+  const r = await api(`/api/plan?year=${state.planYear}`);
+  state.plan = r.rows;
+  const now = new Date().getFullYear();
+  const years = [...new Set([...r.years, now - 1, now, now + 1, state.planYear])].sort();
+  $("#plan-year").replaceChildren(...years.map((y) => h("option", { value: y }, y)));
+  $("#plan-year").value = state.planYear;
+  renderPlan();
+}
+
+function renderPlan() {
+  const cats = state.status.categories;
+  const extra = (kind) => state.plan.filter((p) => p.kind === kind).map((p) => p.category);
+  const lists = {
+    in: [...new Set([...cats.income, ...extra("in")])],
+    out: [...new Set([...cats.spending, ...extra("out")])],
+  };
+  const head = h("tr", {}, h("th", {}, "Category"), h("th", { class: "num" }, "Year"),
+    MONTHS.map((m) => h("th", { class: "num" }, m)));
+  const rows = [];
+  const totalRow = (label, key, cls) => h("tr", { class: cls, "data-total": key }, h("td", {}, label),
+    [0, ...MONTHS.keys()].map(() => h("td", { class: "num" })));
+  for (const [kind, title] of [["in", "Income"], ["out", "Spending"]]) {
+    rows.push(totalRow(title, kind, "sec"));
+    for (const cat of lists[kind]) {
+      const input = (month) => h("input", {
+        class: "amt-in", inputmode: "decimal", "aria-label": `${cat}, ${month ? MONTHS[month - 1] : "the year"}`,
+        "data-kind": kind, "data-cat": cat, "data-month": month, value: plainNum(planGet(kind, cat, month)),
+        onchange: (e) => savePlan(e.target),
+        onkeydown: (e) => { if (e.key === "Enter") e.target.blur(); },
+      });
+      rows.push(h("tr", { "data-row": `${kind}|${cat}` }, h("td", {}, cat),
+        h("td", { class: "num" }, input(0)),
+        MONTHS.map((_, i) => h("td", { class: "num" }, input(i + 1)))));
+    }
+  }
+  rows.push(totalRow("Net", "net", "tot"));
+  $("#plan").replaceChildren(h("table", { class: "pivot plan" }, h("thead", {}, head), h("tbody", {}, rows)));
+  for (const tr of $$("#plan tr[data-row]")) planRow(tr);
+  planTotals();
+}
+
+// A row's months: a twelfth of the year shown greyed, a month set apart in full.
+function planRow(tr) {
+  for (const input of $$("input", tr)) {
+    const { kind, cat } = input.dataset;
+    const month = +input.dataset.month;
+    if (!month) continue;
+    const year = planGet(kind, cat, 0);
+    input.placeholder = year ? plainNum(year / 12) : "";
+    input.classList.toggle("apart", planGet(kind, cat, month) != null);
+  }
+}
+
+function planTotals() {
+  const sums = { in: Array(13).fill(0), out: Array(13).fill(0) };
+  for (const tr of $$("#plan tr[data-row]")) {
+    const [kind, ...rest] = tr.dataset.row.split("|");
+    const cat = rest.join("|");
+    for (let m = 1; m <= 12; m++) {
+      const v = planMonth(kind, cat, m);
+      sums[kind][m] += v;
+      sums[kind][0] += v;
+    }
+  }
+  sums.net = sums.in.map((v, i) => v - sums.out[i]);
+  for (const key of ["in", "out", "net"]) {
+    const cells = $$(`#plan tr[data-total="${key}"] td.num`);
+    cells.forEach((td, i) => {
+      td.textContent = sums[key][i] ? money0(sums[key][i]) : "–";
+      td.classList.toggle("neg", key === "net" && sums[key][i] < 0);
+      td.classList.toggle("zero", !sums[key][i]);
+    });
+  }
+}
+
+async function savePlan(input) {
+  const { kind, cat } = input.dataset;
+  const month = +input.dataset.month;
+  const v = parseAmount(input.value);
+  if (Number.isNaN(v)) { input.classList.add("bad"); input.title = "An amount, like 1200 or 1.200,50"; return; }
+  input.classList.remove("bad");
+  input.removeAttribute("title");
+  state.plan = state.plan.filter((p) => !(p.kind === kind && p.category === cat && p.month === month));
+  if (v != null) state.plan.push({ year: state.planYear, kind, category: cat, month, amount: v });
+  input.value = plainNum(v);
+  planRow(input.closest("tr"));
+  planTotals();
+  try {
+    await put("/api/plan", { year: state.planYear, kind, category: cat, month, amount: v });
+    await loadData({ keepPlan: true });
+  } catch (e) {
+    input.classList.add("bad");
+    input.title = e.message;
+  }
+}
+
+function focusPlan(kind, cat) {
+  const input = $$("#plan input").find((i) => i.dataset.kind === kind && i.dataset.cat === cat && i.dataset.month === "0");
+  if (!input) return;
+  input.scrollIntoView({ behavior: "smooth", block: "center" });
+  input.focus({ preventScroll: true });
 }
 
 // ---- transactions -------------------------------------------------------------------------------
@@ -313,6 +444,12 @@ function renderMode(o) {
   $$("#mode button").forEach((b) => b.classList.toggle("on", b.dataset.m === state.mode));
   const note = $("#mode-note");
   const left = o.left_out || { in: 0, out: 0 };
+  if (state.mode === "plan") {
+    note.hidden = false;
+    note.textContent = o.income || o.spending ? "What you planned, not what happened. Change it in the plan below the categories."
+      : "Nothing planned in this period yet: fill in the plan below the categories.";
+    return;
+  }
   note.hidden = state.mode !== "daily" || (!left.in && !left.out);
   note.textContent = `Left out: ${money0(left.in)} in and ${money0(left.out)} out (${(left.categories || []).join(", ").toLowerCase()}).`;
 }
@@ -325,7 +462,9 @@ function renderTiles(o) {
     tile(h("span", {}, h("i", { class: "sw in" }), " Income"), money0(o.income), `${money0(o.income / months)} a month`),
     tile(h("span", {}, h("i", { class: "sw out" }), " Spending"), money0(o.spending), `${money0(o.spending / months)} a month`),
     tile("Net", money0(o.net), o.saving_rate != null ? `${pct(o.saving_rate)} of income kept` : "", o.net < 0 ? "neg" : ""),
-    tile("Moved between your accounts", money0(o.transfers), "not counted as income or spending"));
+    state.mode === "plan"
+      ? tile("Net a month", money0(o.net / months), "planned", o.net < 0 ? "neg" : "")
+      : tile("Moved between your accounts", money0(o.transfers), "not counted as income or spending"));
 }
 
 function renderNotice() {
@@ -413,10 +552,15 @@ async function startLink(bank) {
 $("#link").onclick = () => startLink($("#bank").value || "KBC");
 
 // ---- loading ----------------------------------------------------------------------------------
-async function loadData() {
+async function loadData(opts = {}) {
   const [start, end] = range(state.period);
   const qs = `start=${start}&end=${end}&account=${encodeURIComponent(state.account)}`;
-  const [o, t] = await Promise.all([api(`/api/overview?${qs}&mode=${state.mode}`), api(`/api/transactions?${qs}`)]);
+  const plan = state.mode === "plan";
+  for (const id of ["#balance-card", "#pivot-card", "#tx-card"]) $(id).hidden = plan;
+  $("#plan-card").hidden = !plan;
+  if (plan && !opts.keepPlan) loadPlan();
+  const [o, t] = await Promise.all([api(`/api/overview?${qs}&mode=${state.mode}`),
+    plan && opts.keepPlan ? { transactions: state.txs } : api(`/api/transactions?${qs}`)]);
   state.overview = o;
   state.txs = t.transactions;
   renderTiles(o);
@@ -479,6 +623,20 @@ $$("#periods button").forEach((b) => (b.onclick = () => {
   $$("#periods button").forEach((x) => x.classList.toggle("on", x === b));
   loadData();
 }));
+$("#plan-year").onchange = (e) => { state.planYear = +e.target.value; loadPlan(); };
+$("#plan-fill").onclick = async (e) => {
+  const b = e.currentTarget;
+  b.disabled = true;
+  try {
+    const r = await post("/api/plan/fill", { year: state.planYear });
+    b.textContent = r.filled ? `${r.filled} categories filled` : "Nothing left to fill";
+    await loadPlan();
+    await loadData({ keepPlan: true });
+  } catch (err) {
+    b.textContent = err.message;
+  }
+  setTimeout(() => { b.textContent = "Fill from the last 12 months"; b.disabled = false; }, 2500);
+};
 $$("#mode button").forEach((b) => (b.onclick = () => {
   state.mode = b.dataset.m;
   localStorage.setItem("bank-mode", state.mode);

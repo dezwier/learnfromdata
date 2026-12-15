@@ -34,6 +34,26 @@ def label(txs: list[dict], own_ibans: set[str], mine: dict[str, str]) -> list[di
     return out
 
 
+def planned(plans: list[dict], start: date, end: date) -> list[dict]:
+    """Your plan as transactions, one per category and month on its first day, so `summarize`
+    shows it like the real ones: a month you set apart, else a twelfth of the year."""
+    yearly = {(p["year"], p["kind"], p["category"]): p["amount"] for p in plans if p["month"] == 0}
+    monthly = {(p["year"], p["kind"], p["category"], p["month"]): p["amount"] for p in plans if p["month"]}
+    out = []
+    for kind, category in sorted({(p["kind"], p["category"]) for p in plans}):
+        for m in months_between(start, end):
+            y, mo = int(m[:4]), int(m[5:])
+            value = monthly.get((y, kind, category, mo))
+            if value is None:
+                value = yearly.get((y, kind, category), 0.0) / 12
+            if value:
+                out.append({"id": f"plan:{kind}:{category}:{m}", "uid": "plan", "day": f"{m}-01",
+                            "amount": value if kind == "in" else -value, "status": "BOOK",
+                            "category": category, "who": category, "counterparty": "Planned",
+                            "counterparty_iban": "", "text": ""})
+    return out
+
+
 def display_name(t: dict) -> str:
     """Who it was with, as the page shows it: the name, else the account number, else the message."""
     if t.get("counterparty"):

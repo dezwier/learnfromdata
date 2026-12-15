@@ -83,7 +83,6 @@ Every new app takes this shape, so the shared CI, `deploy`, `check_hotspots.py` 
       crons/                  crons.yaml and the scheduled jobs
       model_registry.py       every table, for Alembic
     alembic/  tests/  requirements.txt  requirements-dev.txt  Dockerfile
-    railway.toml  railway.worker.toml  railway.cron.toml
   flutter/
     lib/
       main.dart  app.dart
@@ -93,6 +92,8 @@ Every new app takes this shape, so the shared CI, `deploy`, `check_hotspots.py` 
   store/                      store listing and release notes
   docs/
   hotspot_allowlist.json      big files that may only shrink (ci/SPEC.md, "File sizes")
+  .railway/                   railway.ts: the Railway services as code (staging from development, production from main),
+                              applied with railway config plan / apply; package.json pins the railway SDK
   Makefile  AGENTS.md  README.md
   .github/workflows/          backend.yml, flutter.yml, release.yml, shared-latest.yml
 ```

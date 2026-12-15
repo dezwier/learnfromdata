@@ -12,3 +12,6 @@ __pycache__/
 *.egg-info/
 shared/deploy/Gemfile.lock
 shared/deploy/fastlane/report.xml
+
+# Railway: the cutover snapshot (railway config migrate undo reads it)
+.railway/.cac-migration.json

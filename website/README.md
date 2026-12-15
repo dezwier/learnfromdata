@@ -56,10 +56,10 @@ Edit [`src/lib/stores.ts`](src/lib/stores.ts):
 
 ### Service
 
-- Railway project: `learnfromdata` (its own, apart from the apps), service `learnfromdata-web`, next to `private-auth`, `private-accounting`, `private-platform` and `admin-web`.
+- Railway project: `learnfromdata` (its own, apart from the apps), service `learnfromdata-web`, next to `private-auth`, `private-platform`, `private-bank`, `private-accounting` and `private-code`.
 - Source: GitHub `dezwier/learnfromdata`, branch `main`, **root directory `/`** (repo root), Dockerfile path `website/Dockerfile`.
-- Watch patterns `/website/**` and `/artifacts/**`, so pushing refreshed artifact data redeploys the site. The healthcheck is `/health`.
-- These settings live on the service. `website/railway.toml` only documents them.
+- Watch patterns `/website/**`, `/artifacts/**`, `/private/admin/**` and `/private/rides/**`, so pushing refreshed artifact data redeploys the site. The healthcheck is `/health`.
+- These settings are in [`../.railway/railway.ts`](../.railway/railway.ts), with every other service of the project: change them there and run `railway config plan` / `apply`.
 
 Variables:
 

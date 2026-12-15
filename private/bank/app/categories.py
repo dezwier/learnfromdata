@@ -18,7 +18,8 @@ OTHER_OUT = "Other spending"
 # Spending: (category, words). A word matches at a word start in the counterparty's name or the
 # message, case and accents ignored. The first category with a match wins, so the narrow ones
 # come first.
-# Your own brokerage account: money in and out is moved between your own accounts.
+# Stocks: money to your broker is spending, money back from it is income, both under Stocks
+# (first in both lists, so a broker's name wins over any other word in the message).
 BROKERS = ["bolero", "degiro", "saxo bank", "keytrade", "meesman", "trade republic", "lynx ", "rebel ",
            "medirect", "easyvest"]
 # What your company pays you, from its account to yours: income on your side, a cost on its side,
@@ -34,6 +35,7 @@ EXTRA_OUT = ["Salary", "Dividends"]
 LOAN = re.compile(r"krediet|lening|hypothe|credit|pret ")
 
 OUT_RULES: list[tuple[str, list[str]]] = [
+    ("Stocks", BROKERS + ["aandelen", "beleggingsrekening", "effectenrekening"]),
     ("Cash", ["geldopname", "geldopneming", "retrait", "cash withdrawal", "atm ", "bancontact cash"]),
     ("Bank fees", ["beheerskosten", "aanrekening kosten", "frais de gestion", "bankkosten", "kbc-plus", "kbc plus",
                    "rekeningkosten", "kosten kaart", "kredietkaart bijdrage"]),
@@ -101,6 +103,7 @@ OUT_RULES: list[tuple[str, list[str]]] = [
 ]
 
 IN_RULES: list[tuple[str, list[str]]] = [
+    ("Stocks", BROKERS + ["aandelen", "coupon", "beleggingsrekening", "effectenrekening"]),
     ("Salary", ["loon", "salaris", "salaire", "wedde", "payroll", "bezoldiging", "remuneration", "rémunération",
                 "vakantiegeld", "pecule", "pécule", "eindejaarspremie", "13de maand"]),
     ("Child benefit", ["groeipakket", "kidslife", "fons ", "infino", "myfamily", "parentia", "kinderbijslag",
@@ -112,7 +115,6 @@ IN_RULES: list[tuple[str, list[str]]] = [
     ("Rent", ["huur", "loyer"]),
     ("Syndicus", ["syndic", "vme ", "acp "]),
     ("Interest", ["interest", "intrest", "rente ", "getrouwheidspremie", "basisrente", "prime de fidelite"]),
-    ("Investments", ["coupon", "aandelen"]),
 ]
 
 
@@ -124,7 +126,6 @@ def fold(text: str) -> str:
 
 
 _COMPILED: dict[int, list[tuple[str, re.Pattern]]] = {}
-_BROKER_RULES = [(TRANSFER, BROKERS)]
 
 
 def _compiled(rules: list[tuple[str, list[str]]]) -> list[tuple[str, re.Pattern]]:
@@ -205,8 +206,6 @@ def categorize(amount: float, counterparty: str, text: str, counterparty_iban: s
         if key in mine:
             return mine[key]
     haystack = fold(f"{counterparty} {text}")
-    if _compiled(_BROKER_RULES)[0][1].search(haystack):
-        return TRANSFER
     for category, pattern in _compiled(IN_RULES if amount > 0 else OUT_RULES):
         if pattern.search(haystack):
             return category

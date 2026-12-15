@@ -238,7 +238,9 @@ def test_card_payments_and_own_names():
     own = own_markers([{"iban": "BE12 3456 7890 1234", "name": "PEETERS JOSé"}])
     assert categorize(-44, "J. PEETERS", "Refund uber", "NL00BUNQ0000000000", own) == TRANSFER
     assert categorize(-305, "PEETERS JOSé", "Woningkrediet Terugbetaling", "BE00", own) == "Mortgage"
-    assert categorize(-25000, "BOLERO 1234567", "") == TRANSFER
+    assert categorize(-5000, "BOLERO 1234567", "") == "Stocks"
+    assert categorize(500, "BOLERO", "Opname") == "Stocks"
+    assert categorize(-50, "BOLERO", "Huur") == "Stocks"  # the broker wins
     assert categorize(-955, "", "KBC-Kredietkaart Afrekening 100") == "Credit card"
     assert categorize(-20, "A. Janssens  Jose Peeters CJ", "", "NL28", own) == categories.OTHER_OUT
     assert categorize(-1, "", "BE1234567890 1234", "BE12 3456 7890 1234".replace(" ", ""), own) == TRANSFER

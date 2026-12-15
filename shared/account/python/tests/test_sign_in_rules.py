@@ -199,6 +199,7 @@ def client(db, monkeypatch):
     from fastapi.testclient import TestClient
 
     monkeypatch.setattr(firebase, "verify_id_token", verify)
+    monkeypatch.setattr(firebase, "user_exists", lambda uid: True)
     created = []
     app = FastAPI()
     app.include_router(

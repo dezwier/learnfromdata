@@ -35,6 +35,7 @@ def client(monkeypatch):
         return TOKENS[token]
 
     monkeypatch.setattr(firebase, "verify_id_token", verify)
+    monkeypatch.setattr(firebase, "user_exists", lambda uid: True)
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     Base.metadata.create_all(engine)
     session = Session(engine)

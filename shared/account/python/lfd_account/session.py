@@ -22,11 +22,13 @@ def sign_in_with_token(
     model: type,
     create: Callable[[Claims], Any],
     verify: Callable[[str], Claims] | None = None,
+    uid_exists: Callable[[str], bool] | None = None,
 ) -> SignIn:
     """The user of a Firebase ID token, added to the session and flushed (not committed).
 
     Raises InvalidToken (answer 401), EmailInUse (409) or FirebaseUnavailable (503).
-    `verify` defaults to lfd_account.firebase.verify_id_token (tests patch that).
+    `verify` defaults to lfd_account.firebase.verify_id_token and `uid_exists` to
+    lfd_account.firebase.user_exists (tests patch those).
     """
     claims = (verify or firebase.verify_id_token)(id_token)
 
@@ -38,6 +40,7 @@ def sign_in_with_token(
         by_uid=lambda uid: first(select(model).where(model.firebase_uid == uid)),
         by_email=lambda email: first(select(model).where(func.lower(model.email) == email)),
         create=create,
+        uid_exists=uid_exists or firebase.user_exists,
     )
     session.add(result.user)
     session.flush()

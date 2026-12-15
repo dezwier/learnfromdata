@@ -169,7 +169,7 @@ The Profile tab's calls, which `AccountApi` also makes (Talivo and Mesozoica hav
 
 Rules for `POST /auth/firebase`:
 
-- The uid is the identity. Users are not matched by email, with one exception: a user created before the app moved to Firebase (no uid stored yet) is claimed by a new uid when the token's email is verified and equal to theirs. The uid is stored and the user signs in to their existing account.
+- The uid is the identity. Users are not matched by email, with two exceptions, both only when the token's email is verified and equal to the user's: a user created before the app moved to Firebase (no uid stored yet), and a user whose stored uid no longer exists in Firebase (the Firebase user was deleted, in the console or by another environment sharing the project, and the row stayed). The new uid is stored and the person signs in to their existing account. When Firebase cannot say whether the old uid exists, the sign-in is refused as below.
 - Any other new uid whose email already belongs to a user returns 409 `{"code": "email_in_use"}`.
 - Email from the token overwrites the stored email when it is verified and no other user has it. This is how an email change reaches the app.
 

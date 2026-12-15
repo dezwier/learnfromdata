@@ -82,3 +82,40 @@ def test_email_taken_by_someone_else_is_not_synced():
 def test_no_email_creates_a_user():
     result = Store().sign_in(claims("u3", None, verified=False))
     assert result.created
+
+
+def test_user_whose_firebase_user_is_gone_is_adopted_on_a_verified_email():
+    # The Firebase user was deleted, the app row stayed: the address's owner gets the account back.
+    old = User("a@example.com", "gone")
+    result = sign_in(
+        claims("u2", "a@example.com"),
+        by_uid=lambda uid: old if uid == old.firebase_uid else None,
+        by_email=lambda email: old,
+        create=lambda c: pytest.fail("must not create"),
+        uid_exists=lambda uid: uid != "gone",
+    )
+    assert result.user is old and old.firebase_uid == "u2" and not result.created
+
+
+def test_email_of_a_live_firebase_user_stays_in_use():
+    with pytest.raises(EmailInUse):
+        sign_in(
+            claims("u2", "a@example.com"),
+            by_uid=lambda uid: None,
+            by_email=lambda email: User("a@example.com", "u1"),
+            create=lambda c: pytest.fail("must not create"),
+            uid_exists=lambda uid: True,
+        )
+
+
+def test_unverified_email_never_adopts_a_gone_users_account():
+    old = User("a@example.com", "gone")
+    with pytest.raises(EmailInUse):
+        sign_in(
+            claims("u2", "a@example.com", verified=False),
+            by_uid=lambda uid: None,
+            by_email=lambda email: old,
+            create=lambda c: pytest.fail("must not create"),
+            uid_exists=lambda uid: False,
+        )
+    assert old.firebase_uid == "gone"

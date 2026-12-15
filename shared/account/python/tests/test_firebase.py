@@ -179,3 +179,22 @@ def test_firebase_app_is_initialised_once(fresh_app, monkeypatch):
     assert firebase.firebase_app() == "app"
     assert firebase.firebase_app() == "app"
     assert calls == [()]  # Application Default Credentials, once
+
+
+def test_user_exists_is_false_only_for_a_deleted_user(monkeypatch):
+    from lfd_account.firebase import user_exists
+
+    monkeypatch.setattr(firebase, "firebase_app", lambda *a, **k: None)
+
+    def get_user(uid):
+        if uid == "gone":
+            raise auth.UserNotFoundError("no user")
+        if uid == "down":
+            raise RuntimeError("network")
+        return object()
+
+    monkeypatch.setattr(auth, "get_user", get_user)
+    assert user_exists("here") is True
+    assert user_exists("gone") is False
+    # Firebase not answering must never hand an account to someone else.
+    assert user_exists("down") is True

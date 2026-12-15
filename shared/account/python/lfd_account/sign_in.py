@@ -38,12 +38,15 @@ def sign_in(
     by_uid: Callable[[str], U | None],
     by_email: Callable[[str], U | None],
     create: Callable[[Claims], U],
+    uid_exists: Callable[[str], bool] | None = None,
 ) -> SignIn[U]:
     """Find the user of a Firebase uid, adopting or creating it.
 
     - The uid is the identity.
-    - A user from before Firebase (no uid) with the token's email is adopted
-      when that email is verified.
+    - A user with the token's verified email is adopted when it has no uid (from
+      before Firebase) or its uid no longer exists in Firebase (`uid_exists`, left
+      out: never): the Firebase user was deleted while the app's row stayed, and
+      the address's owner signing in again gets that account back.
     - Any other new uid whose email has a user raises EmailInUse.
     - A verified email nobody else has overwrites the stored one.
 
@@ -57,8 +60,11 @@ def sign_in(
     if claims.email:
         existing = by_email(claims.email)
         if existing is not None:
-            if getattr(existing, "firebase_uid", None) or not claims.email_verified:
+            stored = getattr(existing, "firebase_uid", None)
+            if not claims.email_verified or (stored and (uid_exists is None or uid_exists(stored))):
                 raise EmailInUse()
+            if stored:
+                logger.info("Firebase user %s is gone; its app user now belongs to %s", stored, claims.uid)
             existing.firebase_uid = claims.uid
             return SignIn(existing, created=False)
 

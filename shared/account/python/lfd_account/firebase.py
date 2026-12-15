@@ -83,6 +83,22 @@ def verify_id_token(id_token: str) -> Claims:
     )
 
 
+def user_exists(uid: str) -> bool:
+    """Whether Firebase still has this uid. When Firebase cannot answer, assume it does:
+    callers use False to hand the uid's app user to someone else."""
+    from firebase_admin import auth
+
+    try:
+        firebase_app()
+        auth.get_user(uid)
+    except auth.UserNotFoundError:
+        return False
+    except Exception:
+        logger.exception("Could not look up Firebase user %s; treating it as existing", uid)
+        return True
+    return True
+
+
 def delete_user(uid: str | None) -> None:
     """Delete the Firebase user. No uid or an already deleted user is fine."""
     if not uid:

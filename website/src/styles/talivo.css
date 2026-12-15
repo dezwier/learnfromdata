@@ -743,13 +743,6 @@
   box-shadow: 0 24px 48px -26px rgba(20, 14, 8, 0.5);
 }
 
-.tv-practise-cards figcaption {
-  margin-top: 0.7rem;
-  color: var(--muted);
-  font-size: 0.85rem;
-  text-align: center;
-}
-
 /* The dropdowns of a shop form: side by side where the buy box is wide enough. */
 .tv-form-pair {
   display: grid;

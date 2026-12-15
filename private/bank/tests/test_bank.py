@@ -106,6 +106,8 @@ def test_login_state_is_used_once():
 # -- the schedule ---------------------------------------------------------------------
 def test_schedule_due_after_a_slot_and_capped(monkeypatch):
     now = datetime(2026, 3, 10, 12, 0, tzinfo=sync.TZ)
+    assert not sync.due(now)  # no bank login yet: nothing to read
+    store.save_link("s", "KBC", "BE", "2030-01-01T00:00:00+00:00", [{"uid": "a", "iban": "BE1"}])
     assert sync.due(now)  # 06:30 and 11:30 have passed, nothing read yet
     monkeypatch.setattr(time, "time", lambda: now.timestamp())
     store.log_fetch("a", attended=False, ok=True)
@@ -209,3 +211,16 @@ def test_demo_overview(monkeypatch):
         assert TRANSFER not in names
         txs = c.get("/api/transactions", params={"start": f"{today.year}-01-01"}).json()["transactions"]
         assert any(t["pending"] for t in txs)
+
+
+def test_network_failure_is_logged_so_the_schedule_waits(monkeypatch):
+    store.save_link("s", "KBC", "BE", "2030-01-01T00:00:00+00:00", [{"uid": "a", "iban": "BE1"}])
+
+    class Down:
+        def balances(self, *a, **k):
+            raise ConnectionError("down")
+
+    res = sync.sync_all(eb=Down())
+    assert res["errors"] == ["The bank could not be reached."]
+    assert store.last_fetch(ok=False) is not None
+    assert not sync.due(datetime.now(sync.TZ))  # logged: no retry until the next slot

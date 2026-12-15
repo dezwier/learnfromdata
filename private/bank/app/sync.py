@@ -120,6 +120,10 @@ def sync_account(eb: EnableBanking, account: dict, psu: Psu | None) -> dict:
         if exc.expired:
             store.mark_link(account["session_id"], "expired", str(exc)[:300])
         res["error"] = str(exc)
+    except Exception as exc:  # network trouble: log it, so the schedule doesn't retry every minute
+        log.exception("read of %s failed", uid)
+        store.log_fetch(uid, attended=psu is not None, ok=False, error=f"{type(exc).__name__}: {exc}"[:300])
+        res["error"] = "The bank could not be reached."
     return res
 
 
@@ -165,7 +169,7 @@ def due(now: datetime) -> bool:
     """A scheduled read is due when a slot of today has passed since the last scheduled read, and
     today's unattended reads are still under the bank's limit."""
     today = [s for s in slots(now.date()) if s <= now]
-    if not today:
+    if not today or not any(a["link_status"] == "active" for a in store.accounts()):
         return False
     start_of_day = datetime.combine(now.date(), datetime.min.time(), TZ).timestamp()
     done = store.fetches_since(start_of_day, attended=False)

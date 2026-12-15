@@ -309,25 +309,6 @@ $("#cat-reset").onclick = async () => {
 };
 
 // ---- accounts, tiles, status ----------------------------------------------------------------------
-function renderAccounts() {
-  // Every account has its card; "All accounts" adds up only those ticked in the settings.
-  const every = state.status?.accounts || [];
-  const accs = every.filter((a) => !a.hidden);
-  const total = accs.filter((a) => (a.currency || "EUR") === "EUR").reduce((x, a) => x + (a.balance || 0), 0);
-  const tile = (uid, name, sub, amount, extra = "") => h("button", {
-    class: `acc ${extra} ${state.account === uid ? "on" : ""}`,
-    onclick: () => { state.account = uid; $("#account").value = uid; loadData(); } },
-  h("span", { class: "name" }, name), h("span", { class: "iban" }, sub), h("strong", {}, amount == null ? "–" : money(amount)));
-  $("#accounts").replaceChildren(
-    ...(every.length > 1 ? [tile("all", "All accounts", `${accs.length} account${accs.length === 1 ? "" : "s"}`, total, "total")] : []),
-    ...every.map((a) => tile(a.uid, a.name || a.product || "Account",
-      (ibanFmt(a.iban) || a.product) + (a.hidden && every.length > 1 ? " · not in All accounts" : ""), a.balance, a.hidden ? "apart" : "")));
-  const sel = $("#account");
-  sel.replaceChildren(h("option", { value: "all" }, "All accounts"),
-    ...(state.status?.accounts || []).map((a) => h("option", { value: a.uid }, `${a.name || a.product || "Account"} · ${ibanFmt(a.iban).slice(-9)}`)));
-  sel.value = state.account;
-}
-
 function renderMode(o) {
   $$("#mode button").forEach((b) => b.classList.toggle("on", b.dataset.m === state.mode));
   const note = $("#mode-note");
@@ -438,7 +419,6 @@ async function loadData() {
   const [o, t] = await Promise.all([api(`/api/overview?${qs}&mode=${state.mode}`), api(`/api/transactions?${qs}`)]);
   state.overview = o;
   state.txs = t.transactions;
-  renderAccounts();
   renderTiles(o);
   monthsChart($("#months-chart"), o.months);
   balanceChart($("#balance-chart"), o.balances);
@@ -504,7 +484,6 @@ $$("#mode button").forEach((b) => (b.onclick = () => {
   localStorage.setItem("bank-mode", state.mode);
   loadData();
 }));
-$("#account").onchange = (e) => { state.account = e.target.value; loadData(); };
 
 let resizeT;
 addEventListener("resize", () => {

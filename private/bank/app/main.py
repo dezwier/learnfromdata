@@ -261,8 +261,8 @@ def _scope(account: str | None) -> tuple[list[dict], set[str]]:
         chosen = [a for a in every if a["uid"] == account]
         if not chosen:
             raise HTTPException(404, "No such account")
-    else:
-        chosen = [a for a in every if not a["hidden"]]
+    else:  # your own money: never a company's account
+        chosen = [a for a in every if not a["hidden"] and not store.is_business(a)]
     return chosen, categories.own_markers(every, chosen)
 
 

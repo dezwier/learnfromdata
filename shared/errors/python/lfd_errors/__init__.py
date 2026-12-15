@@ -26,17 +26,13 @@ def init(
 ) -> bool:
     """Start Sentry for ``app`` (for example ``"mesozoica-api"``). True when it is on.
 
-    ``release`` defaults to the Railway commit; ``environment`` to the first set of
-    ``SENTRY_ENVIRONMENT`` (what Railway's staging services set), ``ENVIRONMENT`` and
-    ``RAILWAY_ENVIRONMENT_NAME``, else ``production``.
+    ``release`` defaults to the Railway commit; ``environment`` to the service's Railway
+    environment (``RAILWAY_ENVIRONMENT_NAME``: staging or production), else ``ENVIRONMENT``
+    (local runs), else ``production``.
     """
     global _on
     environment = (
-        environment
-        or os.getenv("SENTRY_ENVIRONMENT")
-        or os.getenv("ENVIRONMENT")
-        or os.getenv("RAILWAY_ENVIRONMENT_NAME")
-        or "production"
+        environment or os.getenv("RAILWAY_ENVIRONMENT_NAME") or os.getenv("ENVIRONMENT") or "production"
     ).strip().lower()
     if not (dsn or "").strip() or environment in OFF_ENVIRONMENTS:
         _on = False

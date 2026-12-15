@@ -17,23 +17,24 @@ def test_off_in_development_and_tests(monkeypatch):
     with mock.patch("sentry_sdk.init") as init:
         for env in ("development", "dev", "local", "test", "TEST"):
             assert lfd_errors.init(DSN, app="x-api", environment=env) is False
+        monkeypatch.delenv("RAILWAY_ENVIRONMENT_NAME", raising=False)
         monkeypatch.setenv("ENVIRONMENT", "development")
         assert lfd_errors.init(DSN, app="x-api") is False
     init.assert_not_called()
 
 
 def _no_environment(monkeypatch):
-    for name in ("SENTRY_ENVIRONMENT", "ENVIRONMENT", "RAILWAY_ENVIRONMENT_NAME"):
+    for name in ("ENVIRONMENT", "RAILWAY_ENVIRONMENT_NAME"):
         monkeypatch.delenv(name, raising=False)
 
 
-def test_staging_from_sentry_or_railway_environment(monkeypatch):
-    for name in ("SENTRY_ENVIRONMENT", "RAILWAY_ENVIRONMENT_NAME"):
-        _no_environment(monkeypatch)
-        monkeypatch.setenv(name, "staging")
-        with mock.patch("sentry_sdk.init") as init, mock.patch("sentry_sdk.set_tag"):
-            assert lfd_errors.init(DSN, app="x-api") is True
-        assert init.call_args.kwargs["environment"] == "staging"
+def test_railway_environment_wins_over_environment(monkeypatch):
+    _no_environment(monkeypatch)
+    monkeypatch.setenv("RAILWAY_ENVIRONMENT_NAME", "staging")
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    with mock.patch("sentry_sdk.init") as init, mock.patch("sentry_sdk.set_tag"):
+        assert lfd_errors.init(DSN, app="x-api") is True
+    assert init.call_args.kwargs["environment"] == "staging"
 
 
 def test_on_errors_only_with_railway_release(monkeypatch):

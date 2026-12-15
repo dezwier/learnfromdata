@@ -26,4 +26,4 @@ instead of `runApp(app)`, last thing in `main()`. The release is the app's packa
 lfd_errors.init(settings.sentry_dsn, app="mesozoica-api")
 ```
 
-once at startup, before the FastAPI app is made: unhandled exceptions in requests are reported by Sentry's FastAPI integration. An app with its own catch-all exception handler calls `lfd_errors.capture(exc)` in it. The release is the Railway commit (`RAILWAY_GIT_COMMIT_SHA`). `SENTRY_DSN` is a Railway variable on the API service.
+once at startup, before the FastAPI app is made: unhandled exceptions in requests are reported by Sentry's FastAPI integration. An app with its own catch-all exception handler calls `lfd_errors.capture(exc)` in it. The release is the Railway commit (`RAILWAY_GIT_COMMIT_SHA`) and the environment the service's Railway environment (`RAILWAY_ENVIRONMENT_NAME`: staging or production), so every app calls it the same way and no service sets an environment for Sentry; off Railway it is `ENVIRONMENT`, and off in development and tests. `SENTRY_DSN` is a Railway variable on the API service.

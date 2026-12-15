@@ -236,7 +236,9 @@ def test_card_payments_and_own_names():
     assert merchant("Geldopneming via Debit Mastercard OSH-BRANCH 1 OSH KG") == "Cash withdrawal"
     assert merchant("Huur april") == ""
     own = own_markers([{"iban": "BE12 3456 7890 1234", "name": "PEETERS JOSé"}])
-    assert categorize(-44, "J. PEETERS", "Refund uber", "NL00BUNQ0000000000", own) == TRANSFER
+    assert categorize(-44, "J. PEETERS", "Refund uber", "NL00BUNQ0000000000", own) == "Bunq"
+    assert categorize(-44, "J. PEETERS", "Refund", "NL00ABNA0000000000", own) == TRANSFER
+    assert categorize(20, "A. Janssens  Jose Peeters CJ", "NL00 BUNQ 0000 BIC: BUNQNL2A", "", own) == "Bunq"
     assert categorize(-305, "PEETERS JOSé", "Woningkrediet Terugbetaling", "BE00", own) == "Mortgage"
     assert categorize(-5000, "BOLERO 1234567", "") == "Stocks"
     assert categorize(500, "BOLERO", "Opname") == "Stocks"

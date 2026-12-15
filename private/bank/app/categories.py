@@ -29,8 +29,11 @@ PAID_TO_YOU = [("Salary", re.compile(r"(?<![a-z])(loon|salaris|salaire|wedde|bez
                ("Rent", re.compile(r"(?<![a-z])(huur|loyer)(?![a-z])")),
                ("Dividends", re.compile(r"(?<![a-z])(dividend|dividende|vvpr)"))]
 # Categories without words of their own, to choose on the page.
-EXTRA_IN = ["Business income"]
-EXTRA_OUT = ["Salary", "Dividends"]
+EXTRA_IN = ["Business income", "Bunq"]
+EXTRA_OUT = ["Bunq", "Salary", "Dividends"]
+# Money to and from a bunq account (yours, or one you share): its own category, before any other
+# rule, your own name included.
+BUNQ = re.compile(r"(?<![a-z])bunq(?![a-z])")
 # A loan repayment goes to your own name but is a cost (see `categorize`).
 LOAN = re.compile(r"krediet|lening|hypothe|credit|pret ")
 
@@ -193,6 +196,8 @@ def categorize(amount: float, counterparty: str, text: str, counterparty_iban: s
                own_ibans: frozenset[str] | set[str] = frozenset(), mine: dict[str, str] | None = None) -> str:
     """The category of one transaction. `mine`: your own rules, counterparty key -> category."""
     iban = (counterparty_iban or "").replace(" ", "").upper()
+    if iban[4:8] == "BUNQ" or BUNQ.search(fold(f"{counterparty} {text}")):
+        return "Bunq"
     own = (bool(iban) and iban in own_ibans) or (
         bool(counterparty) and "~" + " ".join(_name_tokens(counterparty)) in own_ibans and not LOAN.search(fold(text)))
     if own:

@@ -29,8 +29,9 @@ PAID_TO_YOU = [("Salary", re.compile(r"(?<![a-z])(loon|salaris|salaire|wedde|bez
                ("Rent", re.compile(r"(?<![a-z])(huur|loyer)(?![a-z])")),
                ("Dividends", re.compile(r"(?<![a-z])(dividend|dividende|vvpr)"))]
 # Categories without words of their own, to choose on the page.
-EXTRA_IN = ["Business income", "Bunq"]
-EXTRA_OUT = ["Bunq", "Salary", "Dividends"]
+OTHER_OWN = "Other own accounts"
+EXTRA_IN = ["Business income", "Bunq", OTHER_OWN]
+EXTRA_OUT = ["Bunq", "Salary", "Dividends", OTHER_OWN]
 # Money to and from a bunq account (yours, or one you share): its own category, before any other
 # rule, your own name included.
 BUNQ = re.compile(r"(?<![a-z])bunq(?![a-z])")
@@ -169,10 +170,12 @@ def _name_tokens(name: str) -> tuple[str, ...]:
     return tuple(sorted(re.findall(r"[a-z0-9]+", fold(name))))
 
 
-def own_markers(accounts: list[dict]) -> set[str]:
+def own_markers(accounts: list[dict], view: list[dict] | None = None) -> set[str]:
     """What marks money as moved between your own accounts: their account numbers, and the names on
-    them (also as "J. PEETERS" for "PEETERS JOSE"), for your accounts that aren't linked here."""
-    out: set[str] = set()
+    them (also as "J. PEETERS" for "PEETERS JOSE"), for your accounts that aren't linked here.
+    `view`: the accounts on screen (marked "@" + number). Money between two of them is moved
+    money; to or from any other account of yours it counts, as OTHER_OWN (see `categorize`)."""
+    out: set[str] = {"@" + a["iban"].replace(" ", "").upper() for a in (view or []) if a.get("iban")}
     for a in accounts:
         if a.get("iban"):
             out.add(a["iban"].replace(" ", "").upper())
@@ -205,6 +208,8 @@ def categorize(amount: float, counterparty: str, text: str, counterparty_iban: s
         for category, pattern in PAID_TO_YOU:
             if pattern.search(message):
                 return category
+        if any(m.startswith("@") for m in own_ibans) and "@" + iban not in own_ibans:
+            return OTHER_OWN  # the other account isn't in this view: the money leaves or enters it
         return TRANSFER
     if mine:
         key = counterparty_key(counterparty, iban)

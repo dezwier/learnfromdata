@@ -257,14 +257,13 @@ def _period(start: str | None, end: str | None) -> tuple[date, date]:
 
 def _scope(account: str | None) -> tuple[list[dict], set[str]]:
     every = store.accounts()
-    own = categories.own_markers(every)
     if account and account != "all":
         chosen = [a for a in every if a["uid"] == account]
         if not chosen:
             raise HTTPException(404, "No such account")
     else:
         chosen = [a for a in every if not a["hidden"]]
-    return chosen, own
+    return chosen, categories.own_markers(every, chosen)
 
 
 @app.get("/api/overview")

@@ -280,3 +280,14 @@ def test_a_company_account_starts_out_of_all_accounts():
     store.save_link("s", "KBC", "BE", "2030-01-01", [{"uid": "me", "iban": "BE1", "name": "PEETERS JOSé"},
                                                     {"uid": "co", "iban": "BE2", "name": "STUDIO PEETERS BV"}])
     assert {a["uid"]: a["hidden"] for a in store.accounts()} == {"me": 0, "co": 1}
+
+
+def test_money_to_an_account_out_of_view_counts():
+    me = {"iban": "BE11 1111 1111 1111", "name": "PEETERS JOSé"}
+    co = {"iban": "BE22 2222 2222 2222", "name": "STUDIO PEETERS COMMV"}
+    both = categories.own_markers([me, co], [me, co])
+    mine = categories.own_markers([me, co], [me])
+    assert categorize(-500, "STUDIO PEETERS COMMV", "", "BE22222222222222", both) == TRANSFER
+    assert categorize(-500, "STUDIO PEETERS COMMV", "", "BE22222222222222", mine) == categories.OTHER_OWN
+    assert categorize(80, "STUDIO PEETERS COMMV", "Onkosten", "BE22222222222222", mine) == categories.OTHER_OWN
+    assert categorize(3000, "STUDIO PEETERS COMMV", "LOON", "BE22222222222222", mine) == "Salary"

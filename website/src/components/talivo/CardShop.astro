@@ -2,7 +2,7 @@
 // The card shop: the app's packs (A1.1, A1.2, ...), each a set in a walnut box. Static first (sold out), then the shop's API
 // (scripts/talivoShop.ts) says what can be bought; checkout is Stripe's page.
 import FlipCards from "./FlipCards.astro";
-import { EXAMPLE, SHOP, SHOP_API_BASE, SHOP_FAQ, euros } from "../../lib/talivoShop";
+import { EXAMPLE, SHOP, SHOP_API_BASE, euros } from "../../lib/talivoShop";
 import LanguagePicker from "./LanguagePicker.astro";
 import PackPicker from "./PackPicker.astro";
 ---
@@ -18,14 +18,23 @@ import PackPicker from "./PackPicker.astro";
   </div>
 
   <div class="tv-shop-grid">
-    <figure class="tv-shop-photo">
-      <img
-        alt="An open walnut box with the A1.1 title card on top of the stack, its engraved lid beside it, and three cards: apple, coffee and drink"
-        src="/work/talivo/shop/box-open.jpg"
-        width="1800"
-        height="1320"
-      />
-    </figure>
+    <div class="tv-shop-side">
+      <figure class="tv-shop-photo">
+        <img
+          alt="An open walnut box with the A1.1 title card on top of the stack, its engraved lid beside it, and three cards: apple, coffee and drink"
+          src="/work/talivo/shop/box-open.jpg"
+          width="1800"
+          height="1320"
+        />
+      </figure>
+
+      <ul class="tv-spec">
+        <li><strong>{SHOP.cards} cards per pack</strong>A7 landscape (105 × 74 mm), a photo on every card</li>
+        <li><strong>Both languages</strong>The word, its pronunciation, a meaning and an example</li>
+        <li><strong>Walnut box</strong>With an engraved lid, made to last</li>
+        <li><strong>How to practise</strong>A guide card for the Leitner method</li>
+      </ul>
+    </div>
 
     <div class="tv-buy" data-shop data-api={SHOP_API_BASE}>
       <p class="tv-buy-level">{SHOP.cards} cards per pack</p>
@@ -40,11 +49,13 @@ import PackPicker from "./PackPicker.astro";
       </p>
 
       <form class="tv-form" data-shop-buy hidden>
-        <label>
-          <span>Language pair</span>
-          <select data-shop-pair></select>
-        </label>
-        <PackPicker id="tv-buy-packs" label="Packs" />
+        <div class="tv-form-pair">
+          <label>
+            <span>Language pair</span>
+            <select data-shop-pair></select>
+          </label>
+          <PackPicker id="tv-buy-packs" label="Packs" />
+        </div>
         <button type="submit" data-shop-buy-button>Buy now</button>
         <p class="tv-form-hint">You pay on Stripe's secure page. We only get what we need to post the box and mail you about it.</p>
       </form>
@@ -55,18 +66,14 @@ import PackPicker from "./PackPicker.astro";
           <span>Your email</span>
           <input name="email" required type="text" inputmode="email" autocomplete="email" autocapitalize="off" autocorrect="on" spellcheck="false" pattern=" *[^@ ]+@[^@ ]+[.][^@ ]+ *" title="An email address, like name@example.com" />
         </label>
-        <LanguagePicker id="tv-learn" name="learn" label="I want to learn" code={EXAMPLE.code} />
-        <PackPicker id="tv-wait-packs" label="Packs" />
+        <div class="tv-form-pair">
+          <LanguagePicker id="tv-learn" name="learn" label="I want to learn" code={EXAMPLE.code} />
+          <PackPicker id="tv-wait-packs" label="Packs" />
+        </div>
         <button type="submit">Tell me when it's back</button>
       </form>
       <p class="tv-form-status" data-shop-status role="status"></p>
 
-      <ul class="tv-spec">
-        <li><strong>{SHOP.cards} cards</strong> per pack, A7 landscape (105 × 74 mm), a photo on every card</li>
-        <li><strong>Both languages</strong>: the word, its pronunciation, a meaning and an example</li>
-        <li><strong>Walnut box</strong> with an engraved lid, made to last</li>
-        <li><strong>How to practise</strong>: a guide card for the Leitner method</li>
-      </ul>
       <p class="tv-fine">
         Ships within {SHOP.shipsWithinDays} days to {SHOP.countries}. 14 days to change your mind.
         <a href="/talivo/shop-terms">Shop terms</a>
@@ -84,8 +91,29 @@ import PackPicker from "./PackPicker.astro";
   </div>
 
   <div class="tv-practise">
-    <img alt="The guide card: How to practise with the Leitner method, five boxes and a week's plan" loading="lazy" src="/work/talivo/shop/cards/guide.jpg" />
-    <div>
+    <div class="tv-practise-cards">
+      <figure>
+        <img
+          alt="The guide card's front: How to practise, the boxes New and 1 to 5; knew it, one box up; missed it, two boxes back"
+          loading="lazy"
+          src="/work/talivo/shop/cards/guide.jpg"
+          width="1000"
+          height="705"
+        />
+        <figcaption>Front: how a card moves</figcaption>
+      </figure>
+      <figure>
+        <img
+          alt="The guide card's back: Which boxes today? A week's plan, Monday to Sunday, of which boxes to practise"
+          loading="lazy"
+          src="/work/talivo/shop/cards/guide-back.jpg"
+          width="1000"
+          height="708"
+        />
+        <figcaption>Back: which boxes today</figcaption>
+      </figure>
+    </div>
+    <div class="tv-practise-copy">
       <p class="kicker">How to practise</p>
       <h3>Five piles, a few minutes a day.</h3>
       <p>
@@ -95,18 +123,6 @@ import PackPicker from "./PackPicker.astro";
       </p>
       <p>The app does the same with its own boxes, and tells you which ones are due today.</p>
     </div>
-  </div>
-
-  <div class="tv-faq">
-    <h3>Questions</h3>
-    {
-      SHOP_FAQ.map((item) => (
-        <details>
-          <summary>{item.q}</summary>
-          <p>{item.a}</p>
-        </details>
-      ))
-    }
   </div>
 </section>
 

@@ -193,8 +193,13 @@
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(19rem, 0.85fr);
   gap: 2rem;
-  align-items: start;
+  align-items: stretch;
   margin-top: 2.4rem;
+}
+
+.tv-shop-side {
+  display: grid;
+  gap: 1rem;
 }
 
 .tv-shop-photo {
@@ -209,11 +214,14 @@
   display: block;
   width: 100%;
   height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
 }
 
+/* As tall as the photo and tiles beside it; the shipping line sits at the bottom. */
 .tv-buy {
-  position: sticky;
-  top: 5.5rem;
+  display: flex;
+  flex-direction: column;
   padding: 1.6rem;
   border: 1px solid var(--line);
   border-radius: 1.4rem;
@@ -558,7 +566,9 @@
 
 .tv-form-hint,
 .tv-fine {
-  margin: 0;
+  margin: auto 0 0;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--line);
   color: var(--muted);
   font-size: 0.82rem;
   line-height: 1.5;
@@ -566,32 +576,44 @@
 
 .tv-form-status {
   min-height: 1.2rem;
-  margin: 0.6rem 0 0;
+  margin: 0.6rem 0 1rem;
   color: var(--gold);
   font-size: 0.9rem;
 }
 
+/* What is in the box: tiles under the flat lay. */
 .tv-spec {
   display: grid;
-  gap: 0.55rem;
-  margin: 1.3rem 0;
-  padding: 1.1rem 0 0;
-  border-top: 1px solid var(--line);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
   list-style: none;
+  color: var(--muted);
   font-size: 0.92rem;
   line-height: 1.45;
 }
 
 .tv-spec li {
   position: relative;
-  padding-left: 1.3rem;
+  padding: 1rem 1.1rem 1rem 2.2rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface-raised);
+}
+
+.tv-spec strong {
+  display: block;
+  margin-bottom: 0.15rem;
+  color: var(--ink);
+  font-weight: 600;
 }
 
 .tv-spec li::before {
   content: "";
   position: absolute;
-  left: 0.15rem;
-  top: 0.5em;
+  left: 1.05rem;
+  top: calc(1rem + 0.5em);
   width: 0.5rem;
   height: 0.35rem;
   border-radius: 1px;
@@ -613,8 +635,7 @@
 }
 
 .tv-band h3,
-.tv-practise h3,
-.tv-faq h3 {
+.tv-practise h3 {
   margin: 0.5rem 0 0;
   font-family: "Instrument Serif", Georgia, serif;
   font-size: clamp(1.7rem, 3vw, 2.3rem);
@@ -694,17 +715,70 @@
 
 .tv-practise {
   display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
-  gap: 2.5rem;
+  grid-template-columns: minmax(0, 1.4fr) minmax(14rem, 0.6fr);
+  gap: 2rem;
   align-items: center;
   margin-top: 3.5rem;
 }
 
-.tv-practise img {
+.tv-practise-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.tv-practise-cards figure {
+  margin: 0;
+}
+
+.tv-practise-cards img {
+  display: block;
   width: 100%;
+  height: auto;
   border-radius: 0.9rem;
   box-shadow: 0 24px 48px -26px rgba(20, 14, 8, 0.5);
-  transform: rotate(-1.5deg);
+}
+
+.tv-practise-cards figcaption {
+  margin-top: 0.7rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+/* The dropdowns of a shop form: side by side where the buy box is wide enough. */
+.tv-form-pair {
+  display: grid;
+  gap: 0.8rem;
+}
+
+@media (min-width: 1100px) {
+  .tv-form-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tv-form-pair > :last-child .tv-lang-pop {
+    right: 0;
+    left: auto;
+  }
+}
+
+.tv-form-pair [data-pack-summary],
+.tv-form-pair [data-lang-name] {
+  overflow: hidden;
+  min-width: 0;
+  flex: 1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Questions and the contact form, side by side. */
+.tv-help {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3.5rem;
+  align-items: start;
+  margin-top: 4.5rem;
 }
 
 
@@ -712,8 +786,7 @@
 /* FAQ */
 
 .tv-faq {
-  max-width: 48rem;
-  margin-top: 3.5rem;
+  min-width: 0;
 }
 
 .tv-faq details {
@@ -721,7 +794,7 @@
 }
 
 .tv-faq details:first-of-type {
-  margin-top: 1rem;
+  margin-top: 1.5rem;
   border-top: 1px solid var(--line);
 }
 
@@ -764,7 +837,8 @@
   .tv-hero,
   .tv-shop-grid,
   .tv-band,
-  .tv-practise {
+  .tv-practise,
+  .tv-help {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -781,13 +855,12 @@
     right: 6%;
   }
 
-  .tv-buy {
-    position: static;
-  }
 }
 
 @media (max-width: 540px) {
-  .tv-flip-grid {
+  .tv-flip-grid,
+  .tv-practise-cards,
+  .tv-spec {
     grid-template-columns: minmax(0, 1fr);
   }
 

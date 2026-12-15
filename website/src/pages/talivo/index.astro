@@ -8,6 +8,7 @@ import ShotLightbox from "../../components/ShotLightbox.astro";
 import LegalNav from "../../components/LegalNav.astro";
 import ContactForm from "../../components/ContactForm.astro";
 import { apps } from "../../lib/apps";
+import { SHOP_FAQ } from "../../lib/talivoShop";
 import "../../styles/talivo.css";
 
 const app = apps.find((a) => a.slug === "talivo")!;
@@ -32,16 +33,31 @@ const app = apps.find((a) => a.slug === "talivo")!;
 
   <CardShop />
 
-  <LegalNav product="talivo" current="/talivo" />
+  <div class="tv-help">
+    <section class="tv-faq" aria-labelledby="tv-faq-title">
+      <p class="kicker mb-5">Shop</p>
+      <h2 id="tv-faq-title" class="font-serif text-4xl tracking-tight md:text-5xl">Questions</h2>
+      {
+        SHOP_FAQ.map((item) => (
+          <details>
+            <summary>{item.q}</summary>
+            <p>{item.a}</p>
+          </details>
+        ))
+      }
+    </section>
 
-  <section id="contact" class="scroll-mt-24 pt-16">
-    <p class="kicker mb-5">Contact</p>
-    <h2 class="font-serif text-4xl tracking-tight md:text-5xl">Send feedback</h2>
-    <p class="mt-4 max-w-2xl text-lg leading-relaxed text-[var(--muted)]">
-      A question about an order, a language pair you want, or an idea for the app. We read every message.
-    </p>
-    <ContactForm source="learnfromdata.ai/talivo" />
-  </section>
+    <section id="contact" class="scroll-mt-24">
+      <p class="kicker mb-5">Contact</p>
+      <h2 class="font-serif text-4xl tracking-tight md:text-5xl">Send feedback</h2>
+      <p class="mt-4 max-w-2xl text-lg leading-relaxed text-[var(--muted)]">
+        A question about an order, a language pair you want, or an idea for the app. We read every message.
+      </p>
+      <ContactForm source="learnfromdata.ai/talivo" />
+    </section>
+  </div>
+
+  <LegalNav product="talivo" current="/talivo" />
 
   <ShotLightbox galleries={{ talivo: app.shots }} />
 </BaseLayout>

@@ -306,7 +306,8 @@ def test_day_to_day_leaves_out_the_big_one_offs():
     assert reports.summarize(rows, date(2026, 3, 1), date(2026, 3, 31))["income"] == 13000
 
 
-def test_plan_a_year_in_twelfths_and_a_month_apart():
+def test_plan_a_year_in_twelfths_and_a_month_apart(monkeypatch):
+    monkeypatch.setitem(categories.PLAN, "out", ["Groceries"])
     store.set_plan(2026, "out", "Groceries", 0, 1200)
     store.set_plan(2026, "out", "Groceries", 8, 0)  # nothing in August
     store.set_plan(2026, "in", "Salary", 0, 36000)
@@ -316,15 +317,20 @@ def test_plan_a_year_in_twelfths_and_a_month_apart():
     assert [m["spending"] for m in s["months"]] == [100, 0, 100, 100, 100, 100, 0]
     assert [m["income"] for m in s["months"]] == [3000] * 6 + [4000]
     assert [c["name"] for c in s["spending_categories"]] == ["Groceries"]
+    monkeypatch.setitem(categories.PLAN, "out", ["Mortgage"])  # stored, but no longer planned: out of sight
+    assert reports.planned(store.plans(), start, end)[0]["category"] == "Salary"
+    assert all(t["category"] == "Salary" for t in reports.planned(store.plans(), start, end))
     store.set_plan(2026, "out", "Groceries", 8, None)
-    assert [(p["kind"], p["month"]) for p in store.plans(2026)] == [("in", 0), ("out", 0)]
+    assert [(p["kind"], p["month"]) for p in store.plans(2026)] == [("in", 0)]
     assert store.plan_years() == [2026, 2027]
 
 
 def test_plan_over_the_api(monkeypatch):
     with _client(monkeypatch) as c:
-        ok = c.put("/api/plan", json={"year": 2026, "kind": "out", "category": "Groceries", "month": 0, "amount": 1200})
+        ok = c.put("/api/plan", json={"year": 2026, "kind": "out", "category": "Mortgage", "month": 0, "amount": 1200})
         assert ok.status_code == 200
+        assert c.put("/api/plan", json={"year": 2026, "kind": "out", "category": "Groceries", "month": 0,
+                                        "amount": 1}).status_code == 400
         assert c.put("/api/plan", json={"year": 2026, "kind": "x", "category": "G", "month": 0, "amount": 1}).status_code == 400
         assert c.put("/api/plan", json={"year": 2026, "kind": "in", "category": "G", "month": 13, "amount": 1}).status_code == 400
         assert c.get("/api/plan", params={"year": 2026}).json()["rows"][0]["amount"] == 1200

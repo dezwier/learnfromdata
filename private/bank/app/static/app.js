@@ -256,6 +256,7 @@ function pivot(el, o) {
 }
 
 // ---- the plan: a year per category, a month apart where needed ------------------------------------
+const NUM0 = new Intl.NumberFormat("nl-BE", { maximumFractionDigits: 0 });
 const plainNum = (x) => (x == null ? "" : String(Math.round(x)));
 function parseAmount(text) {
   let t = String(text).replace(/[€\s]/g, "");
@@ -286,34 +287,30 @@ async function loadPlan() {
 }
 
 function renderPlan() {
-  const cats = state.status.categories;
-  const extra = (kind) => state.plan.filter((p) => p.kind === kind).map((p) => p.category);
-  const lists = {
-    in: [...new Set([...cats.income, ...extra("in")])],
-    out: [...new Set([...cats.spending, ...extra("out")])],
-  };
-  const head = h("tr", {}, h("th", {}, "Category"), h("th", { class: "num" }, "Year"),
-    MONTHS.map((m) => h("th", { class: "num" }, m)));
-  const rows = [];
-  const totalRow = (label, key, cls) => h("tr", { class: cls, "data-total": key }, h("td", {}, label),
-    [0, ...MONTHS.keys()].map(() => h("td", { class: "num" })));
+  const lists = state.status.plan_categories;
+  const cells = (first, rest) => [first, ...rest];
+  const rows = [h("div", { class: "prow head" }, cells(h("span", {}, "Category"),
+    [h("span", { class: "num" }, "Year"), ...MONTHS.map((m) => h("span", { class: "num" }, m))]))];
+  const totalRow = (label, key, cls) => h("div", { class: `prow total ${cls}`, "data-total": key },
+    h("span", { class: "name" }, label), Array.from({ length: 13 }, (_, i) =>
+      h("span", { class: "num", "data-m": i ? MONTHS[i - 1] : "Year" })));
   for (const [kind, title] of [["in", "Income"], ["out", "Spending"]]) {
     rows.push(totalRow(title, kind, "sec"));
     for (const cat of lists[kind]) {
-      const input = (month) => h("input", {
-        class: "amt-in", inputmode: "decimal", "aria-label": `${cat}, ${month ? MONTHS[month - 1] : "the year"}`,
-        "data-kind": kind, "data-cat": cat, "data-month": month, value: plainNum(planGet(kind, cat, month)),
-        onchange: (e) => savePlan(e.target),
-        onkeydown: (e) => { if (e.key === "Enter") e.target.blur(); },
-      });
-      rows.push(h("tr", { "data-row": `${kind}|${cat}` }, h("td", {}, cat),
-        h("td", { class: "num" }, input(0)),
-        MONTHS.map((_, i) => h("td", { class: "num" }, input(i + 1)))));
+      const input = (month) => h("label", { class: month ? "cell" : "cell year", "data-m": month ? MONTHS[month - 1] : "Year" },
+        h("input", {
+          class: "amt-in", inputmode: "decimal", "aria-label": `${cat}, ${month ? MONTHS[month - 1] : "the year"}`,
+          "data-kind": kind, "data-cat": cat, "data-month": month, value: plainNum(planGet(kind, cat, month)),
+          onchange: (e) => savePlan(e.target),
+          onkeydown: (e) => { if (e.key === "Enter") e.target.blur(); },
+        }));
+      rows.push(h("div", { class: "prow", "data-row": `${kind}|${cat}` }, h("span", { class: "name" }, cat),
+        input(0), MONTHS.map((_, i) => input(i + 1))));
     }
   }
   rows.push(totalRow("Net", "net", "tot"));
-  $("#plan").replaceChildren(h("table", { class: "pivot plan" }, h("thead", {}, head), h("tbody", {}, rows)));
-  for (const tr of $$("#plan tr[data-row]")) planRow(tr);
+  $("#plan").replaceChildren(h("div", { class: "plan" }, rows));
+  for (const row of $$("#plan .prow[data-row]")) planRow(row);
   planTotals();
 }
 
@@ -331,7 +328,7 @@ function planRow(tr) {
 
 function planTotals() {
   const sums = { in: Array(13).fill(0), out: Array(13).fill(0) };
-  for (const tr of $$("#plan tr[data-row]")) {
+  for (const tr of $$("#plan .prow[data-row]")) {
     const [kind, ...rest] = tr.dataset.row.split("|");
     const cat = rest.join("|");
     for (let m = 1; m <= 12; m++) {
@@ -342,9 +339,9 @@ function planTotals() {
   }
   sums.net = sums.in.map((v, i) => v - sums.out[i]);
   for (const key of ["in", "out", "net"]) {
-    const cells = $$(`#plan tr[data-total="${key}"] td.num`);
+    const cells = $$(`#plan .prow[data-total="${key}"] .num`);
     cells.forEach((td, i) => {
-      td.textContent = sums[key][i] ? money0(sums[key][i]) : "–";
+      td.textContent = sums[key][i] ? NUM0.format(Math.round(sums[key][i])) : "–";
       td.classList.toggle("neg", key === "net" && sums[key][i] < 0);
       td.classList.toggle("zero", !sums[key][i]);
     });
@@ -361,7 +358,7 @@ async function savePlan(input) {
   state.plan = state.plan.filter((p) => !(p.kind === kind && p.category === cat && p.month === month));
   if (v != null) state.plan.push({ year: state.planYear, kind, category: cat, month, amount: v });
   input.value = plainNum(v);
-  planRow(input.closest("tr"));
+  planRow(input.closest(".prow"));
   planTotals();
   try {
     await put("/api/plan", { year: state.planYear, kind, category: cat, month, amount: v });

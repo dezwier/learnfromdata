@@ -262,9 +262,9 @@ def rules() -> dict[str, str]:
 
 def plans(year: int | None = None) -> list[dict]:
     """Your plan: per year, kind and category the yearly amount (month 0) and the months set apart."""
-    if year is None:
-        return rows("SELECT * FROM plans ORDER BY year, kind, category, month")
-    return rows("SELECT * FROM plans WHERE year = ? ORDER BY kind, category, month", (year,))
+    found = (rows("SELECT * FROM plans ORDER BY year, kind, category, month") if year is None else
+             rows("SELECT * FROM plans WHERE year = ? ORDER BY kind, category, month", (year,)))
+    return [p for p in found if p["category"] in categories.PLAN.get(p["kind"], [])]
 
 
 def plan_years() -> list[int]:

@@ -139,6 +139,7 @@ def status():
         "next_read": sync.next_slot(datetime.now(sync.TZ)).isoformat(),
         "refresh_in": 0 if DEMO else round(sync.attended_gap_left()),
         "categories": categories.all_categories(),
+        "plan_categories": categories.PLAN,
     }
 
 
@@ -337,7 +338,7 @@ async def put_plan(request: Request):
     kind = body.get("kind")
     category = str(body.get("category") or "").strip()
     month = body.get("month")
-    if kind not in ("in", "out") or not category or len(category) > 60:
+    if kind not in ("in", "out") or category not in categories.PLAN[kind]:
         raise HTTPException(400, "Which category?")
     if not isinstance(month, int) or not 0 <= month <= 12:
         raise HTTPException(400, "Which month?")
@@ -369,7 +370,7 @@ async def fill_plan(request: Request):
     filled = 0
     for kind, cats in (("in", summary["income_categories"]), ("out", summary["spending_categories"])):
         for c in cats:
-            if (kind, c["name"]) not in have and round(c["total"], -1):
+            if c["name"] in categories.PLAN[kind] and (kind, c["name"]) not in have and round(c["total"], -1):
                 store.set_plan(year, kind, c["name"], 0, round(c["total"], -1))
                 filled += 1
     return {"filled": filled, "start": start.isoformat(), "end": end.isoformat()}

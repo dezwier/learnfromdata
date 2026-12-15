@@ -54,7 +54,8 @@ export function GuidesPairTable(a: GuidesPairTableProps) {
           </div>
           <p className="muted">
             Per native→learning pair and CEFR. Catalog: the pair&apos;s lesson list (its model on
-            hover); only missing ones are made, as a new one would be a new course. Users: learners at that level or later (an A2
+            hover). ▶ makes a missing one, or remakes an older model&apos;s as a new lesson list:
+            learners on the pair keep theirs, new learners get the new one, its lessons start missing. Users: learners at that level or later (an A2
             learner counts for A1). ▶ makes the row&apos;s missing lessons or quizzes, then
             those of an older model, in generation order (earlier CEFR, users, reads). Hover a
             pair for its names; select a row for its language features below.

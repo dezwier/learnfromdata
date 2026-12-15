@@ -82,7 +82,7 @@ export type GrammarPairOverviewRow = {
   catalog_state: 'current' | 'older' | 'missing'
   /** The text model that wrote it, when recorded. */
   catalog_model: string | null
-  /** 1 on the row of a pair with users and no catalog: what its catalog button makes. */
+  /** 1 on the first row of a pair with users whose catalog is missing or an older model's. */
   catalog_to_make: number
 }
 

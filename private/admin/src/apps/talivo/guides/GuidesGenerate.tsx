@@ -54,7 +54,7 @@ export function GuidesGenerate({
       <GeneratePanel
         jobType={GUIDE_JOBS.catalogs}
         title="Generate catalogs"
-        what="catalogs (pairs with users and no lesson list)"
+        what="catalogs (pairs with users: missing first, then an older model's, as a new lesson list)"
         candidates={count('catalogs')}
         candidatesLoading={loading}
         filters={guideFilters(natives, learning, [])}
@@ -186,7 +186,7 @@ export function GuideRowButton({
         blocked={blocked}
         what={
           kind === 'catalogs'
-            ? `the catalog of ${row.native_language_name} → ${row.learning_language_name}`
+            ? `${row.catalog_state === 'older' ? 'a new catalog' : 'the catalog'} of ${row.native_language_name} → ${row.learning_language_name}`
             : `${kind} for ${row.native_language_name} → ${row.learning_language_name} ${row.cefr}`
         }
       />

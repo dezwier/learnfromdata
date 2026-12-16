@@ -57,7 +57,15 @@ export type LemmaStats = {
   states: { current: number; older: number; human: number; missing: number }
   text_model: string
   /** to_make: what that language's generate button makes. */
-  by_language: (StackRow & { audio: number; users_native: number; users_learning: number; to_make: number })[]
+  by_language: (StackRow & {
+    audio: number
+    users_native: number
+    users_learning: number
+    /** Rough count of people who speak the language (0: ancient or invented); absent from an API
+     * from before it had them. */
+    speakers?: number
+    to_make: number
+  })[]
   by_entry_kind: { key: string; count: number }[]
   by_model: { key: string; count: number }[]
   /** How many the level's generate button makes under the filters, with the newest model. */

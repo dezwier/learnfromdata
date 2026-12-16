@@ -63,10 +63,24 @@ export function byProgress<T extends { key: string; name?: string }>(rows: T[]):
   })
 }
 
-/** Rows with the most users first, then the most progress. */
-export function byUsers<T extends { key: string; name?: string }>(rows: T[], users: (row: T) => number): T[] {
+/** Rows with the most users first, then (given) the most speakers, then the most progress. */
+export function byUsers<T extends { key: string; name?: string }>(
+  rows: T[],
+  users: (row: T) => number,
+  speakers: (row: T) => number = () => 0,
+): T[] {
   const progress = byProgress(rows)
-  return [...rows].sort((a, b) => users(b) - users(a) || progress.indexOf(a) - progress.indexOf(b))
+  return [...rows].sort(
+    (a, b) => users(b) - users(a) || speakers(b) - speakers(a) || progress.indexOf(a) - progress.indexOf(b),
+  )
+}
+
+/** A rough speaker count, short: 1.1B, 60M, 950K, 0 for an ancient or invented language. */
+export function speakersShort(n: number): string {
+  if (n >= 1e9) return `${+(n / 1e9).toFixed(1)}B`
+  if (n >= 1e6) return `${+(n / 1e6).toFixed(n < 1e7 ? 1 : 0)}M`
+  if (n >= 1e3) return `${Math.round(n / 1e3)}K`
+  return String(n)
 }
 
 export function shortDate(value: string | null): string {

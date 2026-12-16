@@ -155,9 +155,12 @@ export function BarsWithUsers({
   error,
   onPick,
   rowAction,
+  label = (r) => String(r.name ?? r.key),
   empty = 'Nothing under these filters.',
 }: {
   rows: StackRow[]
+  /** A row's name on the chart (default: its name, else its key). */
+  label?: (row: StackRow) => string
   states: State[]
   model?: string
   users: UserSeries[]
@@ -169,7 +172,7 @@ export function BarsWithUsers({
   onPick?: (row: StackRow) => void
   empty?: string
 }) {
-  const labels = rows.map((r) => String(r.name ?? r.key))
+  const labels = rows.map(label)
   // Where the chart draws each row (px from its top), so the row actions line up with the bars.
   const [rowTops, setRowTops] = useState<number[]>([])
   const lastTops = useRef('')

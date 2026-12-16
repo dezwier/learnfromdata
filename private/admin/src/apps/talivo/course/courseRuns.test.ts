@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest'
+import { startRunBody } from '../lib/contracts/adminCardsContract'
+import type { CourseTableRow } from './hooks/useCourseOverview'
+import { remakeCost, remakeMessage, rowBlocked, rowFilters, rowRuns } from './courseRuns'
+
+const row: CourseTableRow = {
+  key: 'en-it:A1',
+  stem: 'en-it',
+  native: 'en',
+  learning: 'it',
+  cefr: 'A1',
+  generation: 2,
+  model: 'gpt-x',
+  total: 80,
+  current: 50,
+  older: 10,
+  missing: 20,
+  images: 40,
+  users: 3,
+  noCatalog: false,
+}
+const noCatalog: CourseTableRow = {
+  ...row,
+  key: 'en-fr:',
+  stem: 'en-fr',
+  learning: 'fr',
+  cefr: '',
+  generation: 0,
+  model: '',
+  total: 0,
+  current: 0,
+  older: 0,
+  missing: 0,
+  images: 0,
+  noCatalog: true,
+}
+
+describe('rowRuns', () => {
+  it('counts a row: cards missing or older, images on made cards without one, remake all', () => {
+    expect(rowRuns(row)).toEqual({ catalogs: 0, cards: 30, images: 20, remake: 80 })
+  })
+
+  it('gives a pair without a catalog one catalog and nothing else', () => {
+    expect(rowRuns(noCatalog)).toEqual({ catalogs: 1, cards: 0, images: 0, remake: 0 })
+  })
+})
+
+describe('rowFilters', () => {
+  it('narrows to the row pair and level', () => {
+    const f = rowFilters(row)
+    expect([f.natives, f.languages, f.cefr]).toEqual([['en'], ['it'], ['A1']])
+  })
+
+  it('leaves the level out for a pair without a catalog', () => {
+    expect(rowFilters(noCatalog).cefr).toEqual([])
+  })
+})
+
+describe('rowBlocked', () => {
+  it('blocks a pair no user has (runs make user pairs only)', () => {
+    expect(rowBlocked({ ...row, users: 0 })).toMatch(/no user/i)
+    expect(rowBlocked(row)).toBeUndefined()
+  })
+})
+
+describe('remake', () => {
+  it('costs about $0.003 a card, in calls of 10', () => {
+    expect(remakeCost(80)).toEqual({ usd: '$0.24', calls: 8 })
+    expect(remakeCost(11)).toEqual({ usd: '$0.03', calls: 2 })
+    expect(remakeCost(1)).toEqual({ usd: '<$0.01', calls: 1 })
+  })
+
+  it('states the cards, the pair and level, the model and the cost', () => {
+    const msg = remakeMessage(row, 'gpt-x')
+    expect(msg).toContain('80 cards')
+    expect(msg).toContain('en → it A1')
+    expect(msg).toContain('gpt-x')
+    expect(msg).toContain('$0.24')
+    expect(msg).toContain('8 calls')
+  })
+})
+
+describe('startRunBody', () => {
+  const filters = rowFilters(row)
+
+  it('sends overwrite only for a remake', () => {
+    expect(startRunBody({ jobType: 'theory_cards', maxItems: 5, filters })).not.toHaveProperty('overwrite')
+    expect(startRunBody({ jobType: 'theory_cards', maxItems: 80, filters, overwrite: true })).toMatchObject({
+      job_type: 'theory_cards',
+      max_items: 80,
+      overwrite: true,
+      filters: { natives: ['en'], languages: ['it'], cefr: ['A1'] },
+    })
+  })
+})

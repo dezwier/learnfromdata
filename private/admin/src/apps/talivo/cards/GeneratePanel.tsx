@@ -73,6 +73,7 @@ function RunProgress({ run, onCancel, cancelling }: { run: Run; onCancel: () => 
           {run.failed > 0 && <span className="cards-run-failed"> · {fmt(run.failed)} failed</span>}
         </span>
         <span className="muted">
+          {run.overwrite && 'remake · '}
           {elapsed(run)}
           {left && ` · ${left}`}
           {run.candidate_count > run.total && ` · ${fmt(run.candidate_count - run.total)} more candidates left`}
@@ -215,6 +216,9 @@ export function RowGenerateButton({
   settings,
   blocked,
   what,
+  label,
+  overwrite,
+  confirm,
 }: {
   jobType: RunJobType
   /** The level's filters narrowed to the row. */
@@ -225,13 +229,19 @@ export function RowGenerateButton({
   blocked?: string
   /** What is made, for the tooltip, e.g. "lemmas in Dutch". */
   what: string
+  /** Text before the count, e.g. "Cards" (several buttons on one row). */
+  label?: string
+  /** Also remake what the current model made (theory_cards only). */
+  overwrite?: boolean
+  /** Asked before the run starts; cancelled, nothing runs. */
+  confirm?: string
 }) {
   const queryClient = useQueryClient()
   const runs = useRuns()
   const active = isActive((runs.data?.items ?? []).find((r) => r.job_type === jobType))
   const willMake = Math.min(count, settings.maxItems)
   const start = useMutation({
-    mutationFn: () => startRun({ jobType, maxItems: settings.maxItems, filters }),
+    mutationFn: () => startRun({ jobType, maxItems: settings.maxItems, filters, overwrite }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: RUNS_KEY }),
   })
   const title = blocked
@@ -249,9 +259,11 @@ export function RowGenerateButton({
       className={start.error ? 'cards-row-btn cards-row-btn-error' : 'cards-row-btn'}
       disabled={!willMake || active || start.isPending || !!blocked}
       title={title}
-      onClick={() => start.mutate()}
+      onClick={() => {
+        if (!confirm || window.confirm(confirm)) start.mutate()
+      }}
     >
-      {start.isPending ? '…' : willMake ? `▶ ${fmt(willMake)}` : '—'}
+      {start.isPending ? '…' : [willMake ? '▶' : '', label, willMake ? fmt(willMake) : '—'].filter(Boolean).join(' ')}
     </button>
   )
 }

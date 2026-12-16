@@ -1,8 +1,11 @@
 import { fmt } from '../cards/format'
+import { CourseRowRuns } from './CourseRowRuns'
+import type { CourseGenerateState } from './courseRuns'
 import type { CourseOverviewState } from './hooks/useCourseOverview'
 
-/** Per pair and level: cards by state, images, the catalog's model and generation, users. */
-export function CourseTable({ c }: { c: CourseOverviewState }) {
+/** Per pair and level: cards by state, images, the catalog's model and generation, users, and the
+ * row's runs (its catalog, cards, images, Remake). */
+export function CourseTable({ c, gen }: { c: CourseOverviewState; gen: CourseGenerateState }) {
   return (
     <section className="panel">
       <div className="chart-panel-header">
@@ -15,7 +18,8 @@ export function CourseTable({ c }: { c: CourseOverviewState }) {
           </div>
           <p className="muted">
             Per native→learning pair and CEFR: cards in the catalog, how many are current, older
-            (another model&apos;s) or missing, and how many have an image.
+            (another model&apos;s) or missing, and how many have an image. A row&apos;s buttons run
+            that pair and level only, with the max above; Remake makes every card of it again.
           </p>
         </div>
       </div>
@@ -40,12 +44,13 @@ export function CourseTable({ c }: { c: CourseOverviewState }) {
                 <th>Older</th>
                 <th>Missing</th>
                 <th>Images</th>
+                <th>Run</th>
               </tr>
             </thead>
             <tbody>
               {c.rows.length === 0 ? (
                 <tr>
-                  <td colSpan={9}>
+                  <td colSpan={10}>
                     <span className="muted">No pair+level rows match these filters.</span>
                   </td>
                 </tr>
@@ -73,6 +78,9 @@ export function CourseTable({ c }: { c: CourseOverviewState }) {
                         <td>{fmt(r.images)}</td>
                       </>
                     )}
+                    <td>
+                      <CourseRowRuns r={r} gen={gen} textModel={c.textModel} />
+                    </td>
                   </tr>
                 ))
               )}

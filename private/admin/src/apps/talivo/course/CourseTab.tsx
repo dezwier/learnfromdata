@@ -17,7 +17,7 @@ export function CourseTab({ nav }: ViewProps) {
       </FilterSidebar>
       <div className="learn-charts-main">
         {!c.notOnApi && <CourseGenerate c={c} gen={gen} />}
-        <CourseTable c={c} />
+        <CourseTable c={c} gen={gen} />
       </div>
     </div>
   )

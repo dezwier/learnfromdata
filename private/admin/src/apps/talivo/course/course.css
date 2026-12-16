@@ -1,0 +1,9 @@
+/* A Course table row's run buttons, side by side (the Cards tab's row buttons fill their cell). */
+.course-row-runs {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.course-row-runs .cards-row-btn {
+  width: auto;
+}

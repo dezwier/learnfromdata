@@ -211,6 +211,8 @@ export type Run = {
   done: number
   failed: number
   filters: Record<string, unknown>
+  /** A Course row's Remake (theory_cards); absent from an API older than it. */
+  overwrite?: boolean
   admin_user_id: number
   exit_code: number | null
   error: string | null
@@ -236,18 +238,28 @@ function filtersBody(f: CardsFilters) {
   }
 }
 
-export function startRun(args: {
+export type StartRunArgs = {
   jobType: RunJobType
   maxItems: number
   filters: CardsFilters
-}): Promise<Run> {
+  /** theory_cards only (a Course row's Remake): also remake the cards the current model made. */
+  overwrite?: boolean
+}
+
+/** The run request; `overwrite` only when set (the API rejects it for other jobs). */
+export function startRunBody(args: StartRunArgs) {
+  return {
+    job_type: args.jobType,
+    max_items: args.maxItems,
+    filters: filtersBody(args.filters),
+    ...(args.overwrite ? { overwrite: true } : {}),
+  }
+}
+
+export function startRun(args: StartRunArgs): Promise<Run> {
   return apiFetch<Run>('/api/v1/admin/cron-runs', {
     method: 'POST',
-    body: JSON.stringify({
-      job_type: args.jobType,
-      max_items: args.maxItems,
-      filters: filtersBody(args.filters),
-    }),
+    body: JSON.stringify(startRunBody(args)),
   })
 }
 

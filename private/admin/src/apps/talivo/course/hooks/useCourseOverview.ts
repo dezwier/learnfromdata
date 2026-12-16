@@ -53,6 +53,31 @@ export function toCourseTableRows(rows: CourseCoverageRow[]): CourseTableRow[] {
     )
 }
 
+export type RunCounts = { catalogs: number; cards: number; images: number }
+
+/**
+ * What the three runs would make: pairs with users only (as the server's runs do), whatever the
+ * table's checkbox says. Catalogs ignore the CEFR filter (the run drops it); an image needs a card
+ * with content (current or older), a missing card cannot get one yet.
+ */
+export function runCounts(
+  all: CourseTableRow[],
+  f: { natives: string[]; learning: string[]; cefr: string[] },
+): RunCounts {
+  const pairs = all.filter(
+    (r) =>
+      r.users > 0 &&
+      (!f.natives.length || f.natives.includes(r.native)) &&
+      (!f.learning.length || f.learning.includes(r.learning)),
+  )
+  const levelled = pairs.filter((r) => !f.cefr.length || (r.cefr !== '' && f.cefr.includes(r.cefr)))
+  return {
+    catalogs: pairs.filter((r) => r.noCatalog).length,
+    cards: levelled.reduce((n, r) => n + r.missing + r.older, 0),
+    images: levelled.reduce((n, r) => n + Math.max(0, r.current + r.older - r.images), 0),
+  }
+}
+
 /** The API answers 404 until the backend with the Course routes is promoted. */
 export const isNotOnApi = (err: unknown) => err instanceof ApiError && err.status === 404
 
@@ -88,6 +113,7 @@ export function useCourseOverview() {
     notOnApi: isNotOnApi(query.error),
     error: query.isError && !isNotOnApi(query.error) ? query.error : null,
     rows,
+    counts: runCounts(all, { natives, learning, cefr }),
     textModel: query.data?.text_model,
     nativeOptions: distinct((r) => r.native),
     learningOptions: distinct((r) => r.learning),

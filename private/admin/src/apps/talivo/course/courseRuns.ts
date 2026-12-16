@@ -3,7 +3,6 @@ import type { RunJobType } from '../lib/contracts/adminCardsContract'
 import type { GenerateSettings } from '../cards/runs'
 
 /** The Course tab's generate runs: which job each kind is, and its max. */
-
 export type CourseKind = 'catalogs' | 'cards' | 'images'
 
 export const COURSE_JOBS: Record<CourseKind, RunJobType> = {

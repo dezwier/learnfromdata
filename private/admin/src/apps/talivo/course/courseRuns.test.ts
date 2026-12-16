@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { startRunBody } from '../lib/contracts/adminCardsContract'
+import { describe, expect, it, vi } from 'vitest'
+import { NO_REMAKE_ON_API, startRunBody, startRunChecked, type Run } from '../lib/contracts/adminCardsContract'
 import type { CourseTableRow } from './hooks/useCourseOverview'
 import { remakeCost, remakeMessage, rowBlocked, rowFilters, rowRuns } from './courseRuns'
 
@@ -91,5 +91,33 @@ describe('startRunBody', () => {
       overwrite: true,
       filters: { natives: ['en'], languages: ['it'], cefr: ['A1'] },
     })
+  })
+})
+
+describe('startRunChecked', () => {
+  const filters = rowFilters(row)
+  const run = (overwrite?: boolean) => ({ id: 'r1', job_type: 'theory_cards', overwrite }) as Run
+
+  it('cancels a remake the API ran as a plain card run, and says so', async () => {
+    const start = vi.fn().mockResolvedValue(run(undefined))
+    const cancel = vi.fn().mockResolvedValue(run(undefined))
+    await expect(
+      startRunChecked({ jobType: 'theory_cards', maxItems: 80, filters, overwrite: true }, { start, cancel }),
+    ).rejects.toThrow(NO_REMAKE_ON_API)
+    expect(cancel).toHaveBeenCalledWith('r1')
+  })
+
+  it('keeps a remake the API ran as one, and a plain run', async () => {
+    const cancel = vi.fn()
+    const remake = await startRunChecked(
+      { jobType: 'theory_cards', maxItems: 80, filters, overwrite: true },
+      { start: vi.fn().mockResolvedValue(run(true)), cancel },
+    )
+    const plain = await startRunChecked(
+      { jobType: 'theory_cards', maxItems: 5, filters },
+      { start: vi.fn().mockResolvedValue(run(undefined)), cancel },
+    )
+    expect([remake.overwrite, plain.id]).toEqual([true, 'r1'])
+    expect(cancel).not.toHaveBeenCalled()
   })
 })

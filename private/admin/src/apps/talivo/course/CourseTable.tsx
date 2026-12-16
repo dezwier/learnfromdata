@@ -19,7 +19,9 @@ export function CourseTable({ c, gen }: { c: CourseOverviewState; gen: CourseGen
           <p className="muted">
             Per native→learning pair and CEFR: cards in the catalog, how many are current, older
             (another model&apos;s) or missing, and how many have an image. A row&apos;s buttons run
-            that pair and level only, with the max above; Remake makes every card of it again.
+            that pair and level only, with the max above; Remake makes every card of it again. Counts
+            are the latest generation&apos;s: Cards and Images also make older generations users
+            are still on, so a run may hold a few more.
           </p>
         </div>
       </div>

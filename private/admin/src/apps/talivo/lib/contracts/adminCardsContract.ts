@@ -263,6 +263,25 @@ export function startRun(args: StartRunArgs): Promise<Run> {
   })
 }
 
+export const NO_REMAKE_ON_API = "This API can't remake yet: promote the backend first"
+
+/**
+ * startRun, but a remake (overwrite) that an API older than it ran as a plain card run (it drops
+ * the unknown field, so the run comes back without `overwrite: true`) is cancelled at once and
+ * fails with NO_REMAKE_ON_API.
+ */
+export async function startRunChecked(
+  args: StartRunArgs,
+  api: { start: typeof startRun; cancel: typeof cancelRun } = { start: startRun, cancel: cancelRun },
+): Promise<Run> {
+  const run = await api.start(args)
+  if (args.overwrite && run.overwrite !== true) {
+    await api.cancel(run.id).catch(() => undefined)
+    throw new Error(NO_REMAKE_ON_API)
+  }
+  return run
+}
+
 export function getRun(runId: string): Promise<Run> {
   return apiFetch<Run>(`/api/v1/admin/cron-runs/${runId}`)
 }

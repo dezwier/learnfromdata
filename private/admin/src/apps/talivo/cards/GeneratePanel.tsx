@@ -5,6 +5,7 @@ import {
   cancelRun,
   getRunLogs,
   startRun,
+  startRunChecked,
   type CardsFilters,
   type Run,
   type RunJobType,
@@ -241,7 +242,7 @@ export function RowGenerateButton({
   const active = isActive((runs.data?.items ?? []).find((r) => r.job_type === jobType))
   const willMake = Math.min(count, settings.maxItems)
   const start = useMutation({
-    mutationFn: () => startRun({ jobType, maxItems: settings.maxItems, filters, overwrite }),
+    mutationFn: () => startRunChecked({ jobType, maxItems: settings.maxItems, filters, overwrite }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: RUNS_KEY }),
   })
   const title = blocked

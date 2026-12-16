@@ -200,6 +200,9 @@ export type RunJobType =
   | 'grammar_articles'
   | 'grammar_article_quiz'
   | 'grammar_catalog'
+  | 'course_catalog'
+  | 'theory_cards'
+  | 'theory_images'
 export type RunStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled'
 
 export type Run = {

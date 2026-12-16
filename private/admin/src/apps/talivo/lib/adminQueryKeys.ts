@@ -97,6 +97,8 @@ export const adminQueryKeys = {
   ) =>
     ['admin', 'analytics', 'grammar-pair-overview', cefrSorted, nativeSorted, learningSorted, modelSorted] as const,
 
+  courseOverview: () => ['admin', 'course', 'overview'] as const,
+
   reportDimensions: () => ['admin', 'content-reports', 'dimensions'] as const,
 
   reportOverTime: (

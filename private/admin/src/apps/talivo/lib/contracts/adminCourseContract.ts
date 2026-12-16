@@ -1,0 +1,27 @@
+import { apiFetch } from '../../../../lib/api'
+
+/** One pair and level of the Course (theory cards): its catalog generation and how many cards exist. */
+export type CourseCoverageRow = {
+  stem: string
+  native: string
+  learning: string
+  /** "" for a pair with users but no catalog generation yet. */
+  cefr: string
+  generation: number
+  catalog_llm_model: string
+  total: number
+  current: number
+  older: number
+  missing: number
+  images: number
+  users: number
+}
+
+export type CourseOverviewResponse = {
+  rows: CourseCoverageRow[]
+  text_model: string
+}
+
+export function getCourseOverview(): Promise<CourseOverviewResponse> {
+  return apiFetch<CourseOverviewResponse>('/api/v1/admin/course/overview')
+}

@@ -1,0 +1,24 @@
+import { FilterSidebar } from '../../../components/FilterSidebar'
+import type { ViewProps } from '../../../sections'
+import { CourseFilters } from './CourseFilters'
+import { CourseGenerate } from './CourseGenerate'
+import { CourseTable } from './CourseTable'
+import { useCourseSettings } from './courseRuns'
+import { useCourseOverview } from './hooks/useCourseOverview'
+
+/** Config → Course: the theory cards per pair and level, and runs to make more. */
+export function CourseTab({ nav }: ViewProps) {
+  const c = useCourseOverview()
+  const gen = useCourseSettings()
+  return (
+    <div className="analytics learn-layout">
+      <FilterSidebar nav={nav}>
+        <CourseFilters c={c} />
+      </FilterSidebar>
+      <div className="learn-charts-main">
+        {!c.notOnApi && <CourseGenerate c={c} gen={gen} />}
+        <CourseTable c={c} />
+      </div>
+    </div>
+  )
+}

@@ -192,14 +192,10 @@ export function getLevelRows<T>(level: CardsLevel, f: CardsFilters, rows: RowsQu
 
 // --- Generate buttons: admin prefill runs ---------------------------------------------------
 
-/** The Guides tab's lesson and quiz buttons send natives, languages (learning) and cefr. */
 export type RunJobType =
   | 'image_prefill'
   | 'lemma_prefill'
   | 'grammar_breakdown_prefill'
-  | 'grammar_articles'
-  | 'grammar_article_quiz'
-  | 'grammar_catalog'
   | 'course_catalog'
   | 'theory_cards'
   | 'theory_images'

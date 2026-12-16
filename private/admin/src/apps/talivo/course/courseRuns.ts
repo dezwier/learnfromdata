@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { RunJobType } from '../lib/contracts/adminCardsContract'
+import type { CardsFilters, RunJobType } from '../lib/contracts/adminCardsContract'
 import type { GenerateSettings } from '../cards/runs'
 
 /** The Course tab's generate runs: which job each kind is, and its max. */
@@ -23,4 +23,20 @@ export function useCourseSettings(): CourseGenerateState {
     images: { maxItems: 20 },
   })
   return { settings, setSettings: (kind, next) => setAll((s) => ({ ...s, [kind]: next })) }
+}
+
+/** The run filters: the Cards tab's shape, with only the pair and level parts set. */
+export function courseFilters(natives: string[], learning: string[], cefr: string[]): CardsFilters {
+  return {
+    topicIds: [],
+    cefr,
+    wordTypes: [],
+    term: '',
+    languages: learning,
+    natives,
+    entryKinds: [],
+    userLanguages: false,
+    model: '',
+    imageModel: '',
+  }
 }

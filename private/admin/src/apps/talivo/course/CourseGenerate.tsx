@@ -1,6 +1,5 @@
 import { GeneratePanel } from '../cards/GeneratePanel'
-import { guideFilters } from '../guides/guideRuns'
-import { COURSE_JOBS, type CourseGenerateState } from './courseRuns'
+import { COURSE_JOBS, courseFilters, type CourseGenerateState } from './courseRuns'
 import type { CourseOverviewState } from './hooks/useCourseOverview'
 import '../cards/cards.css'
 
@@ -9,8 +8,8 @@ const REFRESH_KEY = ['admin', 'course'] as const
 /** The generate buttons: catalogs (course_catalog), cards (theory_cards), images (theory_images). */
 export function CourseGenerate({ c, gen }: { c: CourseOverviewState; gen: CourseGenerateState }) {
   const loading = c.query.isPending || c.query.isFetching
-  const filters = guideFilters(c.natives, c.learning, c.cefr)
-  const noCatalogFilters = guideFilters(c.natives, c.learning, [])
+  const filters = courseFilters(c.natives, c.learning, c.cefr)
+  const noCatalogFilters = courseFilters(c.natives, c.learning, [])
   const candidates = c.counts
   return (
     <>

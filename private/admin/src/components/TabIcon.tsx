@@ -34,7 +34,7 @@ const PATHS: Record<string, string[]> = {
   // Flashcards: a stack.
   cards: ['M7 3h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z', 'M9 21h8a4 4 0 0 0 4-4V9'],
   // Lessons: an open book.
-  guides: ['M12 7v13', 'M12 7a4 4 0 0 0-4-3H3v14h5a4 4 0 0 1 4 2', 'M12 7a4 4 0 0 1 4-3h5v14h-5a4 4 0 0 0-4 2'],
+  course: ['M12 7v13', 'M12 7a4 4 0 0 0-4-3H3v14h5a4 4 0 0 1 4 2', 'M12 7a4 4 0 0 1 4-3h5v14h-5a4 4 0 0 0-4 2'],
   // Reports from users: a flag.
   // The card shop: a bag.
   shop: ['M6 7h12l1 13H5L6 7z', 'M9 10V6a3 3 0 0 1 6 0v4'],

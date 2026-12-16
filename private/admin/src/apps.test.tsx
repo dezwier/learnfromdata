@@ -8,9 +8,9 @@ describe('apps', () => {
   it('knows Talivo: the shared views first in each tab, then its own', () => {
     expect(appFor('talivo')?.name).toBe('Talivo')
     expect(ids('talivo')).toEqual({
-      analytics: ['activity', 'learning', 'reading'],
+      analytics: ['activity', 'learning'],
       monitoring: ['status', 'resources', 'jobs'],
-      config: ['settings', 'crons', 'users', 'cards', 'guides', 'course', 'reports', 'shop'],
+      config: ['settings', 'crons', 'users', 'cards', 'course', 'reports', 'shop'],
       costs: ['hosting', 'storage', 'ai'],
     })
   })

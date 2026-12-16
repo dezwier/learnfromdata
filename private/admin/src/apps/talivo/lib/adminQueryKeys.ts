@@ -57,46 +57,6 @@ export const adminQueryKeys = {
       langsSorted,
     ] as const,
 
-  languageFeatureLemmaDimensions: () =>
-    ['admin', 'analytics', 'language-feature-lemma-dimensions'] as const,
-
-  languageFeatureLemmaCounts: (
-    langsSorted: string,
-    primaryOnly: boolean,
-    cefr: string,
-    category: string,
-    modelSorted: string,
-  ) =>
-    [
-      'admin',
-      'analytics',
-      'language-feature-lemma-counts',
-      langsSorted,
-      String(primaryOnly),
-      cefr,
-      category,
-      modelSorted,
-    ] as const,
-
-  languageFeatureReadStats: (lang: string, cefr: string, category: string, modelSorted: string) =>
-    [
-      'admin',
-      'analytics',
-      'language-feature-read-stats',
-      lang,
-      cefr,
-      category,
-      modelSorted,
-    ] as const,
-
-  grammarPairOverview: (
-    cefrSorted: string,
-    nativeSorted: string,
-    learningSorted: string,
-    modelSorted: string,
-  ) =>
-    ['admin', 'analytics', 'grammar-pair-overview', cefrSorted, nativeSorted, learningSorted, modelSorted] as const,
-
   courseOverview: () => ['admin', 'course', 'overview'] as const,
 
   reportDimensions: () => ['admin', 'content-reports', 'dimensions'] as const,

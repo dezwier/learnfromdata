@@ -11,8 +11,6 @@ import { AiCostsView } from './shared/platform/AiCostsView'
 import { CardsTab } from './apps/talivo/cards/CardsTab'
 import { LearnTab } from './apps/talivo/learn/LearnTab'
 import { CourseTab } from './apps/talivo/course/CourseTab'
-import { GuidesReading } from './apps/talivo/guides/GuidesReading'
-import { GuidesTab } from './apps/talivo/guides/GuidesTab'
 import { ReportTab } from './apps/talivo/report/ReportTab'
 import { ShopTab } from './apps/talivo/shop/ShopTab'
 import { talivoConfigEditors } from './apps/talivo/config/editors'
@@ -61,11 +59,9 @@ const OWN: Record<string, Partial<Pick<AdminApp, 'views' | 'configEditors'>>> = 
     views: {
       analytics: [
         { id: 'learning', label: 'Learning', component: LearnTab, ownSidebar: true },
-        { id: 'reading', label: 'Reading', component: GuidesReading, ownSidebar: true },
       ],
       config: [
         { id: 'cards', label: 'Cards', component: CardsTab, ownSidebar: true },
-        { id: 'guides', label: 'Guides (old)', component: GuidesTab, ownSidebar: true },
         { id: 'course', label: 'Course', component: CourseTab, ownSidebar: true },
         { id: 'reports', label: 'Reports', component: ReportTab, ownSidebar: true },
         { id: 'shop', label: 'Shop', component: ShopTab },

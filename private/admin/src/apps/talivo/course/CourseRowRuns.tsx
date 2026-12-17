@@ -42,7 +42,6 @@ export function CourseRunButton({
         <RowGenerateButton
           {...common}
           jobType={COURSE_JOBS.catalogs}
-          label="Generate"
           count={counts.catalogs}
           settings={{ maxItems: 1 }}
           what={r.noCatalog ? `catalog for ${pair}` : `new catalog for ${pair}`}
@@ -54,7 +53,6 @@ export function CourseRunButton({
         <RowGenerateButton
           {...common}
           jobType={COURSE_JOBS.cards}
-          label="Generate"
           count={counts.cards}
           settings={gen.settings.cards}
           what={`cards of ${rowName(r)}`}

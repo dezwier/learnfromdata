@@ -13,7 +13,7 @@ function UsersBar({ users, max }: { users: number; max: number }) {
       <span className="course-bar course-bar-users">
         <span style={{ width: `${max ? (users / max) * 100 : 0}%`, background: USER_COLORS.users }} />
       </span>
-      <span className="course-bar-num">{fmt(users)}</span>
+      <span className="course-bar-num course-users-num">{fmt(users)}</span>
     </span>
   )
 }
@@ -29,7 +29,6 @@ function CatalogBox({ r, model }: { r: CourseTableRow; model: string | undefined
         style={r.catalog === 'missing' ? undefined : { background: STATE_COLORS[r.catalog] }}
         aria-label={r.noCatalog ? 'No catalog' : stateLabel(r.catalog, model)}
       />
-      <span className="course-dim">{r.noCatalog ? 'none' : `gen ${r.generation}`}</span>
     </span>
   )
 }
@@ -111,7 +110,7 @@ export function CourseTable({ c, gen }: { c: CourseOverviewState; gen: CourseGen
               <tr>
                 <th>Pair</th>
                 <th>Users</th>
-                <th>Speakers</th>
+                <th className="course-num">Speakers</th>
                 <th>Catalog</th>
                 <th>Cards</th>
               </tr>
@@ -126,7 +125,9 @@ export function CourseTable({ c, gen }: { c: CourseOverviewState; gen: CourseGen
               ) : (
                 c.rows.map((r) => (
                   <tr key={r.key}>
-                    <td title={`${r.native} → ${r.learning}`}>{pairName(r, c.names)}</td>
+                    <td className="course-pair" title={`${pairName(r, c.names)} (${r.native} → ${r.learning})`}>
+                      {pairName(r, c.names)}
+                    </td>
                     <td>
                       <UsersBar users={r.users} max={maxUsers} />
                     </td>

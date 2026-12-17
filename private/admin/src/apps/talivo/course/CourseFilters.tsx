@@ -38,7 +38,7 @@ function CourseModelFilter({ c }: { c: CourseOverviewState }) {
 /** The pair, level and model filters of the Course tab. */
 export function CourseFilters({ c }: { c: CourseOverviewState }) {
   const loading = c.query.isPending
-  const opts = (values: string[]) => values.map((v) => ({ value: v, label: v }))
+  const opts = (values: string[]) => values.map((v) => ({ value: v, label: c.names[v] ?? v }))
   return (
     <div className="learn-filters-stack">
       <label className="cards-filter-check">

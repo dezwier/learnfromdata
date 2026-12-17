@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../../../../lib/api'
 import type { CourseCoverageRow } from '../../lib/contracts/adminCourseContract'
-import { inModel, isNotOnApi, runCounts, toCourseTableRows } from './useCourseOverview'
+import { inModel, isNotOnApi, pairName, runCounts, toCourseTableRows } from './useCourseOverview'
 
 const base: CourseCoverageRow = {
   stem: 'en-it',
@@ -114,6 +114,15 @@ describe('the model filter', () => {
     expect(runCounts(rows('old').filter((r) => inModel(r, 'old')), none)).toEqual({ catalogs: 1, cards: 20 })
     expect(runCounts(rows('missing'), none)).toEqual({ catalogs: 1, cards: 40 })
     expect(runCounts(rows('gpt-x'), none)).toEqual({ catalogs: 0, cards: 0 })
+  })
+})
+
+describe('pairName', () => {
+  it('shows the full names, a code where the name is unknown', () => {
+    expect(pairName({ native: 'en', learning: 'it' }, { en: 'English (British)', it: 'Italian' })).toBe(
+      'English (British) → Italian',
+    )
+    expect(pairName({ native: 'en', learning: 'xx' }, { en: 'English (British)' })).toBe('English (British) → xx')
   })
 })
 

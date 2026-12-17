@@ -1,7 +1,7 @@
 import { fmt, STATE_COLORS, stateLabel, USER_COLORS } from '../cards/format'
 import { CourseRunButton } from './CourseRowRuns'
 import { speakersLabel, type CourseGenerateState } from './courseRuns'
-import type { CourseOverviewState, CourseTableRow } from './hooks/useCourseOverview'
+import { pairName, type CourseOverviewState, type CourseTableRow } from './hooks/useCourseOverview'
 
 const CARD_STATES = ['current', 'older', 'missing'] as const
 
@@ -126,9 +126,7 @@ export function CourseTable({ c, gen }: { c: CourseOverviewState; gen: CourseGen
               ) : (
                 c.rows.map((r) => (
                   <tr key={r.key}>
-                    <td>
-                      {r.native} → {r.learning}
-                    </td>
+                    <td title={`${r.native} → ${r.learning}`}>{pairName(r, c.names)}</td>
                     <td>
                       <UsersBar users={r.users} max={maxUsers} />
                     </td>

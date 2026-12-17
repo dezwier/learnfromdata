@@ -24,6 +24,8 @@ export type CourseCoverageRow = {
 export type CourseOverviewResponse = {
   rows: CourseCoverageRow[]
   text_model: string
+  /** Language code -> name, as on the Cards tab; none from an older API. */
+  language_names?: Record<string, string>
 }
 
 export function getCourseOverview(): Promise<CourseOverviewResponse> {

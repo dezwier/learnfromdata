@@ -131,6 +131,12 @@ export function runCounts(
   }
 }
 
+/** A pair by its languages' full names, as on the Cards tab ("English (British) → Italian"); a
+ * code where the name is unknown. */
+export function pairName(r: Pick<CourseTableRow, 'native' | 'learning'>, names: Record<string, string>): string {
+  return `${names[r.native] ?? r.native} → ${names[r.learning] ?? r.learning}`
+}
+
 /** The API answers 404 until the backend with the Course routes is promoted. */
 export const isNotOnApi = (err: unknown) => err instanceof ApiError && err.status === 404
 
@@ -184,6 +190,7 @@ export function useCourseOverview() {
     rows,
     counts: runCounts(all.filter((r) => inModel(r, model)), { natives, learning, usersOnly }),
     textModel,
+    names: query.data?.language_names ?? {},
     nativeOptions: distinct((r) => r.native),
     learningOptions: distinct((r) => r.learning),
     cefrOptions: CEFR_ORDER.filter((c) => levels.has(c)),

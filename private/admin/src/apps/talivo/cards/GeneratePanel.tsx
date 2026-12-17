@@ -5,7 +5,6 @@ import {
   cancelRun,
   getRunLogs,
   startRun,
-  startRunChecked,
   type CardsFilters,
   type Run,
   type RunJobType,
@@ -74,7 +73,6 @@ function RunProgress({ run, onCancel, cancelling }: { run: Run; onCancel: () => 
           {run.failed > 0 && <span className="cards-run-failed"> · {fmt(run.failed)} failed</span>}
         </span>
         <span className="muted">
-          {run.overwrite && 'remake · '}
           {elapsed(run)}
           {left && ` · ${left}`}
           {run.candidate_count > run.total && ` · ${fmt(run.candidate_count - run.total)} more candidates left`}
@@ -218,7 +216,6 @@ export function RowGenerateButton({
   blocked,
   what,
   label,
-  overwrite,
   confirm,
 }: {
   jobType: RunJobType
@@ -232,8 +229,6 @@ export function RowGenerateButton({
   what: string
   /** Text before the count, e.g. "Cards" (several buttons on one row). */
   label?: string
-  /** Also remake what the current model made (theory_cards only). */
-  overwrite?: boolean
   /** Asked before the run starts; cancelled, nothing runs. */
   confirm?: string
 }) {
@@ -242,7 +237,7 @@ export function RowGenerateButton({
   const active = isActive((runs.data?.items ?? []).find((r) => r.job_type === jobType))
   const willMake = Math.min(count, settings.maxItems)
   const start = useMutation({
-    mutationFn: () => startRunChecked({ jobType, maxItems: settings.maxItems, filters, overwrite }),
+    mutationFn: () => startRun({ jobType, maxItems: settings.maxItems, filters }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: RUNS_KEY }),
   })
   const title = blocked

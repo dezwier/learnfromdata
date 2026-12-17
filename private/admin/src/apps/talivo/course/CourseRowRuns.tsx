@@ -2,7 +2,6 @@ import { RowGenerateButton } from '../cards/GeneratePanel'
 import {
   catalogAgainMessage,
   COURSE_JOBS,
-  remakeMessage,
   rowFilters,
   rowName,
   rowRuns,
@@ -12,27 +11,30 @@ import type { CourseTableRow } from './hooks/useCourseOverview'
 import '../cards/cards.css'
 import './course.css'
 
-export type RowRunKind = 'catalog' | 'cards' | 'remake'
+export type RowRunKind = 'catalog' | 'cards'
 
 /**
  * One of a row's run buttons, like the Cards tab's per pair: its pair's catalog (none yet, or
- * another model's: a new generation, after a confirm), its levels' missing or older cards, and Remake (every card of its levels again, also the current model's,
- * after a confirm with the cost). Each uses its kind's max (Remake: all of them); its run shows in
- * the top panel of that job.
+ * another model's: a new generation, after a confirm) or its levels' missing or older cards. The
+ * newest model's work is never made again. Each uses its kind's max; its run shows in the top
+ * panel of that job.
  */
 export function CourseRunButton({
   r,
   kind,
   gen,
   textModel,
+  model,
 }: {
   r: CourseTableRow
   kind: RowRunKind
   gen: CourseGenerateState
   textModel: string | undefined
+  /** The model filter: the run makes only that model's work again (or only what is missing). */
+  model: string
 }) {
   const counts = rowRuns(r)
-  const common = { filters: rowFilters(r) }
+  const common = { filters: rowFilters(r, model) }
   const pair = `${r.native} → ${r.learning}`
   switch (kind) {
     case 'catalog':
@@ -56,19 +58,6 @@ export function CourseRunButton({
           count={counts.cards}
           settings={gen.settings.cards}
           what={`cards of ${rowName(r)}`}
-        />
-      )
-    case 'remake':
-      return (
-        <RowGenerateButton
-          {...common}
-          jobType={COURSE_JOBS.cards}
-          label="Remake"
-          count={counts.remake}
-          settings={{ maxItems: Math.max(1, counts.remake) }}
-          what={`cards of ${rowName(r)} again, also the current model's`}
-          overwrite
-          confirm={remakeMessage(r, textModel)}
         />
       )
   }

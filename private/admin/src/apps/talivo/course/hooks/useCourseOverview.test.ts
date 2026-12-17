@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../../../../lib/api'
 import type { CourseCoverageRow } from '../../lib/contracts/adminCourseContract'
-import { isNotOnApi, runCounts, toCourseTableRows } from './useCourseOverview'
+import { inModel, isNotOnApi, runCounts, toCourseTableRows } from './useCourseOverview'
 
 const base: CourseCoverageRow = {
   stem: 'en-it',
@@ -14,6 +14,7 @@ const base: CourseCoverageRow = {
   current: 50,
   older: 10,
   missing: 20,
+  card_models: { 'gpt-x': 50, old: 10 },
   users: 3,
 }
 
@@ -28,12 +29,13 @@ const noCatRow = {
   current: 0,
   older: 0,
   missing: 0,
+  card_models: {},
   catalog_llm_model: '',
 }
 
 describe('toCourseTableRows', () => {
   it('makes one row per pair, its levels summed', () => {
-    const rows = toCourseTableRows([base, { ...base, cefr: 'A2', total: 20, current: 20, older: 0, missing: 0 }], [], 'gpt-x')
+    const rows = toCourseTableRows([base, { ...base, cefr: 'A2', total: 20, current: 20, older: 0, missing: 0, card_models: { 'gpt-x': 20 } }], [], 'gpt-x')
     expect(rows).toHaveLength(1)
     expect(rows[0]).toMatchObject({
       key: 'en-it',
@@ -43,6 +45,7 @@ describe('toCourseTableRows', () => {
       missing: 20,
       users: 3,
       speakers: 0,
+      cardModels: { 'gpt-x': 70, old: 10 },
       model: 'gpt-x',
       catalog: 'current',
       noCatalog: false,
@@ -82,6 +85,35 @@ describe('toCourseTableRows', () => {
       { ...base, stem: 'e-f', native: 'e', learning: 'f', users: 6 },
     ])
     expect(rows.map((r) => r.key)).toEqual(['e-f', 'c-d', 'a-b'])
+  })
+})
+
+describe('the model filter', () => {
+  const older = { ...base, stem: 'n-l', native: 'n', learning: 'l', catalog_llm_model: 'old' }
+  const rows = (model: string) => toCourseTableRows([base, older, noCatRow], [], 'gpt-x', model)
+
+  it('keeps only that model\'s cards: the newest as current, another as older', () => {
+    const [it, nl] = rows('old')
+    expect([it.current, it.older, it.missing, it.total]).toEqual([0, 10, 0, 10])
+    expect(it.catalogMatches).toBe(false)
+    expect(nl.catalogMatches).toBe(true)
+    const [newest] = rows('gpt-x')
+    expect([newest.current, newest.older, newest.total]).toEqual([50, 0, 50])
+  })
+
+  it('missing: only missing cards and pairs without a catalog', () => {
+    const all = rows('missing')
+    const it = all.find((r) => r.key === 'en-it')!
+    const none = all.find((r) => r.key === 'x-y')!
+    expect([it.current, it.older, it.missing, it.catalogMatches]).toEqual([0, 0, 20, false])
+    expect(none.catalogMatches).toBe(true)
+  })
+
+  it('counts the runs of what the filter leaves, never the newest model\'s', () => {
+    const none = { natives: [], learning: [] }
+    expect(runCounts(rows('old').filter((r) => inModel(r, 'old')), none)).toEqual({ catalogs: 1, cards: 20 })
+    expect(runCounts(rows('missing'), none)).toEqual({ catalogs: 1, cards: 40 })
+    expect(runCounts(rows('gpt-x'), none)).toEqual({ catalogs: 0, cards: 0 })
   })
 })
 

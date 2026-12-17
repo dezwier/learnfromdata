@@ -13,6 +13,8 @@ export type CourseCoverageRow = {
   current: number
   older: number
   missing: number
+  /** The made cards by the model that made them; none from an older API. */
+  card_models?: Record<string, number>
   users: number
   /** Speakers of both languages: the tiebreak between pairs with as many users. An older API
    * sends none. */

@@ -1,6 +1,6 @@
 import { fmt, STATE_COLORS, stateLabel, USER_COLORS } from '../cards/format'
 import { CourseRunButton } from './CourseRowRuns'
-import type { CourseGenerateState } from './courseRuns'
+import { speakersLabel, type CourseGenerateState } from './courseRuns'
 import type { CourseOverviewState, CourseTableRow } from './hooks/useCourseOverview'
 
 const CARD_STATES = ['current', 'older', 'missing'] as const
@@ -70,8 +70,8 @@ function Legend({ model }: { model: string | undefined }) {
 }
 
 /** One row per language pair, the most users first (as Cards' pair chart): users, the catalog,
- * the cards of the levels shown; a Generate button where the catalog or cards are
- * missing or another model's. */
+ * the speakers of both languages (the tiebreak), the catalog, the cards of the levels shown; a
+ * Generate button where the catalog or cards are missing or another model's. */
 export function CourseTable({ c, gen }: { c: CourseOverviewState; gen: CourseGenerateState }) {
   const model = c.textModel
   const maxUsers = Math.max(0, ...c.rows.map((r) => r.users))
@@ -89,10 +89,10 @@ export function CourseTable({ c, gen }: { c: CourseOverviewState; gen: CourseGen
           <p className="muted">
             Native → learning, most users first, then most speakers of both languages (the order the
             runs make them in). The catalog (all levels) and the cards of {levels}{' '}
-            in its latest generation, by model; Generate makes what is missing or another
-            model&apos;s, with the max above (a new catalog asks first). Remake makes every card of
-            the levels again. Cards also makes older generations users are still on, so a run may hold
-            a few more. Theory cards have no images.
+            in its latest generation, by model (the model filter keeps one model&apos;s work);
+            Generate makes what is missing or another model&apos;s, with the max above (a new
+            catalog asks first). The newest model&apos;s work is never made again. Cards also makes
+            older generations users are still on, so a run may hold a few more.
           </p>
           <Legend model={model} />
         </div>
@@ -111,9 +111,9 @@ export function CourseTable({ c, gen }: { c: CourseOverviewState; gen: CourseGen
               <tr>
                 <th>Pair</th>
                 <th>Users</th>
+                <th>Speakers</th>
                 <th>Catalog</th>
                 <th>Cards</th>
-                <th />
               </tr>
             </thead>
             <tbody>
@@ -132,11 +132,14 @@ export function CourseTable({ c, gen }: { c: CourseOverviewState; gen: CourseGen
                     <td>
                       <UsersBar users={r.users} max={maxUsers} />
                     </td>
+                    <td className="course-num" title="Speakers of both languages">
+                      {speakersLabel(r.speakers)}
+                    </td>
                     <td>
                       <span className="course-cell-run">
                         <CatalogBox r={r} model={model} />
-                        {r.catalog !== 'current' && (
-                          <CourseRunButton r={r} kind="catalog" gen={gen} textModel={model} />
+                        {r.catalog !== 'current' && r.catalogMatches && (
+                          <CourseRunButton r={r} kind="catalog" gen={gen} textModel={model} model={c.model} />
                         )}
                       </span>
                     </td>
@@ -144,12 +147,9 @@ export function CourseTable({ c, gen }: { c: CourseOverviewState; gen: CourseGen
                       <span className="course-cell-run">
                         <CardsBar r={r} model={model} />
                         {r.missing + r.older > 0 && (
-                          <CourseRunButton r={r} kind="cards" gen={gen} textModel={model} />
+                          <CourseRunButton r={r} kind="cards" gen={gen} textModel={model} model={c.model} />
                         )}
                       </span>
-                    </td>
-                    <td>
-                      {r.total > 0 && <CourseRunButton r={r} kind="remake" gen={gen} textModel={model} />}
                     </td>
                   </tr>
                 ))

@@ -27,17 +27,26 @@ export type CourseTableRow = {
   users: number
   /** Speakers of both languages (0 from an older API): the tiebreak on users. */
   speakers: number
+  /** The made cards of the levels shown by the model that made them. */
+  cardModels: Record<string, number>
+  /** The catalog is in the model filter (always without one): its run may make it anew. */
+  catalogMatches: boolean
   /** A pair with users but no catalog generation yet: not generation 0. */
   noCatalog: boolean
 }
 
+/** The model filter's value for what no model made yet (as the Cards tab's). */
+export const MISSING_MODEL = 'missing'
+
 /** The overview's pair+level rows as one row per pair, the cards of the given levels (none: all)
  * summed; the most users first, then the most speakers of both languages, then the pair (the
- * order the runs make them in). */
+ * order the runs make them in). ``model`` (the model filter, as the Cards tab's) keeps only that
+ * model's cards (``MISSING_MODEL``: the missing ones) in the counts. */
 export function toCourseTableRows(
   rows: CourseCoverageRow[],
   cefr: string[] = [],
   textModel?: string,
+  model = '',
 ): CourseTableRow[] {
   const pairs = new Map<string, CourseTableRow>()
   for (const r of rows) {
@@ -59,6 +68,8 @@ export function toCourseTableRows(
         missing: 0,
         users: r.users,
         speakers: r.speakers ?? 0,
+        cardModels: {},
+        catalogMatches: true,
         noCatalog,
       } satisfies CourseTableRow)
     if (!noCatalog && (!cefr.length || cefr.includes(r.cefr))) {
@@ -66,13 +77,36 @@ export function toCourseTableRows(
       row.current += r.current
       row.older += r.older
       row.missing += r.missing
+      for (const [m, n] of Object.entries(r.card_models ?? {})) row.cardModels[m] = (row.cardModels[m] ?? 0) + n
     }
     pairs.set(r.stem, row)
   }
+  if (model) for (const row of pairs.values()) narrowToModel(row, model, textModel)
   return [...pairs.values()].sort(
     (a, b) => b.users - a.users || b.speakers - a.speakers || a.stem.localeCompare(b.stem),
   )
 }
+
+/** The row's counts as the model filter sees them: only that model's cards (the newest model's
+ * current, another's older), or only the missing ones; its catalog only if that model made it. */
+function narrowToModel(row: CourseTableRow, model: string, textModel: string | undefined) {
+  if (model === MISSING_MODEL) {
+    Object.assign(row, { current: 0, older: 0, total: row.missing, catalogMatches: row.noCatalog })
+    return
+  }
+  const n = row.cardModels[model] ?? 0
+  const newest = model === textModel
+  Object.assign(row, {
+    current: newest ? n : 0,
+    older: newest ? 0 : n,
+    missing: 0,
+    total: n,
+    catalogMatches: !row.noCatalog && row.model === model,
+  })
+}
+
+/** A row the model filter leaves: its catalog or some of its cards are that model's. */
+export const inModel = (r: CourseTableRow, model: string) => !model || r.catalogMatches || r.total > 0
 
 export type RunCounts = { catalogs: number; cards: number }
 
@@ -92,7 +126,7 @@ export function runCounts(
       (!f.learning.length || f.learning.includes(r.learning)),
   )
   return {
-    catalogs: pairs.filter((r) => r.catalog !== 'current').length,
+    catalogs: pairs.filter((r) => r.catalog !== 'current' && r.catalogMatches).length,
     cards: pairs.reduce((n, r) => n + r.missing + r.older, 0),
   }
 }
@@ -105,6 +139,7 @@ export function useCourseOverview() {
   const [learning, setLearning] = useState<string[]>([])
   const [cefr, setCefr] = useState<string[]>([])
   const [usersOnly, setUsersOnly] = useState(true)
+  const [model, setModel] = useState('')
 
   const query = useQuery({
     queryKey: adminQueryKeys.courseOverview(),
@@ -114,8 +149,8 @@ export function useCourseOverview() {
 
   const textModel = query.data?.text_model
   const all = useMemo(
-    () => toCourseTableRows(query.data?.rows ?? [], cefr, textModel),
-    [query.data, cefr, textModel],
+    () => toCourseTableRows(query.data?.rows ?? [], cefr, textModel, model),
+    [query.data, cefr, textModel, model],
   )
   // The CEFR filter narrows a row's cards, not the rows: a pair without a catalog stays.
   const rows = useMemo(
@@ -123,11 +158,21 @@ export function useCourseOverview() {
       all.filter(
         (r) =>
           (!usersOnly || r.users > 0) &&
+          inModel(r, model) &&
           (!natives.length || natives.includes(r.native)) &&
           (!learning.length || learning.includes(r.learning)),
       ),
-    [all, usersOnly, natives, learning],
+    [all, usersOnly, model, natives, learning],
   )
+  // Every model that made a catalog or a card, for the model filter.
+  const modelOptions = useMemo(() => {
+    const seen = new Set<string>()
+    for (const r of query.data?.rows ?? []) {
+      if (r.catalog_llm_model) seen.add(r.catalog_llm_model)
+      for (const m of Object.keys(r.card_models ?? {})) seen.add(m)
+    }
+    return [...seen].sort()
+  }, [query.data])
   const levels = useMemo(() => new Set((query.data?.rows ?? []).map((r) => r.cefr)), [query.data])
   const distinct = (pick: (r: CourseTableRow) => string) =>
     [...new Set(all.map(pick).filter(Boolean))].sort()
@@ -137,7 +182,7 @@ export function useCourseOverview() {
     notOnApi: isNotOnApi(query.error),
     error: query.isError && !isNotOnApi(query.error) ? query.error : null,
     rows,
-    counts: runCounts(all, { natives, learning, usersOnly }),
+    counts: runCounts(all.filter((r) => inModel(r, model)), { natives, learning, usersOnly }),
     textModel,
     nativeOptions: distinct((r) => r.native),
     learningOptions: distinct((r) => r.learning),
@@ -150,6 +195,9 @@ export function useCourseOverview() {
     setCefr,
     usersOnly,
     setUsersOnly,
+    model,
+    setModel,
+    modelOptions,
   }
 }
 

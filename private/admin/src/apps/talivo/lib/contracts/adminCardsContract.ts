@@ -210,8 +210,6 @@ export type Run = {
   done: number
   failed: number
   filters: Record<string, unknown>
-  /** A Course row's Remake (theory_cards); absent from an API older than it. */
-  overwrite?: boolean
   admin_user_id: number
   exit_code: number | null
   error: string | null
@@ -241,17 +239,14 @@ export type StartRunArgs = {
   jobType: RunJobType
   maxItems: number
   filters: CardsFilters
-  /** theory_cards only (a Course row's Remake): also remake the cards the current model made. */
-  overwrite?: boolean
 }
 
-/** The run request; `overwrite` only when set (the API rejects it for other jobs). */
+/** The run request. What the current model made is never made again: there is no remake. */
 export function startRunBody(args: StartRunArgs) {
   return {
     job_type: args.jobType,
     max_items: args.maxItems,
     filters: filtersBody(args.filters),
-    ...(args.overwrite ? { overwrite: true } : {}),
   }
 }
 
@@ -260,25 +255,6 @@ export function startRun(args: StartRunArgs): Promise<Run> {
     method: 'POST',
     body: JSON.stringify(startRunBody(args)),
   })
-}
-
-export const NO_REMAKE_ON_API = "This API can't remake yet: promote the backend first"
-
-/**
- * startRun, but a remake (overwrite) that an API older than it ran as a plain card run (it drops
- * the unknown field, so the run comes back without `overwrite: true`) is cancelled at once and
- * fails with NO_REMAKE_ON_API.
- */
-export async function startRunChecked(
-  args: StartRunArgs,
-  api: { start: typeof startRun; cancel: typeof cancelRun } = { start: startRun, cancel: cancelRun },
-): Promise<Run> {
-  const run = await api.start(args)
-  if (args.overwrite && run.overwrite !== true) {
-    await api.cancel(run.id).catch(() => undefined)
-    throw new Error(NO_REMAKE_ON_API)
-  }
-  return run
 }
 
 export function getRun(runId: string): Promise<Run> {

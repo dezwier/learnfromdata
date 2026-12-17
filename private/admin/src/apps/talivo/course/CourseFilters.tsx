@@ -1,7 +1,7 @@
 import { MultiSelectDropdown } from '../../../components/MultiSelectDropdown'
 import type { CourseOverviewState } from './hooks/useCourseOverview'
 
-/** The pair and level filters of the Course tab (the Guides filters carry grammar-only controls). */
+/** The pair and level filters of the Course tab. */
 export function CourseFilters({ c }: { c: CourseOverviewState }) {
   const loading = c.query.isPending
   const opts = (values: string[]) => values.map((v) => ({ value: v, label: v }))

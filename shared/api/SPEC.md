@@ -59,7 +59,7 @@ SQLAlchemy and SQLModel, which every app has; the `server` extra names them):
 | `lfd_api.client_key` | `ClientKey` middleware: `X-API-Key` must equal the app's secret (off without one and in development); `exempt`, `exempt_prefixes`, `query_key_paths` (`?api_key=` for players that send no headers); 403 `InvalidOrMissingApiKey` |
 | `lfd_api.ops` | `ops_figures(engine, metrics=, connection_budget=)`: database connections, Postgres' `max_connections`, requests and hot-path p95 for the admin's Ops page; `pool_snapshot`, `pool_pressure`, `hint_figure` for the app's own hints |
 | `lfd_api.migrations` | Alembic's `env.py` in four lines: `load_env(path_to_.env)`, then `run_migrations(context, engine)` |
-| `lfd_api.testing` | `test_database_url("talivo")` (Postgres from `TEST_DATABASE_URL`, else a fresh SQLite file; test env defaults) and `reset_database(engine)` for `conftest.py` |
+| `lfd_api.testing` | `test_database_url("talivo")` (Postgres from `TEST_DATABASE_URL`, else a fresh SQLite file; test env defaults) and, for `conftest.py`, `clear_database(engine)` (tables made once, then emptied before each test) or `reset_database(engine)` (dropped and made again, for suites that change the schema) |
 
 ```python
 # app/core/database.py

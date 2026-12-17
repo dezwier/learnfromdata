@@ -7,12 +7,12 @@ TEST_DATABASE_URL = test_database_url("talivo")   # before anything imports the 
 import app.core.config as config
 config.settings.database_url = TEST_DATABASE_URL
 
-from lfd_api.testing import reset_database
+from lfd_api.testing import clear_database
 from app.core.database import engine
 
 @pytest.fixture(autouse=True)
 def _clean_database():
-    reset_database(engine)
+    clear_database(engine)   # reset_database(engine) when a test changes the schema
 ```
 """
 from __future__ import annotations
@@ -57,3 +57,36 @@ def reset_database(engine, metadata: Any = None) -> None:
     metadata.create_all(engine)
     # SQLite's pooled connections can keep the old schema (PRAGMA, inspect) after drop/create.
     engine.dispose()
+
+
+_created: set[tuple[str, int]] = set()
+
+
+def clear_database(engine, metadata: Any = None) -> None:
+    """Empty every table, as ``reset_database`` leaves them, at a fraction of its cost.
+
+    The first call per engine drops and creates the tables; later calls delete the rows and
+    restart the id sequences, with no DDL (dropping and creating ~50 tables before every test
+    was most of a suite's time). For suites that do not change the schema in a test.
+    """
+    if metadata is None:
+        from sqlmodel import SQLModel
+
+        metadata = SQLModel.metadata
+    key = (str(engine.url), id(metadata))
+    if key not in _created:
+        reset_database(engine, metadata)
+        _created.add(key)
+        return
+    from sqlalchemy import inspect, text
+
+    with engine.begin() as conn:
+        for table in reversed(metadata.sorted_tables):
+            conn.execute(table.delete())
+        if engine.dialect.name == "postgresql":
+            conn.execute(text(
+                "SELECT setval(format('%I.%I', schemaname, sequencename)::regclass, start_value, false) "
+                "FROM pg_sequences WHERE schemaname = current_schema() AND last_value IS NOT NULL"
+            ))
+        elif engine.dialect.name == "sqlite" and inspect(conn).has_table("sqlite_sequence"):
+            conn.execute(text("DELETE FROM sqlite_sequence"))

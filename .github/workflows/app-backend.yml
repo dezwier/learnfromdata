@@ -102,8 +102,13 @@ jobs:
             pip install -q -e ".[dev]"
           fi
 
-      - name: Spare database for migration tests
-        run: psql postgresql://postgres:postgres@localhost:5432/test -c "CREATE DATABASE test_migrations"
+      # A throwaway database: no waiting on the disk at each commit.
+      - name: Spare database for migration tests, no fsync
+        run: |
+          psql postgresql://postgres:postgres@localhost:5432/test -c "CREATE DATABASE test_migrations"
+          psql postgresql://postgres:postgres@localhost:5432/test -c "ALTER SYSTEM SET fsync = off" \
+            -c "ALTER SYSTEM SET synchronous_commit = off" -c "ALTER SYSTEM SET full_page_writes = off" \
+            -c "SELECT pg_reload_conf()"
 
       - name: App checks
         if: inputs.checks != ''

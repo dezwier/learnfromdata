@@ -13,8 +13,10 @@ export type CourseCoverageRow = {
   current: number
   older: number
   missing: number
-  images: number
   users: number
+  /** Speakers of both languages: the tiebreak between pairs with as many users. An older API
+   * sends none. */
+  speakers?: number
 }
 
 export type CourseOverviewResponse = {

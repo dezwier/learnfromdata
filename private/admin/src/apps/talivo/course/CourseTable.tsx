@@ -70,7 +70,7 @@ function Legend({ model }: { model: string | undefined }) {
 }
 
 /** One row per language pair, the most users first (as Cards' pair chart): users, the catalog,
- * the cards of the levels shown, images; a Generate button where the catalog or cards are
+ * the cards of the levels shown; a Generate button where the catalog or cards are
  * missing or another model's. */
 export function CourseTable({ c, gen }: { c: CourseOverviewState; gen: CourseGenerateState }) {
   const model = c.textModel
@@ -87,11 +87,12 @@ export function CourseTable({ c, gen }: { c: CourseOverviewState; gen: CourseGen
             </button>
           </div>
           <p className="muted">
-            Native → learning, most users first. The catalog (all levels) and the cards of {levels}{' '}
+            Native → learning, most users first, then most speakers of both languages (the order the
+            runs make them in). The catalog (all levels) and the cards of {levels}{' '}
             in its latest generation, by model; Generate makes what is missing or another
             model&apos;s, with the max above (a new catalog asks first). Remake makes every card of
-            the levels again. Cards and Images also make older generations users are still on, so a
-            run may hold a few more.
+            the levels again. Cards also makes older generations users are still on, so a run may hold
+            a few more. Theory cards have no images.
           </p>
           <Legend model={model} />
         </div>
@@ -112,14 +113,13 @@ export function CourseTable({ c, gen }: { c: CourseOverviewState; gen: CourseGen
                 <th>Users</th>
                 <th>Catalog</th>
                 <th>Cards</th>
-                <th>Images</th>
                 <th />
               </tr>
             </thead>
             <tbody>
               {c.rows.length === 0 ? (
                 <tr>
-                  <td colSpan={6}>
+                  <td colSpan={5}>
                     <span className="muted">No language pairs match these filters.</span>
                   </td>
                 </tr>
@@ -145,16 +145,6 @@ export function CourseTable({ c, gen }: { c: CourseOverviewState; gen: CourseGen
                         <CardsBar r={r} model={model} />
                         {r.missing + r.older > 0 && (
                           <CourseRunButton r={r} kind="cards" gen={gen} textModel={model} />
-                        )}
-                      </span>
-                    </td>
-                    <td>
-                      <span className="course-cell-run">
-                        <span className="course-bar-num">
-                          {r.total ? `${fmt(r.images)}/${fmt(r.current + r.older)}` : '—'}
-                        </span>
-                        {r.current + r.older > r.images && (
-                          <CourseRunButton r={r} kind="images" gen={gen} textModel={model} />
                         )}
                       </span>
                     </td>

@@ -14,7 +14,6 @@ const base: CourseCoverageRow = {
   current: 50,
   older: 10,
   missing: 20,
-  images: 40,
   users: 3,
 }
 
@@ -29,13 +28,12 @@ const noCatRow = {
   current: 0,
   older: 0,
   missing: 0,
-  images: 0,
   catalog_llm_model: '',
 }
 
 describe('toCourseTableRows', () => {
   it('makes one row per pair, its levels summed', () => {
-    const rows = toCourseTableRows([base, { ...base, cefr: 'A2', total: 20, current: 20, older: 0, missing: 0, images: 5 }], [], 'gpt-x')
+    const rows = toCourseTableRows([base, { ...base, cefr: 'A2', total: 20, current: 20, older: 0, missing: 0 }], [], 'gpt-x')
     expect(rows).toHaveLength(1)
     expect(rows[0]).toMatchObject({
       key: 'en-it',
@@ -43,8 +41,8 @@ describe('toCourseTableRows', () => {
       current: 70,
       older: 10,
       missing: 20,
-      images: 45,
       users: 3,
+      speakers: 0,
       model: 'gpt-x',
       catalog: 'current',
       noCatalog: false,
@@ -76,6 +74,15 @@ describe('toCourseTableRows', () => {
     ])
     expect(rows.map((r) => r.key)).toEqual(['x-y', 'c-d', 'e-f', 'a-b'])
   })
+
+  it('breaks a tie in users on the speakers of both languages', () => {
+    const rows = toCourseTableRows([
+      { ...base, stem: 'a-b', native: 'a', learning: 'b', users: 5, speakers: 10 },
+      { ...base, stem: 'c-d', native: 'c', learning: 'd', users: 5, speakers: 900 },
+      { ...base, stem: 'e-f', native: 'e', learning: 'f', users: 6 },
+    ])
+    expect(rows.map((r) => r.key)).toEqual(['e-f', 'c-d', 'a-b'])
+  })
 })
 
 describe('isNotOnApi', () => {
@@ -94,17 +101,14 @@ describe('runCounts', () => {
     expect(runCounts(rows, none).catalogs).toBe(2)
   })
 
-  it('counts images only for cards with content, not missing ones', () => {
-    const rows = toCourseTableRows([{ ...base, total: 80, current: 50, older: 10, missing: 20, images: 40 }])
-    expect(runCounts(rows, none).images).toBe(20)
-  })
-
   it('counts cards as missing plus older', () => {
     expect(runCounts(toCourseTableRows([base]), none).cards).toBe(30)
   })
 
-  it('ignores pairs without users, whatever the table checkbox says', () => {
-    const rows = toCourseTableRows([{ ...base, users: 0 }, { ...noCatRow, users: 0 }])
-    expect(runCounts(rows, none)).toEqual({ catalogs: 0, cards: 0, images: 0 })
+  it('ignores pairs without users while the users check is on (the default), counts them with it off', () => {
+    const rows = toCourseTableRows([{ ...base, users: 0 }, { ...noCatRow, users: 0 }], [], 'gpt-x')
+    expect(runCounts(rows, none)).toEqual({ catalogs: 0, cards: 0 })
+    expect(runCounts(rows, { ...none, usersOnly: true })).toEqual({ catalogs: 0, cards: 0 })
+    expect(runCounts(rows, { ...none, usersOnly: false })).toEqual({ catalogs: 1, cards: 30 })
   })
 })

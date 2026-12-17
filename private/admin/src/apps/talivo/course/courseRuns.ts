@@ -4,12 +4,11 @@ import type { GenerateSettings } from '../cards/runs'
 import type { CourseTableRow } from './hooks/useCourseOverview'
 
 /** The Course tab's generate runs: which job each kind is, and its max. */
-export type CourseKind = 'catalogs' | 'cards' | 'images'
+export type CourseKind = 'catalogs' | 'cards'
 
 export const COURSE_JOBS: Record<CourseKind, RunJobType> = {
   catalogs: 'course_catalog',
   cards: 'theory_cards',
-  images: 'theory_images',
 }
 
 export type CourseGenerateState = {
@@ -21,13 +20,18 @@ export function useCourseSettings(): CourseGenerateState {
   const [settings, setAll] = useState<Record<CourseKind, GenerateSettings>>({
     catalogs: { maxItems: 1 },
     cards: { maxItems: 20 },
-    images: { maxItems: 20 },
   })
   return { settings, setSettings: (kind, next) => setAll((s) => ({ ...s, [kind]: next })) }
 }
 
-/** The run filters: the Cards tab's shape, with only the pair and level parts set. */
-export function courseFilters(natives: string[], learning: string[], cefr: string[]): CardsFilters {
+/** The run filters: the Cards tab's shape, with only the pair and level parts set, and
+ * ``usersOnly`` (the table's "Only pairs with users") as the pairs some user has. */
+export function courseFilters(
+  natives: string[],
+  learning: string[],
+  cefr: string[],
+  usersOnly = true,
+): CardsFilters {
   return {
     topicIds: [],
     cefr,
@@ -36,32 +40,26 @@ export function courseFilters(natives: string[], learning: string[], cefr: strin
     languages: learning,
     natives,
     entryKinds: [],
-    userLanguages: false,
+    userLanguages: usersOnly,
     model: '',
     imageModel: '',
   }
 }
 
 /** A row's runs: its pair's catalog (none yet, or another model's), the cards of its levels
- * (missing or older), images (made cards without one: what the images run picks) and the Remake
- * (every card of its levels). */
+ * (missing or older) and the Remake (every card of its levels). */
 export function rowRuns(r: CourseTableRow): Record<CourseKind | 'remake', number> {
   return {
     catalogs: r.catalog === 'current' ? 0 : 1,
     cards: r.missing + r.older,
-    images: Math.max(0, r.current + r.older - r.images),
     remake: r.total,
   }
 }
 
-/** The run filters narrowed to the row: its pair, and its levels (a catalog run ignores them). */
+/** The run filters narrowed to the row: its pair, and its levels (a catalog run ignores them).
+ * A pair no user has is made only with the users check off (the table shows it only then). */
 export function rowFilters(r: CourseTableRow): CardsFilters {
-  return courseFilters([r.native], [r.learning], r.cefr)
-}
-
-/** The runs make user pairs only: a row no user has would find nothing. */
-export function rowBlocked(r: CourseTableRow): string | undefined {
-  return r.users > 0 ? undefined : 'No user has this pair: the runs make user pairs only.'
+  return courseFilters([r.native], [r.learning], r.cefr, r.users > 0)
 }
 
 /** A row's pair and levels, e.g. "en → it A1, A2" or "en → it" for all levels. */

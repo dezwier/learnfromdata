@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { NO_REMAKE_ON_API, startRunBody, startRunChecked, type Run } from '../lib/contracts/adminCardsContract'
 import type { CourseTableRow } from './hooks/useCourseOverview'
-import { catalogAgainMessage, remakeCost, remakeMessage, rowBlocked, rowFilters, rowRuns } from './courseRuns'
+import { catalogAgainMessage, courseFilters, remakeCost, remakeMessage, rowFilters, rowRuns } from './courseRuns'
 
 const row: CourseTableRow = {
   key: 'en-it',
@@ -16,8 +16,8 @@ const row: CourseTableRow = {
   current: 50,
   older: 10,
   missing: 20,
-  images: 40,
   users: 3,
+  speakers: 0,
   noCatalog: false,
 }
 const noCatalog: CourseTableRow = {
@@ -33,17 +33,16 @@ const noCatalog: CourseTableRow = {
   current: 0,
   older: 0,
   missing: 0,
-  images: 0,
   noCatalog: true,
 }
 
 describe('rowRuns', () => {
-  it('counts a row: cards missing or older, images on made cards without one, remake all', () => {
-    expect(rowRuns(row)).toEqual({ catalogs: 0, cards: 30, images: 20, remake: 80 })
+  it('counts a row: cards missing or older, remake all', () => {
+    expect(rowRuns(row)).toEqual({ catalogs: 0, cards: 30, remake: 80 })
   })
 
   it('gives a pair without a catalog one catalog and nothing else', () => {
-    expect(rowRuns(noCatalog)).toEqual({ catalogs: 1, cards: 0, images: 0, remake: 0 })
+    expect(rowRuns(noCatalog)).toEqual({ catalogs: 1, cards: 0, remake: 0 })
   })
 
   it('gives a catalog by another model one new catalog', () => {
@@ -62,10 +61,15 @@ describe('rowFilters', () => {
   })
 })
 
-describe('rowBlocked', () => {
-  it('blocks a pair no user has (runs make user pairs only)', () => {
-    expect(rowBlocked({ ...row, users: 0 })).toMatch(/no user/i)
-    expect(rowBlocked(row)).toBeUndefined()
+describe('users only', () => {
+  it('a row with users runs on user pairs; one without (shown with the check off) on every pair', () => {
+    expect(rowFilters(row).userLanguages).toBe(true)
+    expect(rowFilters({ ...row, users: 0 }).userLanguages).toBe(false)
+  })
+
+  it('the top runs follow the check, on by default', () => {
+    expect(courseFilters([], [], []).userLanguages).toBe(true)
+    expect(courseFilters([], [], [], false).userLanguages).toBe(false)
   })
 })
 

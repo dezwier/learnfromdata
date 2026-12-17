@@ -3,7 +3,6 @@ import {
   catalogAgainMessage,
   COURSE_JOBS,
   remakeMessage,
-  rowBlocked,
   rowFilters,
   rowName,
   rowRuns,
@@ -13,12 +12,11 @@ import type { CourseTableRow } from './hooks/useCourseOverview'
 import '../cards/cards.css'
 import './course.css'
 
-export type RowRunKind = 'catalog' | 'cards' | 'images' | 'remake'
+export type RowRunKind = 'catalog' | 'cards' | 'remake'
 
 /**
  * One of a row's run buttons, like the Cards tab's per pair: its pair's catalog (none yet, or
- * another model's: a new generation, after a confirm), its levels' missing or older cards, images
- * of made cards without one, and Remake (every card of its levels again, also the current model's,
+ * another model's: a new generation, after a confirm), its levels' missing or older cards, and Remake (every card of its levels again, also the current model's,
  * after a confirm with the cost). Each uses its kind's max (Remake: all of them); its run shows in
  * the top panel of that job.
  */
@@ -34,7 +32,7 @@ export function CourseRunButton({
   textModel: string | undefined
 }) {
   const counts = rowRuns(r)
-  const common = { filters: rowFilters(r), blocked: rowBlocked(r) }
+  const common = { filters: rowFilters(r) }
   const pair = `${r.native} → ${r.learning}`
   switch (kind) {
     case 'catalog':
@@ -58,17 +56,6 @@ export function CourseRunButton({
           count={counts.cards}
           settings={gen.settings.cards}
           what={`cards of ${rowName(r)}`}
-        />
-      )
-    case 'images':
-      return (
-        <RowGenerateButton
-          {...common}
-          jobType={COURSE_JOBS.images}
-          label="Images"
-          count={counts.images}
-          settings={gen.settings.images}
-          what={`card images of ${rowName(r)}`}
         />
       )
     case 'remake':

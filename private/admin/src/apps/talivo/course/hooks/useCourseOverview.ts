@@ -24,14 +24,16 @@ export type CourseTableRow = {
   current: number
   older: number
   missing: number
-  images: number
   users: number
+  /** Speakers of both languages (0 from an older API): the tiebreak on users. */
+  speakers: number
   /** A pair with users but no catalog generation yet: not generation 0. */
   noCatalog: boolean
 }
 
 /** The overview's pair+level rows as one row per pair, the cards of the given levels (none: all)
- * summed; the most users first, then the pair. */
+ * summed; the most users first, then the most speakers of both languages, then the pair (the
+ * order the runs make them in). */
 export function toCourseTableRows(
   rows: CourseCoverageRow[],
   cefr: string[] = [],
@@ -55,8 +57,8 @@ export function toCourseTableRows(
         current: 0,
         older: 0,
         missing: 0,
-        images: 0,
         users: r.users,
+        speakers: r.speakers ?? 0,
         noCatalog,
       } satisfies CourseTableRow)
     if (!noCatalog && (!cefr.length || cefr.includes(r.cefr))) {
@@ -64,32 +66,34 @@ export function toCourseTableRows(
       row.current += r.current
       row.older += r.older
       row.missing += r.missing
-      row.images += r.images
     }
     pairs.set(r.stem, row)
   }
-  return [...pairs.values()].sort((a, b) => b.users - a.users || a.stem.localeCompare(b.stem))
+  return [...pairs.values()].sort(
+    (a, b) => b.users - a.users || b.speakers - a.speakers || a.stem.localeCompare(b.stem),
+  )
 }
 
-export type RunCounts = { catalogs: number; cards: number; images: number }
+export type RunCounts = { catalogs: number; cards: number }
 
 /**
- * What the three runs would make: pairs with users only (as the server's runs do), whatever the
- * table's checkbox says. A catalog is made for a pair with none or one by another model (the CEFR
- * filter does not apply: a catalog has every level); an image needs a card with content (current
- * or older), a missing card cannot get one yet.
+ * What the two runs would make: with ``usersOnly`` (the table's check, on by default, as the
+ * scheduled jobs always are) pairs some user has, else every pair. A catalog is made for a pair
+ * with none or one by another model (the CEFR filter does not apply: a catalog has every level).
  */
-export function runCounts(all: CourseTableRow[], f: { natives: string[]; learning: string[] }): RunCounts {
+export function runCounts(
+  all: CourseTableRow[],
+  f: { natives: string[]; learning: string[]; usersOnly?: boolean },
+): RunCounts {
   const pairs = all.filter(
     (r) =>
-      r.users > 0 &&
+      (f.usersOnly === false || r.users > 0) &&
       (!f.natives.length || f.natives.includes(r.native)) &&
       (!f.learning.length || f.learning.includes(r.learning)),
   )
   return {
     catalogs: pairs.filter((r) => r.catalog !== 'current').length,
     cards: pairs.reduce((n, r) => n + r.missing + r.older, 0),
-    images: pairs.reduce((n, r) => n + Math.max(0, r.current + r.older - r.images), 0),
   }
 }
 
@@ -133,7 +137,7 @@ export function useCourseOverview() {
     notOnApi: isNotOnApi(query.error),
     error: query.isError && !isNotOnApi(query.error) ? query.error : null,
     rows,
-    counts: runCounts(all, { natives, learning }),
+    counts: runCounts(all, { natives, learning, usersOnly }),
     textModel,
     nativeOptions: distinct((r) => r.native),
     learningOptions: distinct((r) => r.learning),

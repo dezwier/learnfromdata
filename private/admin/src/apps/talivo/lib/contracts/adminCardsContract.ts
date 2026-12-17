@@ -198,7 +198,6 @@ export type RunJobType =
   | 'grammar_breakdown_prefill'
   | 'course_catalog'
   | 'theory_cards'
-  | 'theory_images'
 export type RunStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled'
 
 export type Run = {

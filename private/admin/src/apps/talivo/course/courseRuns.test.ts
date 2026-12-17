@@ -1,16 +1,17 @@
 import { describe, expect, it, vi } from 'vitest'
 import { NO_REMAKE_ON_API, startRunBody, startRunChecked, type Run } from '../lib/contracts/adminCardsContract'
 import type { CourseTableRow } from './hooks/useCourseOverview'
-import { remakeCost, remakeMessage, rowBlocked, rowFilters, rowRuns } from './courseRuns'
+import { catalogAgainMessage, remakeCost, remakeMessage, rowBlocked, rowFilters, rowRuns } from './courseRuns'
 
 const row: CourseTableRow = {
-  key: 'en-it:A1',
+  key: 'en-it',
   stem: 'en-it',
   native: 'en',
   learning: 'it',
-  cefr: 'A1',
+  cefr: ['A1'],
   generation: 2,
   model: 'gpt-x',
+  catalog: 'current',
   total: 80,
   current: 50,
   older: 10,
@@ -21,12 +22,13 @@ const row: CourseTableRow = {
 }
 const noCatalog: CourseTableRow = {
   ...row,
-  key: 'en-fr:',
+  key: 'en-fr',
   stem: 'en-fr',
   learning: 'fr',
-  cefr: '',
+  cefr: [],
   generation: 0,
   model: '',
+  catalog: 'missing',
   total: 0,
   current: 0,
   older: 0,
@@ -43,15 +45,19 @@ describe('rowRuns', () => {
   it('gives a pair without a catalog one catalog and nothing else', () => {
     expect(rowRuns(noCatalog)).toEqual({ catalogs: 1, cards: 0, images: 0, remake: 0 })
   })
+
+  it('gives a catalog by another model one new catalog', () => {
+    expect(rowRuns({ ...row, catalog: 'older' }).catalogs).toBe(1)
+  })
 })
 
 describe('rowFilters', () => {
-  it('narrows to the row pair and level', () => {
+  it('narrows to the row pair and its levels', () => {
     const f = rowFilters(row)
     expect([f.natives, f.languages, f.cefr]).toEqual([['en'], ['it'], ['A1']])
   })
 
-  it('leaves the level out for a pair without a catalog', () => {
+  it('leaves the level out when the table shows all levels', () => {
     expect(rowFilters(noCatalog).cefr).toEqual([])
   })
 })
@@ -77,6 +83,13 @@ describe('remake', () => {
     expect(msg).toContain('gpt-x')
     expect(msg).toContain('$0.24')
     expect(msg).toContain('8 calls')
+    expect(remakeMessage({ ...row, cefr: [] }, undefined)).toContain('cards of en → it?')
+  })
+
+  it('asks before a new catalog, naming the model and the current generation', () => {
+    const msg = catalogAgainMessage({ ...row, catalog: 'older', model: 'old-x' }, 'gpt-x')
+    expect(msg).toContain('en → it with gpt-x')
+    expect(msg).toContain('generation 2, old-x')
   })
 })
 

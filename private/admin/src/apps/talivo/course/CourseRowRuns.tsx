@@ -1,9 +1,11 @@
 import { RowGenerateButton } from '../cards/GeneratePanel'
 import {
+  catalogAgainMessage,
   COURSE_JOBS,
   remakeMessage,
   rowBlocked,
   rowFilters,
+  rowName,
   rowRuns,
   type CourseGenerateState,
 } from './courseRuns'
@@ -11,72 +13,76 @@ import type { CourseTableRow } from './hooks/useCourseOverview'
 import '../cards/cards.css'
 import './course.css'
 
+export type RowRunKind = 'catalog' | 'cards' | 'images' | 'remake'
+
 /**
- * A row's run buttons, like the Cards tab's per pair: its pair's catalog when it has none, else
- * its level's missing or older cards, images of made cards without one, and Remake (every card of
- * the level again, also the current model's, after a confirm with the cost). Each uses its kind's
- * max (Remake: the whole level); its run shows in the top panel of that job.
+ * One of a row's run buttons, like the Cards tab's per pair: its pair's catalog (none yet, or
+ * another model's: a new generation, after a confirm), its levels' missing or older cards, images
+ * of made cards without one, and Remake (every card of its levels again, also the current model's,
+ * after a confirm with the cost). Each uses its kind's max (Remake: all of them); its run shows in
+ * the top panel of that job.
  */
-export function CourseRowRuns({
+export function CourseRunButton({
   r,
+  kind,
   gen,
   textModel,
 }: {
   r: CourseTableRow
+  kind: RowRunKind
   gen: CourseGenerateState
   textModel: string | undefined
 }) {
   const counts = rowRuns(r)
-  const filters = rowFilters(r)
-  const blocked = rowBlocked(r)
+  const common = { filters: rowFilters(r), blocked: rowBlocked(r) }
   const pair = `${r.native} → ${r.learning}`
-  if (r.noCatalog) {
-    return (
-      <span className="course-row-runs">
+  switch (kind) {
+    case 'catalog':
+      return (
         <RowGenerateButton
+          {...common}
           jobType={COURSE_JOBS.catalogs}
-          label="Catalog"
-          filters={filters}
+          label="Generate"
           count={counts.catalogs}
-          settings={gen.settings.catalogs}
-          blocked={blocked}
-          what={`catalog for ${pair}`}
+          settings={{ maxItems: 1 }}
+          what={r.noCatalog ? `catalog for ${pair}` : `new catalog for ${pair}`}
+          confirm={r.noCatalog ? undefined : catalogAgainMessage(r, textModel)}
         />
-      </span>
-    )
+      )
+    case 'cards':
+      return (
+        <RowGenerateButton
+          {...common}
+          jobType={COURSE_JOBS.cards}
+          label="Generate"
+          count={counts.cards}
+          settings={gen.settings.cards}
+          what={`cards of ${rowName(r)}`}
+        />
+      )
+    case 'images':
+      return (
+        <RowGenerateButton
+          {...common}
+          jobType={COURSE_JOBS.images}
+          label="Images"
+          count={counts.images}
+          settings={gen.settings.images}
+          what={`card images of ${rowName(r)}`}
+        />
+      )
+    case 'remake':
+      return (
+        <RowGenerateButton
+          {...common}
+          jobType={COURSE_JOBS.cards}
+          label="Remake"
+          count={counts.remake}
+          settings={{ maxItems: Math.max(1, counts.remake) }}
+          what={`cards of ${rowName(r)} again, also the current model's`}
+          overwrite
+          confirm={remakeMessage(r, textModel)}
+        />
+      )
   }
-  const level = `${pair} ${r.cefr}`
-  return (
-    <span className="course-row-runs">
-      <RowGenerateButton
-        jobType={COURSE_JOBS.cards}
-        label="Cards"
-        filters={filters}
-        count={counts.cards}
-        settings={gen.settings.cards}
-        blocked={blocked}
-        what={`cards of ${level}`}
-      />
-      <RowGenerateButton
-        jobType={COURSE_JOBS.images}
-        label="Images"
-        filters={filters}
-        count={counts.images}
-        settings={gen.settings.images}
-        blocked={blocked}
-        what={`card images of ${level}`}
-      />
-      <RowGenerateButton
-        jobType={COURSE_JOBS.cards}
-        label="Remake"
-        filters={filters}
-        count={counts.remake}
-        settings={{ maxItems: Math.max(1, counts.remake) }}
-        blocked={blocked}
-        what={`cards of ${level} again, also the current model's`}
-        overwrite
-        confirm={remakeMessage(r, textModel)}
-      />
-    </span>
-  )
 }

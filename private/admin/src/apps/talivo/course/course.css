@@ -1,9 +1,70 @@
-/* A Course table row's run buttons, side by side (the Cards tab's row buttons fill their cell). */
-.course-row-runs {
-  display: flex;
-  gap: 0.3rem;
+/* The Course table: one line per pair, never wrapped. */
+.course-table th,
+.course-table td {
+  white-space: nowrap;
+  vertical-align: middle;
 }
 
-.course-row-runs .cards-row-btn {
+/* A cell's mark (bar or box) and, after it, its Generate button. */
+.course-cell-run {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.course-cell-run .cards-row-btn,
+.course-table .cards-row-btn {
   width: auto;
+}
+
+.course-bar-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* A bar of shares (cards by state) or of a count (users), on a faint track. */
+.course-bar {
+  display: inline-flex;
+  width: 100px;
+  height: 12px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.course-bar-users {
+  width: 64px;
+}
+
+.course-bar > span {
+  height: 100%;
+}
+
+.course-dim {
+  color: var(--muted);
+}
+
+.course-bar-num {
+  min-width: 4.5em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The catalog: a filled box by model, an empty one when there is none. */
+.course-box {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+}
+
+.course-box-missing {
+  border: 1.5px solid #8f98a6;
+}
+
+.course-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem;
+  margin-top: 0.4rem;
 }

@@ -17,7 +17,7 @@ export function CourseGenerate({ c, gen }: { c: CourseOverviewState; gen: Course
       <GeneratePanel
         jobType={COURSE_JOBS.catalogs}
         title="Generate catalogs"
-        what="catalogs (pairs with users and none yet)"
+        what="catalogs (pairs with users: none yet, or another model's)"
         candidates={candidates.catalogs}
         candidatesLoading={loading}
         filters={noCatalogFilters}

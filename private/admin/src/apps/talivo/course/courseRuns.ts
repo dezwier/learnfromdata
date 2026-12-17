@@ -42,26 +42,40 @@ export function courseFilters(natives: string[], learning: string[], cefr: strin
   }
 }
 
-/** A row's runs: its pair's catalog (no catalog yet), its level's cards (missing or older), images
- * (made cards without one: what the images run picks) and the Remake (every card of the level). */
+/** A row's runs: its pair's catalog (none yet, or another model's), the cards of its levels
+ * (missing or older), images (made cards without one: what the images run picks) and the Remake
+ * (every card of its levels). */
 export function rowRuns(r: CourseTableRow): Record<CourseKind | 'remake', number> {
-  if (r.noCatalog) return { catalogs: 1, cards: 0, images: 0, remake: 0 }
   return {
-    catalogs: 0,
+    catalogs: r.catalog === 'current' ? 0 : 1,
     cards: r.missing + r.older,
     images: Math.max(0, r.current + r.older - r.images),
     remake: r.total,
   }
 }
 
-/** The run filters narrowed to the row: its pair, and its level (a catalog has none). */
+/** The run filters narrowed to the row: its pair, and its levels (a catalog run ignores them). */
 export function rowFilters(r: CourseTableRow): CardsFilters {
-  return courseFilters([r.native], [r.learning], r.cefr ? [r.cefr] : [])
+  return courseFilters([r.native], [r.learning], r.cefr)
 }
 
 /** The runs make user pairs only: a row no user has would find nothing. */
 export function rowBlocked(r: CourseTableRow): string | undefined {
   return r.users > 0 ? undefined : 'No user has this pair: the runs make user pairs only.'
+}
+
+/** A row's pair and levels, e.g. "en → it A1, A2" or "en → it" for all levels. */
+export function rowName(r: CourseTableRow): string {
+  return `${r.native} → ${r.learning}${r.cefr.length ? ` ${r.cefr.join(', ')}` : ''}`
+}
+
+/** The confirm before a pair's catalog is made again: its cards then have to be made anew. */
+export function catalogAgainMessage(r: CourseTableRow, model: string | undefined): string {
+  return (
+    `Make a new catalog for ${r.native} → ${r.learning}${model ? ` with ${model}` : ''}?\n\n` +
+    `The current one (generation ${r.generation}${r.model ? `, ${r.model}` : ''}) stays for the users on it; ` +
+    'the new one starts without cards. About 6 calls, one per level.'
+  )
 }
 
 /** Rough cost of making cards: ~$0.003 a card, up to 10 per model call. */
@@ -77,7 +91,7 @@ export function remakeCost(cards: number): { usd: string; calls: number } {
 export function remakeMessage(r: CourseTableRow, model: string | undefined): string {
   const { usd, calls } = remakeCost(r.total)
   return (
-    `Remake all ${r.total} cards of ${r.native} → ${r.learning} ${r.cefr}${model ? ` with ${model}` : ''}?\n\n` +
+    `Remake all ${r.total} cards of ${rowName(r)}${model ? ` with ${model}` : ''}?\n\n` +
     'Also the cards the current model made: each is written again and replaces the one there. ' +
     `About ${usd} (${calls} calls of up to ${CARD_BATCH} cards).`
   )

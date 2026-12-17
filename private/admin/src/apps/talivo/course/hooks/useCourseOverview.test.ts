@@ -18,38 +18,63 @@ const base: CourseCoverageRow = {
   users: 3,
 }
 
+const noCatRow = {
+  ...base,
+  stem: 'x-y',
+  native: 'x',
+  learning: 'y',
+  cefr: '',
+  generation: 0,
+  total: 0,
+  current: 0,
+  older: 0,
+  missing: 0,
+  images: 0,
+  catalog_llm_model: '',
+}
+
 describe('toCourseTableRows', () => {
-  it('maps the four counts, the stem and the users', () => {
-    const [r] = toCourseTableRows([base])
-    expect(r).toMatchObject({
-      key: 'en-it:A1',
-      stem: 'en-it',
-      total: 80,
-      current: 50,
+  it('makes one row per pair, its levels summed', () => {
+    const rows = toCourseTableRows([base, { ...base, cefr: 'A2', total: 20, current: 20, older: 0, missing: 0, images: 5 }], [], 'gpt-x')
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({
+      key: 'en-it',
+      total: 100,
+      current: 70,
       older: 10,
       missing: 20,
-      images: 40,
+      images: 45,
       users: 3,
       model: 'gpt-x',
+      catalog: 'current',
       noCatalog: false,
     })
   })
 
-  it('shows a pair with users but no generation as no catalog yet', () => {
-    const [r] = toCourseTableRows([
-      { ...base, cefr: '', generation: 0, total: 0, current: 0, older: 0, missing: 0, images: 0, catalog_llm_model: '' },
+  it('counts only the levels of the CEFR filter, and keeps a pair without a catalog', () => {
+    const rows = toCourseTableRows([base, { ...base, cefr: 'A2', total: 20 }, noCatRow], ['A2'], 'gpt-x')
+    expect(rows.map((r) => [r.key, r.total])).toEqual([
+      ['en-it', 20],
+      ['x-y', 0],
     ])
-    expect(r.noCatalog).toBe(true)
-    expect(r.key).toBe('en-it:')
+    expect(rows[0].cefr).toEqual(['A2'])
   })
 
-  it('orders by level, then users, then stem', () => {
+  it('marks the catalog by its model: current, older, or missing', () => {
+    expect(toCourseTableRows([base], [], 'gpt-x')[0].catalog).toBe('current')
+    expect(toCourseTableRows([base], [], 'gpt-y')[0].catalog).toBe('older')
+    const [none] = toCourseTableRows([noCatRow], [], 'gpt-x')
+    expect([none.catalog, none.noCatalog]).toEqual(['missing', true])
+  })
+
+  it('orders by users, then the pair, also a pair without a catalog', () => {
     const rows = toCourseTableRows([
-      { ...base, stem: 'a-b', native: 'a', learning: 'b', cefr: 'A2', users: 9 },
-      { ...base, stem: 'c-d', native: 'c', learning: 'd', users: 1 },
+      { ...base, stem: 'a-b', native: 'a', learning: 'b', users: 1 },
+      { ...noCatRow, users: 9 },
       { ...base, stem: 'e-f', native: 'e', learning: 'f', users: 5 },
+      { ...base, stem: 'c-d', native: 'c', learning: 'd', users: 5 },
     ])
-    expect(rows.map((r) => r.key)).toEqual(['e-f:A1', 'c-d:A1', 'a-b:A2'])
+    expect(rows.map((r) => r.key)).toEqual(['x-y', 'c-d', 'e-f', 'a-b'])
   })
 })
 
@@ -62,12 +87,11 @@ describe('isNotOnApi', () => {
 })
 
 describe('runCounts', () => {
-  const none = { natives: [], learning: [], cefr: [] }
-  const noCat = { ...base, stem: 'x-y', native: 'x', learning: 'y', cefr: '', generation: 0, total: 0, current: 0, older: 0, missing: 0, images: 0, catalog_llm_model: '' }
+  const none = { natives: [], learning: [] }
 
-  it('counts catalogs even when a CEFR filter is set', () => {
-    const rows = toCourseTableRows([base, noCat])
-    expect(runCounts(rows, { ...none, cefr: ['A1'] }).catalogs).toBe(1)
+  it('counts catalogs missing or by another model', () => {
+    const rows = toCourseTableRows([base, noCatRow, { ...base, stem: 'n-l', native: 'n', learning: 'l', catalog_llm_model: 'old' }], [], 'gpt-x')
+    expect(runCounts(rows, none).catalogs).toBe(2)
   })
 
   it('counts images only for cards with content, not missing ones', () => {
@@ -80,7 +104,7 @@ describe('runCounts', () => {
   })
 
   it('ignores pairs without users, whatever the table checkbox says', () => {
-    const rows = toCourseTableRows([{ ...base, users: 0 }, { ...noCat, users: 0 }])
+    const rows = toCourseTableRows([{ ...base, users: 0 }, { ...noCatRow, users: 0 }])
     expect(runCounts(rows, none)).toEqual({ catalogs: 0, cards: 0, images: 0 })
   })
 })

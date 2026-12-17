@@ -5,19 +5,21 @@ import { adminQueryKeys } from '../../lib/adminQueryKeys'
 import { getCourseOverview, type CourseCoverageRow } from '../../lib/contracts/adminCourseContract'
 
 const CEFR_ORDER = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']
-const cefrRank = (c: string) => {
-  const i = CEFR_ORDER.indexOf(c.toUpperCase())
-  return i >= 0 ? i : 100
-}
 
+/** A pair's catalog: made by the current text model, by another, or not made yet. */
+export type CatalogState = 'current' | 'older' | 'missing'
+
+/** One language pair: its latest catalog, and its cards summed over the levels shown. */
 export type CourseTableRow = {
   key: string
   stem: string
   native: string
   learning: string
-  cefr: string
+  /** The levels the counts cover: the CEFR filter (empty: all). */
+  cefr: string[]
   generation: number
   model: string
+  catalog: CatalogState
   total: number
   current: number
   older: number
@@ -28,53 +30,66 @@ export type CourseTableRow = {
   noCatalog: boolean
 }
 
-/** The overview rows as table rows: level first, then the busiest, then the pair. */
-export function toCourseTableRows(rows: CourseCoverageRow[]): CourseTableRow[] {
-  return rows
-    .map((r) => ({
-      key: `${r.stem}:${r.cefr}`,
-      stem: r.stem,
-      native: r.native,
-      learning: r.learning,
-      cefr: r.cefr,
-      generation: r.generation,
-      model: r.catalog_llm_model,
-      total: r.total,
-      current: r.current,
-      older: r.older,
-      missing: r.missing,
-      images: r.images,
-      users: r.users,
-      noCatalog: r.cefr === '' && r.generation === 0,
-    }))
-    .sort(
-      (a, b) =>
-        cefrRank(a.cefr) - cefrRank(b.cefr) || b.users - a.users || a.stem.localeCompare(b.stem),
-    )
+/** The overview's pair+level rows as one row per pair, the cards of the given levels (none: all)
+ * summed; the most users first, then the pair. */
+export function toCourseTableRows(
+  rows: CourseCoverageRow[],
+  cefr: string[] = [],
+  textModel?: string,
+): CourseTableRow[] {
+  const pairs = new Map<string, CourseTableRow>()
+  for (const r of rows) {
+    const noCatalog = r.cefr === '' && r.generation === 0
+    const row =
+      pairs.get(r.stem) ??
+      ({
+        key: r.stem,
+        stem: r.stem,
+        native: r.native,
+        learning: r.learning,
+        cefr,
+        generation: r.generation,
+        model: r.catalog_llm_model,
+        catalog: noCatalog ? 'missing' : r.catalog_llm_model && r.catalog_llm_model === textModel ? 'current' : 'older',
+        total: 0,
+        current: 0,
+        older: 0,
+        missing: 0,
+        images: 0,
+        users: r.users,
+        noCatalog,
+      } satisfies CourseTableRow)
+    if (!noCatalog && (!cefr.length || cefr.includes(r.cefr))) {
+      row.total += r.total
+      row.current += r.current
+      row.older += r.older
+      row.missing += r.missing
+      row.images += r.images
+    }
+    pairs.set(r.stem, row)
+  }
+  return [...pairs.values()].sort((a, b) => b.users - a.users || a.stem.localeCompare(b.stem))
 }
 
 export type RunCounts = { catalogs: number; cards: number; images: number }
 
 /**
  * What the three runs would make: pairs with users only (as the server's runs do), whatever the
- * table's checkbox says. Catalogs ignore the CEFR filter (the run drops it); an image needs a card
- * with content (current or older), a missing card cannot get one yet.
+ * table's checkbox says. A catalog is made for a pair with none or one by another model (the CEFR
+ * filter does not apply: a catalog has every level); an image needs a card with content (current
+ * or older), a missing card cannot get one yet.
  */
-export function runCounts(
-  all: CourseTableRow[],
-  f: { natives: string[]; learning: string[]; cefr: string[] },
-): RunCounts {
+export function runCounts(all: CourseTableRow[], f: { natives: string[]; learning: string[] }): RunCounts {
   const pairs = all.filter(
     (r) =>
       r.users > 0 &&
       (!f.natives.length || f.natives.includes(r.native)) &&
       (!f.learning.length || f.learning.includes(r.learning)),
   )
-  const levelled = pairs.filter((r) => !f.cefr.length || (r.cefr !== '' && f.cefr.includes(r.cefr)))
   return {
-    catalogs: pairs.filter((r) => r.noCatalog).length,
-    cards: levelled.reduce((n, r) => n + r.missing + r.older, 0),
-    images: levelled.reduce((n, r) => n + Math.max(0, r.current + r.older - r.images), 0),
+    catalogs: pairs.filter((r) => r.catalog !== 'current').length,
+    cards: pairs.reduce((n, r) => n + r.missing + r.older, 0),
+    images: pairs.reduce((n, r) => n + Math.max(0, r.current + r.older - r.images), 0),
   }
 }
 
@@ -93,18 +108,23 @@ export function useCourseOverview() {
     retry: (count, err) => !isNotOnApi(err) && count < 2,
   })
 
-  const all = useMemo(() => toCourseTableRows(query.data?.rows ?? []), [query.data])
+  const textModel = query.data?.text_model
+  const all = useMemo(
+    () => toCourseTableRows(query.data?.rows ?? [], cefr, textModel),
+    [query.data, cefr, textModel],
+  )
+  // The CEFR filter narrows a row's cards, not the rows: a pair without a catalog stays.
   const rows = useMemo(
     () =>
       all.filter(
         (r) =>
           (!usersOnly || r.users > 0) &&
           (!natives.length || natives.includes(r.native)) &&
-          (!learning.length || learning.includes(r.learning)) &&
-          (!cefr.length || (r.cefr !== '' && cefr.includes(r.cefr))),
+          (!learning.length || learning.includes(r.learning)),
       ),
-    [all, usersOnly, natives, learning, cefr],
+    [all, usersOnly, natives, learning],
   )
+  const levels = useMemo(() => new Set((query.data?.rows ?? []).map((r) => r.cefr)), [query.data])
   const distinct = (pick: (r: CourseTableRow) => string) =>
     [...new Set(all.map(pick).filter(Boolean))].sort()
 
@@ -113,11 +133,11 @@ export function useCourseOverview() {
     notOnApi: isNotOnApi(query.error),
     error: query.isError && !isNotOnApi(query.error) ? query.error : null,
     rows,
-    counts: runCounts(all, { natives, learning, cefr }),
-    textModel: query.data?.text_model,
+    counts: runCounts(all, { natives, learning }),
+    textModel,
     nativeOptions: distinct((r) => r.native),
     learningOptions: distinct((r) => r.learning),
-    cefrOptions: CEFR_ORDER.filter((c) => all.some((r) => r.cefr === c)),
+    cefrOptions: CEFR_ORDER.filter((c) => levels.has(c)),
     natives,
     setNatives,
     learning,

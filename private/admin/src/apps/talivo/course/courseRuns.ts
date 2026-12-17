@@ -19,7 +19,7 @@ export type CourseGenerateState = {
 export function useCourseSettings(): CourseGenerateState {
   const [settings, setAll] = useState<Record<CourseKind, GenerateSettings>>({
     catalogs: { maxItems: 1 },
-    cards: { maxItems: 20 },
+    cards: { maxItems: 100 }, // ~10 calls of 10 cards (the job's batch), about $0.36
   })
   return { settings, setSettings: (kind, next) => setAll((s) => ({ ...s, [kind]: next })) }
 }

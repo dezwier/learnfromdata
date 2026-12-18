@@ -71,6 +71,8 @@ describe('a catalog not 100 per level', () => {
     expect(rowRuns(short).catalogs).toBe(1)
     expect(catalogRunWhat(short)).toBe('new catalog for en → it')
     expect(catalogAgainMessage(short, 'gpt-x')).toContain('not 100 per level (A1 100 · A2 100 · B1 100 · B2 100 · C1 100 · C2 40)')
+    expect(catalogAgainMessage(short, 'gpt-x')).toContain('the same model) is deleted')
+    expect(catalogAgainMessage(short, 'gpt-y')).toContain('stays for the users on it')
     expect(rowRuns({ ...short, catalogMatches: false }).catalogs).toBe(0)
   })
 

@@ -7,8 +7,8 @@ import { LEVEL_SIZE, needsCatalogRun, type CourseTableRow } from './hooks/useCou
 export type CourseKind = 'catalogs' | 'cards'
 
 export const COURSE_JOBS: Record<CourseKind, RunJobType> = {
-  catalogs: 'course_catalog',
-  cards: 'theory_cards',
+  catalogs: 'theory_catalog',
+  cards: 'theory_card',
 }
 
 export type CourseGenerateState = {

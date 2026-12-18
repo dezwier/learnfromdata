@@ -202,11 +202,11 @@ from app import llm  # noqa: E402
 
 LLM_ROWS = {
     "talivo": [
-        {"day": "2026-12-03", "feature": "lemma", "model": "gpt-5-mini", "calls": 10, "input_tokens": 1000,
+        {"day": "2026-12-03", "feature": "vocab_lemma", "model": "gpt-5-mini", "calls": 10, "input_tokens": 1000,
          "cached_tokens": 400, "output_tokens": 200, "images": 0, "audio_seconds": 0, "cost_usd": 0.5},
-        {"day": "2026-12-04", "feature": "concept_image", "model": "gpt-image-2.5-flare", "calls": 2,
+        {"day": "2026-12-04", "feature": "vocab_image", "model": "gpt-image-2.5-flare", "calls": 2,
          "input_tokens": 0, "cached_tokens": 0, "output_tokens": 0, "images": 2, "audio_seconds": 0, "cost_usd": 0.02},
-        {"day": "2026-11-01", "feature": "lemma", "model": "gpt-5-mini", "calls": 99, "cost_usd": 9},  # out of range
+        {"day": "2026-11-01", "feature": "vocab_lemma", "model": "gpt-5-mini", "calls": 99, "cost_usd": 9},  # out of range
     ],
     "mesozoica": [],
     "accounting": [{"day": "2026-12-04", "feature": "accounting_receipt", "model": "gpt-5-mini", "calls": 1,
@@ -243,8 +243,8 @@ def test_collect_llm_totals_per_app_feature_and_day(monkeypatch):
     assert talivo["costUsd"] == 0.52 and talivo["calls"] == 12 and talivo["images"] == 2
     assert out["days"][-1] == "2026-12-04" and len(out["days"]) == 7
     assert talivo["daily"][-2:] == [["2026-12-03", 0.5], ["2026-12-04", 0.02]]
-    assert talivo["breakdown"][0]["feature"] == "lemma"
-    assert list(talivo["dailyByFeature"]) == ["lemma", "concept_image"]
+    assert talivo["breakdown"][0]["feature"] == "vocab_lemma"
+    assert list(talivo["dailyByFeature"]) == ["vocab_lemma", "vocab_image"]
     assert out["errors"] == ["Encyclopia: HTTP 502"]
 
 

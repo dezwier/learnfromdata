@@ -98,7 +98,7 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
         ]}
       />
       <GeneratePanel
-        jobType="grammar_breakdown_prefill"
+        jobType="vocab_breakdown"
         title="Generate breakdowns"
         what="lemma breakdowns"
         candidates={s?.candidates}
@@ -125,7 +125,7 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
             onPick={(row) => onFilters({ ...filters, natives: [String(row.native)], languages: [String(row.language)] })}
             rowAction={(row) => (
               <RowGenerateButton
-                jobType="grammar_breakdown_prefill"
+                jobType="vocab_breakdown"
                 filters={{ ...filters, natives: [String(row.native)], languages: [String(row.language)] }}
                 count={rowCount(row)}
                 settings={settings}

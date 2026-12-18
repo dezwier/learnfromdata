@@ -71,7 +71,7 @@ export function LemmasLevel({ filters, onFilters, dims, ready }: LevelProps) {
         ]}
       />
       <GeneratePanel
-        jobType="lemma_prefill"
+        jobType="vocab_lemma"
         title="Generate lemmas"
         what="lemmas"
         candidates={s?.candidates}
@@ -102,7 +102,7 @@ export function LemmasLevel({ filters, onFilters, dims, ready }: LevelProps) {
             onPick={(row) => onFilters({ ...filters, languages: [row.key] })}
             rowAction={(row) => (
               <RowGenerateButton
-                jobType="lemma_prefill"
+                jobType="vocab_lemma"
                 filters={{ ...filters, languages: [row.key] }}
                 count={rowCount(row)}
                 settings={settings}

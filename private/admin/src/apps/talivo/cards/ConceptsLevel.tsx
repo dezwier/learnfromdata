@@ -78,7 +78,7 @@ export function ConceptsLevel({ filters, dims, ready }: LevelProps) {
         ]}
       />
       <GeneratePanel
-        jobType="image_prefill"
+        jobType="vocab_image"
         title="Generate images"
         what="concept images"
         candidates={s?.candidates}

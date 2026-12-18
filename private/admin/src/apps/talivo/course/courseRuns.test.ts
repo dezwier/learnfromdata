@@ -116,7 +116,7 @@ describe('catalogAgainMessage', () => {
 
 describe('startRunBody', () => {
   it('sends the model filter and never an overwrite (there is no remake)', () => {
-    const body = startRunBody({ jobType: 'theory_cards', maxItems: 5, filters: rowFilters(row, 'old') })
+    const body = startRunBody({ jobType: 'theory_card', maxItems: 5, filters: rowFilters(row, 'old') })
     expect(body).not.toHaveProperty('overwrite')
     expect(body.filters).toMatchObject({ natives: ['en'], languages: ['it'], cefr: ['A1'], model: 'old' })
     expect(courseFilters([], [], [], true, 'missing').model).toBe('missing')

@@ -5,7 +5,7 @@ import '../cards/cards.css'
 
 const REFRESH_KEY = ['admin', 'course'] as const
 
-/** The generate buttons: catalogs (course_catalog) and cards (theory_cards), of the pairs the
+/** The generate buttons: catalogs (theory_catalog) and cards (theory_card), of the pairs the
  * filters and the users check leave. */
 export function CourseGenerate({ c, gen }: { c: CourseOverviewState; gen: CourseGenerateState }) {
   const loading = c.query.isPending || c.query.isFetching

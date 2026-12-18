@@ -78,7 +78,7 @@ export function formatDuration(seconds: number | null | undefined): string {
   return `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`
 }
 
-/** trophies, image_prefill → "Trophies", "Image prefill". */
+/** trophies, vocab_image → "Trophies", "Vocab image". */
 export function jobLabel(id: string): string {
   const words = id.replace(/[_-]+/g, ' ').trim()
   return words ? words[0].toUpperCase() + words.slice(1) : id

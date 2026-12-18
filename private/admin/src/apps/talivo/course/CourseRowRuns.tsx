@@ -1,6 +1,7 @@
 import { RowGenerateButton } from '../cards/GeneratePanel'
 import {
   catalogAgainMessage,
+  catalogRunWhat,
   COURSE_JOBS,
   rowFilters,
   rowName,
@@ -14,8 +15,8 @@ import './course.css'
 export type RowRunKind = 'catalog' | 'cards'
 
 /**
- * One of a row's run buttons, like the Cards tab's per pair: its pair's catalog (none yet, or
- * another model's: a new generation, after a confirm) or its levels' missing or older cards. The
+ * One of a row's run buttons, like the Cards tab's per pair: its pair's catalog (none yet, another
+ * model's: a new generation, after a confirm; or not 100 per level: filled in place) or its levels' missing or older cards. The
  * newest model's work is never made again. Each uses its kind's max; its run shows in the top
  * panel of that job.
  */
@@ -35,7 +36,6 @@ export function CourseRunButton({
 }) {
   const counts = rowRuns(r)
   const common = { filters: rowFilters(r, model) }
-  const pair = `${r.native} → ${r.learning}`
   switch (kind) {
     case 'catalog':
       return (
@@ -44,8 +44,8 @@ export function CourseRunButton({
           jobType={COURSE_JOBS.catalogs}
           count={counts.catalogs}
           settings={{ maxItems: 1 }}
-          what={r.noCatalog ? `catalog for ${pair}` : `new catalog for ${pair}`}
-          confirm={r.noCatalog ? undefined : catalogAgainMessage(r, textModel)}
+          what={catalogRunWhat(r)}
+          confirm={r.noCatalog || r.catalog === 'current' ? undefined : catalogAgainMessage(r, textModel)}
         />
       )
     case 'cards':

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { CardsFilters, RunJobType } from '../lib/contracts/adminCardsContract'
 import type { GenerateSettings } from '../cards/runs'
-import type { CourseTableRow } from './hooks/useCourseOverview'
+import { LEVEL_SIZE, needsCatalogRun, type CourseTableRow } from './hooks/useCourseOverview'
 
 /** The Course tab's generate runs: which job each kind is, and its max. */
 export type CourseKind = 'catalogs' | 'cards'
@@ -48,11 +48,12 @@ export function courseFilters(
   }
 }
 
-/** A row's runs: its pair's catalog (none yet, or another model's; in the model filter) and the
- * cards of its levels (missing or another model's). The newest model's work is never made again. */
+/** A row's runs: its pair's catalog (none yet, another model's, or not 100 per level; in the model
+ * filter) and the cards of its levels (missing or another model's). The newest model's work is
+ * never made again. */
 export function rowRuns(r: CourseTableRow): Record<CourseKind, number> {
   return {
-    catalogs: r.catalog !== 'current' && r.catalogMatches ? 1 : 0,
+    catalogs: needsCatalogRun(r) ? 1 : 0,
     cards: r.missing + r.older,
   }
 }
@@ -73,8 +74,24 @@ export function catalogAgainMessage(r: CourseTableRow, model: string | undefined
   return (
     `Make a new catalog for ${r.native} → ${r.learning}${model ? ` with ${model}` : ''}?\n\n` +
     `The current one (generation ${r.generation}${r.model ? `, ${r.model}` : ''}) stays for the users on it; ` +
-    'the new one starts without cards. About 6 calls, one per level.'
+    `the new one starts without cards. About 6 calls, one per level, ${LEVEL_SIZE} cards each.`
   )
+}
+
+/** A catalog's cards per level, e.g. "A1 80 · A2 80 · … · C2 40" (levels in CEFR order). */
+export function levelTotalsLabel(totals: Record<string, number>): string {
+  const order = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']
+  const levels = [...order, ...Object.keys(totals).filter((l) => !order.includes(l)).sort()]
+  return levels.map((l) => `${l} ${totals[l] ?? 0}`).join(' · ')
+}
+
+/** What a row's catalog run does: make the first one, fill the current one to 100 per level, or
+ * make a new one (another model's). */
+export function catalogRunWhat(r: CourseTableRow): string {
+  const pair = `${r.native} → ${r.learning}`
+  if (r.noCatalog) return `catalog for ${pair}`
+  if (r.catalog === 'current') return `catalog of ${pair} filled to ${LEVEL_SIZE} per level`
+  return `new catalog for ${pair}`
 }
 
 /** A speaker count, short: 1.2B, 68M, 950K. */

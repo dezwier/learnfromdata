@@ -1,7 +1,13 @@
 import { fmt, STATE_COLORS, stateLabel, USER_COLORS } from '../cards/format'
 import { CourseRunButton } from './CourseRowRuns'
-import { speakersLabel, type CourseGenerateState } from './courseRuns'
-import { pairName, type CourseOverviewState, type CourseTableRow } from './hooks/useCourseOverview'
+import { levelTotalsLabel, speakersLabel, type CourseGenerateState } from './courseRuns'
+import {
+  LEVEL_SIZE,
+  needsCatalogRun,
+  pairName,
+  type CourseOverviewState,
+  type CourseTableRow,
+} from './hooks/useCourseOverview'
 
 const CARD_STATES = ['current', 'older', 'missing'] as const
 
@@ -21,7 +27,10 @@ function UsersBar({ users, max }: { users: number; max: number }) {
 /** The catalog as a box: dark green by the current model, light green by another, empty when
  * there is none. */
 function CatalogBox({ r, model }: { r: CourseTableRow; model: string | undefined }) {
-  const title = r.noCatalog ? 'No catalog yet' : `Generation ${r.generation}${r.model ? ` · ${r.model}` : ''}`
+  const title = r.noCatalog
+    ? 'No catalog yet'
+    : `Generation ${r.generation}${r.model ? ` · ${r.model}` : ''}\n${levelTotalsLabel(r.levelTotals)}` +
+      (r.short ? `\nNot ${LEVEL_SIZE} per level: Generate fills it` : '')
   return (
     <span className="course-bar-cell" title={title}>
       <span
@@ -90,7 +99,7 @@ export function CourseTable({ c, gen }: { c: CourseOverviewState; gen: CourseGen
             runs make them in). The catalog (all levels) and the cards of {levels}{' '}
             in its latest generation, by model (the model filter keeps one model&apos;s work);
             Generate makes what is missing or another model&apos;s, with the max above (a new
-            catalog asks first). The newest model&apos;s work is never made again. Cards also makes
+            catalog asks first), and fills a catalog that is not {LEVEL_SIZE} cards in every level. The newest model&apos;s work is never made again. Cards also makes
             older generations users are still on, so a run may hold a few more.
           </p>
           <Legend model={model} />
@@ -137,7 +146,7 @@ export function CourseTable({ c, gen }: { c: CourseOverviewState; gen: CourseGen
                     <td>
                       <span className="course-cell-run">
                         <CatalogBox r={r} model={model} />
-                        {r.catalog !== 'current' && r.catalogMatches && (
+                        {needsCatalogRun(r) && (
                           <CourseRunButton r={r} kind="catalog" gen={gen} textModel={model} model={c.model} />
                         )}
                       </span>

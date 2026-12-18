@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { startRunBody } from '../lib/contracts/adminCardsContract'
 import type { CourseTableRow } from './hooks/useCourseOverview'
-import { catalogAgainMessage, courseFilters, rowFilters, rowRuns, speakersLabel } from './courseRuns'
+import {
+  catalogAgainMessage,
+  catalogRunWhat,
+  courseFilters,
+  levelTotalsLabel,
+  rowFilters,
+  rowRuns,
+  speakersLabel,
+} from './courseRuns'
 
 const row: CourseTableRow = {
   key: 'en-it',
@@ -21,6 +29,8 @@ const row: CourseTableRow = {
   cardModels: { 'gpt-x': 50, old: 10 },
   catalogMatches: true,
   noCatalog: false,
+  levelTotals: { A1: 100, A2: 100, B1: 100, B2: 100, C1: 100, C2: 100 },
+  short: false,
 }
 const noCatalog: CourseTableRow = {
   ...row,
@@ -37,6 +47,7 @@ const noCatalog: CourseTableRow = {
   missing: 0,
   cardModels: {},
   noCatalog: true,
+  levelTotals: {},
 }
 
 describe('rowRuns', () => {
@@ -51,6 +62,24 @@ describe('rowRuns', () => {
   it('gives a catalog by another model one new catalog, unless the model filter leaves it out', () => {
     expect(rowRuns({ ...row, catalog: 'older' }).catalogs).toBe(1)
     expect(rowRuns({ ...row, catalog: 'older', catalogMatches: false }).catalogs).toBe(0)
+  })
+})
+
+describe('a catalog not 100 per level', () => {
+  it('gets one run that fills it, without a new generation', () => {
+    const short = { ...row, short: true, levelTotals: { ...row.levelTotals, C2: 40 } }
+    expect(rowRuns(short).catalogs).toBe(1)
+    expect(catalogRunWhat(short)).toBe('catalog of en → it filled to 100 per level')
+    expect(rowRuns({ ...short, catalogMatches: false }).catalogs).toBe(0)
+  })
+
+  it('names what each run does', () => {
+    expect(catalogRunWhat(noCatalog)).toBe('catalog for en → fr')
+    expect(catalogRunWhat({ ...row, catalog: 'older' })).toBe('new catalog for en → it')
+  })
+
+  it('lists the levels in CEFR order', () => {
+    expect(levelTotalsLabel({ B1: 80, A1: 100 })).toBe('A1 100 · A2 0 · B1 80 · B2 0 · C1 0 · C2 0')
   })
 })
 

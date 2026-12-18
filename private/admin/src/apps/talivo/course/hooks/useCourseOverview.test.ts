@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '../../../../lib/api'
 import type { CourseCoverageRow } from '../../lib/contracts/adminCourseContract'
-import { inModel, isNotOnApi, pairName, runCounts, toCourseTableRows } from './useCourseOverview'
+import {
+  fitsLevels,
+  inModel,
+  isNotOnApi,
+  LEVEL_SIZE,
+  needsCatalogRun,
+  pairName,
+  runCounts,
+  toCourseTableRows,
+} from './useCourseOverview'
 
 const base: CourseCoverageRow = {
   stem: 'en-it',
@@ -113,7 +122,35 @@ describe('the model filter', () => {
     const none = { natives: [], learning: [] }
     expect(runCounts(rows('old').filter((r) => inModel(r, 'old')), none)).toEqual({ catalogs: 1, cards: 20 })
     expect(runCounts(rows('missing'), none)).toEqual({ catalogs: 1, cards: 40 })
-    expect(runCounts(rows('gpt-x'), none)).toEqual({ catalogs: 0, cards: 0 })
+    // the newest model's catalog is made again only to fill it to 100 per level (base: A1 80 only)
+    expect(runCounts(rows('gpt-x'), none)).toEqual({ catalogs: 1, cards: 0 })
+  })
+})
+
+describe('100 cards per level', () => {
+  const levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']
+  const full = levels.map((cefr) => ({ ...base, cefr, total: LEVEL_SIZE }))
+
+  it('a catalog of exactly 100 in every level needs no run', () => {
+    const [row] = toCourseTableRows(full, ['A1'], 'gpt-x')
+    expect(row.levelTotals).toEqual(Object.fromEntries(levels.map((l) => [l, 100])))
+    expect([row.short, needsCatalogRun(row), row.total]).toEqual([false, false, 100])
+  })
+
+  it('the current model\'s catalog short or long in a level is filled, whatever the CEFR filter', () => {
+    for (const total of [80, 101]) {
+      const [row] = toCourseTableRows([...full.slice(0, 5), { ...full[5], total }], ['A1'], 'gpt-x')
+      expect([row.catalog, row.short, needsCatalogRun(row)]).toEqual(['current', true, true])
+      expect(runCounts([row], { natives: [], learning: [] }).catalogs).toBe(1)
+    }
+  })
+
+  it('fitsLevels: every level 100, none missing, none other', () => {
+    const totals = Object.fromEntries(levels.map((l) => [l, 100]))
+    expect(fitsLevels(totals)).toBe(true)
+    expect(fitsLevels({ ...totals, C2: 99 })).toBe(false)
+    expect(fitsLevels({ ...totals, X: 1 })).toBe(false)
+    expect(fitsLevels(Object.fromEntries(levels.slice(0, 5).map((l) => [l, 100])))).toBe(false)
   })
 })
 
@@ -137,9 +174,12 @@ describe('isNotOnApi', () => {
 describe('runCounts', () => {
   const none = { natives: [], learning: [] }
 
-  it('counts catalogs missing or by another model', () => {
-    const rows = toCourseTableRows([base, noCatRow, { ...base, stem: 'n-l', native: 'n', learning: 'l', catalog_llm_model: 'old' }], [], 'gpt-x')
-    expect(runCounts(rows, none).catalogs).toBe(2)
+  it('counts catalogs missing or by another model, and the current ones not 100 per level', () => {
+    const full = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].map((cefr) => ({ ...base, cefr, total: LEVEL_SIZE }))
+    const older = { ...base, stem: 'n-l', native: 'n', learning: 'l', catalog_llm_model: 'old' }
+    expect(runCounts(toCourseTableRows([...full, noCatRow, older], [], 'gpt-x'), none).catalogs).toBe(2)
+    // base alone is A1 80: the current model's catalog, filled
+    expect(runCounts(toCourseTableRows([base, noCatRow, older], [], 'gpt-x'), none).catalogs).toBe(3)
   })
 
   it('counts cards as missing plus older', () => {
@@ -150,6 +190,6 @@ describe('runCounts', () => {
     const rows = toCourseTableRows([{ ...base, users: 0 }, { ...noCatRow, users: 0 }], [], 'gpt-x')
     expect(runCounts(rows, none)).toEqual({ catalogs: 0, cards: 0 })
     expect(runCounts(rows, { ...none, usersOnly: true })).toEqual({ catalogs: 0, cards: 0 })
-    expect(runCounts(rows, { ...none, usersOnly: false })).toEqual({ catalogs: 1, cards: 30 })
+    expect(runCounts(rows, { ...none, usersOnly: false })).toEqual({ catalogs: 2, cards: 30 }) // base: filled
   })
 })

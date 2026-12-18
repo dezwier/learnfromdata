@@ -6,6 +6,9 @@ import { getCourseOverview, type CourseCoverageRow } from '../../lib/contracts/a
 
 const CEFR_ORDER = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']
 
+/** Cards in every CEFR level of a catalog: each level is a pack of exactly this many. */
+export const LEVEL_SIZE = 100
+
 /** A pair's catalog: made by the current text model, by another, or not made yet. */
 export type CatalogState = 'current' | 'older' | 'missing'
 
@@ -33,6 +36,10 @@ export type CourseTableRow = {
   catalogMatches: boolean
   /** A pair with users but no catalog generation yet: not generation 0. */
   noCatalog: boolean
+  /** Cards per CEFR level of the latest catalog (every level, whatever the filters). */
+  levelTotals: Record<string, number>
+  /** The latest catalog is not exactly ``LEVEL_SIZE`` in every level: its run fills it. */
+  short: boolean
 }
 
 /** The model filter's value for what no model made yet (as the Cards tab's). */
@@ -71,7 +78,10 @@ export function toCourseTableRows(
         cardModels: {},
         catalogMatches: true,
         noCatalog,
+        levelTotals: {},
+        short: false,
       } satisfies CourseTableRow)
+    if (!noCatalog) row.levelTotals[r.cefr] = (row.levelTotals[r.cefr] ?? 0) + r.total
     if (!noCatalog && (!cefr.length || cefr.includes(r.cefr))) {
       row.total += r.total
       row.current += r.current
@@ -81,11 +91,24 @@ export function toCourseTableRows(
     }
     pairs.set(r.stem, row)
   }
+  for (const row of pairs.values()) row.short = !row.noCatalog && !fitsLevels(row.levelTotals)
   if (model) for (const row of pairs.values()) narrowToModel(row, model, textModel)
   return [...pairs.values()].sort(
     (a, b) => b.users - a.users || b.speakers - a.speakers || a.stem.localeCompare(b.stem),
   )
 }
+
+/** Exactly ``LEVEL_SIZE`` cards in each of A1-C2, and none elsewhere. */
+export function fitsLevels(totals: Record<string, number>): boolean {
+  const levels = Object.keys(totals)
+  return (
+    levels.every((l) => CEFR_ORDER.includes(l)) && CEFR_ORDER.every((l) => (totals[l] ?? 0) === LEVEL_SIZE)
+  )
+}
+
+/** A pair's catalog run: none yet, another model's (a new generation), or not exactly
+ * ``LEVEL_SIZE`` per level (filled in place); only in the model filter. */
+export const needsCatalogRun = (r: CourseTableRow) => (r.catalog !== 'current' || r.short) && r.catalogMatches
 
 /** The row's counts as the model filter sees them: only that model's cards (the newest model's
  * current, another's older), or only the missing ones; its catalog only if that model made it. */
@@ -113,7 +136,8 @@ export type RunCounts = { catalogs: number; cards: number }
 /**
  * What the two runs would make: with ``usersOnly`` (the table's check, on by default, as the
  * scheduled jobs always are) pairs some user has, else every pair. A catalog is made for a pair
- * with none or one by another model (the CEFR filter does not apply: a catalog has every level).
+ * with none or one by another model, and filled when it is not 100 per level (the CEFR filter does
+ * not apply: a catalog has every level).
  */
 export function runCounts(
   all: CourseTableRow[],
@@ -126,7 +150,7 @@ export function runCounts(
       (!f.learning.length || f.learning.includes(r.learning)),
   )
   return {
-    catalogs: pairs.filter((r) => r.catalog !== 'current' && r.catalogMatches).length,
+    catalogs: pairs.filter(needsCatalogRun).length,
     cards: pairs.reduce((n, r) => n + r.missing + r.older, 0),
   }
 }

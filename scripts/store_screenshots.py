@@ -53,7 +53,13 @@ def app_block(slug: str) -> str:
 
 
 def shots(slug: str) -> list[tuple[Path, str]]:
-    found = re.findall(r'\{\s*src:\s*"([^"]+)",\s*alt:\s*"([^"]+)"\s*\}', app_block(slug))
+    block = app_block(slug)
+    named = re.search(r"shots:\s*(\w+),", block)
+    if named:  # a list kept in work.ts (talivoShots, mesozoicaShots)
+        work = (APPS_TS.parent / "work.ts").read_text()
+        start = work.find(f"export const {named.group(1)}")
+        block = work[start : work.find("];", start)] if start >= 0 else ""
+    found = re.findall(r'\{\s*src:\s*"([^"]+)",\s*alt:\s*"([^"]+)"\s*\}', block)
     if not found:
         sys.exit(f"{slug}: no shots in {APPS_TS}")
     return [(WEBSITE / "public" / src.lstrip("/"), alt) for src, alt in found]
@@ -132,7 +138,9 @@ def main(slugs: list[str]) -> None:
             for old in out.glob("*.png"):
                 old.unlink()
             for path, _alt in shots(slug)[:8]:
-                with Image.open(path) as shot:
+                # The full-size render make-store-shots.py leaves in the app repo, when there is one.
+                full = target / "app-store" / "framed" / path.name
+                with Image.open(full if full.exists() else path) as shot:
                     image = compose(shot.convert("RGB"), size)
                 image.save(out / f"{path.stem}.png", optimize=True)
         art = target / "app-store" / "header"

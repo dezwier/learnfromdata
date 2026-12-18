@@ -6,7 +6,9 @@ phone screenshot in a rounded phone shape with a Dynamic Island.
 Usage (from website/):
     python3 scripts/make-store-shots.py cycletravels ~/Downloads
     python3 scripts/make-store-shots.py talivo ../../talivo/marketing/app-store/source
-Needs Pillow. Output: public/work/<app>/NN-<name>.jpg, 800x1738.
+Needs Pillow. Output: public/work/<app>/NN-<name>.jpg, 800x1738. An app with a "framed" folder
+also gets each shot at twice that size there (from the full phone capture), which
+scripts/store_screenshots.py prefers: the store sizes are larger than the website's.
 """
 import sys
 from pathlib import Path
@@ -24,6 +26,7 @@ APPS = {
         # walnut and gold; the sources are the App Store captures in talivo/marketing/app-store/source
         "logo": "/Users/desiredewaele/git/talivo/app/assets/images/app_logo_mark_transparant.png",
         "logo_mode": "color",
+        "framed": "/Users/desiredewaele/git/talivo/marketing/app-store/framed",
         "ground": "#1e130c",
         "vignette": "#120b06",
         "blocks": [
@@ -34,10 +37,12 @@ APPS = {
             (0, 1200, 290, H, "#2a1a10"),
         ],
         "shots": [
-            ("01-learn-vocabulary.jpg", "01-learn-vocabulary", "Master vocabulary that sticks"),
-            ("02-card-napoleon.jpg", "02-card-napoleon", "Culture on every card"),
-            ("03-course-linguistics.jpg", "03-course-linguistics", "Grammar from A1 to C2"),
-            ("04-progress-community.jpg", "04-progress-community", "Track progress. Join the club."),
+            ("01-card-napoleon.png", "01-card-napoleon", "Culture on every card"),
+            ("02-card-cat.png", "02-card-cat", "Every level, every script"),
+            ("03-learn-bins.png", "03-learn-bins", "Master vocabulary that sticks"),
+            ("04-languages.png", "04-languages", "117 languages and counting"),
+            ("05-progress-community.png", "05-progress-community", "Track progress. Join the club."),
+            ("06-course-theory.png", "06-course-theory", "Theory from the foundations up"),
         ],
     },
     "cycletravels": {
@@ -118,11 +123,16 @@ def white_mark(path, size):
     return white
 
 
-def compose(cfg, src, title):
+def compose(cfg, src, title, scale=1):
+    """The shot at 800 wide, or [scale] times that (the same layout, sharper)."""
+    def k(v):
+        return round(v * scale)
+
+    W, H = k(globals()["W"]), k(globals()["H"])
     canvas = Image.new("RGB", (W, H), cfg.get("ground", "#16231e"))
     d = ImageDraw.Draw(canvas)
     for x0, y0, x1, y1, c in cfg["blocks"]:
-        d.rectangle((x0, y0, x1, y1), fill=c)
+        d.rectangle((k(x0), k(y0), k(x1), k(y1)), fill=c)
     # soft vignette so the blocks read as one surface
     shade = Image.new("L", (W, H), 0)
     ImageDraw.Draw(shade).rectangle((0, 0, W, H), fill=0)
@@ -132,40 +142,41 @@ def compose(cfg, src, title):
     if cfg.get("logo_mode") == "color":
         mark = Image.open(cfg["logo"]).convert("RGBA")
         mark = mark.crop(mark.getbbox())
-        mark.thumbnail((54, 54), Image.LANCZOS)
+        mark.thumbnail((k(54), k(54)), Image.LANCZOS)
     else:
-        mark = white_mark(cfg["logo"], 54)
+        mark = white_mark(cfg["logo"], k(54))
     # Same vertical rhythm as the Talivo/Mesozoica shots: mark ~58-108, headline ink
     # ~145-250, phone from 295 (about 45px clear above the phone).
-    canvas.paste(mark, ((W - mark.width) // 2, 56), mark)
+    canvas.paste(mark, ((W - mark.width) // 2, k(56)), mark)
 
     d = ImageDraw.Draw(canvas)
-    fnt = font(54)
-    lines = wrap(d, title, fnt, 640)
-    y = 132
+    fnt = font(k(54))
+    lines = wrap(d, title, fnt, k(640))
+    y = k(132)
     for line in lines:
         tw = d.textlength(line, font=fnt)
         d.text(((W - tw) / 2, y), line, font=fnt, fill="#f3efe6")
-        y += 62
+        y += k(62)
 
-    x, y0, pw, ph = PHONE
+    x, y0, pw, ph = (k(v) for v in PHONE)
+    radius = k(RADIUS)
     # shadow
     sh = Image.new("L", (W, H), 0)
-    ImageDraw.Draw(sh).rounded_rectangle((x + 6, y0 + 18, x + pw - 6, y0 + ph + 10), RADIUS, fill=150)
-    sh = sh.filter(ImageFilter.GaussianBlur(26))
+    ImageDraw.Draw(sh).rounded_rectangle((x + k(6), y0 + k(18), x + pw - k(6), y0 + ph + k(10)), radius, fill=150)
+    sh = sh.filter(ImageFilter.GaussianBlur(k(26)))
     canvas = Image.composite(Image.new("RGB", (W, H), "#050807"), canvas, sh)
 
     shot = Image.open(src).convert("RGB").resize((pw, ph), Image.LANCZOS)
     # anti-aliased rounded corners: draw the mask at 4x and scale down
     big = Image.new("L", (pw * 4, ph * 4), 0)
-    ImageDraw.Draw(big).rounded_rectangle((0, 0, pw * 4 - 1, ph * 4 - 1), RADIUS * 4, fill=255)
+    ImageDraw.Draw(big).rounded_rectangle((0, 0, pw * 4 - 1, ph * 4 - 1), radius * 4, fill=255)
     mask = big.resize((pw, ph), Image.LANCZOS)
     canvas.paste(shot, (x, y0), mask)
 
     d = ImageDraw.Draw(canvas)
-    island_w, island_h = 200, 58
+    island_w, island_h = k(200), k(58)
     ix = x + (pw - island_w) // 2
-    d.rounded_rectangle((ix, y0 + 18, ix + island_w, y0 + 18 + island_h), island_h // 2, fill="#000000")
+    d.rounded_rectangle((ix, y0 + k(18), ix + island_w, y0 + k(18) + island_h), island_h // 2, fill="#000000")
     return canvas
 
 
@@ -180,6 +191,11 @@ def main():
         path = out / f"{name}.jpg"
         img.save(path, "JPEG", quality=86, optimize=True, progressive=True)
         print("wrote", path.relative_to(OUT.parent.parent))
+        if cfg.get("framed"):
+            framed = Path(cfg["framed"])
+            framed.mkdir(parents=True, exist_ok=True)
+            compose(cfg, src_dir / fname, title, scale=2).save(framed / f"{name}.jpg", "JPEG", quality=92, optimize=True)
+            print("wrote", framed / f"{name}.jpg")
 
 
 if __name__ == "__main__":

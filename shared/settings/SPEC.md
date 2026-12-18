@@ -26,7 +26,7 @@ In the App tab:
 | Row | Widget |
 | --- | --- |
 | Appearance: Light / Dark / Device | `AppearanceRow(settings: settings)`; a translated app passes its texts |
-| App language (only with more than one) | `LanguageRow(settings: settings, names: {...}, leading: flag)` |
+| App language (only with more than one) | `LanguageRow(settings: settings, names: {...}, leading: flag)`; an app that knows the user's language sets it with `setLanguage` instead and has no row (Talivo: the native language, else English; the learning language when the user ticks *Switch app to learning language*) |
 | The app's own rows | `SettingsFormStyles.settingsRow(...)` with `densePopupField`, a `Switch`, `stepperControl`, so every row looks the same |
 
 `SettingsFormStyles` is the same form styling in every app's settings tabs and filter sheets: `fieldDecoration`, `outlineBorder`, `finePrintStyle`, `settingsRow`, `densePopupField` with `DensePopupEntry`, `stepperControl`, `multiSelectDensePopup` with `MultiSelectPopupEntry`, `multiSelectSummary`.

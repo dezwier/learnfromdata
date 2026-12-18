@@ -66,10 +66,11 @@ describe('rowRuns', () => {
 })
 
 describe('a catalog not 100 per level', () => {
-  it('gets one run that fills it, without a new generation', () => {
+  it('gets one run that makes a new catalog from scratch, after a confirm naming its levels', () => {
     const short = { ...row, short: true, levelTotals: { ...row.levelTotals, C2: 40 } }
     expect(rowRuns(short).catalogs).toBe(1)
-    expect(catalogRunWhat(short)).toBe('catalog of en → it filled to 100 per level')
+    expect(catalogRunWhat(short)).toBe('new catalog for en → it')
+    expect(catalogAgainMessage(short, 'gpt-x')).toContain('not 100 per level (A1 100 · A2 100 · B1 100 · B2 100 · C1 100 · C2 40)')
     expect(rowRuns({ ...short, catalogMatches: false }).catalogs).toBe(0)
   })
 

@@ -38,7 +38,7 @@ export type CourseTableRow = {
   noCatalog: boolean
   /** Cards per CEFR level of the latest catalog (every level, whatever the filters). */
   levelTotals: Record<string, number>
-  /** The latest catalog is not exactly ``LEVEL_SIZE`` in every level: its run fills it. */
+  /** The latest catalog is not exactly ``LEVEL_SIZE`` in every level: its run makes a new one. */
   short: boolean
 }
 
@@ -107,7 +107,7 @@ export function fitsLevels(totals: Record<string, number>): boolean {
 }
 
 /** A pair's catalog run: none yet, another model's (a new generation), or not exactly
- * ``LEVEL_SIZE`` per level (filled in place); only in the model filter. */
+ * ``LEVEL_SIZE`` per level (a new generation, from scratch); only in the model filter. */
 export const needsCatalogRun = (r: CourseTableRow) => (r.catalog !== 'current' || r.short) && r.catalogMatches
 
 /** The row's counts as the model filter sees them: only that model's cards (the newest model's
@@ -136,7 +136,7 @@ export type RunCounts = { catalogs: number; cards: number }
 /**
  * What the two runs would make: with ``usersOnly`` (the table's check, on by default, as the
  * scheduled jobs always are) pairs some user has, else every pair. A catalog is made for a pair
- * with none or one by another model, and filled when it is not 100 per level (the CEFR filter does
+ * with none or one by another model, and made again when it is not 100 per level (the CEFR filter does
  * not apply: a catalog has every level).
  */
 export function runCounts(

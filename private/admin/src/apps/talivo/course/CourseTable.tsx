@@ -30,7 +30,7 @@ function CatalogBox({ r, model }: { r: CourseTableRow; model: string | undefined
   const title = r.noCatalog
     ? 'No catalog yet'
     : `Generation ${r.generation}${r.model ? ` · ${r.model}` : ''}\n${levelTotalsLabel(r.levelTotals)}` +
-      (r.short ? `\nNot ${LEVEL_SIZE} per level: Generate fills it` : '')
+      (r.short ? `\nNot ${LEVEL_SIZE} per level: Generate makes a new one` : '')
   return (
     <span className="course-bar-cell" title={title}>
       <span
@@ -99,7 +99,7 @@ export function CourseTable({ c, gen }: { c: CourseOverviewState; gen: CourseGen
             runs make them in). The catalog (all levels) and the cards of {levels}{' '}
             in its latest generation, by model (the model filter keeps one model&apos;s work);
             Generate makes what is missing or another model&apos;s, with the max above (a new
-            catalog asks first), and fills a catalog that is not {LEVEL_SIZE} cards in every level. The newest model&apos;s work is never made again. Cards also makes
+            catalog asks first), and makes a new catalog for one that is not {LEVEL_SIZE} cards in every level. The newest model&apos;s work is never made again. Cards also makes
             older generations users are still on, so a run may hold a few more.
           </p>
           <Legend model={model} />

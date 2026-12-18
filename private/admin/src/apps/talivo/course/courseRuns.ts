@@ -73,6 +73,7 @@ export function rowName(r: CourseTableRow): string {
 export function catalogAgainMessage(r: CourseTableRow, model: string | undefined): string {
   return (
     `Make a new catalog for ${r.native} → ${r.learning}${model ? ` with ${model}` : ''}?\n\n` +
+    (r.short ? `The current one is not ${LEVEL_SIZE} per level (${levelTotalsLabel(r.levelTotals)}).\n` : '') +
     `The current one (generation ${r.generation}${r.model ? `, ${r.model}` : ''}) stays for the users on it; ` +
     `the new one starts without cards. About 6 calls, one per level, ${LEVEL_SIZE} cards each.`
   )
@@ -85,13 +86,11 @@ export function levelTotalsLabel(totals: Record<string, number>): string {
   return levels.map((l) => `${l} ${totals[l] ?? 0}`).join(' · ')
 }
 
-/** What a row's catalog run does: make the first one, fill the current one to 100 per level, or
- * make a new one (another model's). */
+/** What a row's catalog run does: make the first one, or a new one from scratch (the current one
+ * is another model's, or not 100 per level). */
 export function catalogRunWhat(r: CourseTableRow): string {
   const pair = `${r.native} → ${r.learning}`
-  if (r.noCatalog) return `catalog for ${pair}`
-  if (r.catalog === 'current') return `catalog of ${pair} filled to ${LEVEL_SIZE} per level`
-  return `new catalog for ${pair}`
+  return r.noCatalog ? `catalog for ${pair}` : `new catalog for ${pair}`
 }
 
 /** A speaker count, short: 1.2B, 68M, 950K. */

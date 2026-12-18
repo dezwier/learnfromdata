@@ -16,7 +16,7 @@ export type RowRunKind = 'catalog' | 'cards'
 
 /**
  * One of a row's run buttons, like the Cards tab's per pair: its pair's catalog (none yet, another
- * model's: a new generation, after a confirm; or not 100 per level: filled in place) or its levels' missing or older cards. The
+ * model's or not 100 per level: a new generation from scratch, after a confirm) or its levels' missing or older cards. The
  * newest model's work is never made again. Each uses its kind's max; its run shows in the top
  * panel of that job.
  */
@@ -45,7 +45,7 @@ export function CourseRunButton({
           count={counts.catalogs}
           settings={{ maxItems: 1 }}
           what={catalogRunWhat(r)}
-          confirm={r.noCatalog || r.catalog === 'current' ? undefined : catalogAgainMessage(r, textModel)}
+          confirm={r.noCatalog ? undefined : catalogAgainMessage(r, textModel)}
         />
       )
     case 'cards':

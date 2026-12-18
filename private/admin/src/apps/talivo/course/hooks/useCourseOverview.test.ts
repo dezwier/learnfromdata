@@ -137,7 +137,7 @@ describe('100 cards per level', () => {
     expect([row.short, needsCatalogRun(row), row.total]).toEqual([false, false, 100])
   })
 
-  it('the current model\'s catalog short or long in a level is filled, whatever the CEFR filter', () => {
+  it('the current model\'s catalog short or long in a level is made again, whatever the CEFR filter', () => {
     for (const total of [80, 101]) {
       const [row] = toCourseTableRows([...full.slice(0, 5), { ...full[5], total }], ['A1'], 'gpt-x')
       expect([row.catalog, row.short, needsCatalogRun(row)]).toEqual(['current', true, true])
@@ -178,7 +178,7 @@ describe('runCounts', () => {
     const full = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'].map((cefr) => ({ ...base, cefr, total: LEVEL_SIZE }))
     const older = { ...base, stem: 'n-l', native: 'n', learning: 'l', catalog_llm_model: 'old' }
     expect(runCounts(toCourseTableRows([...full, noCatRow, older], [], 'gpt-x'), none).catalogs).toBe(2)
-    // base alone is A1 80: the current model's catalog, filled
+    // base alone is A1 80: the current model's catalog, made again
     expect(runCounts(toCourseTableRows([base, noCatRow, older], [], 'gpt-x'), none).catalogs).toBe(3)
   })
 
@@ -190,6 +190,6 @@ describe('runCounts', () => {
     const rows = toCourseTableRows([{ ...base, users: 0 }, { ...noCatRow, users: 0 }], [], 'gpt-x')
     expect(runCounts(rows, none)).toEqual({ catalogs: 0, cards: 0 })
     expect(runCounts(rows, { ...none, usersOnly: true })).toEqual({ catalogs: 0, cards: 0 })
-    expect(runCounts(rows, { ...none, usersOnly: false })).toEqual({ catalogs: 2, cards: 30 }) // base: filled
+    expect(runCounts(rows, { ...none, usersOnly: false })).toEqual({ catalogs: 2, cards: 30 }) // base: made again
   })
 })

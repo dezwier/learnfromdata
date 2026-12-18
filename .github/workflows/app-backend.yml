@@ -82,17 +82,38 @@ jobs:
           pipx run "ruff==$RUFF_VERSION" check --config "$RUNNER_TEMP/ruff.toml" --output-format github .
 
       - uses: actions/setup-python@v6
+        id: python
         with:
           python-version: ${{ inputs.python-version }}
-          cache: pip
-          cache-dependency-path: |
-            ${{ inputs.directory }}/requirements*.txt
-            ${{ inputs.directory }}/pyproject.toml
+
+      # The installed packages are kept between runs, by what decides them: the Python version, the
+      # install command and every requirements/pyproject file. Unchanged, Install is skipped (pip
+      # would download and build the lfd packages from GitHub again, ~35 s).
+      - name: Packages key
+        id: packages
+        env:
+          INSTALL: ${{ inputs.install }}
+          PYTHON: ${{ steps.python.outputs.python-version }}
+        run: |
+          files=$(find . \( -name .git -o -name node_modules -o -name .venv \) -prune -o \
+            \( -name 'requirements*.txt' -o -name pyproject.toml -o -name setup.py -o -name setup.cfg \) -type f -print | sort)
+          hash=$( { echo "$PYTHON $INSTALL"; cat $files; } | sha256sum | cut -c1-16)
+          echo "key=packages-$RUNNER_OS-$PYTHON-$hash" >> "$GITHUB_OUTPUT"
+          echo "$HOME/.venv-ci/bin" >> "$GITHUB_PATH"
+
+      - uses: actions/cache@v4
+        id: venv
+        with:
+          path: ~/.venv-ci
+          key: ${{ steps.packages.outputs.key }}
 
       - name: Install
+        if: steps.venv.outputs.cache-hit != 'true'
         env:
           INSTALL: ${{ inputs.install }}
         run: |
+          python -m venv ~/.venv-ci
+          . ~/.venv-ci/bin/activate
           python -m pip install -q --upgrade pip
           if [ -n "$INSTALL" ]; then
             sh -c "$INSTALL"

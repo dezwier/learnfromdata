@@ -9,7 +9,7 @@ The same checks in every app, defined once here. Each app has two short workflow
 | [`app-backend.yml`](../../.github/workflows/app-backend.yml) | file sizes (Python), ruff with [`ruff.toml`](ruff.toml), install, the app's own checks, pytest on Postgres 16 |
 | [`app-flutter.yml`](../../.github/workflows/app-flutter.yml) | file sizes (Dart), `flutter pub get`, `flutter analyze --no-fatal-infos` (warnings fail), the app's own checks, the tests |
 
-Both cancel a run when a newer push to the same branch starts one. With `shared-ref` set, they first move every learnfromdata pin to that commit (Shared latest, below). pip and pub caches are kept between runs.
+Both cancel a run when a newer push to the same branch starts one. With `shared-ref` set, they first move every learnfromdata pin to that commit (Shared latest, below). The backend's installed packages are kept between runs and Install is skipped until the Python version, the install command or a requirements/pyproject file changes; the pub cache is kept too. The test Postgres runs without fsync. Tests start from emptied tables (`lfd_api.testing.clear_database`), not ones dropped and made again: rebuilding ~50 tables before each test was most of a suite's time.
 
 ## In each app
 

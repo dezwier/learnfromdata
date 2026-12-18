@@ -98,12 +98,11 @@ def test_events_compare_with_the_period_before():
     assert items["share"]["count"] == 0 and items["share"]["prev_count"] == 1
 
 
-def test_forget_and_prune():
+def test_forget():
     a = make()
     a.track(7, "purchase", {"product": "premium_year"})
     put(a, "8", date(2024, 1, 1))
-    assert a.forget(7) == 1
-    assert a.prune(keep_days=400) == 1 and count(a) == 0
+    assert a.forget(7) == 1 and count(a) == 1
 
 
 def test_endpoint_uses_the_user_else_the_install():

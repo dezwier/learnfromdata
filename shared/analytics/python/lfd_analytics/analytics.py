@@ -188,12 +188,6 @@ class Analytics:
         with self.engine.begin() as conn:
             return conn.execute(delete(self.table).where(self.table.c.who == str(who))).rowcount or 0
 
-    def prune(self, keep_days: int = 400) -> int:
-        """Deletes events older than `keep_days` (a scheduled job)."""
-        cutoff = datetime.now(timezone.utc) - timedelta(days=keep_days)
-        with self.engine.begin() as conn:
-            return conn.execute(delete(self.table).where(self.table.c.at < cutoff)).rowcount or 0
-
     # ------------------------------------------------------------------ reading
 
     def _days(self, since: date) -> dict[str, set[date]]:

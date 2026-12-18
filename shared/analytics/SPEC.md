@@ -19,7 +19,7 @@ One row per event in `lfd_events`: `who`, `name`, `at` (UTC), `props`, `platform
   that matter (finished the first lesson, created a card, shared, opened premium), not every tap.
 - `props`: a few small values (strings, numbers, true/false), at most 1000 bytes. Never names,
   emails, free text or anything a person typed.
-- Events are deleted with the account (`forget`), and after 400 days (`prune`, a scheduled job).
+- Events are deleted with the account (`forget`); they are kept as long as the account is.
 
 ## The figures (admin)
 
@@ -39,7 +39,6 @@ api_router.include_router(events_router(analytics, user_id=optional_user_id))
 
 analytics.track(user.id, "purchase_verified", {"product": "premium_year"})   # from the server; never raises on a database error
 analytics.forget(user.id)                           # in the app's account deletion
-analytics.prune(keep_days=400)                      # a weekly scheduled job
 AdminApp(..., analytics=analytics)                  # the Analytics page
 ```
 

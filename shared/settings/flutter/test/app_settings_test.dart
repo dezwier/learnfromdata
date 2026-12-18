@@ -31,17 +31,19 @@ void main() {
     expect(s.language, isNull);
   });
 
-  test('language: device first, stored after, invalid falls back', () async {
+  test('language: first device language the app has, stored after, invalid falls back', () async {
     SharedPreferences.setMockInitialValues({});
-    var s = await AppSettings.load(languages: ['en', 'nl'], deviceLanguage: 'nl');
+    var s = await AppSettings.load(languages: ['en', 'nl'], deviceLanguages: ['nl']);
     expect(s.locale, const Locale('nl'));
-    s = await AppSettings.load(languages: ['en', 'nl'], deviceLanguage: 'fr');
+    s = await AppSettings.load(languages: ['en', 'nl'], deviceLanguages: ['fr', 'nl']);
+    expect(s.language, 'nl');
+    s = await AppSettings.load(languages: ['en', 'nl'], deviceLanguages: ['fr']);
     expect(s.language, 'en');
     await s.setLanguage('nl');
-    s = await AppSettings.load(languages: ['en', 'nl'], deviceLanguage: 'en');
+    s = await AppSettings.load(languages: ['en', 'nl'], deviceLanguages: ['en']);
     expect(s.language, 'nl');
     SharedPreferences.setMockInitialValues({'app_language': 'xx'});
-    s = await AppSettings.load(languages: ['en', 'nl'], deviceLanguage: 'nl');
+    s = await AppSettings.load(languages: ['en', 'nl'], deviceLanguages: ['nl']);
     expect(s.language, 'en');
     expect((await SharedPreferences.getInstance()).getString('app_language'), 'en');
   });
@@ -55,7 +57,7 @@ void main() {
 
   testWidgets('rows change the settings', (tester) async {
     SharedPreferences.setMockInitialValues({});
-    final s = await AppSettings.load(languages: ['en', 'nl'], deviceLanguage: 'en');
+    final s = await AppSettings.load(languages: ['en', 'nl'], deviceLanguages: ['en']);
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
         body: Column(children: [

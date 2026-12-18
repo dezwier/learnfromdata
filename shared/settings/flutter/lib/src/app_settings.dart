@@ -38,12 +38,12 @@ class AppSettings extends ChangeNotifier {
   ThemeMode _themeMode;
   String? _language;
 
-  /// [defaultThemeMode] applies until the user picks one. [deviceLanguage]
-  /// is for tests; it defaults to the device's language.
+  /// [defaultThemeMode] applies until the user picks one. [deviceLanguages]
+  /// is for tests; it defaults to the device's preferred languages, in order.
   static Future<AppSettings> load({
     List<String> languages = const [],
     ThemeMode defaultThemeMode = ThemeMode.system,
-    String? deviceLanguage,
+    List<String>? deviceLanguages,
   }) async {
     final prefs = await SharedPreferences.getInstance();
     final themeMode =
@@ -54,11 +54,15 @@ class AppSettings extends ChangeNotifier {
       if (stored != null && languages.contains(stored)) {
         language = stored;
       } else {
-        final device = deviceLanguage ??
-            WidgetsBinding.instance.platformDispatcher.locale.languageCode;
-        // First open: the device's language when the app has it.
-        language = stored == null && languages.contains(device)
-            ? device
+        final device = deviceLanguages ??
+            [
+              for (final l in WidgetsBinding.instance.platformDispatcher.locales)
+                l.languageCode,
+            ];
+        // Until the user picks one: the first of the device's preferred
+        // languages that the app has (French then German: German).
+        language = stored == null
+            ? device.firstWhere(languages.contains, orElse: () => languages.first)
             : languages.first;
         if (stored != null) await prefs.setString(languageKey, language);
       }

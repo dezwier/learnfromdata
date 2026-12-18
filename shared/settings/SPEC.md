@@ -7,7 +7,7 @@ The App tab in every app (Talivo, Mesozoica, Encyclopia, Cycle Travels, and any 
 | Setting | Key (SharedPreferences) | Values | Default |
 | --- | --- | --- | --- |
 | Appearance | `theme_mode` | `light`, `dark`, `system` | the app's (`system`; Cycle Travels `light`; Mesozoica dark) |
-| App language | `app_language` | one of the app's language codes | the device's language if the app has it, else the app's first language |
+| App language | `app_language` | one of the app's language codes | the first of the device's preferred languages that the app has, else the app's first language; until the user picks one it follows the device |
 
 Not synced to the account: a device keeps its own appearance and language, signed in or not.
 
@@ -18,6 +18,8 @@ final settings = await AppSettings.load(languages: ['en', 'nl'], defaultThemeMod
 ```
 
 in `main()` before `runApp` (the splash already knows dark or light). Provide it (`ChangeNotifierProvider.value`) and drive `MaterialApp` from it: `themeMode: settings.themeMode`, `locale: settings.locale` (null without languages: the device's).
+
+A translated app also declares its languages to the phone, the same codes as `languages`: iOS `CFBundleLocalizations` in `ios/Runner/Info.plist` and `knownRegions` in the Xcode project (the App Store's Languages line, the per-app language in iOS Settings, the native dialogs); Android `res/xml/locales_config.xml` with `android:localeConfig` on `<application>` (the per-app language on Android 13+).
 
 In the App tab:
 

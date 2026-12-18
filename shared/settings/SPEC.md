@@ -7,7 +7,7 @@ The App tab in every app (Talivo, Mesozoica, Encyclopia, Cycle Travels, and any 
 | Setting | Key (SharedPreferences) | Values | Default |
 | --- | --- | --- | --- |
 | Appearance | `theme_mode` | `light`, `dark`, `system` | the app's (`system`; Cycle Travels `light`; Mesozoica dark) |
-| App language | `app_language` | one of the app's language codes | the first of the device's preferred languages that the app has, else the app's first language; until the user picks one it follows the device |
+| App language | `app_language` | one of the app's language codes: `en`, or a regional variant `en_US` | the first of the device's preferred languages that the app has (its regional variant if the app has that: a device in en-US gets `en_US`, one in en-GB `en`), else the app's first language; until the user picks one it follows the device |
 
 Not synced to the account: a device keeps its own appearance and language, signed in or not.
 

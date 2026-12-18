@@ -48,6 +48,27 @@ void main() {
     expect((await SharedPreferences.getInstance()).getString('app_language'), 'en');
   });
 
+  test('language: a regional variant when the app has it, else the language', () async {
+    const langs = ['en', 'en_US', 'nl', 'nl_NL', 'pt', 'pt_PT'];
+    Future<AppSettings> device(List<String> d) async {
+      SharedPreferences.setMockInitialValues({});
+      return AppSettings.load(languages: langs, deviceLanguages: d);
+    }
+
+    expect((await device(['en_US'])).language, 'en_US');
+    expect((await device(['en_US'])).locale, const Locale('en', 'US'));
+    expect((await device(['en_GB'])).language, 'en');
+    expect((await device(['nl_BE'])).language, 'nl');
+    expect((await device(['nl_NL'])).language, 'nl_NL');
+    expect((await device(['pt_BR'])).language, 'pt');
+    expect((await device(['fr_FR', 'pt_PT'])).language, 'pt_PT');
+    expect((await device(['nl'])).language, 'nl');
+    final s = await device(['en']);
+    expect(s.supportedLocales, contains(const Locale('pt', 'PT')));
+    await s.setLanguage('nl_NL');
+    expect(s.locale, const Locale('nl', 'NL'));
+  });
+
   test('fixed: not saved', () async {
     final s = AppSettings.fixed(languages: ['en', 'nl']);
     expect(s.language, 'en');

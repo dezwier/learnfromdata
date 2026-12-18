@@ -31,15 +31,17 @@ class AppSettings extends ChangeNotifier {
         _themeMode = themeMode,
         _language = language ?? (languages.isEmpty ? null : languages.first);
 
-  /// UI language codes the app is translated into; the first is the fallback.
-  /// Empty: the app has no language setting.
+  /// UI languages the app is translated into, as `en` or, for a regional
+  /// variant, `en_US`; the first is the fallback. Empty: the app has no
+  /// language setting.
   final List<String> languages;
 
   ThemeMode _themeMode;
   String? _language;
 
   /// [defaultThemeMode] applies until the user picks one. [deviceLanguages]
-  /// is for tests; it defaults to the device's preferred languages, in order.
+  /// is for tests (`en_US`, `fr`); it defaults to the device's preferred
+  /// languages, in order.
   static Future<AppSettings> load({
     List<String> languages = const [],
     ThemeMode defaultThemeMode = ThemeMode.system,
@@ -57,12 +59,13 @@ class AppSettings extends ChangeNotifier {
         final device = deviceLanguages ??
             [
               for (final l in WidgetsBinding.instance.platformDispatcher.locales)
-                l.languageCode,
+                _code(l),
             ];
         // Until the user picks one: the first of the device's preferred
-        // languages that the app has (French then German: German).
+        // languages that the app has (French then German: German), its
+        // regional variant if the app has that (en_US), else the language (en).
         language = stored == null
-            ? device.firstWhere(languages.contains, orElse: () => languages.first)
+            ? _match(device, languages) ?? languages.first
             : languages.first;
         if (stored != null) await prefs.setString(languageKey, language);
       }
@@ -91,9 +94,28 @@ class AppSettings extends ChangeNotifier {
   String? get language => _language;
 
   /// For `MaterialApp.locale`; null (the device's) when the app has no language setting.
-  Locale? get locale => _language == null ? null : Locale(_language!);
+  Locale? get locale => _language == null ? null : localeOf(_language!);
 
-  List<Locale> get supportedLocales => [for (final code in languages) Locale(code)];
+  List<Locale> get supportedLocales => [for (final code in languages) localeOf(code)];
+
+  /// `en_US` is Locale('en', 'US'), `en` is Locale('en').
+  static Locale localeOf(String code) {
+    final parts = code.split('_');
+    return Locale(parts.first, parts.length > 1 ? parts[1] : null);
+  }
+
+  static String _code(Locale l) => l.countryCode == null || l.countryCode!.isEmpty
+      ? l.languageCode
+      : '${l.languageCode}_${l.countryCode}';
+
+  static String? _match(List<String> device, List<String> languages) {
+    for (final code in device) {
+      if (languages.contains(code)) return code;
+      final base = code.split(RegExp('[_-]')).first;
+      if (languages.contains(base)) return base;
+    }
+    return null;
+  }
 
   Future<void> setLanguage(String code) async {
     if (!languages.contains(code) || code == _language) return;

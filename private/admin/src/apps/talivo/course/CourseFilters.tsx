@@ -1,10 +1,11 @@
 import { MultiSelectDropdown } from '../../../components/MultiSelectDropdown'
+import { PromptFilter } from '../cards/PromptFilter'
 import { MISSING_MODEL, type CourseOverviewState } from './hooks/useCourseOverview'
 
 function modelNote(model: string) {
   if (!model) return 'Choose a generation model separately for catalogs and cards.'
   if (model === MISSING_MODEL) return 'Only pairs without a catalog and cards without content.'
-  return 'Only this model’s work. Each run skips complete work by its selected model.'
+  return 'Only this model’s work. Choose the generation model separately.'
 }
 
 function CourseModelFilter({ c }: { c: CourseOverviewState }) {
@@ -38,6 +39,7 @@ export function CourseFilters({ c }: { c: CourseOverviewState }) {
         Only pairs with users
       </label>
       <CourseModelFilter c={c} />
+      <PromptFilter value={c.promptStatus} onChange={c.setPromptStatus} />
       <MultiSelectDropdown
         title="CEFR"
         loading={loading}

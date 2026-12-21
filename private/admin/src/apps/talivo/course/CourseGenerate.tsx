@@ -9,8 +9,8 @@ const REFRESH_KEY = ['admin', 'course'] as const
  * filters and the users check leave. */
 export function CourseGenerate({ c, gen }: { c: CourseOverviewState; gen: CourseGenerateState }) {
   const loading = c.query.isPending || c.query.isFetching
-  const filters = courseFilters(c.natives, c.learning, c.cefr, c.usersOnly, c.model)
-  const noCatalogFilters = courseFilters(c.natives, c.learning, [], c.usersOnly, c.model)
+  const filters = courseFilters(c.natives, c.learning, c.cefr, c.usersOnly, c.model, c.promptStatus)
+  const noCatalogFilters = courseFilters(c.natives, c.learning, [], c.usersOnly, c.model, c.promptStatus)
   const candidates = c.counts
   return (
     <>
@@ -18,7 +18,7 @@ export function CourseGenerate({ c, gen }: { c: CourseOverviewState; gen: Course
       <GeneratePanel
         jobType={COURSE_JOBS.catalogs}
         title="Generate catalogs"
-        what={`catalogs (${c.usersOnly ? 'pairs with users' : 'every pair'}: none yet, another model's, or not 100 per level)`}
+        what={c.promptStatus ? 'matching catalogs (all levels, existing progress preserved)' : `catalogs (${c.usersOnly ? 'pairs with users' : 'every pair'}: none yet, another model's, or not 100 per level)`}
         candidates={candidates.catalogs}
         candidatesLoading={loading}
         filters={noCatalogFilters}

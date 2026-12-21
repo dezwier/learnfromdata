@@ -139,3 +139,13 @@ it('keeps the generation model independent of the model filter', () => {
   expect(body.filters.model).toBe('gpt-6.1-terra')
   expect(body.generation_model).toBe('gpt-6-luna')
 })
+
+it('carries the prompt filter through row runs and bulk runs', () => {
+  const match = { ...row, promptStatus: 'outdated' as const }
+  expect(rowRuns(match)).toEqual({ catalogs: 1, cards: row.total })
+  expect(catalogAgainMessage(match, row.model)).toContain('keep their generation')
+  for (const filters of [rowFilters(match), courseFilters([], [], [], true, '', 'outdated')]) {
+    expect(startRunBody({ jobType: 'theory_card', maxItems: 5, filters }).filters.prompt_status).toBe('outdated')
+    expect(startRunBody({ jobType: 'vocab_image', maxItems: 5, filters }).filters.prompt_status).toBeUndefined()
+  }
+})

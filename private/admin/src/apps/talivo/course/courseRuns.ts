@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { CardsFilters, RunJobType } from '../lib/contracts/adminCardsContract'
 import type { GenerateSettings } from '../cards/runs'
-import { LEVEL_SIZE, needsCatalogRun, type CourseTableRow } from './hooks/useCourseOverview'
+import { cardsToRun, LEVEL_SIZE, needsCatalogRun, type CourseTableRow } from './hooks/useCourseOverview'
 
 /** The Course tab's generate runs: which job each kind is, and its max. */
 export type CourseKind = 'catalogs' | 'cards'
@@ -33,8 +33,10 @@ export function courseFilters(
   cefr: string[],
   usersOnly = true,
   model = '',
+  promptStatus?: CardsFilters['promptStatus'],
 ): CardsFilters {
   return {
+    ...(promptStatus ? { promptStatus } : {}),
     topicIds: [],
     cefr,
     wordTypes: [],
@@ -54,14 +56,14 @@ export function courseFilters(
 export function rowRuns(r: CourseTableRow): Record<CourseKind, number> {
   return {
     catalogs: needsCatalogRun(r) ? 1 : 0,
-    cards: r.missing + r.older,
+    cards: cardsToRun(r),
   }
 }
 
 /** The run filters narrowed to the row: its pair, and its levels (a catalog run ignores them).
  * A pair no user has is made only with the users check off (the table shows it only then). */
 export function rowFilters(r: CourseTableRow, model = ''): CardsFilters {
-  return courseFilters([r.native], [r.learning], r.cefr, r.users > 0, model)
+  return courseFilters([r.native], [r.learning], r.cefr, r.users > 0, model, r.promptStatus)
 }
 
 /** A row's pair and levels, e.g. "en → it A1, A2" or "en → it" for all levels. */
@@ -72,6 +74,9 @@ export function rowName(r: CourseTableRow): string {
 /** The confirm before a pair's catalog is made again: its cards then have to be made anew. The old
  * one is deleted when the same model made it (the job replaces it), else it stays for its users. */
 export function catalogAgainMessage(r: CourseTableRow, model: string | undefined): string {
+  if (r.promptStatus) {
+    return `Refresh the entire catalog for ${r.native} → ${r.learning}? Existing learners keep their generation. The new catalog starts without cards.`
+  }
   return (
     `Make a new catalog for ${r.native} → ${r.learning}${model ? ` with ${model}` : ''}?\n\n` +
     (r.short ? `The current one is not ${LEVEL_SIZE} per level (${levelTotalsLabel(r.levelTotals)}).\n` : '') +

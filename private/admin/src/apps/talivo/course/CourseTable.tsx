@@ -3,6 +3,7 @@ import { fmt, STATE_COLORS, stateLabel, USER_COLORS } from '../cards/format'
 import { CourseRunButton } from './CourseRowRuns'
 import { levelTotalsLabel, speakersLabel, type CourseGenerateState } from './courseRuns'
 import {
+  cardsToRun,
   LEVEL_SIZE,
   needsCatalogRun,
   pairName,
@@ -100,12 +101,13 @@ export function CourseTable({ c, gen }: { c: CourseOverviewState; gen: CourseGen
             </button>
           </div>
           <p className="muted">
+            {c.promptStatus ? 'A catalog matches if any level matches. Refreshing it creates a complete new generation. Card counts cover matching content in the selected levels of the latest generation.' : <>
             Native → learning, most users first, then most speakers of both languages (the order the
             runs make them in). The catalog (all levels) and the cards of {levels}{' '}
             in its latest generation, by model (the model filter keeps one model&apos;s work);
             Generate makes what is missing or another model&apos;s, with the max above (a new
             catalog asks first), and makes a new catalog for one that is not {LEVEL_SIZE} cards in every level. Each run skips work already made by its selected model. Cards also makes
-            older generations users are still on, so a run may hold a few more.
+            older generations users are still on, so a run may hold a few more.</>}
           </p>
           <Legend models={c.modelOptions} />
         </div>
@@ -150,7 +152,7 @@ export function CourseTable({ c, gen }: { c: CourseOverviewState; gen: CourseGen
                     </td>
                     <td>
                       <span className="course-cell-run">
-                        <CatalogBox r={r} model={c.catalogModel} />
+                        {r.promptStatus && !r.catalogMatches ? '—' : <CatalogBox r={r} model={c.catalogModel} />}
                         {needsCatalogRun(r) && (
                           <CourseRunButton r={r} kind="catalog" gen={gen} textModel={c.catalogModel} model={c.model} />
                         )}
@@ -159,7 +161,7 @@ export function CourseTable({ c, gen }: { c: CourseOverviewState; gen: CourseGen
                     <td>
                       <span className="course-cell-run">
                         <CardsBar r={r} model={model} />
-                        {r.missing + r.older > 0 && (
+                        {cardsToRun(r) > 0 && (
                           <CourseRunButton r={r} kind="cards" gen={gen} textModel={model} model={c.model} />
                         )}
                       </span>

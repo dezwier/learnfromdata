@@ -203,3 +203,24 @@ it('uses independent catalog and card models for the candidate counts', () => {
   expect(filtered.cardModels).toEqual({ 'gpt-x': 50 })
   expect(filtered.older).toBe(50)
 })
+
+describe('prompt version filtering', () => {
+  it('counts matching cards even for the current model, separately from catalog instructions', () => {
+    const level = { ...base, catalog_prompt_status: 'current', card_prompt_models: { outdated: { 'gpt-x': 4, old: 3 } } }
+    const rows = toCourseTableRows([level, noCatRow], [], 'gpt-x', 'gpt-x', 'gpt-x', 'outdated')
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ total: 4, current: 4, older: 0, missing: 0, catalogMatches: false })
+    expect(runCounts(rows, { natives: [], learning: [] })).toEqual({ catalogs: 0, cards: 4 })
+    expect(toCourseTableRows([level], ['B1'], 'gpt-x', '', 'gpt-x', 'outdated')).toHaveLength(0)
+  })
+
+  it('keeps a catalog if any level is untracked and excludes missing card content', () => {
+    const levels = [
+      { ...base, catalog_prompt_status: 'untracked' },
+      { ...base, cefr: 'B1', catalog_prompt_status: 'current' },
+    ]
+    const rows = toCourseTableRows(levels, ['B1'], 'gpt-x', '', 'gpt-x', 'untracked')
+    expect(rows[0]).toMatchObject({ catalogMatches: true, total: 0, levelTotals: { A1: 80, B1: 80 } })
+    expect(runCounts(rows, { natives: [], learning: [] })).toEqual({ catalogs: 1, cards: 0 })
+  })
+})

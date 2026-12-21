@@ -5,6 +5,7 @@ import type {
   CardsLevel,
   EntryKind,
 } from '../lib/contracts/adminCardsContract'
+import { PromptFilter } from './PromptFilter'
 import { defaultFilters, EMPTY_FILTERS, LEVELS } from './filters'
 
 const MODEL_NOTES = {
@@ -164,6 +165,12 @@ export function CardsSidebar({
             newest={dims?.text_model}
             onChange={(v) => set('model', v)}
           />
+          <PromptFilter value={filters.promptStatus ?? ''} onChange={(v) => set('promptStatus', v)} />
+          {level === 'lemmas' && filters.promptStatus && (
+            <p className="muted cards-level-note">
+              Refreshing a lemma clears breakdowns for that version.
+            </p>
+          )}
           <label className="cards-filter-check">
             <input
               type="checkbox"

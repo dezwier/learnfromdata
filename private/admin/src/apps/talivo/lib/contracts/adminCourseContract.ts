@@ -9,6 +9,8 @@ export type CourseCoverageRow = {
   cefr: string
   generation: number
   catalog_llm_model: string
+  catalog_prompt_status?: string
+  card_prompt_models?: Record<string, Record<string, number>>
   total: number
   current: number
   older: number

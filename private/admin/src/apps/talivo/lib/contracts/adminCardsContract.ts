@@ -5,7 +5,10 @@ import { apiFetch } from '../../../../lib/api'
 export type CardsLevel = 'concepts' | 'lemmas' | 'cards'
 export type EntryKind = 'word' | 'sentence'
 
+export type PromptStatus = '' | 'outdated' | 'untracked'
+
 export type CardsFilters = {
+  promptStatus?: PromptStatus
   topicIds: number[]
   cefr: string[]
   wordTypes: string[]
@@ -168,6 +171,7 @@ export function filtersQuery(f: CardsFilters): URLSearchParams {
   for (const n of f.natives) q.append('native', n)
   for (const k of f.entryKinds) q.append('entry_kind', k)
   if (f.userLanguages) q.set('user_languages', 'true')
+  if (f.promptStatus) q.set('prompt_status', f.promptStatus)
   if (f.model) q.set('model', f.model)
   if (f.imageModel) q.set('image_model', f.imageModel)
   return q
@@ -241,6 +245,7 @@ function filtersBody(f: CardsFilters) {
     user_languages: f.userLanguages,
     model: f.model,
     image_model: f.imageModel,
+    ...(f.promptStatus ? { prompt_status: f.promptStatus } : {}),
   }
 }
 
@@ -251,13 +256,13 @@ export type StartRunArgs = {
   filters: CardsFilters
 }
 
-/** The run request. What the current model made is never made again: there is no remake. */
+/** Only explicit prompt filters request a refresh of existing work. */
 export function startRunBody(args: StartRunArgs) {
   return {
     job_type: args.jobType,
     ...(args.generationModel ? { generation_model: args.generationModel } : {}),
     max_items: args.maxItems,
-    filters: filtersBody(args.filters),
+    filters: filtersBody(args.jobType === 'vocab_image' ? { ...args.filters, promptStatus: '' } : args.filters),
   }
 }
 

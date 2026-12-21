@@ -1,52 +1,46 @@
 # Tests of the shared Python packages (shared/*/python) and the private services (private/*).
+# One job (each job is billed as at least a minute, and a package's tests take seconds): lint,
+# then the packages this push changed and those that install them for their tests
+# (scripts/python_packages_to_test.py). Run by hand, it tests every package.
 name: Python packages
 
 on:
   push:
     branches: [main]
-    paths: ["shared/*/python/**", "private/**", "shared/ci/ruff.toml", "scripts/test_python_package.sh", ".github/workflows/python.yml"]
+    paths: ["shared/*/python/**", "private/**", "shared/ci/ruff.toml", "scripts/test_python_package.sh", "scripts/python_packages_to_test.py", ".github/workflows/python.yml"]
   workflow_dispatch:
 
 jobs:
-  lint:
+  test:
+    name: Lint and test
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       # The same baseline and version as the apps (app-backend.yml).
       - run: pipx run "ruff==0.16.9" check --config shared/ci/ruff.toml --output-format github shared private
-
-  test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        package:
-          - shared/account/python
-          - shared/admin/python
-          - shared/analytics/python
-          - shared/api/python
-          - shared/app_check/python
-          - shared/billing/python
-          - shared/config/python
-          - shared/errors/python
-          - shared/feedback/python
-          - shared/images/python
-          - shared/jobs/python
-          - shared/llm/python
-          - shared/media/python
-          - shared/moderation/python
-          - shared/notifications/python
-          - shared/premium/python
-          - shared/social/python
-          - private/accounting
-          - private/auth
-          - private/code
-          - private/platform
-    steps:
-      - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: VENV_DIR=/tmp/venv sh scripts/test_python_package.sh ${{ matrix.package }}
+      - name: Packages to test
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != push ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            python3 scripts/python_packages_to_test.py --all > "$RUNNER_TEMP/packages"
+          else
+            git diff --name-only "$BEFORE" "$GITHUB_SHA" | python3 scripts/python_packages_to_test.py > "$RUNNER_TEMP/packages"
+          fi
+          { echo "Testing:"; sed 's/^/- /' "$RUNNER_TEMP/packages"; } >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/packages"
+      - name: Test
+        run: |
+          failed=""
+          while read -r pkg; do
+            echo "::group::$pkg"
+            VENV_DIR="$RUNNER_TEMP/venv-$(echo "$pkg" | tr / _)" sh scripts/test_python_package.sh "$pkg" || failed="$failed $pkg"
+            echo "::endgroup::"
+          done < "$RUNNER_TEMP/packages"
+          [ -z "$failed" ] || { echo "::error::Failed:$failed"; exit 1; }

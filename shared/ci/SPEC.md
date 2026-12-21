@@ -9,18 +9,15 @@ The same checks in every app, defined once here. Each app has two short workflow
 | [`app-backend.yml`](../../.github/workflows/app-backend.yml) | file sizes (Python), ruff with [`ruff.toml`](ruff.toml), install, the app's own checks, pytest on Postgres 16 |
 | [`app-flutter.yml`](../../.github/workflows/app-flutter.yml) | file sizes (Dart), `flutter pub get`, `flutter analyze --no-fatal-infos` (warnings fail), the app's own checks, the tests |
 
-Both cancel a run when a newer push to the same branch starts one. With `shared-ref` set, they first move every learnfromdata pin to that commit (Shared latest, below). The backend's installed packages are kept between runs and Install is skipped until the Python version, the install command or a requirements/pyproject file changes; the pub cache is kept too. The test Postgres runs without fsync. Tests start from emptied tables (`lfd_api.testing.clear_database`), not ones dropped and made again: rebuilding ~50 tables before each test was most of a suite's time.
+Both cancel a run when a newer one starts for the same branch (a nightly run's Shared latest jobs have their own group). With `shared-ref` set, they first move every learnfromdata pin to that commit (Shared latest, below). The backend's installed packages are kept between runs and Install is skipped until the Python version, the install command or a requirements/pyproject file changes; the pub cache is kept too. The test Postgres runs without fsync. Tests start from emptied tables (`lfd_api.testing.clear_database`), not ones dropped and made again: rebuilding ~50 tables before each test was most of a suite's time.
 
 ## In each app
 
-`.github/workflows/backend.yml` and `.github/workflows/flutter.yml`, each running only when its own folder changes:
+`.github/workflows/backend.yml` and `.github/workflows/flutter.yml`, run by `nightly.yml` (below), on pull requests that change their folder, and by hand. Not on every push: GitHub bills each job in a private repo by the minute, and the sessions run the tests before they push.
 
 ```yaml
 name: Backend
 on:
-  push:
-    branches: [main]
-    paths: ["backend/**", ".github/workflows/backend.yml"]
   pull_request:
     paths: ["backend/**", ".github/workflows/backend.yml"]
   workflow_dispatch:
@@ -47,14 +44,18 @@ jobs:
 | Encyclopia | `backend`, Python 3.12 | `flutter` | |
 | Cycle Travels | `backend` | `frontend` | |
 
-## Shared latest: every app on a shared change, before it moves there
+## Nightly: the app's CI, and Shared latest
 
-An app takes every learnfromdata package from one commit, and `make shared` moves it to the newest. So a change to `shared/` would only meet an app's tests on that move. **Shared latest** runs them earlier:
+`nightly.yml`, in each app, runs at 04:23 UTC on `development` (the default branch). Its first job, [`app-nightly-plan.yml`](../../.github/workflows/app-nightly-plan.yml), decides what runs, so a night with nothing new costs one minute:
 
-- [`apps-shared.yml`](../../.github/workflows/apps-shared.yml), here: on a push to main that changes a shared package (or these workflows), it starts `shared-latest.yml` in each app with that commit. It needs the secret `APPS_DISPATCH_TOKEN`: a fine-grained token with **Actions: read and write** on the four app repos ([create one](https://github.com/settings/personal-access-tokens/new), then [add it here](https://github.com/dezwier/learnfromdata/settings/secrets/actions/new)). Without it, the run says so and passes.
-- `shared-latest.yml`, in each app: [`app-shared-resolve.yml`](../../.github/workflows/app-shared-resolve.yml) picks the commit (the one given, else learnfromdata's main) and skips when the app is already on it; then the app's own `backend.yml` and `flutter.yml` run with `shared-ref`, which moves every pin to that commit first (`deploy shared <commit>` with `NO_PUB_GET=1`, nothing committed). It also runs every night, so a missing token only delays the news.
+- **Backend / Flutter**: the app's own `backend.yml` and `flutter.yml`, unless the exact contents of what their tests depend on (`backend-paths`, `flutter-paths`: the folders and files their old push filters named) already passed. On success, `app-backend.yml` / `app-flutter.yml` remember that key (`tested-key`, a GitHub Actions cache entry).
+- **Shared latest**: an app takes every learnfromdata package from one commit, and `make shared` moves it to the newest, so a change to `shared/` would only meet an app's tests on that move. Shared latest runs them earlier: `backend.yml` and `flutter.yml` with `shared-ref`, learnfromdata's main (or the commit given), which moves every pin to that commit first (`deploy shared <commit>` with `NO_PUB_GET=1`, nothing committed). Skipped when the app is already on that commit, or that commit already passed for this app.
 
-A red Shared latest means: fix the shared change, or fix the app before `make shared`. Its summary links the commits in between. Each app's two workflow files carry `workflow_call` with the `shared-ref` input so that `shared-latest.yml` can call them:
+`make promote` (`deploy promote`) starts `nightly.yml` on `development` without Shared latest and waits for it: production only gets a commit whose code passed. Right after a nightly run it has nothing left to test and takes a minute. An older commit than `development`'s head needs a passed nightly run of its own.
+
+[`apps-shared.yml`](../../.github/workflows/apps-shared.yml), here, by hand: starts every app's `nightly.yml` with Shared latest on a learnfromdata commit now, instead of waiting for the night. It needs the secret `APPS_DISPATCH_TOKEN`: a fine-grained token with **Actions: read and write** on the four app repos ([create one](https://github.com/settings/personal-access-tokens/new), then [add it here](https://github.com/dezwier/learnfromdata/settings/secrets/actions/new)).
+
+A red Shared latest means: fix the shared change, or fix the app before `make shared`. Its summary links the commits in between. Each app's two workflow files carry `workflow_call` with the `shared-ref` and `tested-key` inputs so that `nightly.yml` can call them:
 
 ```yaml
   workflow_call:
@@ -62,20 +63,24 @@ A red Shared latest means: fix the shared change, or fix the app before `make sh
       shared-ref:
         type: string
         default: ""
+      tested-key:
+        type: string
+        default: ""
 jobs:
   backend:
     uses: dezwier/learnfromdata/.github/workflows/app-backend.yml@main
     with:
       shared-ref: ${{ inputs.shared-ref }}
+      tested-key: ${{ inputs.tested-key }}
       directory: backend
 ```
 
-| App | Shared latest runs |
+| App | Nightly runs |
 | --- | --- |
-| Talivo | [actions](https://github.com/dezwier/talivo/actions/workflows/shared-latest.yml) |
-| Mesozoica | [actions](https://github.com/dezwier/mesozoica/actions/workflows/shared-latest.yml) |
-| Encyclopia | [actions](https://github.com/dezwier/encyclopia/actions/workflows/shared-latest.yml) |
-| Cycle Travels | [actions](https://github.com/dezwier/cycletravels/actions/workflows/shared-latest.yml) |
+| Talivo | [actions](https://github.com/dezwier/talivo/actions/workflows/nightly.yml) |
+| Mesozoica | [actions](https://github.com/dezwier/mesozoica/actions/workflows/nightly.yml) |
+| Encyclopia | [actions](https://github.com/dezwier/encyclopia/actions/workflows/nightly.yml) |
+| Cycle Travels | [actions](https://github.com/dezwier/cycletravels/actions/workflows/nightly.yml) |
 
 ## File sizes
 

@@ -451,6 +451,43 @@ cmd_phone_prod() {
   (cd "$tmp/$sub" && API_BASE_URL='' "$self" phone "$@")
 }
 
+# CI runs nightly, not on every push (learnfromdata shared/ci/SPEC.md, "Nightly"). So before
+# production moves, the app's nightly.yml runs on the commit now, without Shared latest, and must
+# pass: it tests only code that has not passed before, so it is quick after a nightly run. That
+# needs the commit to be development's head; an older commit needs a passed nightly run of its own.
+promote_ci() {
+  local sha="$1" wf=nightly.yml runs="repos/{owner}/{repo}/actions/workflows/nightly.yml/runs"
+  git cat-file -e "$sha:.github/workflows/$wf" 2>/dev/null || { echo "deploy: no .github/workflows/$wf: no CI to wait for"; return 0; }
+  if [ "$sha" != "$(git rev-parse "origin/$DEV")" ]; then
+    local ok; ok="$(gh api "$runs?head_sha=$sha&status=success&per_page=1" --jq .total_count)" \
+      || die "can't read the CI runs (gh auth status)"
+    [ "${ok:-0}" -gt 0 ] || die "CI has not passed on ${sha:0:7}: promote $DEV's head, or run Nightly on it first"
+    return 0
+  fi
+  local last; last="$(gh api "$runs?per_page=1" --jq '.workflow_runs[0].id // 0')" || die "can't read the CI runs (gh auth status)"
+  gh api -X POST "repos/{owner}/{repo}/actions/workflows/$wf/dispatches" -f ref="$DEV" -f 'inputs[shared]=false' >/dev/null \
+    || die "can't start CI ($wf) on $DEV"
+  local id="" i
+  for i in $(seq 1 40); do
+    sleep 3
+    id="$(gh api "$runs?event=workflow_dispatch&branch=$DEV&per_page=5" \
+      --jq "[.workflow_runs[] | select(.id > $last and .head_sha == \"$sha\")][0].id // empty")" || true
+    [ -n "$id" ] && break
+  done
+  [ -n "$id" ] || die "CI ($wf) did not start on ${sha:0:7}; has $DEV moved? Try again"
+  local url="https://github.com/$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null || echo '{owner}/{repo}')/actions/runs/$id"
+  echo "deploy: CI on ${sha:0:7} (tests only what has not passed yet): $url"
+  local state="" waited=0
+  while :; do
+    state="$(gh api "repos/{owner}/{repo}/actions/runs/$id" --jq '"\(.status) \(.conclusion)"')" || state="unknown"
+    case "$state" in completed*) break ;; esac
+    [ "$waited" -lt 2700 ] || die "CI on ${sha:0:7} still running after 45 minutes: $url"
+    sleep 15; waited=$((waited + 15))
+  done
+  [ "$state" = "completed success" ] || die "CI on ${sha:0:7} did not pass ($state); fix it on $DEV: $url"
+  echo "deploy: CI passed"
+}
+
 cmd_promote() {
   local root; root="$(git rev-parse --show-toplevel 2>/dev/null)" || die "not inside a git repo"
   cd "$root"
@@ -468,13 +505,7 @@ cmd_promote() {
   git merge-base --is-ancestor "origin/$LIVE" "$sha" \
     || die "$LIVE has commits that ${sha:0:7} lacks; to go back, use deploy rollback"
   [ "$sha" = "$(git rev-parse "origin/$LIVE")" ] && { echo "deploy: $LIVE is already at ${sha:0:7}"; return; }
-  # Every workflow that ran for the push of this commit to development has finished and none failed
-  # (a workflow its paths skip has no run). Release runs for a tag on the same commit don't count.
-  local runs; runs="$(gh api "repos/{owner}/{repo}/actions/runs?head_sha=$sha&branch=$DEV&event=push&per_page=100" \
-    --jq '.workflow_runs[] | "\(.status) \(.conclusion) \(.name)"')" || die "can't read the CI runs (gh auth status)"
-  local bad; bad="$(echo "$runs" | grep -Ev '^completed (success|skipped|neutral) ' | grep . || true)"
-  [ -z "$bad" ] || die "CI on ${sha:0:7} has not passed (wait, or fix it on $DEV):
-$bad"
+  promote_ci "$sha"
   echo "deploy: to $LIVE (production):"
   git log --format='  %h %s' "origin/$LIVE..$sha"
   # The app's Railway services as code (.railway/railway.ts): planned before main moves, applied after.

@@ -1,22 +1,10 @@
-# After a change to shared code, every app's CI runs on it (each app's shared-latest.yml), before
-# `make shared` moves the app there. Spec: shared/ci/SPEC.md, "Shared latest".
-# Needs the secret APPS_DISPATCH_TOKEN (Actions: write on the app repos); without it the apps
-# still check every night.
+# Every app's CI on a learnfromdata commit now (each app's nightly.yml with its Shared latest),
+# instead of waiting for the night. By hand only: every push to shared code starting four apps'
+# CI cost more GitHub Actions minutes than it was worth. Spec: shared/ci/SPEC.md, "Nightly".
+# Needs the secret APPS_DISPATCH_TOKEN (Actions: write on the app repos).
 name: Apps on shared
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "shared/*/python/**"
-      - "shared/*/flutter/**"
-      - "shared/ci/ruff.toml"
-      - "shared/deploy/deploy"
-      - ".github/workflows/app-backend.yml"
-      - ".github/workflows/app-flutter.yml"
-      - ".github/workflows/app-shared-resolve.yml"
-      - ".github/workflows/apps-shared.yml"
-      - "apps.json"
   workflow_dispatch:
 
 jobs:
@@ -41,10 +29,10 @@ jobs:
           fi
           failed=0
           for app in $APPS; do
-            if gh workflow run shared-latest.yml -R "$app" --ref main -f shared-ref="$GITHUB_SHA"; then
-              echo "- [$app](https://github.com/$app/actions/workflows/shared-latest.yml)" >> "$GITHUB_STEP_SUMMARY"
+            if gh workflow run nightly.yml -R "$app" -f shared-ref="$GITHUB_SHA"; then
+              echo "- [$app](https://github.com/$app/actions/workflows/nightly.yml)" >> "$GITHUB_STEP_SUMMARY"
             else
-              echo "::error::could not start $app's Shared latest"; failed=1
+              echo "::error::could not start $app's nightly CI"; failed=1
             fi
           done
           exit $failed

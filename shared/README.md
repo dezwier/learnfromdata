@@ -96,7 +96,7 @@ Every new app takes this shape, so the shared CI, `deploy`, `check_hotspots.py` 
   .railway/                   railway.ts: the Railway services as code (staging from development, production from main),
                               applied with railway config plan / apply; package.json pins the railway SDK
   Makefile  AGENTS.md  README.md
-  .github/workflows/          backend.yml, flutter.yml, release.yml, shared-latest.yml
+  .github/workflows/          backend.yml, flutter.yml, release.yml, nightly.yml
 ```
 
 The apps already running keep their names: renaming a folder means new Railway root directories, CI paths, Makefile and deploy settings, for no change in what the app does. Inside the folders, new code follows the layout: a new backend feature goes in `features/<feature>/`, a new Flutter screen gets a provider controller.

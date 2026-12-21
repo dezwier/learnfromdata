@@ -25,6 +25,10 @@ on:
         description: Run on this learnfromdata commit (full sha) instead of the app's pins (the Shared latest check).
         type: string
         default: ""
+      tested-key:
+        description: Set by the app's nightly.yml (app-nightly-plan.yml) - on success, remembered as tested, so the next night skips the same code.
+        type: string
+        default: ""
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -37,7 +41,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     concurrency:
-      group: ${{ github.workflow }}-${{ github.ref }}-flutter
+      group: ${{ github.workflow }}-${{ github.ref }}-flutter-${{ inputs.shared-ref }}
       cancel-in-progress: true
     defaults:
       run:
@@ -87,3 +91,15 @@ jobs:
         env:
           TEST_COMMAND: ${{ inputs.test-command }}
         run: sh -ec "$TEST_COMMAND"
+
+      # The nightly run skips code it has seen pass (app-nightly-plan.yml looks this key up).
+      - name: Remember as tested
+        if: inputs.tested-key != ''
+        working-directory: ${{ github.workspace }}
+        run: mkdir -p "$RUNNER_TEMP/lfd-tested" && echo "$GITHUB_SHA" > "$RUNNER_TEMP/lfd-tested/sha"
+
+      - uses: actions/cache/save@v4
+        if: inputs.tested-key != ''
+        with:
+          path: ${{ runner.temp }}/lfd-tested
+          key: ${{ inputs.tested-key }}

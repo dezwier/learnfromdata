@@ -5,7 +5,7 @@ One script builds and releases every studio Flutter app the same way: [`deploy`]
 Three tiers, each fed by the one before: **`development`** (work lands; staging runs it), **`main`** (what you promoted; Railway production runs it), **the stores** (what you released, always taken from `main`).
 
 ```
-make promote            # development -> main (once development's CI passed); Railway production deploys it
+make promote            # development -> main (runs CI on it first, waits for green); Railway production deploys it
 make release            # main -> the stores, 1.4.1 -> 1.4.2 (Android at once, iOS once Apple approves)
 make release beta       # 1.4.1 -> 1.4.2: TestFlight and Play internal testing only
 make release minor      # 1.4.1 -> 1.5.0   (also: major; combine with beta)
@@ -76,10 +76,10 @@ Screenshots and listing texts aren't touched: change those in the consoles.
 
 ## Backend
 
-Railway's production environment deploys each app's **`main`** branch, not `development`. A push to `development` runs CI and changes nothing users see; `make promote` takes it live:
+Railway's production environment deploys each app's **`main`** branch, not `development`. A push to `development` changes nothing users see (CI runs on it that night); `make promote` takes it live:
 
 1. Fetches `development` and `main` from GitHub.
-2. Refuses unless the CI that ran for the push of that commit to `development` finished green (a workflow its paths skip doesn't count), and unless it is a fast-forward of `main`.
+2. Refuses unless it is a fast-forward of `main`. Runs the app's CI on the commit (`nightly.yml` without Shared latest, [CI spec](../ci/SPEC.md#nightly-the-apps-ci-and-shared-latest)) and waits for it to pass: it tests only code that has not passed yet, so after a nightly run it takes about a minute. An older commit than `development`'s tip needs a passed nightly run of its own.
 3. Plans the commit's [Railway services file](#railway-services) against production (`railway config plan`). A plan that fails, or that would delete anything, stops here: `main` stays put.
 4. Lists the commits going out and pushes the commit to `main`. Every service in the project deploys it. The app services have no watch paths, so each deploys every push, whatever it touched: Railway then always runs the branch's own commit, which App Monitoring's Status checks.
 5. Applies the Railway services file to production when its plan showed changes (`railway config apply`; Railway redeploys the services it changes).
@@ -169,7 +169,7 @@ status:
 
 ## Shared packages at one commit
 
-An app takes every learnfromdata package from the same commit: the Python pins (`…/archive/<commit>.tar.gz`) and a `ref:` on each Flutter git dependency. `make shared` (it runs `deploy shared`) moves them all to learnfromdata's `main` on GitHub, so push a change to `shared/` first; `deploy shared <commit>` picks another. It runs `flutter pub get` but commits nothing: run the tests, then commit. Each app's Shared latest check ([CI spec](../ci/SPEC.md#shared-latest-every-app-on-a-shared-change-before-it-moves-there)) has already run its CI on every shared change, so a green one there means the app's tests already passed on that commit. `make shared status` lists the commits in use and fails when there is more than one.
+An app takes every learnfromdata package from the same commit: the Python pins (`…/archive/<commit>.tar.gz`) and a `ref:` on each Flutter git dependency. `make shared` (it runs `deploy shared`) moves them all to learnfromdata's `main` on GitHub, so push a change to `shared/` first; `deploy shared <commit>` picks another. It runs `flutter pub get` but commits nothing: run the tests, then commit. Each app's nightly Shared latest check ([CI spec](../ci/SPEC.md#nightly-the-apps-ci-and-shared-latest)) runs its CI on learnfromdata's newest main, so a green one there means the app's tests already passed on that commit. `make shared status` lists the commits in use and fails when there is more than one.
 
 ## One-time setup
 

@@ -1,0 +1,143 @@
+# What an app's nightly CI run tests (spec: shared/ci/SPEC.md, "Nightly"). Each app's nightly.yml
+# calls it first, then runs only what it names:
+# - backend / flutter: the app's code, unless these exact files already passed (a key from the
+#   contents of the workflow's paths, remembered by app-backend.yml / app-flutter.yml on success);
+# - shared-sha: Shared latest, the app on learnfromdata's main (or the commit given), unless the
+#   app is already pinned there or that commit already passed for this app.
+# One small job, so a night with nothing new costs a minute.
+name: App nightly plan
+
+on:
+  workflow_call:
+    inputs:
+      backend-paths:
+        description: What the backend tests depend on, space separated (folders and files).
+        type: string
+        default: ""
+      flutter-paths:
+        description: What the Flutter tests depend on, space separated (folders and files).
+        type: string
+        default: ""
+      shared:
+        description: Also plan Shared latest.
+        type: boolean
+        default: true
+      shared-ref:
+        description: A full learnfromdata commit for Shared latest; empty means main.
+        type: string
+        default: ""
+    outputs:
+      backend-key:
+        description: The key to remember a passing backend run by, or empty when nothing to test.
+        value: ${{ jobs.plan.outputs.backend-key }}
+      flutter-key:
+        description: The same for Flutter.
+        value: ${{ jobs.plan.outputs.flutter-key }}
+      shared-sha:
+        description: The learnfromdata commit for Shared latest, or empty.
+        value: ${{ jobs.plan.outputs.shared-sha }}
+      shared-backend-key:
+        value: ${{ jobs.plan.outputs.shared-backend-key }}
+      shared-flutter-key:
+        value: ${{ jobs.plan.outputs.shared-flutter-key }}
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  plan:
+    name: What changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      backend-key: ${{ steps.backend-seen.outputs.cache-hit != 'true' && steps.keys.outputs.backend || '' }}
+      flutter-key: ${{ steps.flutter-seen.outputs.cache-hit != 'true' && steps.keys.outputs.flutter || '' }}
+      shared-sha: ${{ (steps.shared-backend-seen.outputs.cache-hit != 'true' || steps.shared-flutter-seen.outputs.cache-hit != 'true') && steps.shared.outputs.sha || '' }}
+      shared-backend-key: ${{ steps.shared-backend-seen.outputs.cache-hit != 'true' && steps.shared.outputs.backend || '' }}
+      shared-flutter-key: ${{ steps.shared-flutter-seen.outputs.cache-hit != 'true' && steps.shared.outputs.flutter || '' }}
+    steps:
+      - uses: actions/checkout@v5
+
+      # A key per workflow from the contents (git object ids) of what its tests depend on.
+      - id: keys
+        env:
+          BACKEND_PATHS: ${{ inputs.backend-paths }}
+          FLUTTER_PATHS: ${{ inputs.flutter-paths }}
+        run: |
+          key() {
+            [ -n "$2" ] || return 0
+            local hash
+            hash=$(for p in $2; do printf '%s %s\n' "$p" "$(git rev-parse "HEAD:$p" 2>/dev/null || echo missing)"; done | sha256sum | cut -c1-16)
+            echo "$1=tested-$1-$hash" >> "$GITHUB_OUTPUT"
+          }
+          key backend "$BACKEND_PATHS"
+          key flutter "$FLUTTER_PATHS"
+
+      - id: backend-seen
+        if: steps.keys.outputs.backend != ''
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/lfd-tested
+          key: ${{ steps.keys.outputs.backend }}
+          lookup-only: true
+
+      - id: flutter-seen
+        if: steps.keys.outputs.flutter != ''
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/lfd-tested
+          key: ${{ steps.keys.outputs.flutter }}
+          lookup-only: true
+
+      - id: shared
+        if: inputs.shared
+        env:
+          SHARED_REF: ${{ inputs.shared-ref }}
+          HAS_BACKEND: ${{ inputs.backend-paths != '' }}
+          HAS_FLUTTER: ${{ inputs.flutter-paths != '' }}
+        run: |
+          repo=https://github.com/dezwier/learnfromdata
+          sha="$SHARED_REF"
+          [ -n "$sha" ] || sha="$(git ls-remote "$repo.git" refs/heads/main | cut -f1)"
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::not a full learnfromdata commit: '$sha'"; exit 1; }
+          curl -fsSL "https://raw.githubusercontent.com/dezwier/learnfromdata/$sha/shared/deploy/deploy" -o "$RUNNER_TEMP/deploy"
+          pinned="$(bash "$RUNNER_TEMP/deploy" shared status 2>/dev/null || true)"
+          if [ "$(wc -l <<<"$pinned" | tr -d ' ')" = 1 ] && [ "${pinned%% *}" = "${sha:0:7}" ]; then
+            echo "Shared latest: already on learnfromdata ${sha:0:7}." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          {
+            echo "Shared latest on learnfromdata [${sha:0:7}]($repo/commit/$sha); the app is on:"
+            echo '```'; echo "$pinned"; echo '```'
+            echo "Changes since: $repo/compare/${pinned%% *}...$sha"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          [ "$HAS_BACKEND" != true ] || echo "backend=tested-shared-backend-$sha" >> "$GITHUB_OUTPUT"
+          [ "$HAS_FLUTTER" != true ] || echo "flutter=tested-shared-flutter-$sha" >> "$GITHUB_OUTPUT"
+
+      - id: shared-backend-seen
+        if: steps.shared.outputs.backend != ''
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/lfd-tested
+          key: ${{ steps.shared.outputs.backend }}
+          lookup-only: true
+
+      - id: shared-flutter-seen
+        if: steps.shared.outputs.flutter != ''
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/lfd-tested
+          key: ${{ steps.shared.outputs.flutter }}
+          lookup-only: true
+
+      - name: Summary
+        env:
+          BACKEND: ${{ steps.keys.outputs.backend != '' && (steps.backend-seen.outputs.cache-hit == 'true' && 'already passed' || 'to test') || 'none' }}
+          FLUTTER: ${{ steps.keys.outputs.flutter != '' && (steps.flutter-seen.outputs.cache-hit == 'true' && 'already passed' || 'to test') || 'none' }}
+        run: |
+          {
+            echo "Backend: $BACKEND"
+            echo
+            echo "Flutter: $FLUTTER"
+          } >> "$GITHUB_STEP_SUMMARY"

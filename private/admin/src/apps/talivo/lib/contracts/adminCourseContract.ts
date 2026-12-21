@@ -20,6 +20,8 @@ export type CourseCoverageRow = {
   users: number
   /** Users of the pair in this level (everyone in A1, then who reached it); absent from an older API. */
   level_users?: number
+  /** The row's place in the nightly card job's order; absent from an older API. */
+  order?: number
   /** Speakers of both languages: the tiebreak between pairs with as many users. An older API
    * sends none. */
   speakers?: number

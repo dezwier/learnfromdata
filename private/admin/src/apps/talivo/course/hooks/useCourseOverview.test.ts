@@ -43,42 +43,46 @@ const noCatRow = {
 }
 
 describe('toCourseTableRows', () => {
-  it('counts only the levels with users under the users check', () => {
-    const levels = [{ ...base, level_users: 2 }, { ...base, cefr: 'A2', total: 20, missing: 20, current: 0, older: 0, level_users: 0 }]
-    const all = toCourseTableRows(levels, [], 'gpt-x')[0]
-    const [scoped] = toCourseTableRows(levels, [], 'gpt-x', '', 'gpt-x', '', false, true)
-    expect(scoped.total).toBe(base.total)
-    expect(all.total).toBe(base.total + 20)
-    expect(scoped.levelTotals).toEqual(all.levelTotals)
-    // An API from before level_users: every level counts.
-    expect(toCourseTableRows([base, { ...base, cefr: 'A2', total: 20 }], [], 'gpt-x', '', 'gpt-x', '', false, true)[0].total).toBe(base.total + 20)
-  })
-
-  it('makes one row per pair, its levels summed', () => {
-    const rows = toCourseTableRows([base, { ...base, cefr: 'A2', total: 20, current: 20, older: 0, missing: 0, card_models: { 'gpt-x': 20 } }], [], 'gpt-x')
-    expect(rows).toHaveLength(1)
+  it('makes one row per pair and level, each with the users in that level and the pair\'s catalog', () => {
+    const rows = toCourseTableRows(
+      [
+        { ...base, level_users: 3, order: 0 },
+        { ...base, cefr: 'A2', total: 20, current: 20, older: 0, missing: 0, card_models: { 'gpt-x': 20 }, level_users: 1, order: 1 },
+      ],
+      [],
+      'gpt-x',
+    )
+    expect(rows.map((r) => [r.key, r.cefr, r.total, r.users, r.pairUsers])).toEqual([
+      ['en-it:A1', ['A1'], 80, 3, 3],
+      ['en-it:A2', ['A2'], 20, 1, 3],
+    ])
     expect(rows[0]).toMatchObject({
-      key: 'en-it',
-      total: 100,
-      current: 70,
-      older: 10,
-      missing: 20,
-      users: 3,
-      speakers: 0,
-      cardModels: { 'gpt-x': 70, old: 10 },
-      model: 'gpt-x',
-      catalog: 'current',
-      noCatalog: false,
+      current: 50, older: 10, missing: 20, speakers: 0, cardModels: { 'gpt-x': 50, old: 10 },
+      model: 'gpt-x', catalog: 'current', noCatalog: false,
     })
+    // The catalog is the pair's: every level's total, on each of its rows.
+    expect(rows[1].levelTotals).toEqual({ A1: 80, A2: 20 })
+    // An API from before level_users: the pair's users on each row.
+    expect(toCourseTableRows([base, { ...base, cefr: 'A2' }], [], 'gpt-x').map((r) => r.users)).toEqual([3, 3])
   })
 
-  it('counts only the levels of the CEFR filter, and keeps a pair without a catalog', () => {
+  it('goes in the order the API gives (the nightly job\'s), whatever the users', () => {
+    const rows = toCourseTableRows([
+      { ...base, level_users: 1, order: 2 },
+      { ...base, cefr: 'A2', level_users: 9, order: 0 },
+      { ...noCatRow, order: 1 },
+    ])
+    expect(rows.map((r) => r.key)).toEqual(['en-it:A2', 'x-y', 'en-it:A1'])
+  })
+
+  it('keeps only the levels of the CEFR filter, a pair without a catalog, and the whole catalog', () => {
     const rows = toCourseTableRows([base, { ...base, cefr: 'A2', total: 20 }, noCatRow], ['A2'], 'gpt-x')
     expect(rows.map((r) => [r.key, r.total])).toEqual([
-      ['en-it', 20],
+      ['en-it:A2', 20],
       ['x-y', 0],
     ])
     expect(rows[0].cefr).toEqual(['A2'])
+    expect(rows[0].levelTotals).toEqual({ A1: 80, A2: 20 })
   })
 
   it('marks the catalog by its model: current, older, or missing', () => {
@@ -88,14 +92,14 @@ describe('toCourseTableRows', () => {
     expect([none.catalog, none.noCatalog]).toEqual(['missing', true])
   })
 
-  it('orders by users, then the pair, also a pair without a catalog', () => {
+  it('from an older API orders by users, then the pair, also a pair without a catalog', () => {
     const rows = toCourseTableRows([
       { ...base, stem: 'a-b', native: 'a', learning: 'b', users: 1 },
       { ...noCatRow, users: 9 },
       { ...base, stem: 'e-f', native: 'e', learning: 'f', users: 5 },
       { ...base, stem: 'c-d', native: 'c', learning: 'd', users: 5 },
     ])
-    expect(rows.map((r) => r.key)).toEqual(['x-y', 'c-d', 'e-f', 'a-b'])
+    expect(rows.map((r) => r.stem)).toEqual(['x-y', 'c-d', 'e-f', 'a-b'])
   })
 
   it('breaks a tie in users on the speakers of both languages', () => {
@@ -104,7 +108,7 @@ describe('toCourseTableRows', () => {
       { ...base, stem: 'c-d', native: 'c', learning: 'd', users: 5, speakers: 900 },
       { ...base, stem: 'e-f', native: 'e', learning: 'f', users: 6 },
     ])
-    expect(rows.map((r) => r.key)).toEqual(['e-f', 'c-d', 'a-b'])
+    expect(rows.map((r) => r.stem)).toEqual(['e-f', 'c-d', 'a-b'])
   })
 })
 
@@ -123,7 +127,7 @@ describe('the model filter', () => {
 
   it('missing: only missing cards and pairs without a catalog', () => {
     const all = rows('missing')
-    const it = all.find((r) => r.key === 'en-it')!
+    const it = all.find((r) => r.stem === 'en-it')!
     const none = all.find((r) => r.key === 'x-y')!
     expect([it.current, it.older, it.missing, it.catalogMatches]).toEqual([0, 0, 20, false])
     expect(none.catalogMatches).toBe(true)

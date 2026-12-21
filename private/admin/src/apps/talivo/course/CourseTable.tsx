@@ -119,28 +119,32 @@ function Legend({ models }: { models: string[] }) {
   )
 }
 
-/** One row per language pair, the most users first (as Cards' pair chart): users, the speakers of
- * both languages (the tiebreak), then the catalog (its model, its prompt version, its Generate
- * button) and the cards of the levels shown (by model, by prompt version, their Generate button).
- * A Generate button is enabled where the selected model or the latest prompt was not used. */
+/** One row per language pair and CEFR level, in the order the nightly card job makes them (the
+ * level with the most users in it first, then the lower level): the users in that level, the
+ * speakers of both languages, then the pair's catalog (on its first row: its model, its prompt
+ * version, its Generate button) and the level's cards (by model, by prompt version, their Generate
+ * button). A Generate button is enabled where the selected model or the latest prompt was not used. */
 export function CourseTable({ c, gen }: { c: CourseOverviewState; gen: CourseGenerateState }) {
   const model = c.textModel
   const maxUsers = Math.max(0, ...c.rows.map((r) => r.users))
   const levels = c.cefr.length ? c.cefr.join(', ') : 'all levels'
+  const seen = new Set<string>()
   return (
     <section className="panel">
       <div className="chart-panel-header">
         <div className="chart-panel-header-text">
           <div className="chart-panel-header-title-row">
-            <h2>Course per language pair</h2>
+            <h2>Course per language pair and level</h2>
             <button type="button" className="btn" onClick={() => void c.query.refetch()}>
               Refresh
             </button>
           </div>
           <p className="muted">
             {c.promptStatus ? 'A catalog matches if any level matches. Refreshing it creates a complete new generation. Card counts cover matching content in the selected levels of the latest generation.' : <>
-            Native → learning, most users first, then most speakers of both languages (the order the
-            runs make them in). The catalog (all levels) and the cards of {levels}{' '}
+            Native → learning and CEFR level, in the order the nightly job makes the cards: the
+            level with the most users in it first (everyone counts in A1, then in each level they
+            have a card of), then the lower level, missing before another model&apos;s. The catalog
+            (all levels, on the pair&apos;s first row) and the cards of {levels}{' '}
             in its latest generation, by model (the model filter keeps one model&apos;s work);
             Generate makes what is missing, another model&apos;s, or not made with the latest prompt
             (outdated or untracked), with the max above (a new catalog asks first), and makes a new
@@ -163,7 +167,7 @@ export function CourseTable({ c, gen }: { c: CourseOverviewState; gen: CourseGen
           <table className="data-table course-table">
             <thead>
               <tr>
-                <th rowSpan={2}>Pair</th>
+                <th rowSpan={2}>Pair · level</th>
                 <th rowSpan={2}>Users</th>
                 <th rowSpan={2} className="course-num">Speakers</th>
                 <th colSpan={3} className="course-group">Catalog</th>
@@ -182,16 +186,19 @@ export function CourseTable({ c, gen }: { c: CourseOverviewState; gen: CourseGen
               {c.rows.length === 0 ? (
                 <tr>
                   <td colSpan={9}>
-                    <span className="muted">No language pairs match these filters.</span>
+                    <span className="muted">No language pairs and levels match these filters.</span>
                   </td>
                 </tr>
               ) : (
                 c.rows.map((r) => {
                   const noCatalogCell = !!r.promptStatus && !r.catalogMatches
+                  const firstOfPair = !seen.has(r.stem)
+                  seen.add(r.stem)
+                  const level = r.noCatalog ? '' : r.cefr.join(', ')
                   return (
                     <tr key={r.key}>
                       <td className="course-pair" title={`${pairName(r, c.names)} (${r.native} → ${r.learning})`}>
-                        {pairName(r, c.names)}
+                        {pairName(r, c.names)}{level ? ` · ${level}` : ''}
                       </td>
                       <td>
                         <UsersBar users={r.users} max={maxUsers} />
@@ -199,10 +206,10 @@ export function CourseTable({ c, gen }: { c: CourseOverviewState; gen: CourseGen
                       <td className="course-num" title="Speakers of both languages">
                         {speakersLabel(r.speakers)}
                       </td>
-                      <td className="course-group-start">{noCatalogCell ? '—' : <CatalogBox r={r} model={c.catalogModel} />}</td>
-                      <td>{noCatalogCell ? '—' : <CatalogPromptBox r={r} />}</td>
+                      <td className="course-group-start">{!firstOfPair ? '' : noCatalogCell ? '—' : <CatalogBox r={r} model={c.catalogModel} />}</td>
+                      <td>{!firstOfPair ? '' : noCatalogCell ? '—' : <CatalogPromptBox r={r} />}</td>
                       <td>
-                        <CourseRunButton r={r} kind="catalog" gen={gen} textModel={c.catalogModel} model={c.model} />
+                        {firstOfPair && <CourseRunButton r={r} kind="catalog" gen={gen} textModel={c.catalogModel} model={c.model} />}
                       </td>
                       <td className="course-group-start">
                         <CardsBar r={r} model={model} />

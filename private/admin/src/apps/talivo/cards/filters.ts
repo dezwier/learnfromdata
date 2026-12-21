@@ -21,9 +21,12 @@ export const EMPTY_FILTERS: CardsFilters = {
   imageModel: '',
 }
 
-/** The tab opens on A1.1 (its packs' topics), the level every language is filled first, in the
- * languages users speak or learn, over every model's work. */
-export function defaultFilters(dims: CardsDimensions): CardsFilters {
+/** The tab opens with no filter picked, on what users have: the languages and topics some user
+ * follows, over every model's work. */
+export const OPEN_FILTERS: CardsFilters = { ...EMPTY_FILTERS, userLanguages: true }
+
+/** The "A1.1 only" preset: A1.1 (its packs' topics), the level every language is filled first. */
+export function a11Filters(dims: CardsDimensions): CardsFilters {
   const a11 = dims.topics.filter((t) => /^A1\.1\b/i.test(t.name.trim())).map((t) => t.id)
-  return { ...EMPTY_FILTERS, topicIds: a11, userLanguages: true }
+  return { ...OPEN_FILTERS, topicIds: a11 }
 }

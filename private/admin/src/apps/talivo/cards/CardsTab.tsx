@@ -10,7 +10,7 @@ import {
 } from '../lib/contracts/adminCardsContract'
 import { CardsLevelView } from './CardsLevel'
 import { CardsSidebar } from './CardsSidebar'
-import { defaultFilters, EMPTY_FILTERS } from './filters'
+import { EMPTY_FILTERS, OPEN_FILTERS } from './filters'
 import { ConceptsLevel } from './ConceptsLevel'
 import { LemmasLevel } from './LemmasLevel'
 import './cards.css'
@@ -34,12 +34,10 @@ function useDebounced<T>(value: T, ms: number): T {
 
 export function CardsTab({ nav }: ViewProps) {
   const [level, setLevel] = useState<CardsLevel>('concepts')
-  const [filters, setFilters] = useState<CardsFilters | null>(null)
+  // Opens with no filter picked, on what users have.
+  const [filters, setFilters] = useState<CardsFilters | null>(OPEN_FILTERS)
   const dims = useQuery({ queryKey: ['admin', 'cards', 'dimensions'], queryFn: getCardsDimensions, staleTime: 5 * 60_000 })
 
-  // Start on A1.1 once the topics are known (set while rendering, not in an effect).
-  if (filters === null && dims.data) setFilters(defaultFilters(dims.data))
-  if (filters === null && dims.isError) setFilters(EMPTY_FILTERS)
 
   const shown = filters ?? EMPTY_FILTERS
   const applied = useDebounced(shown, 300)

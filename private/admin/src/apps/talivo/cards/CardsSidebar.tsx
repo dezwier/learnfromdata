@@ -6,7 +6,7 @@ import type {
   EntryKind,
 } from '../lib/contracts/adminCardsContract'
 import { PromptFilter } from './PromptFilter'
-import { defaultFilters, EMPTY_FILTERS, LEVELS } from './filters'
+import { a11Filters, EMPTY_FILTERS, LEVELS } from './filters'
 
 const MODEL_NOTES = {
   all: 'Public topics come first, starting with A1.1. Choose the model for new work next to Generate.',
@@ -212,7 +212,7 @@ export function CardsSidebar({
 
       <div className="cards-filter-actions">
         {dims && (
-          <button type="button" className="btn-sm" onClick={() => onFilters(defaultFilters(dims))}>
+          <button type="button" className="btn-sm" onClick={() => onFilters(a11Filters(dims))}>
             A1.1 only
           </button>
         )}

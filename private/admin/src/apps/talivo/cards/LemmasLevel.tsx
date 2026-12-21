@@ -4,7 +4,7 @@ import { getLevelRows, getLevelStats, type LemmaRow, type LemmaStats, type Stack
 import type { LevelProps } from './CardsTab'
 import { GeneratePanel, RowGenerateButton } from './GeneratePanel'
 import { DEFAULT_SETTINGS } from './runs'
-import { barsHeight, errMessage, shortDate, speakersShort, PROMPT_SERIES, USER_COLORS } from './format'
+import { barsHeight, errMessage, fmt, shortDate, speakersShort, PROMPT_SERIES, USER_COLORS } from './format'
 import { lemmaChartRows, rowFilters } from './packs'
 import { BarsWithUsers, ChartPanel, CountBars, Pager, SortHeader, StateChip } from './ui'
 
@@ -76,7 +76,7 @@ export function LemmasLevel({ filters, onFilters, dims, ready }: LevelProps) {
       <div className="cards-chart-grid">
         <ChartPanel
           title={byPack ? 'Lemmas by language and pack, in the order the nightly job makes them' : 'Lemmas by language, in the order the nightly job makes them'}
-          note={`${byPack ? 'A row per language and picked pack; a concept on two packs counts in both. ' : ''}Rows stand where their first lemma is in the nightly job's list: the language with the most users on the pack first, then the lower pack, missing before another model's; rows it has nothing to make for come last. Prompt versions and the model filter do not move a row. Left: lemmas by model${byPack ? '' : ', each language with its rough number of speakers'}; middle: the prompt version of the versions by ${filters.model && filters.model !== 'missing' ? filters.model : model ?? 'the model'}; right: users who speak or learn it and follow the pack (any pack when none is picked). Click a row to filter on it.${byPack ? '' : filters.topicIds.length === 1 ? '' : ' Pick several packs to see each on its own row.'}${filters.entryKinds.length ? ' Missing lemmas are not counted while an entry kind is picked.' : ''}`}
+          note={`${byPack ? 'A row per language and pack (the picked packs, else the packs under the CEFR and concept filters); a concept on two packs counts in both. ' : ''}Rows stand where their first lemma is in the nightly job's list: the language with the most users on the pack first, then the lower pack, missing before another model's; rows it has nothing to make for come last. Prompt versions and the model filter do not move a row. Left: lemmas by model${byPack ? '' : ', each language with its rough number of speakers'}; middle: the prompt version of the versions by ${filters.model && filters.model !== 'missing' ? filters.model : model ?? 'the model'}; right: users who speak or learn it and follow the pack (any pack when none is picked). Click a row to filter on it.${s?.packs_left_out ? ` ${fmt(s.packs_left_out)} more packs have no rows here: pick them, or narrow with CEFR.` : ''}${filters.entryKinds.length ? ' Missing lemmas are not counted while an entry kind is picked.' : ''}`}
           height={barsHeight(chartRows.length || 1)}
         >
           <BarsWithUsers

@@ -5,8 +5,8 @@ import { byUsers } from './format'
  * The lemma and card charts' rows, in the order the nightly jobs would make them: the API gives
  * each row its place (`order`: where its first item is in the job's work list, by users, pack,
  * missing before another model's, more users; rows the job has nothing to make for last). With
- * several topics picked there is a row per language (pair) and pack. An API from before `order`:
- * most users first.
+ * There is a row per language (pair) and pack: the picked topics, else the topics under the CEFR
+ * and concept filters. An API from before that: a row per language (pair), most users first.
  */
 
 function inOrder<T extends { key: string; name?: string; order?: number }>(rows: T[], fallback: (rows: T[]) => T[]): T[] {

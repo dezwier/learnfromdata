@@ -177,7 +177,7 @@ export function CardsSidebar({
               checked={filters.userLanguages}
               onChange={(e) => set('userLanguages', e.target.checked)}
             />
-            Only languages with users (native or learning)
+            Only languages and topics with users (a language or pair on the topics its users follow)
           </label>
           <MultiSelectDropdown
             title="Lemma language"

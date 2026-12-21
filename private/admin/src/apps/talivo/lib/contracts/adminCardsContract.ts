@@ -18,7 +18,7 @@ export type CardsFilters = {
   /** Card explanation languages; empty = every enabled language. */
   natives: string[]
   entryKinds: EntryKind[]
-  /** Only languages some user has as native or learning language. */
+  /** Only a language (lemmas) or pair (cards) on topics some user of it follows or owns. */
   userLanguages: boolean
   /** Lemma and card levels: '' everything, a text model only its work, 'missing' only what no
    * model made yet. Generating always uses the newest model. */

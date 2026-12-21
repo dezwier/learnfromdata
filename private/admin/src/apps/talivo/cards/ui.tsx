@@ -3,7 +3,7 @@ import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { Bar } from 'react-chartjs-2'
 import { ChartStatus } from '../../../components/ChartStatus'
 import type { StackRow } from '../lib/contracts/adminCardsContract'
-import { fmt, pct, STATE_COLORS, stateLabel, type State } from './format'
+import { fmt, STATE_COLORS, stateLabel, type State } from './format'
 
 
 /** Shared components of the Cards tab's three levels: tiles, stacked bars, tables. */
@@ -14,26 +14,6 @@ export function StateChip({ state, model }: { state: State; model?: string }) {
       <span className="cards-state-dot" style={{ background: state === 'current' && model ? modelColor(model) : STATE_COLORS[state] }} aria-hidden />
       {stateLabel(state, model)}
     </span>
-  )
-}
-
-export type Kpi = { label: string; value: number; total?: number; state?: State }
-
-/** Headline numbers: the level's total, then each state with its share. */
-export function KpiRow({ items, loading }: { items: Kpi[]; loading: boolean }) {
-  return (
-    <div className="cards-kpis">
-      {items.map((k) => (
-        <div key={k.label} className="cards-kpi">
-          <span className="cards-kpi-label">
-            {k.state && <span className="cards-state-dot" style={{ background: STATE_COLORS[k.state] }} aria-hidden />}
-            {k.label}
-          </span>
-          <span className="cards-kpi-value">{loading ? '…' : fmt(k.value)}</span>
-          {k.total != null && !loading && <span className="cards-kpi-sub">{pct(k.value, k.total)}</span>}
-        </div>
-      ))}
-    </div>
   )
 }
 

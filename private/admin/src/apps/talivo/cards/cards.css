@@ -28,42 +28,6 @@
   flex-wrap: wrap;
 }
 
-/* Headline numbers */
-.cards-kpis {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 0.75rem;
-}
-
-.cards-kpi {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  padding: 0.75rem 1rem;
-  border: 1px solid var(--border, #e2e6ec);
-  border-radius: 8px;
-  background: var(--panel-bg, #fff);
-}
-
-.cards-kpi-label {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.8rem;
-  color: var(--muted, #5f6b7a);
-}
-
-.cards-kpi-value {
-  font-size: 1.5rem;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.cards-kpi-sub {
-  font-size: 0.8rem;
-  color: var(--muted, #5f6b7a);
-}
-
 .cards-state-dot {
   display: inline-block;
   width: 10px;

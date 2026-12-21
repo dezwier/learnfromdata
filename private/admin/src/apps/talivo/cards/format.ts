@@ -44,11 +44,6 @@ export function fmt(n: number | undefined): string {
   return n == null ? '—' : n.toLocaleString()
 }
 
-export function pct(part: number, total: number): string {
-  if (!total) return '—'
-  return `${Math.round((part / total) * 100)}%`
-}
-
 /** Height of a horizontal bar chart that fits its rows (legend and axis included). */
 export function barsHeight(rows: number): number {
   return Math.max(170, 80 + rows * (rows > 30 ? 20 : 30))

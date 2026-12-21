@@ -6,7 +6,7 @@ import { GeneratePanel, RowGenerateButton } from './GeneratePanel'
 import { DEFAULT_SETTINGS } from './runs'
 import { barsHeight, errMessage, shortDate, speakersShort, PROMPT_SERIES, USER_COLORS } from './format'
 import { lemmaChartRows, rowFilters } from './packs'
-import { BarsWithUsers, ChartPanel, CountBars, KpiRow, Pager, SortHeader, StateChip } from './ui'
+import { BarsWithUsers, ChartPanel, CountBars, Pager, SortHeader, StateChip } from './ui'
 
 const LEMMA_STATES = ['current', 'older', 'human', 'missing'] as const
 const LIMIT = 50
@@ -44,7 +44,6 @@ export function LemmasLevel({ filters, onFilters, dims, ready }: LevelProps) {
   const loading = !s
   const err = stats.isError ? errMessage(stats.error) : null
   const model = s?.text_model ?? dims?.text_model
-  const slots = s ? s.total + s.states.missing : 0
 
   function onSort(column: string) {
     setSkip(0)
@@ -63,16 +62,6 @@ export function LemmasLevel({ filters, onFilters, dims, ready }: LevelProps) {
   const header = { sortBy, sortDir, onSort }
   return (
     <>
-      <KpiRow
-        loading={loading}
-        items={[
-          { label: 'Lemmas', value: s?.total ?? 0 },
-          { label: model ? `By ${model}` : 'Current model', value: s?.states.current ?? 0, total: slots, state: 'current' },
-          { label: 'Other model only', value: s?.states.older ?? 0, total: slots, state: 'older' },
-          { label: 'Typed by hand', value: s?.states.human ?? 0, total: slots, state: 'human' },
-          { label: 'Missing', value: s?.states.missing ?? 0, total: slots, state: 'missing' },
-        ]}
-      />
       <GeneratePanel
         jobType="vocab_lemma"
         title="Generate lemmas"

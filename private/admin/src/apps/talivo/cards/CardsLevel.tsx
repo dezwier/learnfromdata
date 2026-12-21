@@ -13,7 +13,7 @@ import { GeneratePanel, RowGenerateButton } from './GeneratePanel'
 import { DEFAULT_SETTINGS } from './runs'
 import { barsHeight, byProgress, errMessage, fmt, shortDate, PROMPT_SERIES, USER_COLORS } from './format'
 import { pairChartRows, rowFilters } from './packs'
-import { BarsWithUsers, ChartPanel, CountBars, KpiRow, Pager, SortHeader, StackedBars, StateChip } from './ui'
+import { BarsWithUsers, ChartPanel, CountBars, Pager, SortHeader, StackedBars, StateChip } from './ui'
 
 const CARD_STATES = ['current', 'older', 'missing'] as const
 const PAIR_USERS = [{ key: 'users', label: 'Users', color: USER_COLORS.users }]
@@ -78,15 +78,6 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
   const header = { sortBy, sortDir, onSort }
   return (
     <>
-      <KpiRow
-        loading={loading}
-        items={[
-          { label: 'Cards', value: s?.total ?? 0 },
-          { label: model ? `Notes for ${model} lemmas` : 'Breakdown, current model', value: s?.states.current ?? 0, total: s?.total, state: 'current' },
-          { label: 'Notes for other lemma versions', value: s?.states.older ?? 0, total: s?.total, state: 'older' },
-          { label: 'No breakdown', value: s?.states.missing ?? 0, total: s?.total, state: 'missing' },
-        ]}
-      />
       <GeneratePanel
         jobType="vocab_breakdown"
         title="Generate breakdowns"

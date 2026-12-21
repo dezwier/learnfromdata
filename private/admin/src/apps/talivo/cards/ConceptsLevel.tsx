@@ -13,7 +13,7 @@ import { ConceptImageButton } from './ConceptImageButton'
 import { GeneratePanel } from './GeneratePanel'
 import { DEFAULT_SETTINGS } from './runs'
 import { barsHeight, errMessage, shortDate } from './format'
-import { ChartPanel, KpiRow, Pager, SortHeader, StackedBars, StateChip } from './ui'
+import { ChartPanel, Pager, SortHeader, StackedBars, StateChip } from './ui'
 
 const IMAGE_STATES = ['current', 'older', 'none'] as const
 const LIMIT = 50
@@ -68,15 +68,6 @@ export function ConceptsLevel({ filters, dims, ready }: LevelProps) {
   const header = { sortBy, sortDir, onSort }
   return (
     <>
-      <KpiRow
-        loading={loading}
-        items={[
-          { label: 'Concepts', value: s?.total ?? 0 },
-          { label: 'Current image', value: s?.image.current ?? 0, total: s?.total, state: 'current' },
-          { label: 'Older image only', value: s?.image.older ?? 0, total: s?.total, state: 'older' },
-          { label: 'No image', value: s?.image.none ?? 0, total: s?.total, state: 'none' },
-        ]}
-      />
       <GeneratePanel
         jobType="vocab_image"
         title="Generate images"

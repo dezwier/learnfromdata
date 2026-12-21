@@ -55,20 +55,28 @@ export type ConceptStats = {
   candidates: number
 }
 
+/** to_make: what that language's generate button makes. */
+export type LemmaLanguageRow = StackRow & {
+  audio: number
+  users_native: number
+  users_learning: number
+  /** Rough count of people who speak the language (0: ancient or invented); absent from an API
+   * from before it had them. */
+  speakers?: number
+  to_make: number
+}
+
+/** A row's pack: the one topic its counts and its generate button are about. */
+export type InPack = { topic_id: number; topic: string }
+
 export type LemmaStats = {
   total: number
   states: { current: number; older: number; human: number; missing: number }
   text_model: string
-  /** to_make: what that language's generate button makes. */
-  by_language: (StackRow & {
-    audio: number
-    users_native: number
-    users_learning: number
-    /** Rough count of people who speak the language (0: ancient or invented); absent from an API
-     * from before it had them. */
-    speakers?: number
-    to_make: number
-  })[]
+  by_language: LemmaLanguageRow[]
+  /** With several topics picked: a row per language and pack, in the order the nightly jobs and
+   * the generate buttons take them; else empty (absent from an API from before it). */
+  by_language_topic?: (LemmaLanguageRow & InPack)[]
   by_entry_kind: { key: string; count: number }[]
   by_model: { key: string; count: number }[]
   /** How many the level's generate button makes under the filters, with the newest model. */
@@ -97,6 +105,9 @@ export type CardStats = {
   states: { current: number; older: number; missing: number }
   text_model: string
   pairs: CardPair[]
+  /** With several topics picked: a row per pair and pack, in the generators' order; else empty
+   * (absent from an API from before it). */
+  topic_pairs?: (CardPair & InPack)[]
   language_names: Record<string, string>
   by_model: { key: string; count: number }[]
   /** How many the level's generate button makes under the filters, with the newest model. */

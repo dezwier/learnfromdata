@@ -11,7 +11,8 @@ import {
 import type { LevelProps } from './CardsTab'
 import { GeneratePanel, RowGenerateButton } from './GeneratePanel'
 import { DEFAULT_SETTINGS } from './runs'
-import { barsHeight, byProgress, byUsers, errMessage, fmt, shortDate, PROMPT_SERIES, USER_COLORS } from './format'
+import { barsHeight, byProgress, errMessage, fmt, shortDate, PROMPT_SERIES, USER_COLORS } from './format'
+import { pairChartRows, rowFilters } from './packs'
 import { BarsWithUsers, ChartPanel, CountBars, KpiRow, Pager, SortHeader, StackedBars, StateChip } from './ui'
 
 const CARD_STATES = ['current', 'older', 'missing'] as const
@@ -62,21 +63,9 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
     return byProgress([...acc.values()])
   }, [s, names])
 
-  const userPairs = useMemo(
-    () =>
-      byUsers(
-        (s?.pairs ?? [])
-          .filter((p) => p.users > 0)
-          .map((p) => ({
-            ...p,
-            key: `${p.native}>${p.language}`,
-            name: `${names[p.native] ?? p.native} → ${names[p.language] ?? p.language}`,
-          })),
-        (r) => r.users,
-      ),
-    [s, names],
-  )
-  const hiddenPairs = (s?.pairs.length ?? 0) - userPairs.length
+  const userPairs = useMemo(() => pairChartRows(s?.pairs, s?.topic_pairs, names), [s, names])
+  const byPack = (s?.topic_pairs?.length ?? 0) > 0
+  const hiddenPairs = (s?.pairs ?? []).filter((p) => p.users === 0).length
 
   function onSort() {
     setSkip(0)
@@ -111,8 +100,8 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
       />
       <div className="cards-chart-grid">
         <ChartPanel
-          title="Breakdowns per language pair, most users first"
-          note={`Native → learning language. Left: cards by lemma version; middle: the prompt version of the breakdowns made; right: users with that pair. Click a row to filter on it.${hiddenPairs ? ` ${fmt(hiddenPairs)} pairs no user has are left out.` : ''}`}
+          title={byPack ? 'Breakdowns per language pair and pack, in the order they are made' : 'Breakdowns per language pair, most users first'}
+          note={`${byPack ? 'A row per pair and picked pack: pack by pack, then most users; a concept on two packs counts in both. ' : ''}Native → learning language. Left: cards by lemma version; middle: the prompt version of the breakdowns made; right: users with that pair. Click a row to filter on it.${byPack || filters.topicIds.length === 1 ? '' : ' Pick several packs to see each on its own row.'}${hiddenPairs ? ` ${fmt(hiddenPairs)} pairs no user has are left out.` : ''}`}
           height={barsHeight(userPairs.length || 1)}
         >
           <BarsWithUsers
@@ -124,11 +113,11 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
             loading={loading}
             error={err}
             empty="No user has a language pair under these filters."
-            onPick={(row) => onFilters({ ...filters, natives: [String(row.native)], languages: [String(row.language)] })}
+            onPick={(row) => onFilters(rowFilters(filters, row))}
             rowAction={(row) => (
               <RowGenerateButton
                 jobType="vocab_breakdown"
-                filters={{ ...filters, natives: [String(row.native)], languages: [String(row.language)] }}
+                filters={rowFilters(filters, row)}
                 count={rowCount(row)}
                 settings={settings}
                 what={`breakdowns for ${row.name ?? row.key}`}

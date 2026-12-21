@@ -233,7 +233,8 @@ export function BarsWithUsers({
         grid: { display: false },
         // The users chart draws the same labels, invisible and in no width: Chart.js pads a plot for
         // its row labels, so both plots then start at the same height and their rows line up.
-        ticks: showLabels ? {} : { color: 'transparent' },
+        // Every row keeps its name: rows of one language differ only by their pack.
+        ticks: showLabels ? { autoSkip: false } : { color: 'transparent', autoSkip: false },
         // Chart.js keeps a label axis under half the chart and clips longer names: fit them, to 60%.
         afterFit: showLabels ? fitLabels : hideLabels,
       },

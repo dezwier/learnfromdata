@@ -4,12 +4,11 @@ from datetime import date, datetime
 
 import jwt
 import pytest
-from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric import rsa
-
 from app import categories, reports, store, sync
 from app.categories import TRANSFER, categorize
 from app.enablebanking import token
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
 
 
 @pytest.fixture(autouse=True)
@@ -180,9 +179,8 @@ def test_token_is_signed_for_enable_banking():
 def _client(monkeypatch, gate="", demo=False):
     monkeypatch.setenv("PRIVATE_GATE_SECRET", gate)
     monkeypatch.setenv("BANK_DEMO", "1" if demo else "")
-    from fastapi.testclient import TestClient
-
     import app.main as main
+    from fastapi.testclient import TestClient
     importlib.reload(main)
     return TestClient(main.app)
 

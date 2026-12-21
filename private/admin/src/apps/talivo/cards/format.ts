@@ -16,6 +16,13 @@ export const STATE_COLORS: Record<State, string> = {
  * checked with the dataviz palette validator). */
 export const USER_COLORS = { native: '#5b4fc9', learning: '#9a8ee6', users: '#5b4fc9' } as const
 
+/** How fresh the instructions behind generated work are, as greens that fade with age. */
+export const PROMPT_SERIES = [
+  { key: 'prompt_current', status: 'current', label: 'Up to date', color: '#1f6b3a' },
+  { key: 'prompt_outdated', status: 'outdated', label: 'Outdated', color: '#6fbf7f' },
+  { key: 'prompt_untracked', status: 'untracked', label: 'Untracked', color: '#cdebd0' },
+] as const
+
 export function stateLabel(state: State, model?: string): string {
   switch (state) {
     case 'current':

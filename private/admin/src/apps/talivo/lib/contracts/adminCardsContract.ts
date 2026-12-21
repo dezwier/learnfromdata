@@ -5,7 +5,7 @@ import { apiFetch } from '../../../../lib/api'
 export type CardsLevel = 'concepts' | 'lemmas' | 'cards'
 export type EntryKind = 'word' | 'sentence'
 
-export type PromptStatus = '' | 'outdated' | 'untracked'
+export type PromptStatus = '' | 'current' | 'outdated' | 'untracked'
 
 export type CardsFilters = {
   promptStatus?: PromptStatus
@@ -82,6 +82,10 @@ export type CardPair = {
   current: number
   older: number
   missing: number
+  /** The breakdowns made, by how fresh their instructions are (absent from an older API). */
+  prompt_current?: number
+  prompt_outdated?: number
+  prompt_untracked?: number
   /** Users with this native (explanation) and learning (lemma) language. */
   users: number
   /** What this pair's generate button makes. */

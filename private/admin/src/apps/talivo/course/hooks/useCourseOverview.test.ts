@@ -205,6 +205,13 @@ it('uses independent catalog and card models for the candidate counts', () => {
 })
 
 describe('prompt version filtering', () => {
+  it('counts the made cards of a pair by prompt version, narrowed by the filters', () => {
+    const level = { ...base, card_prompt_models: { current: { 'gpt-x': 40 }, outdated: { 'gpt-x': 10, old: 3 }, untracked: { old: 7 } } }
+    expect(toCourseTableRows([level], [], 'gpt-x')[0].prompts).toEqual({ current: 40, outdated: 13, untracked: 7 })
+    expect(toCourseTableRows([level], [], 'gpt-x', 'old')[0].prompts).toEqual({ outdated: 3, untracked: 7 })
+    expect(toCourseTableRows([level], [], 'gpt-x', '', 'gpt-x', 'current')[0].prompts).toEqual({ current: 40 })
+  })
+
   it('counts matching cards even for the current model, separately from catalog instructions', () => {
     const level = { ...base, catalog_prompt_status: 'current', card_prompt_models: { outdated: { 'gpt-x': 4, old: 3 } } }
     const rows = toCourseTableRows([level, noCatRow], [], 'gpt-x', 'gpt-x', 'gpt-x', 'outdated')

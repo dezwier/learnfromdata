@@ -32,6 +32,9 @@ export type CourseTableRow = {
   users: number
   /** Speakers of both languages (0 from an older API): the tiebreak on users. */
   speakers: number
+  /** The made cards of the levels shown by how fresh their instructions are (current, outdated,
+   * untracked); under a prompt filter only that one. */
+  prompts: Record<string, number>
   /** The made cards of the levels shown by the model that made them. */
   cardModels: Record<string, number>
   /** The catalog is in the model filter (always without one): its run may make it anew. */
@@ -80,6 +83,7 @@ export function toCourseTableRows(
         users: r.users,
         speakers: r.speakers ?? 0,
         cardModels: {},
+        prompts: {},
         promptStatus,
         catalogMatches: !promptStatus,
         noCatalog,
@@ -97,6 +101,10 @@ export function toCourseTableRows(
       row.older += made - current
       if (!promptStatus) row.missing += r.missing
       for (const [m, n] of Object.entries(models ?? {})) row.cardModels[m] = (row.cardModels[m] ?? 0) + n
+      for (const [status, writers] of Object.entries(r.card_prompt_models ?? {})) {
+        if (promptStatus && status !== promptStatus) continue
+        for (const [m, n] of Object.entries(writers)) if (!model || m === model) row.prompts[status] = (row.prompts[status] ?? 0) + n
+      }
     }
     pairs.set(r.stem, row)
   }

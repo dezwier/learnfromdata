@@ -11,7 +11,7 @@ import {
 import type { LevelProps } from './CardsTab'
 import { GeneratePanel, RowGenerateButton } from './GeneratePanel'
 import { DEFAULT_SETTINGS } from './runs'
-import { barsHeight, byProgress, byUsers, errMessage, fmt, shortDate, USER_COLORS } from './format'
+import { barsHeight, byProgress, byUsers, errMessage, fmt, shortDate, PROMPT_SERIES, USER_COLORS } from './format'
 import { BarsWithUsers, ChartPanel, CountBars, KpiRow, Pager, SortHeader, StackedBars, StateChip } from './ui'
 
 const CARD_STATES = ['current', 'older', 'missing'] as const
@@ -112,7 +112,7 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
       <div className="cards-chart-grid">
         <ChartPanel
           title="Breakdowns per language pair, most users first"
-          note={`Native → learning language. Left: cards by lemma version; right: users with that pair. Click a row to filter on it.${hiddenPairs ? ` ${fmt(hiddenPairs)} pairs no user has are left out.` : ''}`}
+          note={`Native → learning language. Left: cards by lemma version; middle: the prompt version of the breakdowns made; right: users with that pair. Click a row to filter on it.${hiddenPairs ? ` ${fmt(hiddenPairs)} pairs no user has are left out.` : ''}`}
           height={barsHeight(userPairs.length || 1)}
         >
           <BarsWithUsers
@@ -120,6 +120,7 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
             states={[...CARD_STATES]}
             model={model}
             users={PAIR_USERS}
+            prompts={PROMPT_SERIES}
             loading={loading}
             error={err}
             empty="No user has a language pair under these filters."

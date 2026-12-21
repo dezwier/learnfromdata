@@ -1,5 +1,5 @@
 import { modelColor } from '../../../shared/modelColors'
-import { fmt, STATE_COLORS, stateLabel, USER_COLORS } from '../cards/format'
+import { fmt, PROMPT_SERIES, STATE_COLORS, stateLabel, USER_COLORS } from '../cards/format'
 import { CourseRunButton } from './CourseRowRuns'
 import { levelTotalsLabel, speakersLabel, type CourseGenerateState } from './courseRuns'
 import {
@@ -44,6 +44,22 @@ function CatalogBox({ r, model }: { r: CourseTableRow; model: string | undefined
   )
 }
 
+/** The made cards by how fresh their instructions are. */
+function PromptBar({ r }: { r: CourseTableRow }) {
+  const segments = PROMPT_SERIES.map((p) => ({ ...p, count: r.prompts[p.status] ?? 0 })).filter((p) => p.count > 0)
+  const made = segments.reduce((a, p) => a + p.count, 0)
+  return (
+    <span className="course-bar-cell" title={made ? segments.map((p) => `${p.label}: ${fmt(p.count)}`).join('\n') : 'No cards made'}>
+      <span className="course-bar">
+        {segments.map((p) => (
+          <span key={p.status} style={{ width: `${(p.count / made) * 100}%`, background: p.color }} />
+        ))}
+      </span>
+      <span className="course-bar-num">{made ? `${fmt(r.prompts.current ?? 0)}/${fmt(made)}` : '—'}</span>
+    </span>
+  )
+}
+
 /** The share of cards written by each model. */
 function CardsBar({ r, model }: { r: CourseTableRow; model: string | undefined }) {
   const segments = Object.entries(r.cardModels)
@@ -79,6 +95,12 @@ function Legend({ models }: { models: string[] }) {
         <span className="cards-state-dot" style={{ background: USER_COLORS.users }} aria-hidden />
         Users
       </span>
+      {PROMPT_SERIES.map((p) => (
+        <span key={p.status} className="cards-state-chip">
+          <span className="cards-state-dot" style={{ background: p.color }} aria-hidden />
+          Prompt {p.label.toLowerCase()}
+        </span>
+      ))}
     </div>
   )
 }
@@ -129,12 +151,13 @@ export function CourseTable({ c, gen }: { c: CourseOverviewState; gen: CourseGen
                 <th className="course-num">Speakers</th>
                 <th>Catalog</th>
                 <th>Cards</th>
+                <th title="The made cards by prompt version: up to date, outdated (instructions changed since), untracked (none recorded)">Prompt</th>
               </tr>
             </thead>
             <tbody>
               {c.rows.length === 0 ? (
                 <tr>
-                  <td colSpan={5}>
+                  <td colSpan={6}>
                     <span className="muted">No language pairs match these filters.</span>
                   </td>
                 </tr>
@@ -165,6 +188,9 @@ export function CourseTable({ c, gen }: { c: CourseOverviewState; gen: CourseGen
                           <CourseRunButton r={r} kind="cards" gen={gen} textModel={model} model={c.model} />
                         )}
                       </span>
+                    </td>
+                    <td>
+                      <PromptBar r={r} />
                     </td>
                   </tr>
                 ))

@@ -152,6 +152,7 @@ export function BarsWithUsers({
   states,
   model,
   users,
+  prompts,
   loading,
   error,
   onPick,
@@ -165,6 +166,8 @@ export function BarsWithUsers({
   states: State[]
   model?: string
   users: UserSeries[]
+  /** A third chart between the two: the prompt version of each row's generated work. */
+  prompts?: readonly UserSeries[]
   /** Something to show at the end of each row (a button), lined up with its bars. */
   rowAction?: (row: StackRow) => ReactNode
   loading: boolean
@@ -244,8 +247,10 @@ export function BarsWithUsers({
           onPick ? 'cards-split-bars-pick' : '',
           rowAction ? 'cards-split-bars-actions' : '',
         ].join(' ')}
+        style={prompts ? { gridTemplateColumns: `minmax(0, 3fr) minmax(0, 1.4fr) minmax(0, 1fr)${rowAction ? ' auto' : ''}` } : undefined}
       >
         <Legend items={states.map((state) => ({ label: stateLabel(state, model), color: state === 'current' && model ? modelColor(model) : STATE_COLORS[state] }))} />
+        {prompts && <Legend items={prompts.map((u) => ({ label: u.label, color: u.color }))} />}
         <Legend items={users.map((u) => ({ label: u.label, color: u.color }))} />
         {rowAction && <div className="cards-legend">Generate</div>}
         <div className="cards-split-main">
@@ -263,6 +268,22 @@ export function BarsWithUsers({
             plugins={rowAction ? [rowPlugin] : []}
           />
         </div>
+        {prompts && (
+          <div className="cards-split-users">
+            <Bar
+              data={{
+                labels,
+                datasets: prompts.map((u) => ({
+                  label: u.label,
+                  data: rows.map((r) => Number(r[u.key] ?? 0)),
+                  backgroundColor: u.color,
+                  ...bar,
+                })),
+              }}
+              options={options(false)}
+            />
+          </div>
+        )}
         <div className="cards-split-users">
           <Bar
             data={{

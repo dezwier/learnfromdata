@@ -4,7 +4,7 @@ import { getLevelRows, getLevelStats, type LemmaRow, type LemmaStats, type Stack
 import type { LevelProps } from './CardsTab'
 import { GeneratePanel, RowGenerateButton } from './GeneratePanel'
 import { DEFAULT_SETTINGS } from './runs'
-import { barsHeight, byUsers, errMessage, shortDate, speakersShort, USER_COLORS } from './format'
+import { barsHeight, byUsers, errMessage, shortDate, speakersShort, PROMPT_SERIES, USER_COLORS } from './format'
 import { BarsWithUsers, ChartPanel, CountBars, KpiRow, Pager, SortHeader, StateChip } from './ui'
 
 const LEMMA_STATES = ['current', 'older', 'human', 'missing'] as const
@@ -84,7 +84,7 @@ export function LemmasLevel({ filters, onFilters, dims, ready }: LevelProps) {
       <div className="cards-chart-grid">
         <ChartPanel
           title="Lemmas by language, most users first, then most speakers"
-          note={`Left: lemmas by model, each language with its rough number of speakers; right: users who speak or learn it. Click a row to filter on it.${filters.entryKinds.length ? ' Missing lemmas are not counted while an entry kind is picked.' : ''}`}
+          note={`Left: lemmas by model, each language with its rough number of speakers; middle: the prompt version of the versions by ${filters.model && filters.model !== 'missing' ? filters.model : model ?? 'the model'}; right: users who speak or learn it. Click a row to filter on it.${filters.entryKinds.length ? ' Missing lemmas are not counted while an entry kind is picked.' : ''}`}
           height={barsHeight(s?.by_language.length ?? 1)}
         >
           <BarsWithUsers
@@ -97,6 +97,7 @@ export function LemmasLevel({ filters, onFilters, dims, ready }: LevelProps) {
             states={[...LEMMA_STATES]}
             model={model}
             users={USER_SERIES}
+            prompts={PROMPT_SERIES}
             loading={loading}
             error={err}
             onPick={(row) => onFilters({ ...filters, languages: [row.key] })}

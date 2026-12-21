@@ -14,7 +14,7 @@ export function PromptFilter({ value, onChange }: { value: PromptStatus; onChang
       </label>
       {!value && (
         <p className="muted cards-level-note">
-          Generate also makes again the selected model&apos;s work whose prompt is outdated or untracked.
+          Generate also makes again the selected model&apos;s work whose prompt is outdated or untracked, and lemmas typed by hand.
         </p>
       )}
       {value && (

@@ -64,6 +64,8 @@ export type LemmaLanguageRow = StackRow & {
    * from before it had them. */
   speakers?: number
   to_make: number
+  /** Its place when the rows go as the nightly job would make them (absent from an older API). */
+  order?: number
 }
 
 /** A row's pack: the one topic its counts and its generate button are about. */
@@ -98,6 +100,8 @@ export type CardPair = {
   users: number
   /** What this pair's generate button makes. */
   to_make: number
+  /** Its place when the rows go as the nightly job would make them (absent from an older API). */
+  order?: number
 }
 
 export type CardStats = {

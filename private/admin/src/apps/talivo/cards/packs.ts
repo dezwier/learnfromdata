@@ -2,11 +2,16 @@ import type { CardPair, CardsFilters, LemmaStats, StackRow } from '../lib/contra
 import { byUsers } from './format'
 
 /**
- * The lemma and card charts' rows. With several topics picked the API answers a row per language
- * (pair) and pack, in the order the nightly jobs and the generate buttons take them: languages
- * (pairs) with users first, then pack by pack, then more users. Otherwise (and from an API from
- * before that) a row per language (pair), most users first.
+ * The lemma and card charts' rows, in the order the nightly jobs would make them: the API gives
+ * each row its place (`order`: where its first item is in the job's work list, by users, pack,
+ * missing before another model's, more users; rows the job has nothing to make for last). With
+ * several topics picked there is a row per language (pair) and pack. An API from before `order`:
+ * most users first.
  */
+
+function inOrder<T extends { key: string; name?: string; order?: number }>(rows: T[], fallback: (rows: T[]) => T[]): T[] {
+  return rows.every((r) => r.order != null) ? [...rows].sort((a, b) => Number(a.order) - Number(b.order)) : fallback(rows)
+}
 
 export type ChartRow = StackRow & { topic_id?: number; topic?: string }
 
@@ -17,10 +22,8 @@ export function lemmaChartRows(stats: LemmaStats | undefined): ChartRow[] {
   if (packs.length) {
     return packs.map((r) => ({ ...r, language: r.key, key: `${r.topic_id}:${r.key}`, name: inPack(r, String(r.name ?? r.key)) }))
   }
-  return byUsers(
-    stats?.by_language ?? [],
-    (r) => r.users_native + r.users_learning,
-    (r) => r.speakers ?? 0,
+  return inOrder(stats?.by_language ?? [], (rows) =>
+    byUsers(rows, (r) => r.users_native + r.users_learning, (r) => r.speakers ?? 0),
   ).map((r) => ({ ...r, language: r.key }))
 }
 
@@ -36,9 +39,9 @@ export function pairChartRows(
       .filter((p) => p.users > 0)
       .map((p) => ({ ...p, key: `${p.topic_id}:${p.native}>${p.language}`, name: inPack(p, name(p)) }))
   }
-  return byUsers(
+  return inOrder(
     (pairs ?? []).filter((p) => p.users > 0).map((p) => ({ ...p, key: `${p.native}>${p.language}`, name: name(p) })),
-    (r) => r.users,
+    (rows) => byUsers(rows, (r) => r.users),
   )
 }
 

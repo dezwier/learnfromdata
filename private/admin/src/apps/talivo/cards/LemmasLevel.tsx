@@ -86,8 +86,8 @@ export function LemmasLevel({ filters, onFilters, dims, ready }: LevelProps) {
       />
       <div className="cards-chart-grid">
         <ChartPanel
-          title={byPack ? 'Lemmas by language and pack, in the order they are made' : 'Lemmas by language, most users first, then most speakers'}
-          note={`${byPack ? 'A row per language and picked pack: languages with users first, then pack by pack, then most users; a concept on two packs counts in both. ' : ''}Left: lemmas by model${byPack ? '' : ', each language with its rough number of speakers'}; middle: the prompt version of the versions by ${filters.model && filters.model !== 'missing' ? filters.model : model ?? 'the model'}; right: users who speak or learn it. Click a row to filter on it.${byPack ? '' : filters.topicIds.length === 1 ? '' : ' Pick several packs to see each on its own row.'}${filters.entryKinds.length ? ' Missing lemmas are not counted while an entry kind is picked.' : ''}`}
+          title={byPack ? 'Lemmas by language and pack, in the order the nightly job makes them' : 'Lemmas by language, in the order the nightly job makes them'}
+          note={`${byPack ? 'A row per language and picked pack; a concept on two packs counts in both. ' : ''}Rows stand where their first lemma is in the nightly job's list: languages with users, the lower pack, missing before another model's, more users; rows it has nothing to make for come last. Prompt versions and the model filter do not move a row. Left: lemmas by model${byPack ? '' : ', each language with its rough number of speakers'}; middle: the prompt version of the versions by ${filters.model && filters.model !== 'missing' ? filters.model : model ?? 'the model'}; right: users who speak or learn it. Click a row to filter on it.${byPack ? '' : filters.topicIds.length === 1 ? '' : ' Pick several packs to see each on its own row.'}${filters.entryKinds.length ? ' Missing lemmas are not counted while an entry kind is picked.' : ''}`}
           height={barsHeight(chartRows.length || 1)}
         >
           <BarsWithUsers

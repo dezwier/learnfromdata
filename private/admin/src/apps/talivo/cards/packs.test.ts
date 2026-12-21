@@ -21,6 +21,11 @@ describe('lemmaChartRows', () => {
     expect(lemmaChartRows(stats({ by_language_topic: [] })).map((r) => r.key)).toEqual(['nl', 'fr'])
   })
 
+  it('follows the order the API gives each language', () => {
+    const rows = stats({ by_language: [{ ...lang('fr', 1), order: 0 }, { ...lang('nl', 5), order: 1 }] })
+    expect(lemmaChartRows(rows).map((r) => r.key)).toEqual(['fr', 'nl'])
+  })
+
   it('is a row per language and pack, in the order the API gives', () => {
     const rows = lemmaChartRows(stats({
       by_language_topic: [
@@ -41,6 +46,11 @@ describe('pairChartRows', () => {
   it('keeps the pairs with users, most users first, without packs', () => {
     const rows = pairChartRows([pair('nl', 'en', 1), pair('fr', 'en', 4), pair('fr', 'nl', 0)], [], names)
     expect(rows.map((r) => r.name)).toEqual(['English → French', 'English → Dutch'])
+  })
+
+  it('follows the order the API gives each pair', () => {
+    const rows = pairChartRows([{ ...pair('nl', 'en', 1), order: 0 }, { ...pair('fr', 'en', 4), order: 1 }], [], names)
+    expect(rows.map((r) => r.name)).toEqual(['English → Dutch', 'English → French'])
   })
 
   it('is a row per pair and pack with users, in the order the API gives', () => {

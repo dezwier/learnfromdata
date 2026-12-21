@@ -493,8 +493,7 @@ test('Code tab predict.py shows the file and copies it', T, async () => {
   await codeLoaded(page);
   const text = await panel.locator('pre code').textContent();
   assert.equal(text.split('\n')[0], file.split('\n')[0]);
-  assert.equal(await panel.locator('a[href*=github]').getAttribute('href'),
-    'https://github.com/dezwier/learnfromdata/blob/main/artifacts/dog-breeds/train/predict.py');
+  assert.equal(await panel.locator('.codebar a').getAttribute('href'), 'train/predict.py');
   await panel.locator('button.copy').click();
   await page.waitForFunction(() => document.querySelector('#code [role=tabpanel]:not([hidden]) button.copy').textContent.includes('Copied'));
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), file);

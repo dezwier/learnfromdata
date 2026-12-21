@@ -19,7 +19,7 @@ const ARTIFACTS = ["budget", "neural-net", "llm", "israel-palestine", "dino-tree
 const UNLISTED = [];
 const ASSETS = [".json", ".csv", ".png", ".svg", ".jpg", ".webp", ".js"];
 // Extra file types, only for the slugs that need them (all folder levels).
-const EXTRA_ASSETS = { "dog-breeds": [".onnx", ".py", ".ipynb"], brain: [".bin"] };
+const EXTRA_ASSETS = { "dog-breeds": [".onnx", ".py", ".ipynb", ".txt"], brain: [".bin"] };
 // Subfolders are copied recursively, except tests, caches and dotfiles.
 const SKIP_DIRS = ["tests", "__pycache__", ".venv", "runs"];
 

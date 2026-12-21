@@ -1005,7 +1005,7 @@ function loadCode() {
       code.textContent = await res.text();
       copy.disabled = false;
     } catch {
-      code.textContent = `Couldn't load ${file.split('/').pop()}. Follow the GitHub link above to read it.`;
+      code.textContent = `Couldn't load ${file.split('/').pop()}. Use the Download link above to get it.`;
     }
   }));
   return codeLoading;

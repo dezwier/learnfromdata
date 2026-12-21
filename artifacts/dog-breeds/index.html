@@ -358,26 +358,26 @@ footer p{margin:0}
   <button type="button" role="tab" id="tab-browser" aria-controls="panel-browser" aria-selected="false" tabindex="-1">In the browser</button>
 </div>
 <div role="tabpanel" id="panel-model" aria-labelledby="tab-model" tabindex="0" data-file="train/model.py">
-  <div class="codebar"><span class="what">The scratch CNN, EfficientNet-B0 with a new last layer, and the wrappers that export the heatmaps.</span><a href="https://github.com/dezwier/learnfromdata/blob/main/artifacts/dog-breeds/train/model.py">model.py on GitHub</a><button type="button" class="copy" aria-live="polite" disabled>Copy</button></div>
+  <div class="codebar"><span class="what">The scratch CNN, EfficientNet-B0 with a new last layer, and the wrappers that export the heatmaps.</span><a href="train/model.py" download>Download model.py</a><button type="button" class="copy" aria-live="polite" disabled>Copy</button></div>
   <pre><code></code></pre>
 </div>
 <div role="tabpanel" id="panel-train" aria-labelledby="tab-train" tabindex="0" data-file="train/train.py" hidden>
-  <div class="codebar"><span class="what">The training loop: AdamW with a one-cycle learning rate, the frozen-then-unfrozen phases for fine-tuning, the best epoch by Valid accuracy, then one Test score.</span><a href="https://github.com/dezwier/learnfromdata/blob/main/artifacts/dog-breeds/train/train.py">train.py on GitHub</a><button type="button" class="copy" aria-live="polite" disabled>Copy</button></div>
+  <div class="codebar"><span class="what">The training loop: AdamW with a one-cycle learning rate, the frozen-then-unfrozen phases for fine-tuning, the best epoch by Valid accuracy, then one Test score.</span><a href="train/train.py" download>Download train.py</a><button type="button" class="copy" aria-live="polite" disabled>Copy</button></div>
   <pre><code></code></pre>
 </div>
 <div role="tabpanel" id="panel-predict" aria-labelledby="tab-predict" tabindex="0" data-file="train/predict.py" hidden>
-  <div class="codebar"><span class="what">Classify a photo on your own computer and save its heatmap, with only numpy, Pillow and ONNX Runtime.</span><a href="https://github.com/dezwier/learnfromdata/blob/main/artifacts/dog-breeds/train/predict.py">predict.py on GitHub</a><button type="button" class="copy" aria-live="polite" disabled>Copy</button></div>
+  <div class="codebar"><span class="what">Classify a photo on your own computer and save its heatmap, with only numpy, Pillow and ONNX Runtime.</span><a href="train/predict.py" download>Download predict.py</a><button type="button" class="copy" aria-live="polite" disabled>Copy</button></div>
   <pre><code></code></pre>
 </div>
 <div role="tabpanel" id="panel-browser" aria-labelledby="tab-browser" tabindex="0" hidden>
-  <div class="codebar"><span class="what">The core of this page's inference, from dogs-page.js and dogs-core.js, with ONNX Runtime Web.</span><a href="https://github.com/dezwier/learnfromdata/blob/main/artifacts/dog-breeds/dogs-page.js">dogs-page.js on GitHub</a><button type="button" class="copy" aria-live="polite" disabled>Copy</button></div>
+  <div class="codebar"><span class="what">The core of this page's inference, from dogs-page.js and dogs-core.js, with ONNX Runtime Web.</span><a href="dogs-page.js" download>Download dogs-page.js</a><button type="button" class="copy" aria-live="polite" disabled>Copy</button></div>
   <pre><code></code></pre>
 </div>
 
 <h3 class="sub">Reproduce it</h3>
 <ol class="steps">
-  <li>Download the <a href="http://vision.stanford.edu/aditya86/ImageNetDogs/">Stanford Dogs dataset</a> (the images archive gives one folder of photos per breed, <code class="i">Images/</code>). Run <a href="https://github.com/dezwier/learnfromdata/blob/main/artifacts/dog-breeds/train/split.py">split.py</a> to make the three folders the training code reads, <code class="i">Train</code>, <code class="i">Valid</code> and <code class="i">Test</code>, each with every breed: <code class="i">python split.py --images Images --out dogs</code>. Then put <code class="i">dogs</code> in your Google Drive.</li>
-  <li>Open <a href="https://colab.research.google.com/github/dezwier/learnfromdata/blob/main/artifacts/dog-breeds/train/train_dogs.ipynb">train_dogs.ipynb in Colab</a>, choose a GPU runtime, and set the path to your folders in the first cell.</li>
+  <li>Download the <a href="http://vision.stanford.edu/aditya86/ImageNetDogs/">Stanford Dogs dataset</a> (the images archive gives one folder of photos per breed, <code class="i">Images/</code>). Run <a href="train/split.py" download>split.py</a> to make the three folders the training code reads, <code class="i">Train</code>, <code class="i">Valid</code> and <code class="i">Test</code>, each with every breed: <code class="i">python split.py --images Images --out dogs</code>. Then put <code class="i">dogs</code> in your Google Drive.</li>
+  <li>Download <a href="train/train_dogs.ipynb" download>train_dogs.ipynb</a> and open it in <a href="https://colab.research.google.com/">Colab</a> (File, Upload notebook), choose a GPU runtime, and set the path to your folders in the first cell.</li>
   <li>Run all. It trains both models, exports them to ONNX and copies the results to your Drive.</li>
   <li>Classify your own photo: <code class="i">python predict.py your-dog.jpg</code></li>
 </ol>

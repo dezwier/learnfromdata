@@ -10,7 +10,7 @@ describe('apps', () => {
     expect(ids('talivo')).toEqual({
       analytics: ['activity', 'learning'],
       monitoring: ['status', 'resources', 'jobs'],
-      config: ['settings', 'crons', 'users', 'cards', 'theory', 'reports', 'shop'],
+      config: ['settings', 'crons', 'users', 'vocab', 'theory', 'reports', 'shop'],
       costs: ['hosting', 'storage', 'ai'],
     })
   })

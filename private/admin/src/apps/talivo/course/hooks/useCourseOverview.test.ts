@@ -10,6 +10,7 @@ import {
   pairName,
   runCounts,
   toCourseTableRows,
+  toPairRows,
 } from './useCourseOverview'
 
 const base: CourseCoverageRow = {
@@ -109,6 +110,26 @@ describe('toCourseTableRows', () => {
       { ...base, stem: 'e-f', native: 'e', learning: 'f', users: 6 },
     ])
     expect(rows.map((r) => r.stem)).toEqual(['e-f', 'c-d', 'a-b'])
+  })
+})
+
+describe('toPairRows (the Catalog level)', () => {
+  it('makes one row per pair with the pair\'s users: no catalog first, then one to make again, then the rest', () => {
+    const levels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2']
+    const full = (stem: string, users: number, model = 'gpt-x') =>
+      levels.map((cefr, i) => ({
+        ...base, stem, native: stem[0], learning: stem[2], cefr, total: LEVEL_SIZE, users, level_users: i ? 0 : users,
+        catalog_llm_model: model,
+      }))
+    const rows = toPairRows(
+      toCourseTableRows([...full('a-b', 2), ...full('c-d', 9), ...full('e-f', 1, 'old'), { ...noCatRow, users: 1 }], [], 'gpt-x'),
+    )
+    expect(rows.map((r) => [r.key, r.users, r.cefr])).toEqual([
+      ['x-y', 1, []],
+      ['e-f', 1, []],
+      ['c-d', 9, []],
+      ['a-b', 2, []],
+    ])
   })
 })
 

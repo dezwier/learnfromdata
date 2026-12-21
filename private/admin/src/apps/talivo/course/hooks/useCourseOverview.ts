@@ -153,6 +153,18 @@ export function toCourseTableRows(
   )
 }
 
+/** One row per pair, for its catalog: the pair's first row with the users of the pair (whatever
+ * their level), in the order the catalog job makes them: none yet, then one to make again, then
+ * the rest; within each the most users first, then the most speakers, then the pair. */
+export function toPairRows(rows: CourseTableRow[]): CourseTableRow[] {
+  const pairs = new Map<string, CourseTableRow>()
+  for (const r of rows) if (!pairs.has(r.stem)) pairs.set(r.stem, { ...r, key: r.stem, users: r.pairUsers, cefr: [] })
+  const rank = (r: CourseTableRow) => (r.noCatalog ? 0 : needsCatalogRun(r) ? 1 : 2)
+  return [...pairs.values()].sort(
+    (a, b) => rank(a) - rank(b) || b.users - a.users || b.speakers - a.speakers || a.stem.localeCompare(b.stem),
+  )
+}
+
 const PROMPT_WORST: PromptStatus[] = ['current', 'untracked', 'outdated']
 
 /** The less fresh of two prompt statuses ('' is none yet). */
@@ -268,17 +280,28 @@ export function useCourseOverview(catalogChoice?: string, cardChoice?: string) {
       ),
     [query.data, cefr, textModel, model, catalogModel, promptStatus],
   )
-  // The CEFR filter narrows a row's cards, not the rows: a pair without a catalog stays.
+  const inPairs = useMemo(
+    () => (r: CourseTableRow) =>
+      (!natives.length || natives.includes(r.native)) && (!learning.length || learning.includes(r.learning)),
+    [natives, learning],
+  )
+  // The Cards level: a row per pair and level that has cards (a pair without a catalog has none).
   const rows = useMemo(
     () =>
       all.filter(
-        (r) =>
-          (!usersOnly || r.users > 0) &&
-          inModel(r, model) &&
-          (!natives.length || natives.includes(r.native)) &&
-          (!learning.length || learning.includes(r.learning)),
+        (r) => !r.noCatalog && (!usersOnly || r.users > 0) && (!(model || promptStatus) || r.total > 0) && inPairs(r),
       ),
-    [all, usersOnly, model, natives, learning],
+    [all, usersOnly, model, promptStatus, inPairs],
+  )
+  // The Catalog level: a row per pair (a catalog has every level, whatever the CEFR filter).
+  const pairRows = useMemo(
+    () =>
+      toPairRows(
+        toCourseTableRows(
+          query.data?.rows ?? [], [], textModel, model, catalogModel, promptStatus, query.data?.stale_prompts === true,
+        ),
+      ).filter((r) => (!usersOnly || r.users > 0) && (!(model || promptStatus) || r.catalogMatches) && inPairs(r)),
+    [query.data, textModel, model, catalogModel, promptStatus, usersOnly, inPairs],
   )
   // Every model that made a catalog or a card, for the model filter.
   const modelOptions = useMemo(() => {
@@ -298,6 +321,7 @@ export function useCourseOverview(catalogChoice?: string, cardChoice?: string) {
     notOnApi: isNotOnApi(query.error),
     error: query.isError && !isNotOnApi(query.error) ? query.error : null,
     rows,
+    pairRows,
     // The two Generate buttons above the table make only what users have, whatever the check.
     counts: runCounts(all.filter((r) => inModel(r, model)), { natives, learning, usersOnly: true }),
     textModel,

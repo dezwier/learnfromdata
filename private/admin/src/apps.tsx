@@ -62,7 +62,7 @@ const OWN: Record<string, Partial<Pick<AdminApp, 'views' | 'configEditors'>>> = 
       ],
       config: [
         { id: 'cards', label: 'Cards', component: CardsTab, ownSidebar: true },
-        { id: 'course', label: 'Course', component: CourseTab, ownSidebar: true },
+        { id: 'theory', label: 'Theory', component: CourseTab, ownSidebar: true },
         { id: 'reports', label: 'Reports', component: ReportTab, ownSidebar: true },
         { id: 'shop', label: 'Shop', component: ShopTab },
       ],

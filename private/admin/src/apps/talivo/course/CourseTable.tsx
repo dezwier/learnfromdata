@@ -119,115 +119,187 @@ function Legend({ models }: { models: string[] }) {
   )
 }
 
-/** One row per language pair and CEFR level, in the order the nightly card job makes them (the
- * level with the most users in it first, then the lower level): the users in that level, the
- * speakers of both languages, then the pair's catalog (on its first row: its model, its prompt
- * version, its Generate button) and the level's cards (by model, by prompt version, their Generate
- * button). A Generate button is enabled where the selected model or the latest prompt was not used. */
-export function CourseTable({ c, gen }: { c: CourseOverviewState; gen: CourseGenerateState }) {
-  const model = c.textModel
-  const maxUsers = Math.max(0, ...c.rows.map((r) => r.users))
-  const levels = c.cefr.length ? c.cefr.join(', ') : 'all levels'
-  const seen = new Set<string>()
+function Panel({
+  c,
+  title,
+  note,
+  columns,
+  empty,
+  children,
+}: {
+  c: CourseOverviewState
+  title: string
+  note: React.ReactNode
+  columns: React.ReactNode
+  empty: boolean
+  children: React.ReactNode
+}) {
   return (
     <section className="panel">
       <div className="chart-panel-header">
         <div className="chart-panel-header-text">
           <div className="chart-panel-header-title-row">
-            <h2>Course per language pair and level</h2>
+            <h2>{title}</h2>
             <button type="button" className="btn" onClick={() => void c.query.refetch()}>
               Refresh
             </button>
           </div>
-          <p className="muted">
-            {c.promptStatus ? 'A catalog matches if any level matches. Refreshing it creates a complete new generation. Card counts cover matching content in the selected levels of the latest generation.' : <>
-            Native → learning and CEFR level, in the order the nightly job makes the cards: the
-            level with the most users in it first (everyone counts in A1, then in each level they
-            have a card of), then the lower level, missing before another model&apos;s. The catalog
-            (all levels, on the pair&apos;s first row) and the cards of {levels}{' '}
-            in its latest generation, by model (the model filter keeps one model&apos;s work);
-            Generate makes what is missing, another model&apos;s, or not made with the latest prompt
-            (outdated or untracked), with the max above (a new catalog asks first), and makes a new
-            catalog for one that is not {LEVEL_SIZE} cards in every level. Each run skips work its
-            selected model already made with the latest prompt. Cards also makes older generations
-            users are still on, so a run may hold a few more.</>}
-          </p>
+          <p className="muted">{note}</p>
           <Legend models={c.modelOptions} />
         </div>
       </div>
       {c.error && <p className="error">{c.error instanceof Error ? c.error.message : 'Failed to load'}</p>}
       {c.notOnApi ? (
-        <p className="muted">
-          The Course isn&apos;t on this API yet: it comes with the next backend promote.
-        </p>
+        <p className="muted">Theory isn&apos;t on this API yet: it comes with the next backend promote.</p>
       ) : c.query.isPending ? (
         <p className="muted">Loading…</p>
       ) : (
         <div className="table-wrap">
           <table className="data-table course-table">
             <thead>
-              <tr>
-                <th rowSpan={2}>Pair · level</th>
-                <th rowSpan={2}>Users</th>
-                <th rowSpan={2} className="course-num">Speakers</th>
-                <th colSpan={3} className="course-group">Catalog</th>
-                <th colSpan={3} className="course-group">Cards</th>
-              </tr>
-              <tr>
-                <th className="course-group-start" title="The model that made the catalog">Model</th>
-                <th title="The catalog's prompt version: up to date, outdated (instructions changed since), untracked (none recorded)">Prompt</th>
-                <th title="Enabled where the selected model or the latest prompt was not used">Generate</th>
-                <th className="course-group-start" title="The cards by the model that made them">Model</th>
-                <th title="The made cards by prompt version: up to date, outdated (instructions changed since), untracked (none recorded)">Prompt</th>
-                <th title="Enabled where the selected model or the latest prompt was not used">Generate</th>
-              </tr>
+              <tr>{columns}</tr>
             </thead>
             <tbody>
-              {c.rows.length === 0 ? (
+              {empty ? (
                 <tr>
-                  <td colSpan={9}>
-                    <span className="muted">No language pairs and levels match these filters.</span>
+                  <td colSpan={6}>
+                    <span className="muted">Nothing matches these filters.</span>
                   </td>
                 </tr>
               ) : (
-                c.rows.map((r) => {
-                  const noCatalogCell = !!r.promptStatus && !r.catalogMatches
-                  const firstOfPair = !seen.has(r.stem)
-                  seen.add(r.stem)
-                  const level = r.noCatalog ? '' : r.cefr.join(', ')
-                  return (
-                    <tr key={r.key}>
-                      <td className="course-pair" title={`${pairName(r, c.names)} (${r.native} → ${r.learning})`}>
-                        {pairName(r, c.names)}{level ? ` · ${level}` : ''}
-                      </td>
-                      <td>
-                        <UsersBar users={r.users} max={maxUsers} />
-                      </td>
-                      <td className="course-num" title="Speakers of both languages">
-                        {speakersLabel(r.speakers)}
-                      </td>
-                      <td className="course-group-start">{!firstOfPair ? '' : noCatalogCell ? '—' : <CatalogBox r={r} model={c.catalogModel} />}</td>
-                      <td>{!firstOfPair ? '' : noCatalogCell ? '—' : <CatalogPromptBox r={r} />}</td>
-                      <td>
-                        {firstOfPair && <CourseRunButton r={r} kind="catalog" gen={gen} textModel={c.catalogModel} model={c.model} />}
-                      </td>
-                      <td className="course-group-start">
-                        <CardsBar r={r} model={model} />
-                      </td>
-                      <td>
-                        <PromptBar r={r} />
-                      </td>
-                      <td>
-                        <CourseRunButton r={r} kind="cards" gen={gen} textModel={model} model={c.model} />
-                      </td>
-                    </tr>
-                  )
-                })
+                children
               )}
             </tbody>
           </table>
         </div>
       )}
     </section>
+  )
+}
+
+/** The Catalog level: one row per language pair, in the order the catalog job makes them (none
+ * yet, then one to make again; within each the most users first): the pair's users, the speakers
+ * of both languages, the catalog's model and prompt version, and its Generate button (enabled
+ * where the selected model or the latest prompt was not used, or it is not 100 per level). */
+export function CatalogTable({ c, gen }: { c: CourseOverviewState; gen: CourseGenerateState }) {
+  const rows = c.pairRows
+  const maxUsers = Math.max(0, ...rows.map((r) => r.users))
+  return (
+    <Panel
+      c={c}
+      title="Catalogs per language pair"
+      note={
+        c.promptStatus ? (
+          'A catalog matches if any level matches. Refreshing it creates a complete new generation.'
+        ) : (
+          <>
+            Native → learning, in the order the nightly job makes them: pairs without a catalog,
+            then catalogs to make again, each the most users first, then the most speakers of both
+            languages. A catalog holds every CEFR level, {LEVEL_SIZE} cards each. Generate makes one
+            that is missing, another model&apos;s, not made with the latest prompt, or not{' '}
+            {LEVEL_SIZE} in every level (a new catalog asks first); its cards are then made on the
+            Cards level.
+          </>
+        )
+      }
+      empty={rows.length === 0}
+      columns={
+        <>
+          <th>Pair</th>
+          <th>Users</th>
+          <th className="course-num">Speakers</th>
+          <th title="The model that made the catalog">Model</th>
+          <th title="The catalog's prompt version: up to date, outdated (instructions changed since), untracked (none recorded)">Prompt</th>
+          <th title="Enabled where the selected model or the latest prompt was not used">Generate</th>
+        </>
+      }
+    >
+      {rows.map((r) => {
+        const none = !!r.promptStatus && !r.catalogMatches
+        return (
+          <tr key={r.key}>
+            <td className="course-pair" title={`${pairName(r, c.names)} (${r.native} → ${r.learning})`}>
+              {pairName(r, c.names)}
+            </td>
+            <td>
+              <UsersBar users={r.users} max={maxUsers} />
+            </td>
+            <td className="course-num" title="Speakers of both languages">
+              {speakersLabel(r.speakers)}
+            </td>
+            <td>{none ? '—' : <CatalogBox r={r} model={c.catalogModel} />}</td>
+            <td>{none ? '—' : <CatalogPromptBox r={r} />}</td>
+            <td>
+              <CourseRunButton r={r} kind="catalog" gen={gen} textModel={c.catalogModel} model={c.model} />
+            </td>
+          </tr>
+        )
+      })}
+    </Panel>
+  )
+}
+
+/** The Cards level: one row per language pair and CEFR level, in the order the nightly card job
+ * makes them (the level with the most users in it first, then the lower level): the users in that
+ * level, the speakers of both languages, the level's cards by model and by prompt version, and
+ * their Generate button. */
+export function CardsTable({ c, gen }: { c: CourseOverviewState; gen: CourseGenerateState }) {
+  const rows = c.rows
+  const maxUsers = Math.max(0, ...rows.map((r) => r.users))
+  return (
+    <Panel
+      c={c}
+      title="Cards per language pair and level"
+      note={
+        c.promptStatus ? (
+          'Card counts cover matching content in the latest generation.'
+        ) : (
+          <>
+            Native → learning and CEFR level, in the order the nightly job makes the cards: the
+            level with the most users in it first (everyone counts in A1, then in each level they
+            have a card of), then the lower level, missing before another model&apos;s. The cards
+            of the pair&apos;s latest catalog, by model (the model filter keeps one model&apos;s
+            work); Generate makes what is missing, another model&apos;s, or not made with the
+            latest prompt, with the max above. Each run skips work its selected model already made
+            with the latest prompt, and also makes older generations users are still on, so a run
+            may hold a few more.
+          </>
+        )
+      }
+      empty={rows.length === 0}
+      columns={
+        <>
+          <th>Pair · level</th>
+          <th>Users</th>
+          <th className="course-num">Speakers</th>
+          <th title="The cards by the model that made them">Model</th>
+          <th title="The made cards by prompt version: up to date, outdated (instructions changed since), untracked (none recorded)">Prompt</th>
+          <th title="Enabled where the selected model or the latest prompt was not used">Generate</th>
+        </>
+      }
+    >
+      {rows.map((r) => (
+        <tr key={r.key}>
+          <td className="course-pair" title={`${pairName(r, c.names)} (${r.native} → ${r.learning})`}>
+            {pairName(r, c.names)} · {r.cefr.join(', ')}
+          </td>
+          <td>
+            <UsersBar users={r.users} max={maxUsers} />
+          </td>
+          <td className="course-num" title="Speakers of both languages">
+            {speakersLabel(r.speakers)}
+          </td>
+          <td>
+            <CardsBar r={r} model={c.textModel} />
+          </td>
+          <td>
+            <PromptBar r={r} />
+          </td>
+          <td>
+            <CourseRunButton r={r} kind="cards" gen={gen} textModel={c.textModel} model={c.model} />
+          </td>
+        </tr>
+      ))}
+    </Panel>
   )
 }

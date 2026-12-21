@@ -9,8 +9,9 @@ const REFRESH_KEY = ['admin', 'course'] as const
  * filters and the users check leave. */
 export function CourseGenerate({ c, gen }: { c: CourseOverviewState; gen: CourseGenerateState }) {
   const loading = c.query.isPending || c.query.isFetching
-  const filters = courseFilters(c.natives, c.learning, c.cefr, c.usersOnly, c.model, c.promptStatus)
-  const noCatalogFilters = courseFilters(c.natives, c.learning, [], c.usersOnly, c.model, c.promptStatus)
+  // These two buttons only ever make what users have; the rest only with its row's button.
+  const filters = courseFilters(c.natives, c.learning, c.cefr, true, c.model, c.promptStatus)
+  const noCatalogFilters = courseFilters(c.natives, c.learning, [], true, c.model, c.promptStatus)
   const candidates = c.counts
   return (
     <>
@@ -18,7 +19,7 @@ export function CourseGenerate({ c, gen }: { c: CourseOverviewState; gen: Course
       <GeneratePanel
         jobType={COURSE_JOBS.catalogs}
         title="Generate catalogs"
-        what={c.promptStatus ? 'matching catalogs (all levels, existing progress preserved)' : `catalogs (${c.usersOnly ? 'pairs with users' : 'every pair'}: none yet, another model's, not 100 per level, or not the latest prompt)`}
+        what={c.promptStatus ? 'matching catalogs (all levels, existing progress preserved)' : "catalogs (pairs with users: none yet, another model's, not 100 per level, or not the latest prompt); other pairs only with their row's button"}
         candidates={candidates.catalogs}
         candidatesLoading={loading}
         filters={noCatalogFilters}
@@ -30,7 +31,7 @@ export function CourseGenerate({ c, gen }: { c: CourseOverviewState; gen: Course
       <GeneratePanel
         jobType={COURSE_JOBS.cards}
         title="Generate cards"
-        what={c.promptStatus ? 'matching cards' : "cards (missing, another model's, or not the latest prompt)"}
+        what={c.promptStatus ? 'matching cards' : "cards (missing, another model's, or not the latest prompt) in the levels users are in; other levels only with their row's button"}
         candidates={candidates.cards}
         candidatesLoading={loading}
         filters={filters}

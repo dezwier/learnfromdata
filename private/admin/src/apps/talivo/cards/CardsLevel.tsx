@@ -81,10 +81,10 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
       <GeneratePanel
         jobType="vocab_breakdown"
         title="Generate breakdowns"
-        what={filters.promptStatus ? 'matching breakdowns' : 'breakdowns (missing, or not the latest prompt) for the default lemma version'}
-        candidates={s?.candidates}
+        what={`${filters.promptStatus ? 'matching breakdowns' : 'breakdowns (missing, or not the latest prompt) for the default lemma version'}, for pairs on packs their users follow; anything else only with its row's button`}
+        candidates={s?.candidates_users ?? s?.candidates}
         candidatesLoading={stats.isFetching}
-        filters={filters}
+        filters={{ ...filters, userLanguages: true }}
         model={dims?.text_model}
         settings={settings}
         onSettings={setSettings}

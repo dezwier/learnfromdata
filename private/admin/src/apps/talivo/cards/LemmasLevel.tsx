@@ -65,10 +65,10 @@ export function LemmasLevel({ filters, onFilters, dims, ready }: LevelProps) {
       <GeneratePanel
         jobType="vocab_lemma"
         title="Generate lemmas"
-        what={filters.promptStatus ? 'matching lemmas' : "lemmas (missing, another model's, typed by hand, or not the latest prompt)"}
-        candidates={s?.candidates}
+        what={`${filters.promptStatus ? 'matching lemmas' : "lemmas (missing, another model's, typed by hand, or not the latest prompt)"} in languages on packs their users follow; anything else only with its row's button`}
+        candidates={s?.candidates_users ?? s?.candidates}
         candidatesLoading={stats.isFetching}
-        filters={filters}
+        filters={{ ...filters, userLanguages: true }}
         model={dims?.text_model}
         settings={settings}
         onSettings={setSettings}

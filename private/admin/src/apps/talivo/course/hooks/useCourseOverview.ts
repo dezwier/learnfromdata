@@ -298,7 +298,8 @@ export function useCourseOverview(catalogChoice?: string, cardChoice?: string) {
     notOnApi: isNotOnApi(query.error),
     error: query.isError && !isNotOnApi(query.error) ? query.error : null,
     rows,
-    counts: runCounts(all.filter((r) => inModel(r, model)), { natives, learning, usersOnly }),
+    // The two Generate buttons above the table make only what users have, whatever the check.
+    counts: runCounts(all.filter((r) => inModel(r, model)), { natives, learning, usersOnly: true }),
     textModel,
     catalogModel,
     names: query.data?.language_names ?? {},

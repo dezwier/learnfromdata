@@ -83,6 +83,8 @@ export type LemmaStats = {
   by_model: { key: string; count: number }[]
   /** How many the level's generate button makes under the filters, with the newest model. */
   candidates: number
+  /** What the tab's own Generate makes: only what users have (absent from an older API). */
+  candidates_users?: number
 }
 
 export type CardPair = {
@@ -116,6 +118,8 @@ export type CardStats = {
   by_model: { key: string; count: number }[]
   /** How many the level's generate button makes under the filters, with the newest model. */
   candidates: number
+  /** What the tab's own Generate makes: only what users have (absent from an older API). */
+  candidates_users?: number
 }
 
 export type CardsTopicRef = { id: number; name: string; icon: string | null }

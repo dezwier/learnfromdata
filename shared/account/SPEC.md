@@ -140,7 +140,7 @@ In `lfd_account`:
 | --- | --- |
 | `SessionStore(userKey: ...)` | the app's JWT (`auth_token`) and the user's JSON in shared preferences; the token also in memory for every request. A stored user without a token is dropped |
 | `AccountApi(api, prefix: ...)` | the [Backend](#backend) calls on the app's `lfd_api` `ApiClient`: `exchange` (`POST /auth/firebase`; 409 and 401 become an `AccountException`), `usernameAvailable`, `updateProfile` (with `avatar`), `deleteData`, `deleteAccount` |
-| `AppSession(store:, api:)` | `start(idToken)` for `AccountBackend.signedIn` (stores token and user), `end()` for `signedOut`, `refresh()` for `ApiClient(refresh:)` (a fresh Firebase token, re-exchanged), `endQuietly()` before the account is deleted |
+| `AppSession(store:, api:)` | `start(idToken)` for `AccountBackend.signedIn` (stores token and user), `end()` for `signedOut`, `refresh()` for `ApiClient(refresh:)` (a fresh Firebase token, re-exchanged; false only when Firebase says the user is gone or the backend refuses, it throws when nobody could say: no network, a time-out, a server error, and the session then stays), `endQuietly()` before the account is deleted |
 | `AppSession.unauthorized` | for `ApiClient(onUnauthorized:)`: calls the app's `onExpired` (sign out, "Session expired"), except in the seconds after the session ended on purpose, when requests still in flight get 401s |
 | `accountErrorMessage(error)` | one line for an `AccountException`, an `ApiException` (offline: "No connection") or anything else |
 

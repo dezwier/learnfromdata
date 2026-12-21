@@ -50,10 +50,12 @@ class ApiClient {
   /// The current token, or null when signed out.
   final FutureOr<String?> Function()? token;
 
-  /// Gets a new token (e.g. a new Firebase exchange); true when there is one.
+  /// Gets a new token (e.g. a new Firebase exchange): true when there is one, false when it was
+  /// refused (the session is over). It throws when it could not be tried (no network, the API
+  /// down); the 401 then goes back to the caller without [onUnauthorized].
   final Future<bool> Function()? refresh;
 
-  /// Called with the response of a request whose 401 a refresh did not fix.
+  /// Called with the response of a request whose 401 a refresh was refused for.
   final void Function(http.Response response)? onUnauthorized;
 
   /// Extra headers on every request (an app's client key, the app version).
@@ -71,7 +73,7 @@ class ApiClient {
   /// The wait before the second try; it grows with each try.
   final Duration retryDelay;
 
-  Future<bool>? _refreshing;
+  Future<bool?>? _refreshing;
 
   // JSON ------------------------------------------------------------------------------------
 
@@ -204,21 +206,30 @@ class ApiClient {
     final sent = skipAuth ? null : await token?.call();
     var response = await attempt(sent);
     if (skipAuth || response.statusCode != 401) return response;
-    if (await _refreshed(sent)) {
+    final renewed = await _refreshed(sent);
+    if (renewed == true) {
       response = await attempt(await token?.call());
     }
-    if (response.statusCode == 401) onUnauthorized?.call(response);
+    // A refresh that could not be tried (it threw: no network, the API down) says nothing about
+    // the session: the 401 goes back to the caller, and the next request tries again.
+    if (response.statusCode == 401 && renewed != null) onUnauthorized?.call(response);
     return response;
   }
 
   /// A new token: when another request already got one since [sent] went out, that one;
   /// else one refresh, shared by every request that is waiting for it.
-  Future<bool> _refreshed(String? sent) async {
+  ///
+  /// True: there is a new token. False: the refresh was refused, the session is over. Null: the
+  /// refresh threw, so nobody could say.
+  Future<bool?> _refreshed(String? sent) async {
     final current = await token?.call();
     if (current != null && current.isNotEmpty && current != sent) return true;
     final refresh = this.refresh;
     if (refresh == null) return false;
-    return _refreshing ??= refresh().catchError((Object _) => false).whenComplete(() => _refreshing = null);
+    return _refreshing ??= refresh()
+        .then<bool?>((renewed) => renewed)
+        .catchError((Object _) => null)
+        .whenComplete(() => _refreshing = null);
   }
 
   Future<http.Response> _retrying(int attempts, Future<http.Response> Function() send) async {

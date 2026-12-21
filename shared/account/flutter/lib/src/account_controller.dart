@@ -129,8 +129,9 @@ class AccountController extends ChangeNotifier {
   /// Returns whether the user is signed in afterwards. Without a Firebase user
   /// any app session is dropped. When Firebase or the backend refuses (user
   /// deleted or disabled, [AccountException] from [AccountBackend.signedIn]),
-  /// it signs out. Offline, a server error or no answer within [timeout]
-  /// keeps the current session, so a slow network never blocks launch.
+  /// it signs out. Offline, any other Firebase failure, a server error or no
+  /// answer within [timeout] keeps the current session, so a slow or broken
+  /// network never blocks launch or signs anyone out.
   Future<bool> refreshSession({Duration timeout = const Duration(seconds: 8)}) =>
       _refreshSession().timeout(timeout, onTimeout: () => true);
 
@@ -144,7 +145,7 @@ class AccountController extends ChangeNotifier {
     try {
       token = await user.getIdToken(true);
     } on FirebaseAuthException catch (e) {
-      if (e.code == 'network-request-failed') return true;
+      if (!firebaseUserIsGone(e.code)) return true;
       await signOut();
       return false;
     }

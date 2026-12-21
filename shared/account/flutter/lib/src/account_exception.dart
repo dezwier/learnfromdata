@@ -16,6 +16,12 @@ enum AccountError {
   unknown,
 }
 
+/// True when Firebase says the signed-in user is no more (deleted, disabled, or its
+/// sign-in revoked). Any other failure to get a token (no network, a server error, too many
+/// requests) says nothing about the user, and must not sign anyone out.
+bool firebaseUserIsGone(String code) =>
+    const {'user-not-found', 'user-disabled', 'user-token-expired', 'invalid-user-token'}.contains(code);
+
 /// The only error type `AccountController` throws. [message] is plain English.
 ///
 /// A cancelled Google or Apple sheet is not an error: those methods return

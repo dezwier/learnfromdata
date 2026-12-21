@@ -247,6 +247,15 @@ void main() {
       verifyNever(() => auth.signOut());
     });
 
+    test('refresh keeps the session when Firebase fails without saying the user is gone', () async {
+      for (final code in ['internal-error', 'unknown', 'too-many-requests']) {
+        when(() => user.getIdToken(true)).thenThrow(fb(code));
+        expect(await controller.refreshSession(), isTrue);
+      }
+      verifyNever(() => auth.signOut());
+      verifyNever(() => backend.signedOut());
+    });
+
     test('refresh does not hold up launch when the server is slow', () async {
       when(() => user.getIdToken(true)).thenAnswer((_) async => 'fresh-token');
       when(() => backend.signedIn(any()))

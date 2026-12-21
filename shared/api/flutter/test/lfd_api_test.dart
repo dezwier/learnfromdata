@@ -180,6 +180,20 @@ void main() {
       expect(error!.isUnauthorized, isTrue);
       expect(expired?.statusCode, 401);
     });
+
+    test('a refresh that could not be tried does not end the session', () async {
+      var expired = false;
+      final api = ApiClient(
+        baseUrl: 'https://api.test',
+        token: () => 't',
+        refresh: () async => throw StateError('offline'),
+        onUnauthorized: (_) => expired = true,
+        client: MockClient((_) async => json({'detail': 'Invalid or expired token'}, 401)),
+      );
+      final error = await api.get('/me').then<ApiException?>((_) => null, onError: (Object e) => e as ApiException);
+      expect(error!.isUnauthorized, isTrue);
+      expect(expired, isFalse);
+    });
   });
 
   test('multipart sends files and fields, refreshing on a 401', () async {

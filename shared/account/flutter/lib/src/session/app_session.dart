@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 
+import '../account_exception.dart';
 import 'account_api.dart';
 import 'session_store.dart';
 
@@ -58,16 +59,25 @@ class AppSession {
   }
 
   /// A new JWT from the signed-in Firebase user, without asking the user
-  /// anything; false when there is none or the backend refuses.
+  /// anything. False when the session is over: no Firebase user, Firebase says
+  /// the user is gone, or the backend refuses. When nobody could say (no
+  /// network, a time-out, a server error) it throws, and `ApiClient` leaves
+  /// the session alone.
   Future<bool> refresh() async {
+    final user = _firebase.currentUser;
+    if (user == null) return false;
+    final String? idToken;
     try {
-      final user = _firebase.currentUser;
-      if (user == null) return false;
-      final idToken = await user.getIdToken(true);
-      if (idToken == null || idToken.isEmpty) return false;
+      idToken = await user.getIdToken(true);
+    } on FirebaseAuthException catch (e) {
+      if (firebaseUserIsGone(e.code)) return false;
+      rethrow;
+    }
+    if (idToken == null || idToken.isEmpty) return false;
+    try {
       await start(idToken);
       return true;
-    } catch (_) {
+    } on AccountException {
       return false;
     }
   }

@@ -122,7 +122,9 @@ The token's storage, the Firebase exchange and the session-expired hook are the 
 
 Both error shapes are read: `{detail, code, retry_after}` and Encyclopia's
 `{code, message, details: {retry_after}}`. A refresh is shared by every request that waits on it,
-and a request that went out with an old token simply goes again with the new one. Timeouts: 30 s,
+and a request that went out with an old token simply goes again with the new one. A refresh
+that is refused (false) ends the session; one that could not be tried (it throws: no network, the
+API down) does not: the 401 goes back to the caller and the next request tries again. Timeouts: 30 s,
 2 min for uploads. The shared packages that call the API (moderation, social, notifications)
 take functions, which fit the client's methods: `get: (path, query) => api.get(path, query: query)`.
 

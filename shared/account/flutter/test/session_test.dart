@@ -156,6 +156,21 @@ void main() {
       expect(await session.refresh(), isFalse);
     });
 
+    test('refresh is false when the user is gone, and throws when nobody could say', () async {
+      when(() => auth.currentUser).thenReturn(user);
+      when(() => user.getIdToken(true)).thenThrow(FirebaseAuthException(code: 'user-disabled'));
+      expect(await session.refresh(), isFalse);
+      // No network, or Firebase having a bad moment: not a verdict on the session.
+      for (final code in ['network-request-failed', 'internal-error', 'unknown', 'too-many-requests']) {
+        when(() => user.getIdToken(true)).thenThrow(FirebaseAuthException(code: code));
+        await expectLater(session.refresh(), throwsA(isA<FirebaseAuthException>()));
+      }
+      // The API down while Firebase is fine.
+      when(() => user.getIdToken(true)).thenAnswer((_) async => 'fresh');
+      answer = (_) => _json({'detail': 'down'}, 503);
+      await expectLater(session.refresh(), throwsA(isA<ApiException>()));
+    });
+
     test('a 401 calls onExpired, except just after the session ended on purpose', () async {
       session.unauthorized();
       expect(expired, 1);

@@ -50,6 +50,23 @@ THUMBS = Path(__file__).resolve().parent / "thumbs"
 # (Accounting used to be here; it is now public: a demo for visitors, own Yuki once signed in.)
 APPS: list[dict] = [
     # {"name": ..., "path": "/<app>/", "topic": ..., "blurb": ..., "thumb": {"light": ..., "dark": ...}}
+    # App Monitoring and Code Analysis were public; hidden for now, for admins only.
+    {
+        "name": "App Monitoring",
+        "path": "/monitoring/all/",
+        "topic": "Studio",
+        "blurb": "Keep an eye on every app in the studio: live CPU, memory, storage and traffic on "
+                 "its hosting, the AI models it calls, and what each one costs this month.",
+        "thumb": {"light": "/thumbs/monitoring.jpg", "dark": "/thumbs/monitoring.jpg"},
+    },
+    {
+        "name": "Code Analysis",
+        "path": "/code/",
+        "topic": "Studio",
+        "blurb": "Keep vibe-coded codebases in shape: lines of code over time, dead code, "
+                 "duplication and the longest files.",
+        "thumb": {"light": "/thumbs/code.jpg", "dark": "/thumbs/code.jpg"},
+    },
     {
         "name": "Admin",
         "path": "/admin/",
@@ -247,9 +264,12 @@ def health() -> PlainTextResponse:
 
 @app.get("/_check")
 def check(request: Request) -> Response:
-    """For nginx: 204 for admins, 401 when signed out, 403 when signed in without access."""
+    """For nginx: 204 for admins (with their email, as /_who), 401 when signed out, 403 when
+    signed in without access."""
     u = user(request)
-    return Response(status_code=204 if is_admin(u) else 403 if u else 401)
+    if is_admin(u):
+        return Response(status_code=204, headers={"X-User-Email": str(u.get("e", "")).lower()})
+    return Response(status_code=403 if u else 401)
 
 
 @app.get("/_who")

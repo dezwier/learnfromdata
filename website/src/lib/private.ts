@@ -16,8 +16,8 @@ export const privateApps: { slug: string; title: string; wide?: boolean }[] = [
 ];
 
 // ---- The studio's apps, for two separate apps that both switch between them:
-// - App Monitoring (Hosting and AI Models, private/platform): public at learnfromdata.ai/monitoring/<slug>/
-//   (and /monitoring/all/), Railway's bill included.
+// - App Monitoring (Hosting and AI Models, private/platform): at PRIVATE_ORIGIN/monitoring/<slug>/
+//   (and /monitoring/all/), Railway's bill included; admins only (hidden from the public for now).
 // - Admin (Users, Ops and the app's own pages, private/admin): only at PRIVATE_ORIGIN/admin/<slug>/,
 //   for the apps with `admin`. nginx shows its UI at /admin/<slug>/app/ and forwards its API calls
 //   (/admin/<slug>/api/...) to the app's API with a gateway key. To add an app: "Adding an app"

@@ -101,22 +101,6 @@ export const sitePages: Artifact[] = [
     href: "https://private.learnfromdata.ai/accounting/",
   },
   {
-    slug: "usage",
-    topic: "Studio",
-    title: "App Monitoring",
-    blurb:
-      "Keep an eye on every app in the studio: live CPU, memory, storage and traffic on its hosting, the AI models it calls, and what each one costs this month.",
-    href: "/monitoring/all/",
-  },
-  {
-    slug: "code",
-    topic: "Studio",
-    title: "Code Analysis",
-    blurb:
-      "Keep vibe-coded codebases in shape: lines of code over time, dead code, duplication and the longest files. Try it on the studio's own apps, or log in and add your own GitHub repos.",
-    href: "https://private.learnfromdata.ai/code/",
-  },
-  {
     slug: "rides",
     topic: "Travel",
     title: "Cycle Travels",
@@ -127,12 +111,13 @@ export const sitePages: Artifact[] = [
 ];
 
 // The web apps on the homepage, in this order. Every artifact and site page is listed (checked at
-// build). Private apps (signed in only, such as Admin) are shown after PRIVATE_AFTER.
+// build). Private apps (signed in as the owner only: App Monitoring, Code Analysis, Admin, Bank;
+// APPS in private/auth/app.py) are shown after PRIVATE_AFTER.
 const order = [
   "neural-net", "dog-breeds", "llm", "budget", "israel-palestine", "dino-tree", "brain", "pregnancy", "health",
-  "rides", "architecture", "usage", "code", "accounting",
+  "rides", "architecture", "accounting",
 ];
-export const PRIVATE_AFTER = "code";
+export const PRIVATE_AFTER = "accounting";
 
 const bySlug = new Map([...artifacts, ...sitePages].map((a) => [a.slug, a]));
 const unlisted = [...bySlug.keys()].filter((slug) => !order.includes(slug));

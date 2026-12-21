@@ -11,8 +11,8 @@ a login check. Old `learnfromdata.ai/private/...` links redirect there.
 | `auth/` | `private-auth` | `private.learnfromdata.ai/login`, `/logout`, `/session`, `/denied` |
 | `accounting/` | `private-accounting` | `private.learnfromdata.ai/accounting/`: open to everyone (demo company for visitors, own Yuki once signed in), see `accounting/README.md` |
 | `admin/` | none: built into the website image (`learnfromdata-web`) | `private.learnfromdata.ai/admin/<app>/`: Admin, one for every app, see `shared/admin/SPEC.md` |
-| `platform/` | `private-platform` | App Monitoring: public at `learnfromdata.ai/monitoring/<app>/` |
-| `code/` | `private-code` | public only: `learnfromdata.ai/code/` (Code Analysis, lines of code over time), see `code/README.md` |
+| `platform/` | `private-platform` | App Monitoring: `private.learnfromdata.ai/monitoring/<app>/`, admins only (hidden from the public for now) |
+| `code/` | `private-code` | `private.learnfromdata.ai/code/` (Code Analysis, lines of code over time), admins only for now, see `code/README.md` |
 | `bank/` | `private-bank` | `private.learnfromdata.ai/bank/`: your KBC accounts (Enable Banking), admins only, see `bank/README.md` |
 | `rides/` | none: static files in the website image (`learnfromdata-web`) | `private.learnfromdata.ai/rides/`: Ride Map, open to everyone (an example rider's travels for visitors, their own Cycle Travels rides once signed in), see `rides/README.md` |
 
@@ -31,10 +31,11 @@ services such as Gemini and Vertex AI). Every amount is in euros. Old links (`#r
 each app runs where: Railway deployments per environment against their branch, whether each service
 answers, CI on main, what waits for `make promote`, and the mobile app's version and release tags.
 
-- Public at `learnfromdata.ai/monitoring/<app>/` (and `/monitoring/all/`), one view for everyone:
-  Railway's bill and every service by name, no provider ids, always from the platform's cache (no
-  Refresh). Old links (`learnfromdata.ai/usage/...`, `private.learnfromdata.ai/monitoring/...`)
-  redirect there.
+- At `private.learnfromdata.ai/monitoring/<app>/` (and `/monitoring/all/`), behind the login, for
+  `PRIVATE_ADMINS` only (it was public; hidden for now): Railway's bill and every service by name,
+  no provider ids, always from the platform's cache (no Refresh). Old links
+  (`learnfromdata.ai/monitoring/...`, `/usage/...`, `/hub/...`) redirect there. Its homepage card
+  shows only when signed in as an admin (`APPS` in `auth/app.py`), like Code Analysis, Admin and Bank.
 
 **Admin** (`website/src/components/AdminView.astro`, page `website/src/pages/private/admin/[app].astro`):
 only at `private.learnfromdata.ai/admin/<app>/`, behind the login, for `PRIVATE_ADMINS` only. Its

@@ -51,7 +51,8 @@ def test_admin_signs_in_and_gets_the_private_apps(client, monkeypatch):
     cookie = r.headers["set-cookie"].lower()
     for flag in ("httponly", "secure", "samesite=lax", "path=/;"):
         assert flag in cookie
-    assert client.get("/_check").status_code == 204
+    check = client.get("/_check")
+    assert check.status_code == 204 and check.headers["x-user-email"]
     s = client.get("/session").json()
     assert s["signedIn"] and s["admin"] and s["name"] == "Desiré" and s["apps"][0]["href"] == PRIV + "/accounting/"
     assert s["apps"][0]["thumb"]["dark"] == PRIV + "/thumbs/accounting-dark.jpg"
@@ -143,3 +144,9 @@ def test_who_names_the_signed_in_user_or_nobody(client, monkeypatch):
     sign_in(client, monkeypatch, email="Someone@Example.com", next="/")
     r = client.get("/_who")
     assert r.status_code == 204 and r.headers["x-user-email"] == "someone@example.com"
+
+
+def test_every_private_app_thumb_exists():
+    for a in auth.APPS:
+        for path in (a.get("thumb") or {}).values():
+            assert (auth.THUMBS / path.removeprefix("/thumbs/")).is_file(), path

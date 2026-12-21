@@ -5,7 +5,7 @@
 // Google Cloud's non-AI services), Storage (#storage: Cloudflare R2, the apps' media) and AI Models
 // (#ai: OpenAI, Google's AI services).
 // Each view is private/platform with ?view=, in its own frame (loaded when first shown), proxied at
-// /monitoring/app/. Public, at learnfromdata.ai/monitoring/<slug>/ (src/pages/monitoring/[app].astro).
+// /monitoring/app/. At private.learnfromdata.ai/monitoring/<slug>/, admins only (src/pages/monitoring/[app].astro).
 // The apps' admin is a separate app (src/components/AdminView.astro).
 import AppStrip from "./AppStrip.astro";
 import { studioApps, type StudioApp } from "../lib/private";

@@ -36,7 +36,7 @@ export function CourseFilters({ c }: { c: CourseOverviewState }) {
     <div className="learn-filters-stack">
       <label className="cards-filter-check">
         <input type="checkbox" checked={c.usersOnly} onChange={(e) => c.setUsersOnly(e.target.checked)} />
-        Only pairs with users
+        Only pairs and levels with users
       </label>
       <CourseModelFilter c={c} />
       <PromptFilter value={c.promptStatus} onChange={c.setPromptStatus} />

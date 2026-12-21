@@ -43,6 +43,17 @@ const noCatRow = {
 }
 
 describe('toCourseTableRows', () => {
+  it('counts only the levels with users under the users check', () => {
+    const levels = [{ ...base, level_users: 2 }, { ...base, cefr: 'A2', total: 20, missing: 20, current: 0, older: 0, level_users: 0 }]
+    const all = toCourseTableRows(levels, [], 'gpt-x')[0]
+    const [scoped] = toCourseTableRows(levels, [], 'gpt-x', '', 'gpt-x', '', false, true)
+    expect(scoped.total).toBe(base.total)
+    expect(all.total).toBe(base.total + 20)
+    expect(scoped.levelTotals).toEqual(all.levelTotals)
+    // An API from before level_users: every level counts.
+    expect(toCourseTableRows([base, { ...base, cefr: 'A2', total: 20 }], [], 'gpt-x', '', 'gpt-x', '', false, true)[0].total).toBe(base.total + 20)
+  })
+
   it('makes one row per pair, its levels summed', () => {
     const rows = toCourseTableRows([base, { ...base, cefr: 'A2', total: 20, current: 20, older: 0, missing: 0, card_models: { 'gpt-x': 20 } }], [], 'gpt-x')
     expect(rows).toHaveLength(1)

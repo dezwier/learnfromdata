@@ -64,7 +64,8 @@ export const MISSING_MODEL = 'missing'
  * order the runs make them in). ``model`` (the model filter, as the Cards tab's) keeps only that
  * model's cards (``MISSING_MODEL``: the missing ones) in the counts. ``stalePrompts`` (the API's
  * runs take the flag): a catalog and the selected model's cards whose prompt is not the latest
- * count as to make. */
+ * count as to make. ``usersOnly`` (the table's check) counts only the levels some user of the
+ * pair is in (``level_users``: everyone in A1, then who reached a level; absent from an older API). */
 export function toCourseTableRows(
   rows: CourseCoverageRow[],
   cefr: string[] = [],
@@ -73,6 +74,7 @@ export function toCourseTableRows(
   catalogModel = textModel,
   promptStatus: PromptStatus = '',
   stalePrompts = false,
+  usersOnly = false,
 ): CourseTableRow[] {
   const pairs = new Map<string, CourseTableRow>()
   for (const r of rows) {
@@ -110,7 +112,10 @@ export function toCourseTableRows(
     if (!noCatalog && r.catalog_prompt_status) {
       row.catalogPrompt = worstPrompt(row.catalogPrompt, r.catalog_prompt_status as PromptStatus)
     }
-    if (!noCatalog && (!cefr.length || cefr.includes(r.cefr))) {
+    row.users = Math.max(row.users, r.level_users ?? 0)
+    // "With users" is per pair and level: a level no user of the pair is in is left out.
+    const inLevel = !usersOnly || r.level_users == null || r.level_users > 0
+    if (!noCatalog && inLevel && (!cefr.length || cefr.includes(r.cefr))) {
       const models = promptStatus ? r.card_prompt_models?.[promptStatus] ?? {} : r.card_models
       const made = promptStatus ? Object.values(models ?? {}).reduce((a, b) => a + b, 0) : r.current + r.older
       const current = textModel && models ? models[textModel] ?? 0 : promptStatus ? 0 : r.current
@@ -242,8 +247,9 @@ export function useCourseOverview(catalogChoice?: string, cardChoice?: string) {
     () =>
       toCourseTableRows(
         query.data?.rows ?? [], cefr, textModel, model, catalogModel, promptStatus, query.data?.stale_prompts === true,
+        usersOnly,
       ),
-    [query.data, cefr, textModel, model, catalogModel, promptStatus],
+    [query.data, cefr, textModel, model, catalogModel, promptStatus, usersOnly],
   )
   // The CEFR filter narrows a row's cards, not the rows: a pair without a catalog stays.
   const rows = useMemo(

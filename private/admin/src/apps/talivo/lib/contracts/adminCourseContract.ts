@@ -18,6 +18,8 @@ export type CourseCoverageRow = {
   /** The made cards by the model that made them; none from an older API. */
   card_models?: Record<string, number>
   users: number
+  /** Users of the pair in this level (everyone in A1, then who reached it); absent from an older API. */
+  level_users?: number
   /** Speakers of both languages: the tiebreak between pairs with as many users. An older API
    * sends none. */
   speakers?: number

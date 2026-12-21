@@ -18,7 +18,7 @@ export function CourseGenerate({ c, gen }: { c: CourseOverviewState; gen: Course
       <GeneratePanel
         jobType={COURSE_JOBS.catalogs}
         title="Generate catalogs"
-        what={c.promptStatus ? 'matching catalogs (all levels, existing progress preserved)' : `catalogs (${c.usersOnly ? 'pairs with users' : 'every pair'}: none yet, another model's, or not 100 per level)`}
+        what={c.promptStatus ? 'matching catalogs (all levels, existing progress preserved)' : `catalogs (${c.usersOnly ? 'pairs with users' : 'every pair'}: none yet, another model's, not 100 per level, or not the latest prompt)`}
         candidates={candidates.catalogs}
         candidatesLoading={loading}
         filters={noCatalogFilters}
@@ -30,7 +30,7 @@ export function CourseGenerate({ c, gen }: { c: CourseOverviewState; gen: Course
       <GeneratePanel
         jobType={COURSE_JOBS.cards}
         title="Generate cards"
-        what="cards"
+        what={c.promptStatus ? 'matching cards' : "cards (missing, another model's, or not the latest prompt)"}
         candidates={candidates.cards}
         candidatesLoading={loading}
         filters={filters}

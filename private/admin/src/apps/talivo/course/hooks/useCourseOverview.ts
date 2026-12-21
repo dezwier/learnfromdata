@@ -45,6 +45,15 @@ export type CourseTableRow = {
   levelTotals: Record<string, number>
   /** The latest catalog is not exactly ``LEVEL_SIZE`` in every level: its run makes a new one. */
   short: boolean
+  /** How fresh the catalog's prompt is, the worst of its levels ('' without a catalog, or from an
+   * older API). */
+  catalogPrompt: PromptStatus
+  /** The catalog's prompt is not the latest (outdated or untracked), where the API's runs make such
+   * work again: its run makes a new one. */
+  catalogStale: boolean
+  /** The selected model's cards of the levels shown whose prompt is not the latest, where the
+   * API's runs make such work again: the cards run makes them again. */
+  stale: number
 }
 
 /** The model filter's value for what no model made yet (as the Cards tab's). */
@@ -53,7 +62,9 @@ export const MISSING_MODEL = 'missing'
 /** The overview's pair+level rows as one row per pair, the cards of the given levels (none: all)
  * summed; the most users first, then the most speakers of both languages, then the pair (the
  * order the runs make them in). ``model`` (the model filter, as the Cards tab's) keeps only that
- * model's cards (``MISSING_MODEL``: the missing ones) in the counts. */
+ * model's cards (``MISSING_MODEL``: the missing ones) in the counts. ``stalePrompts`` (the API's
+ * runs take the flag): a catalog and the selected model's cards whose prompt is not the latest
+ * count as to make. */
 export function toCourseTableRows(
   rows: CourseCoverageRow[],
   cefr: string[] = [],
@@ -61,6 +72,7 @@ export function toCourseTableRows(
   model = '',
   catalogModel = textModel,
   promptStatus: PromptStatus = '',
+  stalePrompts = false,
 ): CourseTableRow[] {
   const pairs = new Map<string, CourseTableRow>()
   for (const r of rows) {
@@ -89,9 +101,15 @@ export function toCourseTableRows(
         noCatalog,
         levelTotals: {},
         short: false,
+        catalogPrompt: '',
+        catalogStale: false,
+        stale: 0,
       } satisfies CourseTableRow)
     if (promptStatus && r.catalog_prompt_status === promptStatus) row.catalogMatches = true
     if (!noCatalog) row.levelTotals[r.cefr] = (row.levelTotals[r.cefr] ?? 0) + r.total
+    if (!noCatalog && r.catalog_prompt_status) {
+      row.catalogPrompt = worstPrompt(row.catalogPrompt, r.catalog_prompt_status as PromptStatus)
+    }
     if (!noCatalog && (!cefr.length || cefr.includes(r.cefr))) {
       const models = promptStatus ? r.card_prompt_models?.[promptStatus] ?? {} : r.card_models
       const made = promptStatus ? Object.values(models ?? {}).reduce((a, b) => a + b, 0) : r.current + r.older
@@ -104,15 +122,26 @@ export function toCourseTableRows(
       for (const [status, writers] of Object.entries(r.card_prompt_models ?? {})) {
         if (promptStatus && status !== promptStatus) continue
         for (const [m, n] of Object.entries(writers)) if (!model || m === model) row.prompts[status] = (row.prompts[status] ?? 0) + n
+        if (stalePrompts && !promptStatus && status !== 'current' && textModel) row.stale += writers[textModel] ?? 0
       }
     }
     pairs.set(r.stem, row)
   }
-  for (const row of pairs.values()) row.short = !row.noCatalog && !fitsLevels(row.levelTotals)
+  for (const row of pairs.values()) {
+    row.short = !row.noCatalog && !fitsLevels(row.levelTotals)
+    row.catalogStale = stalePrompts && !promptStatus && !!row.catalogPrompt && row.catalogPrompt !== 'current'
+  }
   if (model) for (const row of pairs.values()) narrowToModel(row, model, textModel)
   return [...pairs.values()].filter((r) => !promptStatus || r.catalogMatches || r.total > 0).sort(
     (a, b) => b.users - a.users || b.speakers - a.speakers || a.stem.localeCompare(b.stem),
   )
+}
+
+const PROMPT_WORST: PromptStatus[] = ['current', 'untracked', 'outdated']
+
+/** The less fresh of two prompt statuses ('' is none yet). */
+function worstPrompt(a: PromptStatus, b: PromptStatus): PromptStatus {
+  return PROMPT_WORST.indexOf(b) > PROMPT_WORST.indexOf(a) ? b : a
 }
 
 /** Exactly ``LEVEL_SIZE`` cards in each of A1-C2, and none elsewhere. */
@@ -123,18 +152,25 @@ export function fitsLevels(totals: Record<string, number>): boolean {
   )
 }
 
-/** A pair's catalog run: none yet, another model's (a new generation), or not exactly
- * ``LEVEL_SIZE`` per level (a new generation, from scratch); only in the model filter. */
-export const needsCatalogRun = (r: CourseTableRow) => (!!r.promptStatus || r.catalog !== 'current' || r.short) && r.catalogMatches
+/** A pair's catalog run: none yet, another model's (a new generation), not exactly
+ * ``LEVEL_SIZE`` per level (a new generation, from scratch), or not made with the latest prompt
+ * (a new generation, its learners staying on theirs); only in the model filter. */
+export const needsCatalogRun = (r: CourseTableRow) =>
+  (!!r.promptStatus || r.catalog !== 'current' || r.short || r.catalogStale) && r.catalogMatches
 
-export const cardsToRun = (r: CourseTableRow) => r.promptStatus ? r.total : r.missing + r.older
+/** The catalog's only fault is its prompt: its run keeps the old generation for its learners. */
+export const catalogOnlyStale = (r: CourseTableRow) => r.catalogStale && r.catalog === 'current' && !r.short
+
+/** A row's cards run: the missing ones, another model's, and the selected model's whose prompt is
+ * not the latest. */
+export const cardsToRun = (r: CourseTableRow) => (r.promptStatus ? r.total : r.missing + r.older + r.stale)
 
 /** The row's counts as the model filter sees them: only that model's cards (the newest model's
  * current, another's older), or only the missing ones; its catalog only if that model made it. */
 function narrowToModel(row: CourseTableRow, model: string, textModel: string | undefined) {
   if (model === MISSING_MODEL) {
     row.cardModels = {}
-    Object.assign(row, { current: 0, older: 0, total: row.missing, catalogMatches: !row.promptStatus && row.noCatalog })
+    Object.assign(row, { current: 0, older: 0, stale: 0, total: row.missing, catalogMatches: !row.promptStatus && row.noCatalog })
     return
   }
   const n = row.cardModels[model] ?? 0
@@ -144,6 +180,7 @@ function narrowToModel(row: CourseTableRow, model: string, textModel: string | u
     current: newest ? n : 0,
     older: newest ? 0 : n,
     missing: 0,
+    stale: newest ? row.stale : 0,
     total: n,
     catalogMatches: row.catalogMatches && !row.noCatalog && row.model === model,
   })
@@ -157,8 +194,8 @@ export type RunCounts = { catalogs: number; cards: number }
 /**
  * What the two runs would make: with ``usersOnly`` (the table's check, on by default, as the
  * scheduled jobs always are) pairs some user has, else every pair. A catalog is made for a pair
- * with none or one by another model, and made again when it is not 100 per level (the CEFR filter does
- * not apply: a catalog has every level).
+ * with none or one by another model, and made again when it is not 100 per level or not made with
+ * the latest prompt (the CEFR filter does not apply: a catalog has every level).
  */
 export function runCounts(
   all: CourseTableRow[],
@@ -202,7 +239,10 @@ export function useCourseOverview(catalogChoice?: string, cardChoice?: string) {
   const textModel = cardChoice || query.data?.text_model
   const catalogModel = catalogChoice || query.data?.text_model
   const all = useMemo(
-    () => toCourseTableRows(query.data?.rows ?? [], cefr, textModel, model, catalogModel, promptStatus),
+    () =>
+      toCourseTableRows(
+        query.data?.rows ?? [], cefr, textModel, model, catalogModel, promptStatus, query.data?.stale_prompts === true,
+      ),
     [query.data, cefr, textModel, model, catalogModel, promptStatus],
   )
   // The CEFR filter narrows a row's cards, not the rows: a pair without a catalog stays.

@@ -14,14 +14,16 @@
   text-overflow: ellipsis;
 }
 
-/* A cell's mark (bar or box) and, after it, its Generate button. */
-.course-cell-run {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
+/* The Catalog and Cards column groups: a heading over their three columns, a rule before each. */
+.course-table th.course-group {
+  text-align: center;
 }
 
-.course-cell-run .cards-row-btn,
+.course-table .course-group,
+.course-table .course-group-start {
+  border-left: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+}
+
 .course-table .cards-row-btn {
   width: auto;
 }

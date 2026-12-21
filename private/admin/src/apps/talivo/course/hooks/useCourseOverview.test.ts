@@ -231,3 +231,41 @@ describe('prompt version filtering', () => {
     expect(runCounts(rows, { natives: [], learning: [] })).toEqual({ catalogs: 1, cards: 0 })
   })
 })
+
+describe('work not made with the latest prompt', () => {
+  const level = {
+    ...base,
+    catalog_prompt_status: 'current',
+    card_prompt_models: { current: { 'gpt-x': 40 }, outdated: { 'gpt-x': 6, old: 3 }, untracked: { 'gpt-x': 4, old: 7 } },
+  }
+  const rows = (model = '', stale = true, catalog = 'current') =>
+    toCourseTableRows(
+      [{ ...level, catalog_prompt_status: catalog }, { ...level, cefr: 'A2', total: 0, current: 0, older: 0, missing: 0, card_models: {}, card_prompt_models: {} }],
+      ['A1'], 'gpt-x', model, 'gpt-x', '', stale,
+    )
+
+  it('counts the selected model\'s outdated and untracked cards as to make', () => {
+    const [r] = rows()
+    expect(r.stale).toBe(10)
+    expect(runCounts([r], { natives: [], learning: [] }).cards).toBe(r.missing + r.older + 10)
+  })
+
+  it('leaves them out on an API whose runs do not take the flag', () => {
+    const [r] = rows('', false, 'outdated')
+    expect([r.stale, r.catalogStale, r.catalogPrompt]).toEqual([0, false, 'outdated'])
+  })
+
+  it('follows the model filter', () => {
+    expect(rows('gpt-x')[0].stale).toBe(10)
+    expect(rows('old')[0].stale).toBe(0)
+    expect(rows('missing')[0].stale).toBe(0)
+  })
+
+  it('makes a catalog again when any level is outdated or untracked', () => {
+    expect(rows()[0].catalogStale).toBe(false)
+    for (const status of ['outdated', 'untracked']) {
+      const [r] = rows('', true, status)
+      expect([r.catalogPrompt, r.catalogStale, needsCatalogRun(r)]).toEqual([status, true, true])
+    }
+  })
+})

@@ -16,9 +16,10 @@ export type RowRunKind = 'catalog' | 'cards'
 
 /**
  * One of a row's run buttons, like the Cards tab's per pair: its pair's catalog (none yet, another
- * model's or not 100 per level: a new generation from scratch, after a confirm) or its levels' missing or older cards. The
- * newest model's work is never made again. Each uses its kind's max; its run shows in the top
- * panel of that job.
+ * model's, not 100 per level or not made with the latest prompt: a new generation from scratch,
+ * after a confirm) or its levels' cards that are missing, another model's or not made with the
+ * latest prompt. The selected model's work with the latest prompt is never made again. Each uses
+ * its kind's max; its run shows in the top panel of that job.
  */
 export function CourseRunButton({
   r,

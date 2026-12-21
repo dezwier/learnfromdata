@@ -31,6 +31,10 @@ const row: CourseTableRow = {
   noCatalog: false,
   levelTotals: { A1: 100, A2: 100, B1: 100, B2: 100, C1: 100, C2: 100 },
   short: false,
+  prompts: {},
+  catalogPrompt: 'current',
+  catalogStale: false,
+  stale: 0,
 }
 const noCatalog: CourseTableRow = {
   ...row,
@@ -148,4 +152,24 @@ it('carries the prompt filter through row runs and bulk runs', () => {
     expect(startRunBody({ jobType: 'theory_card', maxItems: 5, filters }).filters.prompt_status).toBe('outdated')
     expect(startRunBody({ jobType: 'vocab_image', maxItems: 5, filters }).filters.prompt_status).toBeUndefined()
   }
+})
+
+describe('work not made with the latest prompt', () => {
+  it('adds the selected model\'s stale cards and a stale catalog to the row\'s runs', () => {
+    const stale: CourseTableRow = { ...row, stale: 7, catalogPrompt: 'untracked', catalogStale: true }
+    expect(rowRuns(stale)).toEqual({ catalogs: 1, cards: 37 })
+    expect(rowRuns({ ...stale, catalogMatches: false }).catalogs).toBe(0)
+    const msg = catalogAgainMessage(stale, 'gpt-x')
+    expect(msg).toContain('not made with the latest prompt (untracked)')
+    expect(msg).toContain('keep their generation')
+    // Another model's or a short catalog is replaced as ever.
+    expect(catalogAgainMessage({ ...stale, catalog: 'older', model: 'old-x' }, 'gpt-x')).toContain('stays for the users on it')
+  })
+
+  it('asks the run for it, unless a prompt filter is set', () => {
+    expect(startRunBody({ jobType: 'theory_card', maxItems: 5, filters: rowFilters(row) }).filters).toMatchObject({ stale_prompts: true })
+    const filtered = startRunBody({ jobType: 'theory_card', maxItems: 5, filters: rowFilters({ ...row, promptStatus: 'outdated' }) }).filters
+    expect(filtered).toMatchObject({ prompt_status: 'outdated' })
+    expect(filtered).not.toHaveProperty('stale_prompts')
+  })
 })

@@ -165,6 +165,8 @@ export type RowsQuery = {
   state?: string
 }
 
+/** Without a prompt filter the counts take the selected model's work with an outdated or untracked
+ * prompt as to make (``stale_prompts``), as the generate buttons then make it again. */
 export function filtersQuery(f: CardsFilters): URLSearchParams {
   const q = new URLSearchParams()
   for (const id of f.topicIds) q.append('topic_id', String(id))
@@ -176,6 +178,7 @@ export function filtersQuery(f: CardsFilters): URLSearchParams {
   for (const k of f.entryKinds) q.append('entry_kind', k)
   if (f.userLanguages) q.set('user_languages', 'true')
   if (f.promptStatus) q.set('prompt_status', f.promptStatus)
+  else q.set('stale_prompts', 'true')
   if (f.model) q.set('model', f.model)
   if (f.imageModel) q.set('image_model', f.imageModel)
   return q
@@ -249,7 +252,7 @@ function filtersBody(f: CardsFilters) {
     user_languages: f.userLanguages,
     model: f.model,
     image_model: f.imageModel,
-    ...(f.promptStatus ? { prompt_status: f.promptStatus } : {}),
+    ...(f.promptStatus ? { prompt_status: f.promptStatus } : { stale_prompts: true }),
   }
 }
 
@@ -260,7 +263,8 @@ export type StartRunArgs = {
   filters: CardsFilters
 }
 
-/** Only explicit prompt filters request a refresh of existing work. */
+/** Without a prompt filter a run also makes again the selected model's work whose prompt is not the
+ * latest (``stale_prompts``: outdated or untracked; an API from before it ignores the flag). */
 export function startRunBody(args: StartRunArgs) {
   return {
     job_type: args.jobType,

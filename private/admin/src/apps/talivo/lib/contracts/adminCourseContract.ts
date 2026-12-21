@@ -28,6 +28,8 @@ export type CourseOverviewResponse = {
   text_model: string
   /** Language code -> name, as on the Cards tab; none from an older API. */
   language_names?: Record<string, string>
+  /** Its runs make stale-prompt work again (``stale_prompts``); absent from an API before that. */
+  stale_prompts?: boolean
 }
 
 export function getCourseOverview(): Promise<CourseOverviewResponse> {

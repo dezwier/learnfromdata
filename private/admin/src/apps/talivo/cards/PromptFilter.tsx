@@ -12,6 +12,11 @@ export function PromptFilter({ value, onChange }: { value: PromptStatus; onChang
           <option value="untracked">Untracked</option>
         </select>
       </label>
+      {!value && (
+        <p className="muted cards-level-note">
+          Generate also makes again the selected model&apos;s work whose prompt is outdated or untracked.
+        </p>
+      )}
       {value && (
         <p className="muted cards-level-note">
           {value === 'current' ? 'Made with today\'s instructions.' : value === 'outdated' ? 'Instructions changed since generation.' : 'No prompt version was recorded.'}

@@ -101,7 +101,7 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
       <GeneratePanel
         jobType="vocab_breakdown"
         title="Generate breakdowns"
-        what={filters.promptStatus ? 'matching breakdowns' : 'missing breakdowns for the default lemma version'}
+        what={filters.promptStatus ? 'matching breakdowns' : 'breakdowns (missing, or not the latest prompt) for the default lemma version'}
         candidates={s?.candidates}
         candidatesLoading={stats.isFetching}
         filters={filters}

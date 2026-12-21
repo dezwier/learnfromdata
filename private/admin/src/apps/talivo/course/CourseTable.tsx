@@ -3,9 +3,7 @@ import { fmt, PROMPT_SERIES, STATE_COLORS, stateLabel, USER_COLORS } from '../ca
 import { CourseRunButton } from './CourseRowRuns'
 import { levelTotalsLabel, speakersLabel, type CourseGenerateState } from './courseRuns'
 import {
-  cardsToRun,
   LEVEL_SIZE,
-  needsCatalogRun,
   pairName,
   type CourseOverviewState,
   type CourseTableRow,
@@ -39,6 +37,22 @@ function CatalogBox({ r, model }: { r: CourseTableRow; model: string | undefined
         className={`course-box course-box-${r.catalog}`}
         style={r.catalog === 'missing' ? undefined : { background: modelColor(r.model) }}
         aria-label={r.noCatalog ? 'No catalog' : r.model || stateLabel(r.catalog, model)}
+      />
+    </span>
+  )
+}
+
+/** The catalog's prompt version as a box in the prompt greens (the worst of its levels), empty
+ * when there is no catalog. */
+function CatalogPromptBox({ r }: { r: CourseTableRow }) {
+  const series = PROMPT_SERIES.find((p) => p.status === r.catalogPrompt)
+  const label = r.noCatalog ? 'No catalog yet' : series ? `Prompt ${series.label.toLowerCase()}` : 'Prompt version unknown'
+  return (
+    <span className="course-bar-cell" title={label}>
+      <span
+        className={`course-box${series ? '' : ' course-box-missing'}`}
+        style={series ? { background: series.color } : undefined}
+        aria-label={label}
       />
     </span>
   )
@@ -105,9 +119,10 @@ function Legend({ models }: { models: string[] }) {
   )
 }
 
-/** One row per language pair, the most users first (as Cards' pair chart): users, the catalog,
- * the speakers of both languages (the tiebreak), the catalog, the cards of the levels shown; a
- * Generate button where the catalog or cards are missing or another model's. */
+/** One row per language pair, the most users first (as Cards' pair chart): users, the speakers of
+ * both languages (the tiebreak), then the catalog (its model, its prompt version, its Generate
+ * button) and the cards of the levels shown (by model, by prompt version, their Generate button).
+ * A Generate button is enabled where the selected model or the latest prompt was not used. */
 export function CourseTable({ c, gen }: { c: CourseOverviewState; gen: CourseGenerateState }) {
   const model = c.textModel
   const maxUsers = Math.max(0, ...c.rows.map((r) => r.users))
@@ -127,9 +142,11 @@ export function CourseTable({ c, gen }: { c: CourseOverviewState; gen: CourseGen
             Native → learning, most users first, then most speakers of both languages (the order the
             runs make them in). The catalog (all levels) and the cards of {levels}{' '}
             in its latest generation, by model (the model filter keeps one model&apos;s work);
-            Generate makes what is missing or another model&apos;s, with the max above (a new
-            catalog asks first), and makes a new catalog for one that is not {LEVEL_SIZE} cards in every level. Each run skips work already made by its selected model. Cards also makes
-            older generations users are still on, so a run may hold a few more.</>}
+            Generate makes what is missing, another model&apos;s, or not made with the latest prompt
+            (outdated or untracked), with the max above (a new catalog asks first), and makes a new
+            catalog for one that is not {LEVEL_SIZE} cards in every level. Each run skips work its
+            selected model already made with the latest prompt. Cards also makes older generations
+            users are still on, so a run may hold a few more.</>}
           </p>
           <Legend models={c.modelOptions} />
         </div>
@@ -146,54 +163,59 @@ export function CourseTable({ c, gen }: { c: CourseOverviewState; gen: CourseGen
           <table className="data-table course-table">
             <thead>
               <tr>
-                <th>Pair</th>
-                <th>Users</th>
-                <th className="course-num">Speakers</th>
-                <th>Catalog</th>
-                <th>Cards</th>
+                <th rowSpan={2}>Pair</th>
+                <th rowSpan={2}>Users</th>
+                <th rowSpan={2} className="course-num">Speakers</th>
+                <th colSpan={3} className="course-group">Catalog</th>
+                <th colSpan={3} className="course-group">Cards</th>
+              </tr>
+              <tr>
+                <th className="course-group-start" title="The model that made the catalog">Model</th>
+                <th title="The catalog's prompt version: up to date, outdated (instructions changed since), untracked (none recorded)">Prompt</th>
+                <th title="Enabled where the selected model or the latest prompt was not used">Generate</th>
+                <th className="course-group-start" title="The cards by the model that made them">Model</th>
                 <th title="The made cards by prompt version: up to date, outdated (instructions changed since), untracked (none recorded)">Prompt</th>
+                <th title="Enabled where the selected model or the latest prompt was not used">Generate</th>
               </tr>
             </thead>
             <tbody>
               {c.rows.length === 0 ? (
                 <tr>
-                  <td colSpan={6}>
+                  <td colSpan={9}>
                     <span className="muted">No language pairs match these filters.</span>
                   </td>
                 </tr>
               ) : (
-                c.rows.map((r) => (
-                  <tr key={r.key}>
-                    <td className="course-pair" title={`${pairName(r, c.names)} (${r.native} → ${r.learning})`}>
-                      {pairName(r, c.names)}
-                    </td>
-                    <td>
-                      <UsersBar users={r.users} max={maxUsers} />
-                    </td>
-                    <td className="course-num" title="Speakers of both languages">
-                      {speakersLabel(r.speakers)}
-                    </td>
-                    <td>
-                      <span className="course-cell-run">
-                        {r.promptStatus && !r.catalogMatches ? '—' : <CatalogBox r={r} model={c.catalogModel} />}
-                        {needsCatalogRun(r) && (
-                          <CourseRunButton r={r} kind="catalog" gen={gen} textModel={c.catalogModel} model={c.model} />
-                        )}
-                      </span>
-                    </td>
-                    <td>
-                      <span className="course-cell-run">
+                c.rows.map((r) => {
+                  const noCatalogCell = !!r.promptStatus && !r.catalogMatches
+                  return (
+                    <tr key={r.key}>
+                      <td className="course-pair" title={`${pairName(r, c.names)} (${r.native} → ${r.learning})`}>
+                        {pairName(r, c.names)}
+                      </td>
+                      <td>
+                        <UsersBar users={r.users} max={maxUsers} />
+                      </td>
+                      <td className="course-num" title="Speakers of both languages">
+                        {speakersLabel(r.speakers)}
+                      </td>
+                      <td className="course-group-start">{noCatalogCell ? '—' : <CatalogBox r={r} model={c.catalogModel} />}</td>
+                      <td>{noCatalogCell ? '—' : <CatalogPromptBox r={r} />}</td>
+                      <td>
+                        <CourseRunButton r={r} kind="catalog" gen={gen} textModel={c.catalogModel} model={c.model} />
+                      </td>
+                      <td className="course-group-start">
                         <CardsBar r={r} model={model} />
-                        {cardsToRun(r) > 0 && (
-                          <CourseRunButton r={r} kind="cards" gen={gen} textModel={model} model={c.model} />
-                        )}
-                      </span>
-                    </td>
-                    <td>
-                      <PromptBar r={r} />
-                    </td>
-                  </tr>
-                ))
+                      </td>
+                      <td>
+                        <PromptBar r={r} />
+                      </td>
+                      <td>
+                        <CourseRunButton r={r} kind="cards" gen={gen} textModel={model} model={c.model} />
+                      </td>
+                    </tr>
+                  )
+                })
               )}
             </tbody>
           </table>

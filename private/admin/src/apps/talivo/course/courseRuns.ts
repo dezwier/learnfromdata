@@ -1,7 +1,13 @@
 import { useState } from 'react'
 import type { CardsFilters, RunJobType } from '../lib/contracts/adminCardsContract'
 import type { GenerateSettings } from '../cards/runs'
-import { cardsToRun, LEVEL_SIZE, needsCatalogRun, type CourseTableRow } from './hooks/useCourseOverview'
+import {
+  cardsToRun,
+  catalogOnlyStale,
+  LEVEL_SIZE,
+  needsCatalogRun,
+  type CourseTableRow,
+} from './hooks/useCourseOverview'
 
 /** The Course tab's generate runs: which job each kind is, and its max. */
 export type CourseKind = 'catalogs' | 'cards'
@@ -50,9 +56,10 @@ export function courseFilters(
   }
 }
 
-/** A row's runs: its pair's catalog (none yet, another model's, or not 100 per level; in the model
- * filter) and the cards of its levels (missing or another model's). The newest model's work is
- * never made again. */
+/** A row's runs: its pair's catalog (none yet, another model's, not 100 per level, or not made
+ * with the latest prompt; in the model filter) and the cards of its levels (missing, another
+ * model's, or not made with the latest prompt). The selected model's work with the latest prompt
+ * is never made again. */
 export function rowRuns(r: CourseTableRow): Record<CourseKind, number> {
   return {
     catalogs: needsCatalogRun(r) ? 1 : 0,
@@ -76,6 +83,14 @@ export function rowName(r: CourseTableRow): string {
 export function catalogAgainMessage(r: CourseTableRow, model: string | undefined): string {
   if (r.promptStatus) {
     return `Refresh the entire catalog for ${r.native} → ${r.learning}? Existing learners keep their generation. The new catalog starts without cards.`
+  }
+  if (catalogOnlyStale(r)) {
+    return (
+      `Make a new catalog for ${r.native} → ${r.learning}${model ? ` with ${model}` : ''}?\n\n` +
+      `The current one (generation ${r.generation}) was not made with the latest prompt ` +
+      `(${r.catalogPrompt}). Existing learners keep their generation; the new one starts without ` +
+      `cards. About 6 calls, one per level, ${LEVEL_SIZE} cards each.`
+    )
   }
   return (
     `Make a new catalog for ${r.native} → ${r.learning}${model ? ` with ${model}` : ''}?\n\n` +

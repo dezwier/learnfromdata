@@ -1,6 +1,6 @@
 import { ModelBadge, ModelSelect } from '../../../shared/ModelSelect'
 import { useEffect, useRef, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '../../../lib/api'
 import {
   cancelRun,
@@ -44,10 +44,13 @@ function statusText(run: Run): string {
 
 function RunLog({ run }: { run: Run }) {
   const logRef = useRef<HTMLPreElement>(null)
+  // The status is in the key: when the run ends the log is read once more, for the last items and
+  // the token / cost report written after the last poll.
   const logs = useQuery({
-    queryKey: ['admin', 'cron-runs', run.id, 'logs'],
+    queryKey: ['admin', 'cron-runs', run.id, 'logs', run.status],
     queryFn: () => getRunLogs(run.id, 0),
     refetchInterval: isActive(run) ? 2000 : false,
+    placeholderData: keepPreviousData,
   })
   const lines = logs.data?.lines ?? []
   useEffect(() => {

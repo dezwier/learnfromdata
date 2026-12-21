@@ -1,3 +1,4 @@
+import { ModelBadge, ModelSelect } from './ModelSelect'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
@@ -87,6 +88,8 @@ function CronRow({
   const current: CronEntry = { enabled: job.enabled, schedule: job.schedule, params: job.params ?? {} }
   // The switch shows the change at once; the list catches up when the save is in.
   const enabled = save.isPending && save.variables ? save.variables.enabled : job.enabled
+  const modelOptions = job.options?.generation_model
+  const model = String(current.params.generation_model || modelOptions?.[0]?.label || '').replace(/^Default \((.*)\)$/, '$1')
   const canEdit = editable && Boolean(job.default)
 
   return (
@@ -114,6 +117,7 @@ function CronRow({
         >
           <span className="lfd-cron-name">
             {jobLabel(job.id)}
+            {modelOptions && model && <ModelBadge model={model} />}
             {job.custom && <span className="lfd-badge lfd-badge--custom">Custom</span>}
           </span>
           <span className="lfd-cron-when" title={`${job.schedule} (UTC)`}>
@@ -190,7 +194,7 @@ function CronEditor({
     ),
   )
   const valueOf = (key: string, text: string | boolean, field: (typeof fields)[number]) =>
-    key in choices ? (picks[key]?.length ? picks[key] : null) : paramValue(field, text)
+    key !== 'generation_model' && key in choices ? (picks[key]?.length ? picks[key] : null) : paramValue(field, text)
   const [problem, setProblem] = useState<string | null>(null)
 
   let draft: CronEntry | null = null
@@ -254,6 +258,13 @@ function CronEditor({
             const id = `cron-${job.id}-${f.key}`
             const text = texts[f.key]
             const set = (v: string | boolean) => setTexts({ ...texts, [f.key]: v })
+            if (f.key === 'generation_model' && choices[f.key]) {
+              const options = choices[f.key]
+              return (
+                <ModelSelect key={f.key} label={jobLabel(job.id) + ' model'} options={options}
+                  value={String(text)} fallback={options[0].label} onChange={set} />
+              )
+            }
             if (f.key in choices) {
               return (
                 <div key={f.key} className="lfd-param lfd-param--choices">

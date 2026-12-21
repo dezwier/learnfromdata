@@ -131,3 +131,11 @@ describe('speakersLabel', () => {
     expect([1_168_000_000, 68_000_000, 950_000, 400, 0].map(speakersLabel)).toEqual(['1.2B', '68M', '950K', '400', '—'])
   })
 })
+
+it('keeps the generation model independent of the model filter', () => {
+  const body = startRunBody({
+    jobType: 'theory_card', maxItems: 5, filters: rowFilters(row, 'gpt-6.1-terra'), generationModel: 'gpt-6-luna',
+  })
+  expect(body.filters.model).toBe('gpt-6.1-terra')
+  expect(body.generation_model).toBe('gpt-6-luna')
+})

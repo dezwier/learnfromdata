@@ -135,6 +135,7 @@ export type LemmaRow = {
 }
 
 export type CardRow = {
+  writers?: string[]
   lemma_id: number
   concept_id: number
   concept_term: string
@@ -176,12 +177,15 @@ export function getCardsDimensions(): Promise<CardsDimensions> {
   return apiFetch<CardsDimensions>('/api/v1/admin/cards/dimensions')
 }
 
-export function getLevelStats<T>(level: CardsLevel, f: CardsFilters): Promise<T> {
-  return apiFetch<T>(`/api/v1/admin/cards/${level}/stats?${filtersQuery(f).toString()}`)
+export function getLevelStats<T>(level: CardsLevel, f: CardsFilters, generationModel?: string): Promise<T> {
+  const q = filtersQuery(f)
+  if (generationModel) q.set('generation_model', generationModel)
+  return apiFetch<T>(`/api/v1/admin/cards/${level}/stats?${q.toString()}`)
 }
 
-export function getLevelRows<T>(level: CardsLevel, f: CardsFilters, rows: RowsQuery): Promise<Page<T>> {
+export function getLevelRows<T>(level: CardsLevel, f: CardsFilters, rows: RowsQuery, generationModel?: string): Promise<Page<T>> {
   const q = filtersQuery(f)
+  if (generationModel) q.set('generation_model', generationModel)
   q.set('sort_by', rows.sortBy)
   q.set('sort_dir', rows.sortDir)
   q.set('skip', String(rows.skip))
@@ -200,7 +204,12 @@ export type RunJobType =
   | 'theory_card'
 export type RunStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled'
 
+export function generationModels() {
+  return apiFetch<Record<RunJobType, { default: string; choices: string[] }>>('/api/v1/admin/generation-models')
+}
+
 export type Run = {
+  generation_model?: string | null
   id: string
   job_type: RunJobType
   status: RunStatus
@@ -236,6 +245,7 @@ function filtersBody(f: CardsFilters) {
 }
 
 export type StartRunArgs = {
+  generationModel?: string
   jobType: RunJobType
   maxItems: number
   filters: CardsFilters
@@ -245,6 +255,7 @@ export type StartRunArgs = {
 export function startRunBody(args: StartRunArgs) {
   return {
     job_type: args.jobType,
+    ...(args.generationModel ? { generation_model: args.generationModel } : {}),
     max_items: args.maxItems,
     filters: filtersBody(args.filters),
   }

@@ -54,6 +54,7 @@ export function toCourseTableRows(
   cefr: string[] = [],
   textModel?: string,
   model = '',
+  catalogModel = textModel,
 ): CourseTableRow[] {
   const pairs = new Map<string, CourseTableRow>()
   for (const r of rows) {
@@ -68,7 +69,7 @@ export function toCourseTableRows(
         cefr,
         generation: r.generation,
         model: r.catalog_llm_model,
-        catalog: noCatalog ? 'missing' : r.catalog_llm_model && r.catalog_llm_model === textModel ? 'current' : 'older',
+        catalog: noCatalog ? 'missing' : r.catalog_llm_model && r.catalog_llm_model === catalogModel ? 'current' : 'older',
         total: 0,
         current: 0,
         older: 0,
@@ -84,8 +85,9 @@ export function toCourseTableRows(
     if (!noCatalog) row.levelTotals[r.cefr] = (row.levelTotals[r.cefr] ?? 0) + r.total
     if (!noCatalog && (!cefr.length || cefr.includes(r.cefr))) {
       row.total += r.total
-      row.current += r.current
-      row.older += r.older
+      const current = textModel && r.card_models ? r.card_models[textModel] ?? 0 : r.current
+      row.current += current
+      row.older += r.current + r.older - current
       row.missing += r.missing
       for (const [m, n] of Object.entries(r.card_models ?? {})) row.cardModels[m] = (row.cardModels[m] ?? 0) + n
     }
@@ -114,10 +116,12 @@ export const needsCatalogRun = (r: CourseTableRow) => (r.catalog !== 'current' |
  * current, another's older), or only the missing ones; its catalog only if that model made it. */
 function narrowToModel(row: CourseTableRow, model: string, textModel: string | undefined) {
   if (model === MISSING_MODEL) {
+    row.cardModels = {}
     Object.assign(row, { current: 0, older: 0, total: row.missing, catalogMatches: row.noCatalog })
     return
   }
   const n = row.cardModels[model] ?? 0
+  row.cardModels = n ? { [model]: n } : {}
   const newest = model === textModel
   Object.assign(row, {
     current: newest ? n : 0,
@@ -164,7 +168,7 @@ export function pairName(r: Pick<CourseTableRow, 'native' | 'learning'>, names: 
 /** The API answers 404 until the backend with the Course routes is promoted. */
 export const isNotOnApi = (err: unknown) => err instanceof ApiError && err.status === 404
 
-export function useCourseOverview() {
+export function useCourseOverview(catalogChoice?: string, cardChoice?: string) {
   const [natives, setNatives] = useState<string[]>([])
   const [learning, setLearning] = useState<string[]>([])
   const [cefr, setCefr] = useState<string[]>([])
@@ -177,10 +181,11 @@ export function useCourseOverview() {
     retry: (count, err) => !isNotOnApi(err) && count < 2,
   })
 
-  const textModel = query.data?.text_model
+  const textModel = cardChoice || query.data?.text_model
+  const catalogModel = catalogChoice || query.data?.text_model
   const all = useMemo(
-    () => toCourseTableRows(query.data?.rows ?? [], cefr, textModel, model),
-    [query.data, cefr, textModel, model],
+    () => toCourseTableRows(query.data?.rows ?? [], cefr, textModel, model, catalogModel),
+    [query.data, cefr, textModel, model, catalogModel],
   )
   // The CEFR filter narrows a row's cards, not the rows: a pair without a catalog stays.
   const rows = useMemo(
@@ -214,6 +219,7 @@ export function useCourseOverview() {
     rows,
     counts: runCounts(all.filter((r) => inModel(r, model)), { natives, learning, usersOnly }),
     textModel,
+    catalogModel,
     names: query.data?.language_names ?? {},
     nativeOptions: distinct((r) => r.native),
     learningOptions: distinct((r) => r.learning),

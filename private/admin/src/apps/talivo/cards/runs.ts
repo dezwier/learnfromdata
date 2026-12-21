@@ -21,5 +21,5 @@ export function useRuns() {
 }
 
 /** Max of a level's generate button; its row buttons use the same. */
-export type GenerateSettings = { maxItems: number }
+export type GenerateSettings = { maxItems: number; generationModel?: string }
 export const DEFAULT_SETTINGS: GenerateSettings = { maxItems: 200 }

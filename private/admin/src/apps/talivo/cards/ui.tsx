@@ -1,3 +1,4 @@
+import { modelColor } from '../../../shared/modelColors'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { Bar } from 'react-chartjs-2'
 import { ChartStatus } from '../../../components/ChartStatus'
@@ -10,7 +11,7 @@ import { fmt, pct, STATE_COLORS, stateLabel, type State } from './format'
 export function StateChip({ state, model }: { state: State; model?: string }) {
   return (
     <span className="cards-state-chip">
-      <span className="cards-state-dot" style={{ background: STATE_COLORS[state] }} aria-hidden />
+      <span className="cards-state-dot" style={{ background: state === 'current' && model ? modelColor(model) : STATE_COLORS[state] }} aria-hidden />
       {stateLabel(state, model)}
     </span>
   )
@@ -84,7 +85,7 @@ export function StackedBars({
     datasets: states.map((state) => ({
       label: stateLabel(state, model),
       data: rows.map((r) => Number(r[state] ?? 0)),
-      backgroundColor: STATE_COLORS[state],
+      backgroundColor: state === 'current' && model ? modelColor(model) : STATE_COLORS[state],
       borderColor: 'transparent',
       borderWidth: 1,
       borderSkipped: false as const,
@@ -244,7 +245,7 @@ export function BarsWithUsers({
           rowAction ? 'cards-split-bars-actions' : '',
         ].join(' ')}
       >
-        <Legend items={states.map((state) => ({ label: stateLabel(state, model), color: STATE_COLORS[state] }))} />
+        <Legend items={states.map((state) => ({ label: stateLabel(state, model), color: state === 'current' && model ? modelColor(model) : STATE_COLORS[state] }))} />
         <Legend items={users.map((u) => ({ label: u.label, color: u.color }))} />
         {rowAction && <div className="cards-legend">Generate</div>}
         <div className="cards-split-main">
@@ -254,7 +255,7 @@ export function BarsWithUsers({
               datasets: states.map((state) => ({
                 label: stateLabel(state, model),
                 data: rows.map((r) => Number(r[state] ?? 0)),
-                backgroundColor: STATE_COLORS[state],
+                backgroundColor: state === 'current' && model ? modelColor(model) : STATE_COLORS[state],
                 ...bar,
               })),
             }}
@@ -308,7 +309,7 @@ export function CountBars({
       <Bar
         data={{
           labels: rows.map((r) => r.key),
-          datasets: [{ label, data: rows.map((r) => r.count), backgroundColor: STATE_COLORS.human, borderRadius: 4, maxBarThickness: 48 }],
+          datasets: [{ label, data: rows.map((r) => r.count), backgroundColor: rows.map((r) => r.key.startsWith('gpt-') ? modelColor(r.key) : STATE_COLORS.human), borderRadius: 4, maxBarThickness: 48 }],
         }}
         options={{
           responsive: true,

@@ -17,14 +17,14 @@ const USER_SERIES = [
 ]
 
 export function LemmasLevel({ filters, onFilters, dims, ready }: LevelProps) {
+  const [settings, setSettings] = useState(DEFAULT_SETTINGS)
   const stats = useQuery({
-    queryKey: ['admin', 'cards', 'lemmas', 'stats', filters],
-    queryFn: () => getLevelStats<LemmaStats>('lemmas', filters),
+    queryKey: ['admin', 'cards', 'lemmas', 'stats', filters, settings.generationModel],
+    queryFn: () => getLevelStats<LemmaStats>('lemmas', filters, settings.generationModel),
     enabled: ready,
     placeholderData: keepPreviousData,
   })
   const [sortBy, setSortBy] = useState('id')
-  const [settings, setSettings] = useState(DEFAULT_SETTINGS)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [skip, setSkip] = useState(0)
   const [skipFor, setSkipFor] = useState(filters)
@@ -33,8 +33,8 @@ export function LemmasLevel({ filters, onFilters, dims, ready }: LevelProps) {
     setSkip(0)
   }
   const rows = useQuery({
-    queryKey: ['admin', 'cards', 'lemmas', 'rows', filters, sortBy, sortDir, skip],
-    queryFn: () => getLevelRows<LemmaRow>('lemmas', filters, { sortBy, sortDir, skip, limit: LIMIT }),
+    queryKey: ['admin', 'cards', 'lemmas', 'rows', filters, settings.generationModel, sortBy, sortDir, skip],
+    queryFn: () => getLevelRows<LemmaRow>('lemmas', filters, { sortBy, sortDir, skip, limit: LIMIT }, settings.generationModel),
     enabled: ready,
     placeholderData: keepPreviousData,
   })

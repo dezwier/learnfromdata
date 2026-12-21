@@ -1,20 +1,12 @@
 import { MultiSelectDropdown } from '../../../components/MultiSelectDropdown'
 import { MISSING_MODEL, type CourseOverviewState } from './hooks/useCourseOverview'
 
-const MODEL_NOTES = {
-  all: 'Generate makes, with the newest model, what is missing or another model’s.',
-  newest: 'Only the newest model’s work: nothing to generate, it is never made again.',
-  model: 'Only this model’s catalogs and cards: Generate makes them anew with the newest model.',
-  missing: 'Only what no model made yet: pairs without a catalog, cards not written.',
-} as const
-
-function modelNote(model: string, newest: string | undefined): string {
-  if (!model) return MODEL_NOTES.all
-  if (model === MISSING_MODEL) return MODEL_NOTES.missing
-  return model === newest ? MODEL_NOTES.newest : MODEL_NOTES.model
+function modelNote(model: string) {
+  if (!model) return 'Choose a generation model separately for catalogs and cards.'
+  if (model === MISSING_MODEL) return 'Only pairs without a catalog and cards without content.'
+  return 'Only this model’s work. Each run skips complete work by its selected model.'
 }
 
-/** The model filter, as the Cards tab's: All, each model (the newest marked), or Missing. */
 function CourseModelFilter({ c }: { c: CourseOverviewState }) {
   return (
     <>
@@ -24,13 +16,13 @@ function CourseModelFilter({ c }: { c: CourseOverviewState }) {
           <option value="">All</option>
           {c.modelOptions.map((m) => (
             <option key={m} value={m}>
-              {m === c.textModel ? `${m} (newest)` : m}
+              {m}
             </option>
           ))}
           <option value={MISSING_MODEL}>Missing (no model yet)</option>
         </select>
       </label>
-      <p className="muted cards-level-note">{modelNote(c.model, c.textModel)}</p>
+      <p className="muted cards-level-note">{modelNote(c.model)}</p>
     </>
   )
 }

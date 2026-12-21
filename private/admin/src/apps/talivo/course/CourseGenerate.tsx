@@ -22,7 +22,7 @@ export function CourseGenerate({ c, gen }: { c: CourseOverviewState; gen: Course
         candidates={candidates.catalogs}
         candidatesLoading={loading}
         filters={noCatalogFilters}
-        model={c.textModel}
+        model={c.catalogModel}
         settings={gen.settings.catalogs}
         onSettings={(next) => gen.setSettings('catalogs', next)}
         refreshKey={REFRESH_KEY}

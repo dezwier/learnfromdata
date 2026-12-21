@@ -20,9 +20,10 @@ const LIMIT = 50
 
 export function ConceptsLevel({ filters, dims, ready }: LevelProps) {
   const queryClient = useQueryClient()
+  const [settings, setSettings] = useState(DEFAULT_SETTINGS)
   const stats = useQuery({
-    queryKey: ['admin', 'cards', 'concepts', 'stats', filters],
-    queryFn: () => getLevelStats<ConceptStats>('concepts', filters),
+    queryKey: ['admin', 'cards', 'concepts', 'stats', filters, settings.generationModel],
+    queryFn: () => getLevelStats<ConceptStats>('concepts', filters, settings.generationModel),
     enabled: ready,
     placeholderData: keepPreviousData,
   })
@@ -35,13 +36,12 @@ export function ConceptsLevel({ filters, dims, ready }: LevelProps) {
     setSkip(0)
   }
   const rows = useQuery({
-    queryKey: ['admin', 'cards', 'concepts', 'rows', filters, sortBy, sortDir, skip],
-    queryFn: () => getLevelRows<ConceptRow>('concepts', filters, { sortBy, sortDir, skip, limit: LIMIT }),
+    queryKey: ['admin', 'cards', 'concepts', 'rows', filters, settings.generationModel, sortBy, sortDir, skip],
+    queryFn: () => getLevelRows<ConceptRow>('concepts', filters, { sortBy, sortDir, skip, limit: LIMIT }, settings.generationModel),
     enabled: ready,
     placeholderData: keepPreviousData,
   })
   const [editRow, setEditRow] = useState<ConceptRow | null>(null)
-  const [settings, setSettings] = useState(DEFAULT_SETTINGS)
   const [message, setMessage] = useState<string | null>(null)
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['admin', 'cards'] })
   const remove = useMutation({

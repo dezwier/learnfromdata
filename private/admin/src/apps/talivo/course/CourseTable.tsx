@@ -1,3 +1,4 @@
+import { modelColor } from '../../../shared/modelColors'
 import { fmt, STATE_COLORS, stateLabel, USER_COLORS } from '../cards/format'
 import { CourseRunButton } from './CourseRowRuns'
 import { levelTotalsLabel, speakersLabel, type CourseGenerateState } from './courseRuns'
@@ -9,7 +10,7 @@ import {
   type CourseTableRow,
 } from './hooks/useCourseOverview'
 
-const CARD_STATES = ['current', 'older', 'missing'] as const
+
 
 /** The users of a pair as a bar beside its count, the widest the busiest shown (as Cards' pair
  * chart). */
@@ -24,7 +25,7 @@ function UsersBar({ users, max }: { users: number; max: number }) {
   )
 }
 
-/** The catalog as a box: dark green by the current model, light green by another, empty when
+/** The catalog shaded by writer, empty when
  * there is none. */
 function CatalogBox({ r, model }: { r: CourseTableRow; model: string | undefined }) {
   const title = r.noCatalog
@@ -35,22 +36,26 @@ function CatalogBox({ r, model }: { r: CourseTableRow; model: string | undefined
     <span className="course-bar-cell" title={title}>
       <span
         className={`course-box course-box-${r.catalog}`}
-        style={r.catalog === 'missing' ? undefined : { background: STATE_COLORS[r.catalog] }}
-        aria-label={r.noCatalog ? 'No catalog' : stateLabel(r.catalog, model)}
+        style={r.catalog === 'missing' ? undefined : { background: modelColor(r.model) }}
+        aria-label={r.noCatalog ? 'No catalog' : r.model || stateLabel(r.catalog, model)}
       />
     </span>
   )
 }
 
-/** The cards as one bar of their states (the share of each), the current model's dark green. */
+/** The share of cards written by each model. */
 function CardsBar({ r, model }: { r: CourseTableRow; model: string | undefined }) {
-  const title = CARD_STATES.map((s) => `${stateLabel(s, model)}: ${fmt(r[s])}`).join('\n')
+  const segments = Object.entries(r.cardModels)
+  if (!segments.length && r.current) segments.push([model ?? 'Current', r.current])
+  if (!Object.keys(r.cardModels).length && r.older) segments.push(['Other', r.older])
+  if (r.missing) segments.push(['Missing', r.missing])
+  const title = segments.map(([name, count]) => name + ': ' + fmt(count)).join('\n')
   return (
     <span className="course-bar-cell" title={r.total ? title : 'No cards'}>
       <span className="course-bar">
         {r.total > 0 &&
-          CARD_STATES.map((s) => (
-            <span key={s} style={{ width: `${(r[s] / r.total) * 100}%`, background: STATE_COLORS[s] }} />
+          segments.map(([name, count]) => (
+            <span key={name} style={{ width: `${(count / r.total) * 100}%`, background: name === 'Missing' ? STATE_COLORS.missing : modelColor(name) }} />
           ))}
       </span>
       <span className="course-bar-num">
@@ -60,13 +65,13 @@ function CardsBar({ r, model }: { r: CourseTableRow; model: string | undefined }
   )
 }
 
-function Legend({ model }: { model: string | undefined }) {
+function Legend({ models }: { models: string[] }) {
   return (
     <div className="course-legend">
-      {CARD_STATES.map((s) => (
+      {[...models, 'Missing'].map((s) => (
         <span key={s} className="cards-state-chip">
-          <span className="cards-state-dot" style={{ background: STATE_COLORS[s] }} aria-hidden />
-          {stateLabel(s, model)}
+          <span className="cards-state-dot" style={{ background: s === 'Missing' ? STATE_COLORS.missing : modelColor(s) }} aria-hidden />
+          {s}
         </span>
       ))}
       <span className="cards-state-chip">
@@ -99,10 +104,10 @@ export function CourseTable({ c, gen }: { c: CourseOverviewState; gen: CourseGen
             runs make them in). The catalog (all levels) and the cards of {levels}{' '}
             in its latest generation, by model (the model filter keeps one model&apos;s work);
             Generate makes what is missing or another model&apos;s, with the max above (a new
-            catalog asks first), and makes a new catalog for one that is not {LEVEL_SIZE} cards in every level. The newest model&apos;s work is never made again. Cards also makes
+            catalog asks first), and makes a new catalog for one that is not {LEVEL_SIZE} cards in every level. Each run skips work already made by its selected model. Cards also makes
             older generations users are still on, so a run may hold a few more.
           </p>
-          <Legend model={model} />
+          <Legend models={c.modelOptions} />
         </div>
       </div>
       {c.error && <p className="error">{c.error instanceof Error ? c.error.message : 'Failed to load'}</p>}
@@ -145,9 +150,9 @@ export function CourseTable({ c, gen }: { c: CourseOverviewState; gen: CourseGen
                     </td>
                     <td>
                       <span className="course-cell-run">
-                        <CatalogBox r={r} model={model} />
+                        <CatalogBox r={r} model={c.catalogModel} />
                         {needsCatalogRun(r) && (
-                          <CourseRunButton r={r} kind="catalog" gen={gen} textModel={model} model={c.model} />
+                          <CourseRunButton r={r} kind="catalog" gen={gen} textModel={c.catalogModel} model={c.model} />
                         )}
                       </span>
                     </td>

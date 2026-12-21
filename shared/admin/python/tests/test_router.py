@@ -383,3 +383,34 @@ def test_analytics_figures():
 def test_analytics_is_a_404_without_it():
     client, _ = client_for()
     assert client.get("/admin/lfd/analytics/active").status_code == 404
+
+
+def test_scheduled_generation_model_is_one_allowed_choice(tmp_path):
+    from lfd_jobs import load_jobs
+    from lfd_jobs.settings import SqlCronSettings, cron_settings_table
+    from sqlalchemy import MetaData
+
+    engine = make_engine()
+    cron_settings_table(MetaData()).create(engine)
+    yaml = tmp_path / "crons.yaml"
+    yaml.write_text("jobs:\n  - id: cards\n    schedule: '15 0 * * *'\n    params: {generation_model: null}\n")
+    settings = SqlCronSettings(engine)
+    client, _ = client_for(
+        engine=engine,
+        scheduled=lambda: load_jobs(yaml, overlay=settings.overlay, env={}),
+        cron_defaults=lambda: load_jobs(yaml, env={}),
+        cron_settings=settings,
+        param_options=lambda: {"cards": {"generation_model": [{"value": "luna", "label": "Luna"}]}},
+    )
+
+    def save(model):
+        return client.put("/admin/lfd/ops/scheduled/cards", json={
+            "enabled": True, "schedule": "15 0 * * *", "params": {"generation_model": model},
+        })
+
+    assert save("luna").status_code == 200
+    assert save(["luna"]).status_code == 422
+    assert save("unknown").status_code == 422
+    assert client.get("/admin/lfd/ops").json()["scheduled"][0]["params"]["generation_model"] == "luna"
+    assert save(None).status_code == 200
+    assert settings.overlay() == {}

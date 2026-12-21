@@ -1,0 +1,9 @@
+.lfd-model-select { display: grid; gap: .25rem; font-size: .78rem; min-width: 0; }
+.lfd-model-select select, .lfd-model-badge {
+  border-radius: .45rem;
+  font: 600 .78rem/1.35 ui-monospace, monospace;
+  border: 1px solid #07351f24;
+}
+.lfd-model-select select { padding: .45rem .55rem; cursor: pointer; max-width: 100%; }
+.lfd-model-select select:disabled { cursor: default; }
+.lfd-model-badge { display: inline-block; padding: .1rem .42rem; white-space: nowrap; }

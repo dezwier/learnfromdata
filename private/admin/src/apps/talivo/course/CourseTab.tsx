@@ -8,8 +8,8 @@ import { useCourseOverview } from './hooks/useCourseOverview'
 
 /** Config → Course: the theory cards per pair and level, and runs to make more. */
 export function CourseTab({ nav }: ViewProps) {
-  const c = useCourseOverview()
   const gen = useCourseSettings()
+  const c = useCourseOverview(gen.settings.catalogs.generationModel, gen.settings.cards.generationModel)
   return (
     <div className="analytics learn-layout">
       <FilterSidebar nav={nav}>

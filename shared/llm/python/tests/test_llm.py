@@ -220,3 +220,10 @@ def test_forget_user_keeps_cost(store):
     since = datetime(2000, 1, 1, tzinfo=timezone.utc)
     assert store.tokens(since, user_id=7) == 0
     assert store.spent_usd(since) == 1.0
+
+
+def test_generation_model_short_context_rates():
+    from lfd_llm.pricing import text_cost
+
+    for name, price in (("gpt-6-luna", .61), ("gpt-6.1-terra", 6.05), ("gpt-6.2-sol", 12.1), ("gpt-6.3-astra", 48.4)):
+        assert text_cost(name, 2_000, 1_000, 1_000) == pytest.approx(price / 1000)

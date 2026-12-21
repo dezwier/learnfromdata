@@ -1,3 +1,4 @@
+import { ModelBadge } from '../../../shared/ModelSelect'
 import { useMemo, useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import {
@@ -19,15 +20,15 @@ const LIMIT = 50
 
 /** Cards: one per lemma and explanation language; the lemma breakdown lives here. */
 export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) {
+  const [settings, setSettings] = useState(DEFAULT_SETTINGS)
   const stats = useQuery({
-    queryKey: ['admin', 'cards', 'cards', 'stats', filters],
-    queryFn: () => getLevelStats<CardStats>('cards', filters),
+    queryKey: ['admin', 'cards', 'cards', 'stats', filters, settings.generationModel],
+    queryFn: () => getLevelStats<CardStats>('cards', filters, settings.generationModel),
     enabled: ready,
     placeholderData: keepPreviousData,
   })
   const [state, setState] = useState('')
   const sortBy = 'id'
-  const [settings, setSettings] = useState(DEFAULT_SETTINGS)
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [skip, setSkip] = useState(0)
   const [skipFor, setSkipFor] = useState(filters)
@@ -36,9 +37,9 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
     setSkip(0)
   }
   const rows = useQuery({
-    queryKey: ['admin', 'cards', 'cards', 'rows', filters, state, sortBy, sortDir, skip],
+    queryKey: ['admin', 'cards', 'cards', 'rows', filters, settings.generationModel, state, sortBy, sortDir, skip],
     queryFn: () =>
-      getLevelRows<CardRow>('cards', filters, { sortBy, sortDir, skip, limit: LIMIT, state: state || undefined }),
+      getLevelRows<CardRow>('cards', filters, { sortBy, sortDir, skip, limit: LIMIT, state: state || undefined }, settings.generationModel),
     enabled: ready,
     placeholderData: keepPreviousData,
   })
@@ -92,15 +93,15 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
         loading={loading}
         items={[
           { label: 'Cards', value: s?.total ?? 0 },
-          { label: model ? `Breakdown by ${model}` : 'Breakdown, current model', value: s?.states.current ?? 0, total: s?.total, state: 'current' },
-          { label: 'Breakdown, other model only', value: s?.states.older ?? 0, total: s?.total, state: 'older' },
+          { label: model ? `Notes for ${model} lemmas` : 'Breakdown, current model', value: s?.states.current ?? 0, total: s?.total, state: 'current' },
+          { label: 'Notes for other lemma versions', value: s?.states.older ?? 0, total: s?.total, state: 'older' },
           { label: 'No breakdown', value: s?.states.missing ?? 0, total: s?.total, state: 'missing' },
         ]}
       />
       <GeneratePanel
         jobType="vocab_breakdown"
         title="Generate breakdowns"
-        what="lemma breakdowns"
+        what="missing breakdowns for the default lemma version"
         candidates={s?.candidates}
         candidatesLoading={stats.isFetching}
         filters={filters}
@@ -111,7 +112,7 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
       <div className="cards-chart-grid">
         <ChartPanel
           title="Breakdowns per language pair, most users first"
-          note={`Native → learning language. Left: cards by model; right: users with that pair. Click a row to filter on it.${hiddenPairs ? ` ${fmt(hiddenPairs)} pairs no user has are left out.` : ''}`}
+          note={`Native → learning language. Left: cards by lemma version; right: users with that pair. Click a row to filter on it.${hiddenPairs ? ` ${fmt(hiddenPairs)} pairs no user has are left out.` : ''}`}
           height={barsHeight(userPairs.length || 1)}
         >
           <BarsWithUsers
@@ -129,7 +130,7 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
                 filters={{ ...filters, natives: [String(row.native)], languages: [String(row.language)] }}
                 count={rowCount(row)}
                 settings={settings}
-                        what={`breakdowns for ${row.name ?? row.key}`}
+                what={`breakdowns for ${row.name ?? row.key}`}
               />
             )}
           />
@@ -137,7 +138,7 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
         <ChartPanel title="Breakdowns by explanation language" height={barsHeight(byNative.length || 1)}>
           <StackedBars rows={byNative} states={[...CARD_STATES]} model={model} loading={loading} error={err} />
         </ChartPanel>
-        <ChartPanel title="Breakdowns by text model">
+        <ChartPanel title="Breakdowns by writer">
           <CountBars rows={s?.by_model ?? []} label="Breakdowns" loading={loading} error={err} />
         </ChartPanel>
       </div>
@@ -157,8 +158,8 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
               }}
             >
               <option value="">Any</option>
-              <option value="current">By {model ?? 'the model'}</option>
-              <option value="older">Other model only</option>
+              <option value="current">For {model ?? 'default'} lemmas</option>
+              <option value="older">Other lemma versions</option>
               <option value="missing">Missing</option>
             </select>
           </label>
@@ -191,8 +192,9 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
                     <strong>{row.text ?? '—'}</strong>
                   </td>
                   <td>{row.entry_kind}</td>
-                  <td title={row.models.join(', ') || undefined}>
-                    <StateChip state={row.state} model={model} />
+                  <td title={row.models.length ? 'Lemma version: ' + row.models.join(', ') : undefined}>
+                    {row.writers?.length ? row.writers.map((writer) => <ModelBadge key={writer} model={writer} />)
+                      : <StateChip state={row.state} model={model} />}
                   </td>
                   <td>{shortDate(row.created_at)}</td>
                 </tr>

@@ -193,3 +193,13 @@ describe('runCounts', () => {
     expect(runCounts(rows, { ...none, usersOnly: false })).toEqual({ catalogs: 2, cards: 30 }) // base: made again
   })
 })
+
+it('uses independent catalog and card models for the candidate counts', () => {
+  const [r] = toCourseTableRows([base], [], 'old', '', 'gpt-x')
+  expect(r.catalog).toBe('current')
+  expect([r.current, r.older, r.missing]).toEqual([10, 50, 20])
+  const [filtered] = toCourseTableRows([base], [], 'old', 'gpt-x', 'old')
+  expect(filtered.catalog).toBe('older')
+  expect(filtered.cardModels).toEqual({ 'gpt-x': 50 })
+  expect(filtered.older).toBe(50)
+})

@@ -1,9 +1,11 @@
+import { ModelBadge, ModelSelect } from '../../../shared/ModelSelect'
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '../../../lib/api'
 import {
   cancelRun,
   getRunLogs,
+  generationModels,
   startRun,
   type CardsFilters,
   type Run,
@@ -67,6 +69,7 @@ function RunProgress({ run, onCancel, cancelling }: { run: Run; onCancel: () => 
   return (
     <div className="cards-run" aria-live="polite">
       <div className="cards-run-head">
+        {run.generation_model && <ModelBadge model={run.generation_model} />}
         <span className={`cards-run-status cards-run-${run.status}`}>{statusText(run)}</span>
         <span>
           <strong>{fmt(run.done)}</strong> / {fmt(run.total)} made
@@ -138,6 +141,9 @@ export function GeneratePanel({
 }) {
   const queryClient = useQueryClient()
   const { maxItems } = settings
+  const models = useQuery({ queryKey: ['admin', 'generation-models'], queryFn: generationModels, staleTime: 60_000 })
+  const config = models.data?.[jobType]
+  const defaultModel = config?.default ?? model
   const setMaxItems = (v: number) => onSettings({ ...settings, maxItems: v })
   const runs = useRuns()
   const run = (runs.data?.items ?? []).find((r) => r.job_type === jobType)
@@ -151,7 +157,7 @@ export function GeneratePanel({
   }, [active, queryClient, refreshKey])
 
   const start = useMutation({
-    mutationFn: () => startRun({ jobType, maxItems, filters }),
+    mutationFn: () => startRun({ jobType, generationModel: settings.generationModel, maxItems, filters }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: RUNS_KEY }),
   })
   const cancel = useMutation({
@@ -174,9 +180,18 @@ export function GeneratePanel({
           <span className="cards-generate-number">{candidatesLoading || count == null ? '…' : fmt(count)}</span>
           <span className="muted">
             {what} to make under these filters
-            {model && <> with <code>{model}</code></>}
+            {!config && model && <> with <code>{model}</code></>}
           </span>
         </div>
+        {config && defaultModel && (
+          <ModelSelect label={title + ' model'} value={settings.generationModel ?? ''}
+            fallback={defaultModel} disabled={active || start.isPending}
+            options={[
+              { value: '', label: 'Default (' + defaultModel + ')' },
+              ...config.choices.map((value) => ({ value, label: value })),
+            ]}
+            onChange={(generationModel) => onSettings({ ...settings, generationModel })} />
+        )}
         <label className="cards-generate-max">
           <span>Max</span>
           <input
@@ -193,7 +208,7 @@ export function GeneratePanel({
         <button
           type="button"
           className="btn cards-generate-btn"
-          disabled={active || start.isPending || !willMake || !!blocked}
+          disabled={candidatesLoading || active || start.isPending || !willMake || !!blocked}
           onClick={() => start.mutate()}
         >
           {start.isPending ? 'Starting…' : active ? 'Running…' : willMake ? `${title} (${fmt(willMake)})` : title}
@@ -237,7 +252,7 @@ export function RowGenerateButton({
   const active = isActive((runs.data?.items ?? []).find((r) => r.job_type === jobType))
   const willMake = Math.min(count, settings.maxItems)
   const start = useMutation({
-    mutationFn: () => startRun({ jobType, maxItems: settings.maxItems, filters }),
+    mutationFn: () => startRun({ jobType, generationModel: settings.generationModel, maxItems: settings.maxItems, filters }),
     onSettled: () => queryClient.invalidateQueries({ queryKey: RUNS_KEY }),
   })
   const title = blocked

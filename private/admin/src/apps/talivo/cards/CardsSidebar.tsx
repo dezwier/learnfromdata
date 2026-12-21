@@ -8,10 +8,10 @@ import type {
 import { defaultFilters, EMPTY_FILTERS, LEVELS } from './filters'
 
 const MODEL_NOTES = {
-  all: 'Generate makes, with the newest model, what it hasn’t made yet, in the languages shown (the nightly jobs: only those users have): public topics and A1.1 first, missing before older, most users first, tied languages in turns. The nightly jobs go in the same order.',
-  newest: 'Only what the newest model made: nothing left to generate.',
-  model: 'Only this model’s work: generate remakes what the newest hasn’t redone yet.',
-  missing: 'Only what no model made yet: generate makes it with the newest model.',
+  all: 'Public topics come first, starting with A1.1. Choose the model for new work next to Generate.',
+  newest: 'Showing the default model’s work. Choose a generation model separately.',
+  model: 'Filter existing work by model. The selector beside Generate controls new work.',
+  missing: 'Only items no model has made yet.',
 } as const
 
 function scopeOf(model: string, newest: string | undefined): keyof typeof MODEL_NOTES {
@@ -43,7 +43,7 @@ function ModelFilter({
           <option value="">All</option>
           {models.map((m) => (
             <option key={m} value={m}>
-              {m === newest ? `${m} (newest)` : m}
+              {m === newest ? `${m} (default)` : m}
             </option>
           ))}
           <option value="missing">Missing (no model yet)</option>
@@ -158,7 +158,7 @@ export function CardsSidebar({
       {level !== 'concepts' && (
         <>
           <ModelFilter
-            label="Text model"
+            label="Lemma model"
             value={filters.model}
             models={dims?.text_models ?? []}
             newest={dims?.text_model}

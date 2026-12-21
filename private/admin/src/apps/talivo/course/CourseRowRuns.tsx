@@ -43,9 +43,9 @@ export function CourseRunButton({
           {...common}
           jobType={COURSE_JOBS.catalogs}
           count={counts.catalogs}
-          settings={{ maxItems: 1 }}
+          settings={{ ...gen.settings.catalogs, maxItems: 1 }}
           what={catalogRunWhat(r)}
-          confirm={r.noCatalog ? undefined : catalogAgainMessage(r, textModel)}
+          confirm={r.noCatalog ? undefined : catalogAgainMessage(r, gen.settings.catalogs.generationModel || textModel)}
         />
       )
     case 'cards':

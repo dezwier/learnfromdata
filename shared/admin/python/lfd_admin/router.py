@@ -54,7 +54,7 @@ class AdminApp:
     CronSettings): together they make the scheduled jobs editable in Ops; `scheduled` should
     then load the jobs with `overlay=cron_settings.overlay`. param_options() -> {job_id: {param:
     [{value, label}]}}: the choices for a list param, which Ops shows as a dropdown of checkboxes
-    (none checked: null, "all").
+    (none checked: null, "all"). generation_model is a single choice (null uses the app default).
     config: its lfd_config.Config, for the Config page.
     analytics: its lfd_analytics.Analytics, for the Analytics page.
     """
@@ -408,6 +408,12 @@ def admin_router(app: AdminApp) -> APIRouter:
         default = default_of(job_id)
         entry = {"enabled": body.enabled, "schedule": " ".join(body.schedule.split()), "params": body.params}
         _check_schedule(entry["schedule"])
+        selected = body.params.get("generation_model")
+        if selected is not None:
+            options = app.param_options() if app.param_options else {}
+            allowed = options.get(job_id, {}).get("generation_model", [])
+            if not any(item["value"] == selected for item in allowed):
+                raise HTTPException(status_code=422, detail="Unsupported generation model for this job")
         if entry == default:
             app.cron_settings.delete(job_id)
         else:

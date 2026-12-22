@@ -303,6 +303,7 @@ export function useCourseOverview(catalogChoice?: string, cardChoice?: string) {
       ).filter((r) => (!usersOnly || r.users > 0) && (!(model || promptStatus) || r.catalogMatches) && inPairs(r)),
     [query.data, textModel, model, catalogModel, promptStatus, usersOnly, inPairs],
   )
+  const shownInModel = all.filter((r) => inModel(r, model))
   // Every model that made a catalog or a card, for the model filter.
   const modelOptions = useMemo(() => {
     const seen = new Set<string>()
@@ -322,8 +323,12 @@ export function useCourseOverview(catalogChoice?: string, cardChoice?: string) {
     error: query.isError && !isNotOnApi(query.error) ? query.error : null,
     rows,
     pairRows,
-    // The two Generate buttons above the table make only what users have, whatever the check.
-    counts: runCounts(all.filter((r) => inModel(r, model)), { natives, learning, usersOnly: true }),
+    // What the Generate buttons above the table make: cards as the check says, catalogs only what
+    // users have (``CourseGenerate``).
+    counts: {
+      catalogs: runCounts(shownInModel, { natives, learning, usersOnly: true }).catalogs,
+      cards: runCounts(shownInModel, { natives, learning, usersOnly }).cards,
+    },
     textModel,
     catalogModel,
     names: query.data?.language_names ?? {},

@@ -12,8 +12,8 @@ import type { LevelProps } from './CardsTab'
 import { GeneratePanel, RowGenerateButton } from './GeneratePanel'
 import { DEFAULT_SETTINGS } from './runs'
 import { barsHeight, byProgress, errMessage, fmt, shortDate, PROMPT_SERIES, USER_COLORS } from './format'
-import { PAIRS_WITHOUT_USERS_STEP, pairChartRows, rowFilters, shownPairRows } from './packs'
-import { BarsWithUsers, ChartPanel, CountBars, Pager, SortHeader, StackedBars, StateChip } from './ui'
+import { chartPage, pairChartRows, rowFilters } from './packs'
+import { BarsWithUsers, ChartPager, ChartPanel, CountBars, Pager, SortHeader, StackedBars, StateChip } from './ui'
 
 const CARD_STATES = ['current', 'older', 'missing'] as const
 const PAIR_USERS = [{ key: 'users', label: 'Users', color: USER_COLORS.users }]
@@ -33,11 +33,11 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [skip, setSkip] = useState(0)
   const [skipFor, setSkipFor] = useState(filters)
-  const [extraPairs, setExtraPairs] = useState(PAIRS_WITHOUT_USERS_STEP)
+  const [chartSkip, setChartSkip] = useState(0)
   if (skipFor !== filters) {
     setSkipFor(filters)
     setSkip(0)
-    setExtraPairs(PAIRS_WITHOUT_USERS_STEP)
+    setChartSkip(0)
   }
   const rows = useQuery({
     queryKey: ['admin', 'cards', 'cards', 'rows', filters, settings.generationModel, state, sortBy, sortDir, skip],
@@ -69,7 +69,8 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
     () => pairChartRows(s?.pairs, s?.topic_pairs, names, !filters.userLanguages),
     [s, names, filters.userLanguages],
   )
-  const { shown: userPairs, left: pairsLeft } = useMemo(() => shownPairRows(allPairs, extraPairs), [allPairs, extraPairs])
+  const page = useMemo(() => chartPage(allPairs, chartSkip), [allPairs, chartSkip])
+  const pairsLeftOut = filters.userLanguages ? 0 : (s?.pairs_left_out ?? 0)
   const byPack = (s?.topic_pairs?.length ?? 0) > 0
 
   function onSort() {
@@ -87,9 +88,9 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
         jobType="vocab_breakdown"
         title="Generate breakdowns"
         what="breakdowns"
-        candidates={s?.candidates_users ?? s?.candidates}
+        candidates={s?.candidates}
         candidatesLoading={stats.isFetching}
-        filters={{ ...filters, userLanguages: true }}
+        filters={filters}
         model={dims?.text_model}
         settings={settings}
         onSettings={setSettings}
@@ -97,26 +98,22 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
       <div className="cards-chart-grid">
         <ChartPanel
           title={byPack ? 'Breakdowns per language pair and pack' : 'Breakdowns per language pair'}
-          note={s?.packs_left_out ? `${fmt(s.packs_left_out)} more packs have no rows: pick them, or narrow with CEFR.` : undefined}
-          height={barsHeight(userPairs.length || 1)}
-          footer={pairsLeft > 0 && (
-            <div className="pager">
-              <span className="muted">{fmt(pairsLeft)} more without users</span>
-              <button type="button" className="btn" onClick={() => setExtraPairs((n) => n + PAIRS_WITHOUT_USERS_STEP)}>
-                Show {fmt(Math.min(PAIRS_WITHOUT_USERS_STEP, pairsLeft))} more
-              </button>
-            </div>
-          )}
+          note={[
+            s?.packs_left_out ? `${fmt(s.packs_left_out)} more packs have no rows: pick them, or narrow with CEFR.` : '',
+            pairsLeftOut ? `${fmt(pairsLeftOut)} more pairs without users: pick a language to see them.` : '',
+          ].filter(Boolean).join(' ') || undefined}
+          height={barsHeight(page.shown.length || 1)}
+          footer={<ChartPager total={allPairs.length} skip={page.skip} onSkip={setChartSkip} />}
         >
           <BarsWithUsers
-            rows={userPairs}
+            rows={page.shown}
             states={[...CARD_STATES]}
             model={model}
             users={PAIR_USERS}
             prompts={PROMPT_SERIES}
             loading={loading}
             error={err}
-            empty="No user has a language pair under these filters."
+            empty={filters.userLanguages ? 'No user has a language pair under these filters.' : 'No card has a lemma in both languages under these filters.'}
             onPick={(row) => onFilters(rowFilters(filters, row))}
             rowAction={(row) => (
               <RowGenerateButton

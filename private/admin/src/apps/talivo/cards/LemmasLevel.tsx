@@ -5,8 +5,8 @@ import type { LevelProps } from './CardsTab'
 import { GeneratePanel, RowGenerateButton } from './GeneratePanel'
 import { DEFAULT_SETTINGS } from './runs'
 import { barsHeight, errMessage, fmt, shortDate, speakersShort, PROMPT_SERIES, USER_COLORS } from './format'
-import { lemmaChartRows, rowFilters } from './packs'
-import { BarsWithUsers, ChartPanel, CountBars, Pager, SortHeader, StateChip } from './ui'
+import { chartPage, lemmaChartRows, rowFilters } from './packs'
+import { BarsWithUsers, ChartPager, ChartPanel, CountBars, Pager, SortHeader, StateChip } from './ui'
 
 const LEMMA_STATES = ['current', 'older', 'human', 'missing'] as const
 const LIMIT = 50
@@ -29,9 +29,11 @@ export function LemmasLevel({ filters, onFilters, dims, ready }: LevelProps) {
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [skip, setSkip] = useState(0)
   const [skipFor, setSkipFor] = useState(filters)
+  const [chartSkip, setChartSkip] = useState(0)
   if (skipFor !== filters) {
     setSkipFor(filters)
     setSkip(0)
+    setChartSkip(0)
   }
   const rows = useQuery({
     queryKey: ['admin', 'cards', 'lemmas', 'rows', filters, settings.generationModel, sortBy, sortDir, skip],
@@ -56,6 +58,7 @@ export function LemmasLevel({ filters, onFilters, dims, ready }: LevelProps) {
 
   const rowCount = (r: StackRow) => Number(r.to_make ?? 0)
   const chartRows = lemmaChartRows(s)
+  const page = chartPage(chartRows, chartSkip)
   const byPack = (s?.by_language_topic?.length ?? 0) > 0
 
   const items = rows.data?.items ?? []
@@ -66,9 +69,9 @@ export function LemmasLevel({ filters, onFilters, dims, ready }: LevelProps) {
         jobType="vocab_lemma"
         title="Generate lemmas"
         what="lemmas"
-        candidates={s?.candidates_users ?? s?.candidates}
+        candidates={s?.candidates}
         candidatesLoading={stats.isFetching}
-        filters={{ ...filters, userLanguages: true }}
+        filters={filters}
         model={dims?.text_model}
         settings={settings}
         onSettings={setSettings}
@@ -77,10 +80,11 @@ export function LemmasLevel({ filters, onFilters, dims, ready }: LevelProps) {
         <ChartPanel
           title={byPack ? 'Lemmas by language and pack' : 'Lemmas by language'}
           note={s?.packs_left_out ? `${fmt(s.packs_left_out)} more packs have no rows: pick them, or narrow with CEFR.` : undefined}
-          height={barsHeight(chartRows.length || 1)}
+          height={barsHeight(page.shown.length || 1)}
+          footer={<ChartPager total={chartRows.length} skip={page.skip} onSkip={setChartSkip} />}
         >
           <BarsWithUsers
-            rows={chartRows}
+            rows={page.shown}
             label={(r) => `${r.name ?? r.key}${byPack || r.speakers == null ? '' : ` · ${speakersShort(Number(r.speakers))}`}`}
             states={[...LEMMA_STATES]}
             model={model}

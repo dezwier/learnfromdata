@@ -4,6 +4,7 @@ import { Bar } from 'react-chartjs-2'
 import { ChartStatus } from '../../../components/ChartStatus'
 import type { StackRow } from '../lib/contracts/adminCardsContract'
 import { fmt, STATE_COLORS, stateLabel, type State } from './format'
+import { CHART_PAGE } from './packs'
 
 
 /** Shared components of the Cards tab's three levels: tiles, stacked bars, tables. */
@@ -29,7 +30,7 @@ export function ChartPanel({
   children: ReactNode
   /** Fixed chart height in px; default the panel's 320px. */
   height?: number
-  /** Under the chart, e.g. a "show more" for rows left out. */
+  /** Under the chart, e.g. its pager. */
   footer?: ReactNode
 }) {
   return (
@@ -378,4 +379,10 @@ export function Pager({
       </button>
     </div>
   )
+}
+
+/** Under a chart with more rows than one page; nothing under a chart that fits. */
+export function ChartPager({ total, skip, onSkip }: { total: number; skip: number; onSkip: (skip: number) => void }) {
+  if (total <= CHART_PAGE) return null
+  return <Pager skip={skip} limit={CHART_PAGE} total={total} shown={Math.min(CHART_PAGE, total - skip)} onSkip={onSkip} />
 }

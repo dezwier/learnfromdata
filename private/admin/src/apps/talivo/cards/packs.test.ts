@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CardPair, LemmaStats } from '../lib/contracts/adminCardsContract'
 import { EMPTY_FILTERS } from './filters'
-import { lemmaChartRows, pairChartRows, rowFilters, shownPairRows } from './packs'
+import { CHART_PAGE, chartPage, lemmaChartRows, pairChartRows, rowFilters } from './packs'
 
 const lang = (key: string, users: number) => ({
   key, name: key.toUpperCase(), current: 1, older: 0, human: 0, missing: 2, audio: 0,
@@ -85,13 +85,20 @@ describe('pairs without users', () => {
     ], names, true)
     expect(rows.map((r) => r.key)).toEqual(['7:en>nl', '8:en>nl', '7:nl>fr'])
   })
+})
 
-  it('are shown a few at a time, after all pairs with users', () => {
-    const rows = pairChartRows([pair('nl', 'en', 1), pair('fr', 'en', 0), pair('fr', 'nl', 0), pair('nl', 'fr', 0)], [], names, true)
-    expect(shownPairRows(rows, 2)).toMatchObject({ left: 1 })
-    expect(shownPairRows(rows, 2).shown).toHaveLength(3)
-    expect(shownPairRows(rows, 50)).toMatchObject({ left: 0 })
-    expect(shownPairRows(pairChartRows([pair('nl', 'en', 1), pair('fr', 'en', 0)], [], names), 50)).toMatchObject({ left: 0 })
+describe('chartPage', () => {
+  const rows = Array.from({ length: CHART_PAGE * 2 + 3 }, (_, i) => ({ key: String(i) }))
+
+  it('is a page of the rows', () => {
+    expect(chartPage(rows, 0).shown.map((r) => r.key)).toEqual(rows.slice(0, CHART_PAGE).map((r) => r.key))
+    expect(chartPage(rows, CHART_PAGE * 2)).toMatchObject({ skip: CHART_PAGE * 2, shown: rows.slice(CHART_PAGE * 2) })
+  })
+
+  it('falls back to the last page when the rows became fewer', () => {
+    expect(chartPage(rows.slice(0, 60), CHART_PAGE * 2)).toMatchObject({ skip: CHART_PAGE, shown: rows.slice(CHART_PAGE, 60) })
+    expect(chartPage(rows.slice(0, CHART_PAGE), CHART_PAGE).skip).toBe(0)
+    expect(chartPage([], CHART_PAGE)).toEqual({ skip: 0, shown: [] })
   })
 })
 

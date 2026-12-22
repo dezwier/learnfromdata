@@ -6,12 +6,13 @@ import '../cards/cards.css'
 
 const REFRESH_KEY = ['admin', 'course'] as const
 
-/** The level's generate button: catalogs (theory_catalog) or cards (theory_card), only of what
- * users have under the filters. */
+/** The level's generate button: catalogs (theory_catalog) or cards (theory_card) under the
+ * filters, what users have first. */
 export function CourseGenerate({ c, gen, level }: { c: CourseOverviewState; gen: CourseGenerateState; level: TheoryLevel }) {
   const loading = c.query.isPending || c.query.isFetching
-  // These two buttons only ever make what users have; the rest only with its row's button.
-  const filters = courseFilters(c.natives, c.learning, c.cefr, true, c.model, c.promptStatus)
+  const filters = courseFilters(c.natives, c.learning, c.cefr, c.usersOnly, c.model, c.promptStatus)
+  // Always only what users have: every pair of languages could get a catalog, and the table lists
+  // only those that have one. Another one is made with its row's button.
   const noCatalogFilters = courseFilters(c.natives, c.learning, [], true, c.model, c.promptStatus)
   const candidates = c.counts
   return (

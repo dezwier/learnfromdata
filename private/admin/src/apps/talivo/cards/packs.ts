@@ -27,13 +27,19 @@ export function lemmaChartRows(stats: LemmaStats | undefined): ChartRow[] {
   ).map((r) => ({ ...r, language: r.key }))
 }
 
-/** How many pairs without users the chart shows at first, and adds per "show more". */
-export const PAIRS_WITHOUT_USERS_STEP = 50
+/** Rows the lemma and breakdown charts draw at a time. */
+export const CHART_PAGE = 50
+
+/** The chart rows from `skip`; the last page when there are fewer rows than that (a run or a
+ * reload changed them). */
+export function chartPage(rows: ChartRow[], skip: number): { shown: ChartRow[]; skip: number } {
+  const last = Math.max(0, Math.ceil(rows.length / CHART_PAGE) - 1) * CHART_PAGE
+  const from = Math.min(Math.max(0, skip), last)
+  return { shown: rows.slice(from, from + CHART_PAGE), skip: from }
+}
 
 /**
- * The pairs some user has, then with `withoutUsers` the others in the same order. Every lemma in
- * every explanation language is thousands of rows, so the chart shows only some of the others
- * (`shownPairRows`).
+ * The pairs some user has, then with `withoutUsers` the others in the same order.
  */
 export function pairChartRows(
   pairs: CardPair[] | undefined,
@@ -50,13 +56,6 @@ export function pairChartRows(
       )
   const used = rows.filter((r) => Number(r.users) > 0)
   return withoutUsers ? [...used, ...rows.filter((r) => !(Number(r.users) > 0))] : used
-}
-
-/** The rows drawn: every pair with users, then the first `extra` of those without. */
-export function shownPairRows(rows: ChartRow[], extra: number): { shown: ChartRow[]; left: number } {
-  const used = rows.filter((r) => Number(r.users) > 0).length
-  const shown = rows.slice(0, used + Math.max(0, extra))
-  return { shown, left: rows.length - shown.length }
 }
 
 /** The level's filters narrowed to a chart row: its language (and native), and its pack if any. */

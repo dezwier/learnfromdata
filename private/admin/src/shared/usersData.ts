@@ -13,7 +13,10 @@ export type UserItem = {
 }
 
 /** has_admin: false when the app has no admin flag (no Admin badge or toggle). */
-export type UserList = { items: UserItem[]; total: number; columns: string[]; has_admin?: boolean }
+export type UserFilter = { label: string; options: { value: string; label: string; count: number }[] }
+
+/** filters: the app's own dropdowns (Talivo: native and learning language); none on an older API. */
+export type UserList = { items: UserItem[]; total: number; columns: string[]; has_admin?: boolean; filters?: UserFilter[] }
 
 /** A short id for the table: UUIDs by their first block, full in the tooltip and the dialog. */
 export function shortId(id: number | string): string {
@@ -22,9 +25,10 @@ export function shortId(id: number | string): string {
 
 export type Sort = 'created_at' | 'email' | 'id'
 
-export function usersQuery(q: { search: string; sort: Sort; dir: 'asc' | 'desc'; page: number }): string {
+export function usersQuery(q: { search: string; sort: Sort; dir: 'asc' | 'desc'; page: number; filters?: Record<string, string> }): string {
   const p = new URLSearchParams()
   if (q.search.trim()) p.set('search', q.search.trim())
+  for (const [label, value] of Object.entries(q.filters ?? {})) if (value) p.append('filter', `${label}=${value}`)
   p.set('sort', q.sort)
   p.set('dir', q.dir)
   p.set('skip', String(q.page * PAGE_SIZE))

@@ -2404,6 +2404,8 @@ tr.ops-tone--bad td:first-child .ops-path-label {
 .lfd-search { display: flex; gap: 8px; margin-bottom: 12px; }
 .lfd-search input { flex: 1 1 auto; min-width: 0; width: auto; }
 .lfd-search .btn { flex: none; }
+.lfd-search { flex-wrap: wrap; }
+.lfd-search select { flex: none; width: auto; max-width: 14rem; }
 
 .th-sort { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
 .lfd-row { cursor: pointer; }

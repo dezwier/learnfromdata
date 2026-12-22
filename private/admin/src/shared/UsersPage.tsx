@@ -12,11 +12,12 @@ export function UsersPage() {
   const [sort, setSort] = useState<Sort>('created_at')
   const [dir, setDir] = useState<'asc' | 'desc'>('desc')
   const [page, setPage] = useState(0)
+  const [filters, setFilters] = useState<Record<string, string>>({})
   const [selected, setSelected] = useState<UserItem | null>(null)
 
   const list = useQuery({
-    queryKey: ['lfd-admin', 'users', search, sort, dir, page],
-    queryFn: () => apiFetch<UserList>(adminPath(`users?${usersQuery({ search, sort, dir, page })}`)),
+    queryKey: ['lfd-admin', 'users', search, filters, sort, dir, page],
+    queryFn: () => apiFetch<UserList>(adminPath(`users?${usersQuery({ search, sort, dir, page, filters })}`)),
     placeholderData: keepPreviousData,
   })
 
@@ -62,12 +63,30 @@ export function UsersPage() {
           <button type="submit" className="btn">
             Search
           </button>
+          {(list.data?.filters ?? []).map((f) => (
+            <select
+              key={f.label}
+              aria-label={f.label}
+              value={filters[f.label] ?? ''}
+              onChange={(e) => {
+                setFilters({ ...filters, [f.label]: e.target.value })
+                setPage(0)
+              }}
+            >
+              <option value="">{f.label}: all</option>
+              {f.options.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label} ({o.count})
+                </option>
+              ))}
+            </select>
+          ))}
         </form>
         {list.error && <p className="error">{list.error.message}</p>}
         {list.isLoading ? (
           <p className="muted">Loading…</p>
         ) : items.length === 0 ? (
-          <p className="muted">{search ? `No users match "${search}".` : 'No users yet.'}</p>
+          <p className="muted">{search ? `No users match "${search}".` : Object.values(filters).some(Boolean) ? 'No users match these filters.' : 'No users yet.'}</p>
         ) : (
           <div className="table-wrap">
             <table className="data-table lfd-users">

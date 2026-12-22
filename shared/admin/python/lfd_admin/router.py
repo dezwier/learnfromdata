@@ -48,6 +48,8 @@ class AdminApp:
     gateway_key, gateway_user_email: values, or functions read on every request (settings).
     premium_ids(session, ids) -> set of ids with premium; None when the app has no premium.
     user_columns(session, users) -> {user_id: {label: value}}: the app's own columns.
+    user_filters: {label: user attribute}: dropdowns over the Users table (`filter=label=value`
+    on GET users); user_filter_names(session) -> {value: name shown} for their options.
     jobs: its lfd_jobs JobQueue; scheduled() -> its JobDefs; runs: a run log with
     recent(limit=...) (SqlRunLog or the app's own); ops_figures() -> [{label, value, hint}].
     cron_defaults() -> its JobDefs as in crons.yaml (no admin settings) and cron_settings (see
@@ -67,6 +69,8 @@ class AdminApp:
     name_fields: tuple[str, ...] = ("full_name", "username")
     premium_ids: Optional[Callable[[Session, list[int]], Iterable[int]]] = None
     user_columns: Optional[Callable[[Session, list[Any]], dict[int, dict[str, Any]]]] = None
+    user_filters: Optional[dict[str, str]] = None
+    user_filter_names: Optional[Callable[[Session], dict[str, str]]] = None
     jobs: Any = None
     scheduled: Optional[Callable[[], list[Any]]] = None
     runs: Any = None
@@ -90,11 +94,23 @@ class UserItem(BaseModel):
     columns: dict[str, Any]
 
 
+class UserFilterOption(BaseModel):
+    value: str
+    label: str
+    count: int
+
+
+class UserFilter(BaseModel):
+    label: str
+    options: list[UserFilterOption]
+
+
 class UserList(BaseModel):
     items: list[UserItem]
     total: int
     columns: list[str]
     has_admin: bool = True
+    filters: list[UserFilter] = []
 
 
 class AdminUpdate(BaseModel):
@@ -203,9 +219,27 @@ def admin_router(app: AdminApp) -> APIRouter:
             raise HTTPException(status_code=404, detail="User not found")
         return user
 
+    def filter_options(session: Session) -> list[UserFilter]:
+        """Each filter's values among all users, most used first, with how many have it."""
+        if not app.user_filters:
+            return []
+        names = app.user_filter_names(session) if app.user_filter_names else {}
+        out = []
+        for label, attr in app.user_filters.items():
+            column = getattr(User, attr)
+            rows = session.execute(
+                select(column, func.count()).where(column.isnot(None), column != "").group_by(column)
+            ).all()
+            options = [
+                UserFilterOption(value=str(v), label=names.get(str(v), str(v)), count=int(n)) for v, n in rows
+            ]
+            out.append(UserFilter(label=label, options=sorted(options, key=lambda o: (-o.count, o.label.lower()))))
+        return out
+
     @router.get("/users", response_model=UserList)
     def list_users(
         search: Optional[str] = None,
+        filter: Optional[list[str]] = Query(None, description="label=value, a filter of the app's"),
         sort: Literal["created_at", "email", "id"] = "created_at",
         dir: Literal["asc", "desc"] = "desc",
         skip: int = Query(0, ge=0),
@@ -218,13 +252,23 @@ def admin_router(app: AdminApp) -> APIRouter:
             pattern = f"%{_escape_like(search.strip().lower())}%"
             fields = ["email", *[f for f in app.name_fields if hasattr(User, f)]]
             query = query.where(or_(*[func.lower(getattr(User, f)).like(pattern, escape="\\") for f in fields]))
+        for one in filter or []:
+            label, _, value = one.partition("=")
+            attr = (app.user_filters or {}).get(label)
+            if attr is None:
+                raise HTTPException(status_code=400, detail=f"Unknown filter {label!r}")
+            if value:
+                query = query.where(getattr(User, attr) == value)
         total = session.execute(select(func.count()).select_from(query.subquery())).scalar_one()
         column = created if sort == "created_at" else getattr(User, sort)
         order = column.asc() if dir == "asc" else column.desc()
         tiebreak = User.id.asc() if dir == "asc" else User.id.desc()
         users = list(session.execute(query.order_by(order, tiebreak).offset(skip).limit(limit)).scalars())
         out, labels = items(session, users)
-        return UserList(items=out, total=total, columns=labels, has_admin=admin_attr is not None)
+        return UserList(
+            items=out, total=total, columns=labels, has_admin=admin_attr is not None,
+            filters=filter_options(session),
+        )
 
     @router.get("/users/over-time")
     def users_over_time(

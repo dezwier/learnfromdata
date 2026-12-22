@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { formatCell, runningTotal, usersQuery } from './usersData'
 
 describe('usersQuery', () => {
+  it('sends the picked filters, one param each', () => {
+    const q = usersQuery({ search: '', sort: 'id', dir: 'asc', page: 0, filters: { Native: 'nl', Learning: '' } })
+    expect(new URLSearchParams(q).getAll('filter')).toEqual(['Native=nl'])
+  })
+
   it('builds the list query, leaving out an empty search', () => {
     expect(usersQuery({ search: '  ', sort: 'created_at', dir: 'desc', page: 0 })).toBe(
       'sort=created_at&dir=desc&skip=0&limit=50',

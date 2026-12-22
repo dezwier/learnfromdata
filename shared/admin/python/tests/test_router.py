@@ -414,3 +414,22 @@ def test_scheduled_generation_model_is_one_allowed_choice(tmp_path):
     assert client.get("/admin/lfd/ops").json()["scheduled"][0]["params"]["generation_model"] == "luna"
     assert save(None).status_code == 200
     assert settings.overlay() == {}
+
+
+def test_the_apps_user_filters():
+    client, _ = client_for(
+        user_filters={"Language": "lang"},
+        user_filter_names=lambda session: {"nl": "Dutch", "fr": "French"},
+    )
+    body = client.get("/admin/lfd/users").json()
+    assert body["filters"] == [{"label": "Language", "options": [
+        {"value": "de", "label": "de", "count": 1},
+        {"value": "nl", "label": "Dutch", "count": 1},
+        {"value": "fr", "label": "French", "count": 1},
+    ]}]
+    french = client.get("/admin/lfd/users", params={"filter": ["Language=fr"]}).json()
+    assert [u["id"] for u in french["items"]] == [2] and french["total"] == 1
+    assert len(french["filters"][0]["options"]) == 3  # the options stay those of all users
+    assert client.get("/admin/lfd/users", params={"filter": ["Language="]}).json()["total"] == 4
+    assert client.get("/admin/lfd/users", params={"filter": ["Password=x"]}).status_code == 400
+    assert client_for()[0].get("/admin/lfd/users").json()["filters"] == []

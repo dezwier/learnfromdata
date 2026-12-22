@@ -22,12 +22,15 @@ export function ChartPanel({
   note,
   children,
   height,
+  footer,
 }: {
   title: string
   note?: string
   children: ReactNode
   /** Fixed chart height in px; default the panel's 320px. */
   height?: number
+  /** Under the chart, e.g. a "show more" for rows left out. */
+  footer?: ReactNode
 }) {
   return (
     <section className="panel">
@@ -40,6 +43,7 @@ export function ChartPanel({
       <div className="chart-wrap" style={height ? { height } : undefined}>
         {children}
       </div>
+      {footer}
     </section>
   )
 }

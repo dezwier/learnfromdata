@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CardPair, LemmaStats } from '../lib/contracts/adminCardsContract'
 import { EMPTY_FILTERS } from './filters'
-import { lemmaChartRows, pairChartRows, rowFilters } from './packs'
+import { lemmaChartRows, pairChartRows, rowFilters, shownPairRows } from './packs'
 
 const lang = (key: string, users: number) => ({
   key, name: key.toUpperCase(), current: 1, older: 0, human: 0, missing: 2, audio: 0,
@@ -63,6 +63,35 @@ describe('pairChartRows', () => {
       ['7:en>nl', 'A1.1 Vocab · English → Dutch'],
       ['8:en>nl', 'A1.2 Vocab · English → Dutch'],
     ])
+  })
+})
+
+describe('pairs without users', () => {
+  const names = { en: 'English', nl: 'Dutch', fr: 'French' }
+
+  it('follow the pairs with users, in the order given', () => {
+    const rows = pairChartRows([
+      { ...pair('fr', 'nl', 0), order: 0 }, { ...pair('nl', 'en', 1), order: 1 },
+      { ...pair('nl', 'fr', 0), order: 2 }, { ...pair('fr', 'en', 4), order: 3 },
+    ], [], names, true)
+    expect(rows.map((r) => r.name)).toEqual(['English → Dutch', 'English → French', 'Dutch → French', 'French → Dutch'])
+  })
+
+  it('follow every pack row with users when there are packs', () => {
+    const rows = pairChartRows([], [
+      { ...pair('fr', 'nl', 0), topic_id: 7, topic: 'A1.1 Vocab' },
+      { ...pair('nl', 'en', 1), topic_id: 7, topic: 'A1.1 Vocab' },
+      { ...pair('nl', 'en', 2), topic_id: 8, topic: 'A1.2 Vocab' },
+    ], names, true)
+    expect(rows.map((r) => r.key)).toEqual(['7:en>nl', '8:en>nl', '7:nl>fr'])
+  })
+
+  it('are shown a few at a time, after all pairs with users', () => {
+    const rows = pairChartRows([pair('nl', 'en', 1), pair('fr', 'en', 0), pair('fr', 'nl', 0), pair('nl', 'fr', 0)], [], names, true)
+    expect(shownPairRows(rows, 2)).toMatchObject({ left: 1 })
+    expect(shownPairRows(rows, 2).shown).toHaveLength(3)
+    expect(shownPairRows(rows, 50)).toMatchObject({ left: 0 })
+    expect(shownPairRows(pairChartRows([pair('nl', 'en', 1), pair('fr', 'en', 0)], [], names), 50)).toMatchObject({ left: 0 })
   })
 })
 

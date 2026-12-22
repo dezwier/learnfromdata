@@ -12,7 +12,7 @@ import type { LevelProps } from './CardsTab'
 import { GeneratePanel, RowGenerateButton } from './GeneratePanel'
 import { DEFAULT_SETTINGS } from './runs'
 import { barsHeight, byProgress, errMessage, fmt, shortDate, PROMPT_SERIES, USER_COLORS } from './format'
-import { pairChartRows, rowFilters } from './packs'
+import { PAIRS_WITHOUT_USERS_STEP, pairChartRows, rowFilters, shownPairRows } from './packs'
 import { BarsWithUsers, ChartPanel, CountBars, Pager, SortHeader, StackedBars, StateChip } from './ui'
 
 const CARD_STATES = ['current', 'older', 'missing'] as const
@@ -33,9 +33,11 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('asc')
   const [skip, setSkip] = useState(0)
   const [skipFor, setSkipFor] = useState(filters)
+  const [extraPairs, setExtraPairs] = useState(PAIRS_WITHOUT_USERS_STEP)
   if (skipFor !== filters) {
     setSkipFor(filters)
     setSkip(0)
+    setExtraPairs(PAIRS_WITHOUT_USERS_STEP)
   }
   const rows = useQuery({
     queryKey: ['admin', 'cards', 'cards', 'rows', filters, settings.generationModel, state, sortBy, sortDir, skip],
@@ -63,7 +65,11 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
     return byProgress([...acc.values()])
   }, [s, names])
 
-  const userPairs = useMemo(() => pairChartRows(s?.pairs, s?.topic_pairs, names), [s, names])
+  const allPairs = useMemo(
+    () => pairChartRows(s?.pairs, s?.topic_pairs, names, !filters.userLanguages),
+    [s, names, filters.userLanguages],
+  )
+  const { shown: userPairs, left: pairsLeft } = useMemo(() => shownPairRows(allPairs, extraPairs), [allPairs, extraPairs])
   const byPack = (s?.topic_pairs?.length ?? 0) > 0
 
   function onSort() {
@@ -93,6 +99,14 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
           title={byPack ? 'Breakdowns per language pair and pack' : 'Breakdowns per language pair'}
           note={s?.packs_left_out ? `${fmt(s.packs_left_out)} more packs have no rows: pick them, or narrow with CEFR.` : undefined}
           height={barsHeight(userPairs.length || 1)}
+          footer={pairsLeft > 0 && (
+            <div className="pager">
+              <span className="muted">{fmt(pairsLeft)} more without users</span>
+              <button type="button" className="btn" onClick={() => setExtraPairs((n) => n + PAIRS_WITHOUT_USERS_STEP)}>
+                Show {fmt(Math.min(PAIRS_WITHOUT_USERS_STEP, pairsLeft))} more
+              </button>
+            </div>
+          )}
         >
           <BarsWithUsers
             rows={userPairs}

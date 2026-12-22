@@ -1,7 +1,7 @@
 """Which Python packages a push needs tested (CI: .github/workflows/python.yml).
 
 Usage: python3 scripts/python_packages_to_test.py <changed file>...   (or the paths on stdin)
-Prints one package folder per line: every package with a changed file, and every package that
+Prints one package folder per line, nothing when there is none to test: every package with a changed file, and every package that
 installs one of those for its tests from this checkout ([tool.lfd] local-deps), transitively.
 A change to the CI itself (ALL_IF) tests them all; so does "--all".
 """
@@ -56,10 +56,11 @@ def to_test(changed: list[str], root: Path = ROOT) -> list[str]:
 
 def main(argv: list[str]) -> None:
     if argv == ["--all"]:
-        print("\n".join(packages()))
-        return
-    changed = argv or [line.strip() for line in sys.stdin if line.strip()]
-    print("\n".join(to_test(changed)))
+        picked = packages()
+    else:
+        picked = to_test(argv or [line.strip() for line in sys.stdin if line.strip()])
+    for pkg in picked:  # no blank line for none: the workflow would test a package named ""
+        print(pkg)
 
 
 if __name__ == "__main__":

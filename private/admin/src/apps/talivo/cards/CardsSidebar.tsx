@@ -8,21 +8,7 @@ import type {
 import { PromptFilter } from './PromptFilter'
 import { a11Filters, EMPTY_FILTERS, LEVELS } from './filters'
 
-const MODEL_NOTES = {
-  all: 'Public topics come first, starting with A1.1. Choose the model for new work next to Generate.',
-  newest: 'Showing the default model’s work. Choose a generation model separately.',
-  model: 'Filter existing work by model. The selector beside Generate controls new work.',
-  missing: 'Only items no model has made yet.',
-} as const
-
-function scopeOf(model: string, newest: string | undefined): keyof typeof MODEL_NOTES {
-  if (!model) return 'all'
-  if (model === 'missing') return 'missing'
-  return model === newest ? 'newest' : 'model'
-}
-
-/** A level's model filter: All, each model (the newest marked), or Missing; a note says what
- * generating then makes. */
+/** A level's model filter: All, each model (the newest marked), or Missing. */
 function ModelFilter({
   label,
   value,
@@ -37,8 +23,7 @@ function ModelFilter({
   onChange: (value: string) => void
 }) {
   return (
-    <>
-      <label className="learn-filter-field">
+    <label className="learn-filter-field">
         <span>{label}</span>
         <select className="learn-filter-input" value={value} onChange={(e) => onChange(e.target.value)}>
           <option value="">All</option>
@@ -49,9 +34,7 @@ function ModelFilter({
           ))}
           <option value="missing">Missing (no model yet)</option>
         </select>
-      </label>
-      <p className="muted cards-level-note">{MODEL_NOTES[scopeOf(value, newest)]}</p>
-    </>
+    </label>
   )
 }
 
@@ -86,12 +69,10 @@ export function CardsSidebar({
     value: String(t.id),
     label: `${t.icon?.trim() || '📁'} ${t.name} · ${t.count}${t.visibility === 'public' ? '' : ' · private'}`,
   }))
-  const current = LEVELS.find((l) => l.id === level)
 
   return (
-    <div className="learn-filters-stack">
+    <div className="learn-filters-stack cards-filters">
       <div className="learn-filter-field">
-        <span>Level</span>
         <div className="scope-toggle cards-level-toggle" role="group" aria-label="Level">
           {LEVELS.map((l) => (
             <button
@@ -105,7 +86,6 @@ export function CardsSidebar({
             </button>
           ))}
         </div>
-        {current && <p className="muted cards-level-note">{current.note}</p>}
       </div>
 
       <MultiSelectDropdown
@@ -127,7 +107,7 @@ export function CardsSidebar({
         onChange={(v) => set('cefr', v)}
       />
       <MultiSelectDropdown
-        title="Word type"
+        title="Type"
         loading={dimsLoading}
         emptyText="No types"
         allSummary="All types"
@@ -148,7 +128,7 @@ export function CardsSidebar({
 
       {level === 'concepts' && (
         <ModelFilter
-          label="Image model"
+          label="Model"
           value={filters.imageModel}
           models={dims?.image_models ?? []}
           newest={dims?.image_model}
@@ -159,28 +139,23 @@ export function CardsSidebar({
       {level !== 'concepts' && (
         <>
           <ModelFilter
-            label="Lemma model"
+            label="Model"
             value={filters.model}
             models={dims?.text_models ?? []}
             newest={dims?.text_model}
             onChange={(v) => set('model', v)}
           />
           <PromptFilter value={filters.promptStatus ?? ''} onChange={(v) => set('promptStatus', v)} />
-          {level === 'lemmas' && filters.promptStatus && (
-            <p className="muted cards-level-note">
-              Refreshing a lemma clears breakdowns for that version.
-            </p>
-          )}
           <label className="cards-filter-check">
             <input
               type="checkbox"
               checked={filters.userLanguages}
               onChange={(e) => set('userLanguages', e.target.checked)}
             />
-            Only languages and topics with users (a language or pair on the topics its users follow)
+            Only with users
           </label>
           <MultiSelectDropdown
-            title="Lemma language"
+            title="Language"
             loading={dimsLoading}
             emptyText="No languages"
             allSummary="Every enabled language"
@@ -189,7 +164,7 @@ export function CardsSidebar({
             onChange={(v) => set('languages', v)}
           />
           <MultiSelectDropdown
-            title="Entry kind"
+            title="Kind"
             emptyText="No kinds"
             allSummary="All kinds"
             options={ENTRY_KINDS}
@@ -200,7 +175,7 @@ export function CardsSidebar({
       )}
       {level === 'cards' && (
         <MultiSelectDropdown
-          title="Explanation language"
+          title="Explained in"
           loading={dimsLoading}
           emptyText="No languages"
           allSummary="Every enabled language"
@@ -220,9 +195,6 @@ export function CardsSidebar({
           Clear all
         </button>
       </div>
-      {filters.entryKinds.length > 0 && (
-        <p className="muted cards-level-note">With an entry kind, only existing lemmas count (a missing one has no kind).</p>
-      )}
     </div>
   )
 }

@@ -463,3 +463,43 @@
 .cards-row-btn-error {
   border-color: #c4433d;
 }
+
+/* The sidebar's filters, compact: a label beside its control, so they fit the viewport. */
+.cards-filters {
+  gap: 0.4rem;
+}
+
+.cards-filters .learn-filter-field,
+.cards-filters .multi-select-dd {
+  display: grid;
+  grid-template-columns: 4.75rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.cards-filters .learn-filter-field:first-child {
+  display: flex;
+}
+
+.cards-filters .learn-filter-field > span,
+.cards-filters .learn-filter-select-title {
+  font-size: 0.75rem;
+}
+
+.cards-filters .learn-filter-input,
+.cards-filters .multi-select-dd-trigger {
+  min-height: 1.8rem;
+  padding: 0.15rem 0.4rem;
+  font-size: 0.8rem;
+}
+
+.cards-filters .cards-filter-check {
+  align-items: center;
+  font-size: 0.8rem;
+}
+
+.cards-filters .scope-toggle-btn {
+  min-height: 1.8rem;
+  padding: 0 0.2rem;
+  font-size: 0.75rem;
+}

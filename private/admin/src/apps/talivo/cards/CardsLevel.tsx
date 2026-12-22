@@ -65,7 +65,6 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
 
   const userPairs = useMemo(() => pairChartRows(s?.pairs, s?.topic_pairs, names), [s, names])
   const byPack = (s?.topic_pairs?.length ?? 0) > 0
-  const hiddenPairs = (s?.pairs ?? []).filter((p) => p.users === 0).length
 
   function onSort() {
     setSkip(0)
@@ -81,7 +80,7 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
       <GeneratePanel
         jobType="vocab_breakdown"
         title="Generate breakdowns"
-        what={`${filters.promptStatus ? 'matching breakdowns' : 'breakdowns (missing, or not the latest prompt) for the default lemma version'} on packs users of the pair follow (others only by their row's button)`}
+        what="breakdowns"
         candidates={s?.candidates_users ?? s?.candidates}
         candidatesLoading={stats.isFetching}
         filters={{ ...filters, userLanguages: true }}
@@ -91,8 +90,8 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
       />
       <div className="cards-chart-grid">
         <ChartPanel
-          title={byPack ? 'Breakdowns per language pair and pack, in the order the nightly job makes them' : 'Breakdowns per language pair, in the order the nightly job makes them'}
-          note={`${byPack ? 'A row per pair and pack (the picked packs, else the packs under the CEFR and concept filters); a concept on two packs counts in both. ' : ''}Rows stand where their first breakdown is in the nightly job's list: the pair with the most users on the pack first, then the lower pack, missing before another version's; rows it has nothing to make for come last. Prompt versions and the model filter do not move a row. Native → learning language. Left: cards by lemma version; middle: the prompt version of the breakdowns made; right: users with that pair who follow the pack (any pack when none is picked). Click a row to filter on it.${s?.packs_left_out ? ` ${fmt(s.packs_left_out)} more packs have no rows here: pick them, or narrow with CEFR.` : ''}${hiddenPairs ? ` ${fmt(hiddenPairs)} pairs with no user on ${byPack ? 'the pack' : 'these packs'} are left out.` : ''}`}
+          title={byPack ? 'Breakdowns per language pair and pack' : 'Breakdowns per language pair'}
+          note={s?.packs_left_out ? `${fmt(s.packs_left_out)} more packs have no rows: pick them, or narrow with CEFR.` : undefined}
           height={barsHeight(userPairs.length || 1)}
         >
           <BarsWithUsers

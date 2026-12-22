@@ -65,7 +65,7 @@ export function LemmasLevel({ filters, onFilters, dims, ready }: LevelProps) {
       <GeneratePanel
         jobType="vocab_lemma"
         title="Generate lemmas"
-        what={`${filters.promptStatus ? 'matching lemmas' : "lemmas (missing, another model's, typed by hand, or not the latest prompt)"} on packs users of the language follow (others only by their row's button)`}
+        what="lemmas"
         candidates={s?.candidates_users ?? s?.candidates}
         candidatesLoading={stats.isFetching}
         filters={{ ...filters, userLanguages: true }}
@@ -75,8 +75,8 @@ export function LemmasLevel({ filters, onFilters, dims, ready }: LevelProps) {
       />
       <div className="cards-chart-grid">
         <ChartPanel
-          title={byPack ? 'Lemmas by language and pack, in the order the nightly job makes them' : 'Lemmas by language, in the order the nightly job makes them'}
-          note={`${byPack ? 'A row per language and pack (the picked packs, else the packs under the CEFR and concept filters); a concept on two packs counts in both. ' : ''}Rows stand where their first lemma is in the nightly job's list: the language with the most users on the pack first, then the lower pack, missing before another model's; rows it has nothing to make for come last. Prompt versions and the model filter do not move a row. Left: lemmas by model${byPack ? '' : ', each language with its rough number of speakers'}; middle: the prompt version of the versions by ${filters.model && filters.model !== 'missing' ? filters.model : model ?? 'the model'}; right: users who speak or learn it and follow the pack (any pack when none is picked). Click a row to filter on it.${s?.packs_left_out ? ` ${fmt(s.packs_left_out)} more packs have no rows here: pick them, or narrow with CEFR.` : ''}${filters.entryKinds.length ? ' Missing lemmas are not counted while an entry kind is picked.' : ''}`}
+          title={byPack ? 'Lemmas by language and pack' : 'Lemmas by language'}
+          note={s?.packs_left_out ? `${fmt(s.packs_left_out)} more packs have no rows: pick them, or narrow with CEFR.` : undefined}
           height={barsHeight(chartRows.length || 1)}
         >
           <BarsWithUsers
@@ -100,7 +100,7 @@ export function LemmasLevel({ filters, onFilters, dims, ready }: LevelProps) {
             )}
           />
         </ChartPanel>
-        <ChartPanel title="Lemmas by text model" note="A lemma counts once for each model that wrote a version of it.">
+        <ChartPanel title="Lemmas by text model">
           <CountBars rows={s?.by_model ?? []} label="Lemmas" loading={loading} error={err} />
         </ChartPanel>
         <ChartPanel title="Lemmas by entry kind">

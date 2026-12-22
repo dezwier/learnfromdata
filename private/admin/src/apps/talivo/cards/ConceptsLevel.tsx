@@ -80,7 +80,7 @@ export function ConceptsLevel({ filters, dims, ready }: LevelProps) {
         onSettings={setSettings}
       />
       <div className="cards-chart-grid">
-        <ChartPanel title="Images by topic" note="Largest 20 topics under the filters, in level order." height={barsHeight(s?.by_topic.length ?? 1)}>
+        <ChartPanel title="Images by topic" height={barsHeight(s?.by_topic.length ?? 1)}>
           <StackedBars rows={s?.by_topic ?? []} states={[...IMAGE_STATES]} model={model} loading={loading} error={err} />
         </ChartPanel>
         <ChartPanel title="Images by CEFR level" height={barsHeight(s?.by_cefr.length ?? 1)}>
@@ -95,7 +95,6 @@ export function ConceptsLevel({ filters, dims, ready }: LevelProps) {
         <div className="chart-panel-header">
           <div className="chart-panel-header-text">
             <h2>Concepts</h2>
-            <p className="muted"># is the concept's number in its pack. Hover Image to preview, regenerate or upload one.</p>
           </div>
         </div>
         {message && <p className="muted">{message}</p>}

@@ -15,6 +15,7 @@ A user has premium when a row has an active status (`active` or `in_grace_period
 | `main()` | `SubscriptionPurchaseService.productIds = {...}`: the store product ids, all unlocking the same premium |
 | Signed in | `SubscriptionPurchaseService.startListening(onVerifiedPurchase: ...)`: posts every purchase or restore to the backend |
 | Paywall | `getProductDetails()` for store prices (Apple: the App Store Connect storefront currency), `formatStorePrice(product)` |
+| Free trial | `freeTrialDays(productId)` after `getProductDetails()`: the days the store gives this customer, null when there is no trial or they had it. Set up in the stores (App Store: an introductory offer, free; Play: an offer with a free phase on the base plan); buying takes it by itself |
 | Buy | `purchase(productId)`: completes after the backend registered it; `PurchaseCanceledException` when the user closes the sheet |
 | Restore | `restorePurchases()`: true when a subscription was registered |
 

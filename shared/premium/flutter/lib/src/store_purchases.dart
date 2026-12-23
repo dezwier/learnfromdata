@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:in_app_purchase_android/billing_client_wrappers.dart';
+import 'package:in_app_purchase_android/in_app_purchase_android.dart';
 import 'package:in_app_purchase_storekit/store_kit_2_wrappers.dart';
 import 'package:in_app_purchase_storekit/store_kit_wrappers.dart';
 import 'package:intl/intl.dart';
@@ -43,6 +45,14 @@ class SubscriptionPurchaseService {
   static Completer<bool>? _restoreCompleter;
   static Future<bool>? _restoreInFlight;
   static bool _handlingPurchases = false;
+  static final Map<String, int> _freeTrialDays = {};
+
+  /// The Play offer [purchase] buys, by product id: the free trial when Play offers one.
+  static final Map<String, ProductDetails> _playOffers = {};
+
+  /// The free trial the store gives this customer on [productId], in days; null when there is
+  /// none or they had it already. Known after [getProductDetails].
+  static int? freeTrialDays(String productId) => _freeTrialDays[productId];
 
   static bool get _isApple =>
       defaultTargetPlatform == TargetPlatform.iOS ||
@@ -116,6 +126,8 @@ class SubscriptionPurchaseService {
   static Future<Map<String, ProductDetails>> getProductDetails() async {
     final available = await isAvailable();
     if (!available) return {};
+    _freeTrialDays.clear();
+    _playOffers.clear();
     if (_isApple) {
       final fromStorefront = await _queryAppleStorefrontProducts();
       if (fromStorefront.isNotEmpty) return fromStorefront;
@@ -135,6 +147,10 @@ class SubscriptionPurchaseService {
         if (mappedId == null) continue;
         final details = _productDetailsFromSk1(product);
         byId[mappedId] = details;
+        final trial = appleFreeTrialDays(product.introductoryPrice);
+        if (trial != null && await _appleTrialEligible(mappedId)) {
+          _freeTrialDays[mappedId] = trial;
+        }
         debugPrint(
           'IAP SK1 id=${details.id} country=${product.priceLocale.countryCode} '
           'currency=${details.currencyCode} raw=${details.rawPrice} '
@@ -149,6 +165,81 @@ class SubscriptionPurchaseService {
       debugPrint('IAP SK1 product request failed: $error');
     }
     return {};
+  }
+
+  /// The App Store applies the introductory offer by itself, to who never had one in the group.
+  static Future<bool> _appleTrialEligible(String productId) async {
+    try {
+      return await SK2Product.isIntroductoryOfferEligible(productId);
+    } catch (error) {
+      debugPrint('IAP trial eligibility failed: $error');
+      return false;
+    }
+  }
+
+  /// Days of a free introductory offer; null for a paid one or none.
+  @visibleForTesting
+  static int? appleFreeTrialDays(SKProductDiscountWrapper? offer) {
+    if (offer == null || offer.paymentMode != SKProductDiscountPaymentMode.freeTrail) return null;
+    final period = offer.subscriptionPeriod;
+    final unit = switch (period.unit) {
+      SKSubscriptionPeriodUnit.day => 1,
+      SKSubscriptionPeriodUnit.week => 7,
+      SKSubscriptionPeriodUnit.month => 30,
+      SKSubscriptionPeriodUnit.year => 365,
+    };
+    final days = unit * period.numberOfUnits * offer.numberOfPeriods;
+    return days > 0 ? days : null;
+  }
+
+  /// Days of an ISO 8601 period (`P7D`, `P1W`, `P1M`); null when it is not one.
+  @visibleForTesting
+  static int? periodDays(String period) {
+    final match = RegExp(r'^P(?:(\d+)Y)?(?:(\d+)M)?(?:(\d+)W)?(?:(\d+)D)?$').firstMatch(period);
+    if (match == null) return null;
+    int part(int group) => int.parse(match.group(group) ?? '0');
+    final days = part(1) * 365 + part(2) * 30 + part(3) * 7 + part(4);
+    return days > 0 ? days : null;
+  }
+
+  /// Play answers one entry per offer the customer may have, each priced by its first phase (a
+  /// free trial reads "Free"). The one to buy: with a free trial if there is one, else the plain
+  /// plan; shown with the price it renews at.
+  @visibleForTesting
+  static ({ProductDetails offer, ProductDetails shown, int? trialDays}) pickPlayOffer(
+    List<GooglePlayProductDetails> offers,
+  ) {
+    List<PricingPhaseWrapper> phasesOf(GooglePlayProductDetails product) {
+      final index = product.subscriptionIndex;
+      return index == null ? const [] : product.productDetails.subscriptionOfferDetails![index].pricingPhases;
+    }
+
+    int? trialOf(GooglePlayProductDetails product) {
+      final phases = phasesOf(product);
+      if (phases.length < 2 || phases.first.priceAmountMicros != 0) return null;
+      final days = periodDays(phases.first.billingPeriod);
+      return days == null ? null : days * phases.first.billingCycleCount.clamp(1, 365);
+    }
+
+    final offer = offers.where((o) => trialOf(o) != null).firstOrNull ??
+        offers.where((o) => phasesOf(o).length < 2).firstOrNull ??
+        offers.first;
+    final phases = phasesOf(offer);
+    final renewal = phases.isEmpty ? null : phases.last;
+    return (
+      offer: offer,
+      shown: renewal == null
+          ? offer
+          : ProductDetails(
+              id: offer.id,
+              title: offer.title,
+              description: offer.description,
+              price: renewal.formattedPrice,
+              rawPrice: renewal.priceAmountMicros / 1000000.0,
+              currencyCode: renewal.priceCurrencyCode,
+            ),
+      trialDays: trialOf(offer),
+    );
   }
 
   static ProductDetails _productDetailsFromSk1(SKProductWrapper product) {
@@ -171,6 +262,17 @@ class SubscriptionPurchaseService {
     final byId = <String, ProductDetails>{};
     for (final productId in productIds) {
       final response = await _inAppPurchase.queryProductDetails({productId});
+      final playOffers = response.productDetails
+          .whereType<GooglePlayProductDetails>()
+          .where((product) => product.id == productId)
+          .toList();
+      if (playOffers.isNotEmpty) {
+        final picked = pickPlayOffer(playOffers);
+        byId[productId] = picked.shown;
+        _playOffers[productId] = picked.offer;
+        if (picked.trialDays case final days?) _freeTrialDays[productId] = days;
+        continue;
+      }
       for (final product in response.productDetails) {
         final mappedId = _canonicalProductId(product.id);
         if (mappedId != null) {
@@ -254,7 +356,7 @@ class SubscriptionPurchaseService {
         await _purchaseOnAppStore(productId);
       } else {
         await _inAppPurchase.buyNonConsumable(
-          purchaseParam: PurchaseParam(productDetails: product),
+          purchaseParam: PurchaseParam(productDetails: _playOffers[productId] ?? product),
         );
         await _purchaseCompleter!.future.timeout(
           const Duration(minutes: 5),

@@ -2497,6 +2497,13 @@ tr.lfd-total td { font-weight: 600; }
 .lfd-run-tip-title { margin-top: 3px; font-weight: 500; }
 .lfd-run-tip-lines { margin: 4px 0 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; }
 .lfd-run-tip-lines li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lfd-run-tip--table { max-width: 460px; }
+.lfd-run-tip-table { margin-top: 6px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.lfd-run-tip-table th { padding: 0 10px 2px 0; text-align: left; font-weight: 500; font-size: 0.72rem; color: var(--muted); }
+.lfd-run-tip-table td { padding: 1px 10px 1px 0; white-space: nowrap; }
+.lfd-run-tip-table th:last-child, .lfd-run-tip-table td:last-child { padding-right: 0; }
+.lfd-run-tip-table .num { text-align: right; }
+.lfd-run-tip-failed { color: #d9534f; font-weight: 600; }
 .lfd-runs--none { display: inline-block; width: 60px; height: 2px; border-radius: 1px; background: var(--border); }
 
 .lfd-switch {

@@ -47,7 +47,8 @@ the view last open in it. Old addresses (`ops`, `report`, `learn`) open where th
   checkboxes, none checked meaning null ("all"). "Custom" marks a job that differs from
   `crons.yaml`, and Reset returns it there. Otherwise the list is read-only.
 - A run is a small bar; hovering it shows when it ran, how long it took and its summary, one line
-  each (what it made, per language or pair).
+  each. The summary's tab-separated lines are a table, the first of them its header (Talivo's
+  prefills: made and failed per topic and language or pair, with the model).
 - The app's own figures, if it has any (Talivo: database pool, latency, what to scale).
 
 An app without a queue or scheduled jobs shows that instead of an error.

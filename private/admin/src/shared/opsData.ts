@@ -45,11 +45,20 @@ export function choicesWith(options: ParamOption[], value: unknown): ParamOption
   return [...options, ...extra.map((v) => ({ value: v, label: v }))]
 }
 
-/** A run's hover text as lines: when, state and duration first, then its summary's lines. */
-export function runLines(run: Run, state: string): { head: string; lines: string[] } {
+export type RunTable = { header: string[]; rows: string[][] }
+
+/** A run's hover text: when, state and duration first, then its summary's lines. The summary's
+ * tab-separated lines are a table, the first of them its header (Talivo's prefills: what they
+ * made and failed per topic and language, with the model). */
+export function runLines(run: Run, state: string): { head: string; lines: string[]; table: RunTable | null } {
   const when = run.started_at ? run.started_at.slice(0, 16).replace('T', ' ') : '—'
-  const lines = (run.summary ?? '').split('\n').map((l) => l.trim()).filter(Boolean)
-  return { head: `${when} UTC · ${state} · ${formatDuration(run.duration_s)}`, lines }
+  const all = (run.summary ?? '').split('\n').map((l) => l.trim()).filter(Boolean)
+  const [header, ...rows] = all.filter((l) => l.includes('\t')).map((l) => l.split('\t').map((c) => c.trim()))
+  return {
+    head: `${when} UTC · ${state} · ${formatDuration(run.duration_s)}`,
+    lines: all.filter((l) => !l.includes('\t')),
+    table: header ? { header, rows } : null,
+  }
 }
 
 export type QueueRow = { kind: string } & Record<Status, number>

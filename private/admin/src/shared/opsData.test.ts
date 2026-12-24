@@ -89,7 +89,17 @@ describe('runLines', () => {
     expect(runLines(run, 'OK')).toEqual({
       head: '2026-12-14 01:00 UTC · OK · 1 min 15 s',
       lines: ['made 3 lemmas · failed 0', 'nl: 2 new', 'fr: 1 newer model'],
+      table: null,
     })
     expect(runLines({ summary: null }, 'Running').lines).toEqual([])
+  })
+  it('reads the tab-separated lines as a table, the first its header', () => {
+    const summary = 'made 4 lemmas · failed 1\nTopic\tLanguage\tMade\tFailed\tModel\nA1.1 Vocab\tnl\t4\t1\tgpt-x'
+    const { lines, table } = runLines({ summary }, 'OK')
+    expect(lines).toEqual(['made 4 lemmas · failed 1'])
+    expect(table).toEqual({
+      header: ['Topic', 'Language', 'Made', 'Failed', 'Model'],
+      rows: [['A1.1 Vocab', 'nl', '4', '1', 'gpt-x']],
+    })
   })
 })

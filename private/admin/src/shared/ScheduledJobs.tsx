@@ -340,7 +340,7 @@ const SHOWN_RUNS = 20
 
 /** The last runs as bars, oldest left; hovering one shows when it ran and what it made. */
 function RunStrip({ runs }: { runs: Run[] }) {
-  const [tip, setTip] = useState<{ run: Run; x: number; y: number } | null>(null)
+  const [tip, setTip] = useState<{ run: Run; x: number; y: number; above: boolean } | null>(null)
   useEffect(() => {
     if (!tip) return
     const hide = () => setTip(null) // it is placed for where the bar was
@@ -351,39 +351,47 @@ function RunStrip({ runs }: { runs: Run[] }) {
   const shown = [...runs.slice(0, SHOWN_RUNS)].reverse()
   const show = (run: Run, el: HTMLElement) => {
     const r = el.getBoundingClientRect()
-    setTip({ run, x: r.left + r.width / 2, y: r.bottom + 6 })
+    // Below the bar, or above it when the bar is in the lower half (a table can be tall).
+    const above = r.top > window.innerHeight / 2
+    setTip({ run, x: r.left + r.width / 2, y: above ? window.innerHeight - r.top + 6 : r.bottom + 6, above })
   }
   return (
     <span className="lfd-runs" aria-label={`${runs.length} runs in the last 7 days`} onMouseLeave={() => setTip(null)}>
       {shown.map((r, i) => {
         const state = runState(r)
-        const { head, lines } = runLines(r, STATE_LABEL[state])
+        const { head, lines, table } = runLines(r, STATE_LABEL[state])
+        const said = [head, ...lines, ...(table?.rows ?? []).map((row) => row.join(' '))]
         return (
           <span
             key={i}
             tabIndex={0}
             className={`lfd-run lfd-run--${state}${tip?.run === r ? ' lfd-run--hover' : ''}`}
-            aria-label={[head, ...lines].join('. ')}
+            aria-label={said.join('. ')}
             onMouseEnter={(e) => show(r, e.currentTarget)}
             onFocus={(e) => show(r, e.currentTarget)}
             onBlur={() => setTip(null)}
           />
         )
       })}
-      {tip && <RunTip run={tip.run} x={tip.x} y={tip.y} />}
+      {tip && <RunTip run={tip.run} x={tip.x} y={tip.y} above={tip.above} />}
     </span>
   )
 }
 
-function RunTip({ run, x, y }: { run: Run; x: number; y: number }) {
+/** Columns of a run's table that are counts (right-aligned); a failed count above 0 is red. */
+const COUNT = /^\d[\d.,]*$/
+
+function RunTip({ run, x, y, above }: { run: Run; x: number; y: number; above: boolean }) {
   const state = runState(run)
-  const { head, lines } = runLines(run, STATE_LABEL[state])
+  const { head, lines, table } = runLines(run, STATE_LABEL[state])
   const [first, ...rest] = lines
   // In <body>: the job list clips what overflows it, the panel's blur would place a fixed box
   // relative to itself, and an off job's bars are faded. Kept inside the window on the right.
-  const left = Math.min(x, window.innerWidth - 170)
+  const half = table ? 230 : 170
+  const left = Math.max(half, Math.min(x, window.innerWidth - half))
   return createPortal(
-    <div className="lfd-run-tip" role="tooltip" style={{ left, top: y }}>
+    <div className={`lfd-run-tip${table ? ' lfd-run-tip--table' : ''}`} role="tooltip"
+      style={above ? { left, bottom: y } : { left, top: y }}>
       <div className="lfd-run-tip-head">{head}</div>
       {first && <div className="lfd-run-tip-title">{first}</div>}
       {rest.length > 0 && (
@@ -392,6 +400,25 @@ function RunTip({ run, x, y }: { run: Run; x: number; y: number }) {
             <li key={i}>{l}</li>
           ))}
         </ul>
+      )}
+      {table && (
+        <table className="lfd-run-tip-table">
+          <thead>
+            <tr>{table.header.map((h, i) => <th key={i} className={/^(made|failed)$/i.test(h) ? 'num' : undefined}>{h}</th>)}</tr>
+          </thead>
+          <tbody>
+            {table.rows.map((row, i) => (
+              <tr key={i}>
+                {row.map((cell, j) => {
+                  const name = (table.header[j] ?? '').toLowerCase()
+                  if (name === 'model') return <td key={j}><ModelBadge model={cell} /></td>
+                  const failed = name === 'failed' && cell !== '0'
+                  return <td key={j} className={`${COUNT.test(cell) ? 'num' : ''}${failed ? ' lfd-run-tip-failed' : ''}`}>{cell}</td>
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
       )}
     </div>,
     document.body,

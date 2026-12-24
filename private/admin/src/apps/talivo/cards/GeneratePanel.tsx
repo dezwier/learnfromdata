@@ -181,8 +181,8 @@ export function GeneratePanel({
       <div className="cards-generate-row">
         <div className="cards-generate-count">
           <span className="cards-generate-number">{candidatesLoading || count == null ? '…' : fmt(count)}</span>
-          <span className="muted">
-            {what} to make under these filters
+          <span className="muted" title={`${what} to make under these filters. The run counts again on the server, so the number may differ slightly.`}>
+            {what} to make
             {!config && model && <> with <code>{model}</code></>}
           </span>
         </div>
@@ -211,10 +211,11 @@ export function GeneratePanel({
         <button
           type="button"
           className="btn cards-generate-btn"
+          title={title}
           disabled={candidatesLoading || active || start.isPending || !willMake || !!blocked}
           onClick={() => start.mutate()}
         >
-          {start.isPending ? 'Starting…' : active ? 'Running…' : willMake ? `${title} (${fmt(willMake)})` : title}
+          {start.isPending ? 'Starting…' : active ? 'Running…' : willMake ? `Generate (${fmt(willMake)})` : 'Generate'}
         </button>
       </div>
       {blocked && <p className="muted cards-generate-blocked">{blocked}</p>}

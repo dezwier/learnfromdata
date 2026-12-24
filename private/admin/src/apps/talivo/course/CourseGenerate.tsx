@@ -17,7 +17,6 @@ export function CourseGenerate({ c, gen, level }: { c: CourseOverviewState; gen:
   const candidates = c.counts
   return (
     <>
-      <p className="muted">The run counts again on the server, so a number may differ slightly.</p>
       {level === 'catalog' && <GeneratePanel
         jobType={COURSE_JOBS.catalogs}
         title="Generate catalogs"

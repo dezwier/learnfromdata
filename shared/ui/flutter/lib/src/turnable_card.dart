@@ -9,8 +9,9 @@ import 'turning_card_lift.dart';
 
 /// A card with two faces that turns around its vertical axis.
 ///
-/// Tap the left or right half to turn it that way; a horizontal drag turns it
-/// with the finger and springs to the nearest face. The app gives the faces
+/// Tap the left or right half to turn it that way (or, with [onTap], a tap is
+/// the app's and only a drag turns it); a horizontal drag turns it with the
+/// finger and springs to the nearest face. The app gives the faces
 /// and, when it wants its own look, [decoration] and [faceOverlay]. While it
 /// turns in a scroll view it is drawn in front of the cards beside it
 /// ([TurningCardLift]).
@@ -32,7 +33,12 @@ class TurnableCard extends StatefulWidget {
     this.faceOverlay,
     this.thickness = CardSlab.defaultThickness,
     this.edgeColor,
+    this.onTap,
   });
+
+  /// When given, a tap calls this instead of turning the card (a small card
+  /// that opens on a tap); a horizontal drag still turns it.
+  final VoidCallback? onTap;
 
   final Widget front;
   final Widget back;
@@ -359,7 +365,8 @@ class _TurnableCardState extends State<TurnableCard>
       padding: widget.outerPadding,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTapUp: widget.interactionEnabled
+        onTap: widget.onTap,
+        onTapUp: widget.interactionEnabled && widget.onTap == null
             ? (details) {
                 final tapX = details.localPosition.dx;
                 final isLeftHalf = tapX <= (_cardWidth / 2);

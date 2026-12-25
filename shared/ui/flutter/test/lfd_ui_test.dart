@@ -95,6 +95,7 @@ void main() {
       bool initialBack = false,
       bool enabled = true,
       ValueChanged<bool>? onBack,
+      VoidCallback? onTap,
     }) =>
         _app(SizedBox(
           width: 300,
@@ -104,6 +105,7 @@ void main() {
             initialBackFaceVisible: initialBack,
             interactionEnabled: enabled,
             onBackFaceVisibleChanged: onBack,
+            onTap: onTap,
             faceOverlay: (_, __) => const SizedBox.shrink(key: Key('gloss')),
           ),
         ));
@@ -127,6 +129,20 @@ void main() {
       await tester.tap(find.byType(TurnableCard));
       await tester.pumpAndSettle();
       expect(find.text('back').hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('with onTap, a tap is the app\'s and a drag still turns it',
+        (tester) async {
+      var taps = 0;
+      await tester.pumpWidget(card(onTap: () => taps++));
+      await tester.tap(find.byType(TurnableCard));
+      await tester.pumpAndSettle();
+      expect(taps, 1);
+      expect(frontShown(tester), isTrue);
+      await tester.drag(find.byType(TurnableCard), const Offset(-120, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('back').hitTestable(), findsOneWidget);
+      expect(taps, 1);
     });
 
     testWidgets('draws the face overlay over each face', (tester) async {

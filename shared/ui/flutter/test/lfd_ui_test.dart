@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lfd_ui/lfd_ui.dart';
 
@@ -143,6 +144,48 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('back').hitTestable(), findsOneWidget);
       expect(taps, 1);
+    });
+
+    testWidgets('mid-turn it is lifted off its scroll view, unless told to stay',
+        (tester) async {
+      Future<bool> inViewportMidTurn(bool lift) async {
+        await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+            body: ListView(
+              children: [
+                TurnableCard(
+                  key: ValueKey<bool>(lift),
+                  fixedFaceHeight: 200,
+                  liftWhileTurning: lift,
+                  front: const Center(child: Text('lift-front')),
+                  back: const Center(child: Text('lift-back')),
+                ),
+              ],
+            ),
+          ),
+        ));
+        final gesture =
+            await tester.startGesture(tester.getCenter(find.byType(TurnableCard)));
+        for (var i = 0; i < 4; i++) {
+          await gesture.moveBy(const Offset(-10, 0));
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        for (var i = 0; i < 3; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        RenderObject? node = tester.renderObject(find.text('lift-front'));
+        var inViewport = false;
+        while (node != null) {
+          if (node is RenderViewport) inViewport = true;
+          node = node.parent;
+        }
+        await gesture.up();
+        await tester.pumpAndSettle();
+        return inViewport;
+      }
+
+      expect(await inViewportMidTurn(true), isFalse);
+      expect(await inViewportMidTurn(false), isTrue);
     });
 
     testWidgets('draws the face overlay over each face', (tester) async {

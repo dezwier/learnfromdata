@@ -29,6 +29,7 @@ class TurnableCard extends StatefulWidget {
     this.onBackFaceVisibleChanged,
     this.initialBackFaceVisible = false,
     this.interactionEnabled = true,
+    this.liftWhileTurning = true,
     this.decoration,
     this.faceOverlay,
     this.thickness = CardSlab.defaultThickness,
@@ -67,6 +68,11 @@ class TurnableCard extends StatefulWidget {
 
   /// When false, tap/drag flips are ignored (child interactions still work).
   final bool interactionEnabled;
+
+  /// Mid-turn the card is drawn in front of the cards beside it ([TurningCardLift]), and so in
+  /// front of anything else on the route. False keeps it in its place: for a small card that a
+  /// screen may open over while it still turns.
+  final bool liftWhileTurning;
 
   /// The card's box at [angle] (radians, -π..π, 0 = front): colour, border,
   /// a shadow that deepens as it turns. Its corners should match
@@ -320,7 +326,8 @@ class _TurnableCardState extends State<TurnableCard>
 
         // Mid-turn it is drawn in front of the cards beside it.
         return TurningCardLift(
-          lifted: _flipController.isAnimating || sideTilt.abs() > 1e-4,
+          lifted: widget.liftWhileTurning &&
+              (_flipController.isAnimating || sideTilt.abs() > 1e-4),
           child: CardSlab(
             angle: angle,
             tilt: sideTilt,

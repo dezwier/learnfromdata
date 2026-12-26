@@ -14,7 +14,8 @@ typedef SignInSlotBuilder = Widget Function(BuildContext context, SignInViewStat
 /// The sign-in screen (../../SPEC.md, Sign-in screen), the same in every app:
 /// a Sign in and a Sign up tab with email and password, Google and Apple
 /// side by side, and forgot password in a dialog,
-/// all on [account].
+/// all on [account]. The header, the tabs and the form scroll as one, so with
+/// the keyboard up everything can be reached and nothing changes size.
 ///
 /// Colours and text styles come from the app's [Theme]; texts from [strings];
 /// the app's logo goes in [header]. Errors and notices go to [onError] and
@@ -83,7 +84,7 @@ class SignInViewState extends State<SignInView> with SingleTickerProviderStateMi
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 2, vsync: this);
+    _tabs = TabController(length: 2, vsync: this)..addListener(_changed);
     widget.account.addListener(_changed);
     _loadMethods();
   }
@@ -143,8 +144,8 @@ class SignInViewState extends State<SignInView> with SingleTickerProviderStateMi
   }
 
   void _error(Object error) {
-    final message = widget.errorMessage?.call(error) ??
-        accountErrorMessage(error, failed: _s.failed, offline: _s.offline);
+    final message =
+        widget.errorMessage?.call(error) ?? accountErrorMessage(error, failed: _s.failed, offline: _s.offline);
     _say(message, error: true);
   }
 
@@ -248,59 +249,57 @@ class SignInViewState extends State<SignInView> with SingleTickerProviderStateMi
       onApple: _apple ? () => _withProvider(SignInMethod.apple) : null,
     );
     final emailBusy = _busyWith == SignInMethod.password;
-    return SingleChildScrollView(
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SizedBox(height: 6),
-          Text(
-            signUp ? _s.createAnAccount : _s.welcomeBack,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: Theme.of(context).colorScheme.onSurface,
+    return Column(
+      key: ValueKey(signUp),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 6),
+        Text(
+          signUp ? _s.createAnAccount : _s.welcomeBack,
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
+        ),
+        const SizedBox(height: 12),
+        SignInCard(
+          child: signUp
+              ? SignUpForm(
+                  strings: _s,
+                  showUsername: widget.saveUsername != null,
+                  email: newEmail,
+                  password: newPassword,
+                  username: username,
+                  busy: busy,
+                  spinning: emailBusy,
+                  onSubmit: createAccount,
+                )
+              : EmailSignInForm(
+                  strings: _s,
+                  email: email,
+                  password: password,
+                  busy: busy,
+                  spinning: emailBusy,
+                  onSubmit: signIn,
+                  onForgotPassword: _forgotPassword,
                 ),
-          ),
+        ),
+        if (social.hasButtons) ...[
           const SizedBox(height: 12),
-          SignInCard(
-            child: signUp
-                ? SignUpForm(
-                    strings: _s,
-                    showUsername: widget.saveUsername != null,
-                    email: newEmail,
-                    password: newPassword,
-                    username: username,
-                    busy: busy,
-                    spinning: emailBusy,
-                    onSubmit: createAccount,
-                  )
-                : EmailSignInForm(
-                    strings: _s,
-                    email: email,
-                    password: password,
-                    busy: busy,
-                    spinning: emailBusy,
-                    onSubmit: signIn,
-                    onForgotPassword: _forgotPassword,
-                  ),
-          ),
-          if (social.hasButtons) ...[
-            const SizedBox(height: 12),
-            OrDivider(text: _s.orContinueWith),
-            const SizedBox(height: 12),
-            social,
-          ],
+          OrDivider(text: _s.orContinueWith),
           const SizedBox(height: 12),
-          Center(
-            child: MutedTextButton(
-              text: signUp ? _s.haveAccount : _s.noAccount,
-              onPressed: signUp ? showSignIn : showSignUp,
-            ),
-          ),
-          if (widget.footer != null) widget.footer!(context, this, signUp),
-          const SizedBox(height: 16),
+          social,
         ],
-      ),
+        const SizedBox(height: 12),
+        Center(
+          child: MutedTextButton(
+            text: signUp ? _s.haveAccount : _s.noAccount,
+            onPressed: signUp ? showSignIn : showSignUp,
+          ),
+        ),
+        if (widget.footer != null) widget.footer!(context, this, signUp),
+        const SizedBox(height: 16),
+      ],
     );
   }
 
@@ -314,24 +313,30 @@ class SignInViewState extends State<SignInView> with SingleTickerProviderStateMi
           constraints: BoxConstraints(maxWidth: widget.maxWidth),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: Column(
-              children: [
-                if (widget.header != null) widget.header!,
-                const SizedBox(height: 12),
-                TabBar(
-                  controller: _tabs,
-                  tabs: [Tab(text: _s.signIn), Tab(text: _s.signUp)],
-                  labelStyle: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 6),
-                Expanded(
-                  child: TabBarView(
+            child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (widget.header != null) widget.header!,
+                  const SizedBox(height: 12),
+                  TabBar(
                     controller: _tabs,
-                    children: [_tab(signUp: false), _tab(signUp: true)],
+                    tabs: [Tab(text: _s.signIn), Tab(text: _s.signUp)],
+                    labelStyle: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
                   ),
-                ),
-                const SizedBox(height: 24),
-              ],
+                  const SizedBox(height: 6),
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 180),
+                    layoutBuilder: (current, previous) => Stack(
+                      alignment: Alignment.topCenter,
+                      children: [...previous, if (current != null) current],
+                    ),
+                    child: _tab(signUp: _tabs.index == 1),
+                  ),
+                  const SizedBox(height: 24),
+                ],
+              ),
             ),
           ),
         ),

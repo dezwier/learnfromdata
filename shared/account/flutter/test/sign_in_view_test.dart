@@ -254,4 +254,22 @@ void main() {
     await tester.pump();
     expect(find.text('test@example.com'), findsOneWidget);
   });
+
+  testWidgets('with the keyboard up the header, the tabs and the form scroll as one', (tester) async {
+    tester.view.physicalSize = const Size(400, 320);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SignInView(account: account, header: const SizedBox(height: 120, child: Text('logo'))),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    final top = tester.getTopLeft(find.text('logo')).dy;
+    await tester.drag(find.byType(Tab).first, const Offset(0, -100));
+    await tester.pumpAndSettle();
+    // Less the touch slop.
+    expect(tester.getTopLeft(find.text('logo')).dy, lessThan(top - 50));
+  });
 }

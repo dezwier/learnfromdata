@@ -188,6 +188,44 @@ void main() {
       expect(await inViewportMidTurn(false), isTrue);
     });
 
+    testWidgets('with sharesDrag, one drag turns every card it passes over',
+        (tester) async {
+      Future<Set<int>> turnedByOneDrag(bool shares) async {
+        final turned = <int>{};
+        await tester.pumpWidget(MaterialApp(
+          home: Scaffold(
+            body: Row(
+              children: [
+                for (var i = 0; i < 3; i++)
+                  SizedBox(
+                    width: 100,
+                    child: TurnableCard(
+                      key: ValueKey('$shares-$i'),
+                      fixedFaceHeight: 100,
+                      sharesDrag: shares,
+                      onBackFaceVisibleChanged: (_) => turned.add(i),
+                      front: const SizedBox.expand(),
+                      back: const SizedBox.expand(),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ));
+        final gesture = await tester.startGesture(const Offset(30, 50));
+        for (var i = 0; i < 25; i++) {
+          await gesture.moveBy(const Offset(10, 0));
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await gesture.up();
+        await tester.pumpAndSettle();
+        return turned;
+      }
+
+      expect(await turnedByOneDrag(true), {0, 1, 2});
+      expect(await turnedByOneDrag(false), {0});
+    });
+
     testWidgets('draws the face overlay over each face', (tester) async {
       await tester.pumpWidget(card());
       expect(find.byKey(const Key('gloss')), findsWidgets);

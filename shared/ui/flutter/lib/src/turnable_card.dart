@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/physics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import 'card_slab.dart';
@@ -14,7 +16,8 @@ import 'turning_card_lift.dart';
 /// finger and springs to the nearest face. The app gives the faces
 /// and, when it wants its own look, [decoration] and [faceOverlay]. While it
 /// turns in a scroll view it is drawn in front of the cards beside it
-/// ([TurningCardLift]).
+/// ([TurningCardLift]). With [sharesDrag], one drag turns every such card the
+/// finger passes over (a grid of small cards).
 class TurnableCard extends StatefulWidget {
   const TurnableCard({
     super.key,
@@ -35,7 +38,14 @@ class TurnableCard extends StatefulWidget {
     this.thickness = CardSlab.defaultThickness,
     this.edgeColor,
     this.onTap,
+    this.sharesDrag = false,
   });
+
+  /// A drag that moves from this card onto another [sharesDrag] card lets this
+  /// one go (it springs to a face, as when the finger lifts) and turns that
+  /// one from there on: one drag across a grid turns every card it touches.
+  /// Between cards, the last one touched keeps turning.
+  final bool sharesDrag;
 
   /// When given, a tap calls this instead of turning the card (a small card
   /// that opens on a tap); a horizontal drag still turns it.
@@ -184,6 +194,11 @@ class _TurnableCardState extends State<TurnableCard>
 
   @override
   void dispose() {
+    // Another card this one's drag was turning is let go.
+    final dragged = _dragged;
+    if (dragged != null && dragged != this && dragged.mounted) {
+      dragged._releaseFromDrag(0);
+    }
     _flipController.dispose();
     super.dispose();
   }
@@ -198,26 +213,29 @@ class _TurnableCardState extends State<TurnableCard>
     _flipController.animateWith(simulation);
   }
 
-  void _onHorizontalDragStart(DragStartDetails details) {
-    if (!widget.interactionEnabled) return;
+  /// The card this card's drag turns now: itself, or with [TurnableCard.sharesDrag]
+  /// the one the finger moved onto.
+  _TurnableCardState? _dragged;
+  VelocityTracker? _dragVelocity;
+
+  double get _nearestFaceAngle =>
+      (_rotationAngle / _halfTurnRadians).roundToDouble() * _halfTurnRadians;
+
+  void _holdForDrag() {
     _flipController.stop();
-    _lastTapTargetAngle =
-        (_rotationAngle / _halfTurnRadians).roundToDouble() * _halfTurnRadians;
+    _lastTapTargetAngle = _nearestFaceAngle;
   }
 
-  void _onHorizontalDragUpdate(DragUpdateDetails details) {
-    if (!widget.interactionEnabled) return;
-    final width = _cardWidth <= 0 ? 1 : _cardWidth;
-    final dx = details.primaryDelta ?? 0;
+  void _turnByDrag(double dx) {
     if (dx == 0) return;
+    final width = _cardWidth <= 0 ? 1 : _cardWidth;
     final deltaAngle = -((dx / width) * _swipeSensitivity) * _halfTurnRadians;
     _flipController.value = _rotationAngle + deltaAngle;
   }
 
-  void _onHorizontalDragEnd(DragEndDetails details) {
-    if (!widget.interactionEnabled) return;
+  /// The finger let go (or moved on to another card) at [vx] px/s.
+  void _releaseFromDrag(double vx) {
     final width = _cardWidth <= 0 ? 1 : _cardWidth;
-    final vx = details.velocity.pixelsPerSecond.dx;
     final flingAngleOffset = vx.abs() > 700 ? (-(vx / width) * 0.18) : 0.0;
     final projected = _rotationAngle + flingAngleOffset;
     final target =
@@ -229,12 +247,72 @@ class _TurnableCardState extends State<TurnableCard>
     _springSnapTo(target, initialAngularVelocity: initialAngularVelocity);
   }
 
-  void _onHorizontalDragCancel() {
+  /// The frontmost card under [globalPosition] that takes over a drag, if any:
+  /// a real hit test, so a card under a bar or another route is not found.
+  _TurnableCardState? _sharingCardAt(Offset globalPosition) {
+    final result = HitTestResult();
+    WidgetsBinding.instance
+        .hitTestInView(result, globalPosition, View.of(context).viewId);
+    for (final entry in result.path) {
+      final target = entry.target;
+      if (target is RenderMetaData && target.metaData is _TurnableCardState) {
+        final card = target.metaData as _TurnableCardState;
+        final takes = card.mounted &&
+            card.widget.sharesDrag &&
+            card.widget.interactionEnabled;
+        return takes ? card : null;
+      }
+    }
+    return null;
+  }
+
+  void _onHorizontalDragStart(DragStartDetails details) {
     if (!widget.interactionEnabled) return;
-    final target =
-        (_rotationAngle / _halfTurnRadians).roundToDouble() * _halfTurnRadians;
-    _lastTapTargetAngle = target;
-    _springSnapTo(target);
+    _dragged = this;
+    _dragVelocity = VelocityTracker.withKind(
+      details.kind ?? PointerDeviceKind.touch,
+    );
+    _holdForDrag();
+  }
+
+  void _onHorizontalDragUpdate(DragUpdateDetails details) {
+    if (!widget.interactionEnabled) return;
+    var dragged = _dragged;
+    if (dragged == null) return;
+    final time = details.sourceTimeStamp;
+    if (time != null) {
+      _dragVelocity?.addPosition(time, details.globalPosition);
+    }
+    if (widget.sharesDrag) {
+      final under = _sharingCardAt(details.globalPosition);
+      if (under != null && under != dragged) {
+        if (dragged.mounted) {
+          dragged._releaseFromDrag(
+            _dragVelocity?.getVelocity().pixelsPerSecond.dx ?? 0,
+          );
+        }
+        under._holdForDrag();
+        _dragged = dragged = under;
+      }
+    }
+    if (dragged.mounted) dragged._turnByDrag(details.primaryDelta ?? 0);
+  }
+
+  void _onHorizontalDragEnd(DragEndDetails details) {
+    final dragged = _dragged;
+    _dragged = null;
+    _dragVelocity = null;
+    if (dragged == null || !dragged.mounted) return;
+    dragged._releaseFromDrag(details.velocity.pixelsPerSecond.dx);
+  }
+
+  void _onHorizontalDragCancel() {
+    final dragged = _dragged;
+    _dragged = null;
+    _dragVelocity = null;
+    if (dragged == null || !dragged.mounted) return;
+    dragged._lastTapTargetAngle = dragged._nearestFaceAngle;
+    dragged._springSnapTo(dragged._lastTapTargetAngle);
   }
 
   double _normalizedAngle(double angle) {
@@ -370,25 +448,29 @@ class _TurnableCardState extends State<TurnableCard>
     // reveal does not remount faces (which would reshuffle MC choices).
     return Padding(
       padding: widget.outerPadding,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        onTapUp: widget.interactionEnabled && widget.onTap == null
-            ? (details) {
-                final tapX = details.localPosition.dx;
-                final isLeftHalf = tapX <= (_cardWidth / 2);
-                _flipByOneFace(turnLeft: isLeftHalf);
-              }
-            : null,
-        onHorizontalDragStart:
-            widget.interactionEnabled ? _onHorizontalDragStart : null,
-        onHorizontalDragUpdate:
-            widget.interactionEnabled ? _onHorizontalDragUpdate : null,
-        onHorizontalDragEnd:
-            widget.interactionEnabled ? _onHorizontalDragEnd : null,
-        onHorizontalDragCancel:
-            widget.interactionEnabled ? _onHorizontalDragCancel : null,
-        child: cardContent,
+      // Found by another card's drag that moves onto this one ([sharesDrag]).
+      child: MetaData(
+        metaData: this,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          onTapUp: widget.interactionEnabled && widget.onTap == null
+              ? (details) {
+                  final tapX = details.localPosition.dx;
+                  final isLeftHalf = tapX <= (_cardWidth / 2);
+                  _flipByOneFace(turnLeft: isLeftHalf);
+                }
+              : null,
+          onHorizontalDragStart:
+              widget.interactionEnabled ? _onHorizontalDragStart : null,
+          onHorizontalDragUpdate:
+              widget.interactionEnabled ? _onHorizontalDragUpdate : null,
+          onHorizontalDragEnd:
+              widget.interactionEnabled ? _onHorizontalDragEnd : null,
+          onHorizontalDragCancel:
+              widget.interactionEnabled ? _onHorizontalDragCancel : null,
+          child: cardContent,
+        ),
       ),
     );
   }

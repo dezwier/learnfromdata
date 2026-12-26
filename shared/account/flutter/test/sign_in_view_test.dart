@@ -258,42 +258,36 @@ void main() {
     expect(find.text('test@example.com'), findsOneWidget);
   });
 
-  testWidgets('with the keyboard up the header, the tabs and the form scroll as one', (tester) async {
-    tester.view.physicalSize = const Size(400, 320);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: SignInView(account: account, header: const SizedBox(height: 120, child: Text('logo'))),
-      ),
-    ));
-    await tester.pumpAndSettle();
-
-    final top = tester.getTopLeft(find.text('logo')).dy;
-    await tester.drag(find.byType(Tab).first, const Offset(0, -100));
-    await tester.pumpAndSettle();
-    // Less the touch slop.
-    expect(tester.getTopLeft(find.text('logo')).dy, lessThan(top - 50));
-  });
-
-  testWidgets('typing with the keyboard up: the form rises until its button is above the keyboard', (tester) async {
+  testWidgets('the keyboard coming up shrinks the header; the form keeps its size and its button stays in view',
+      (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(400, 800);
     addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
-        body: SignInView(account: account, header: const SizedBox(height: 300, child: Text('logo'))),
+        body: SignInView(account: account, header: const SizedBox(width: 300, height: 150, child: Text('logo'))),
       ),
     ));
     await tester.pumpAndSettle();
+    final button = find.widgetWithText(ElevatedButton, 'Sign in');
+    expect(tester.getSize(find.text('logo')).height, greaterThan(10));
+    final formHeight = tester.getSize(find.byType(Card)).height;
+    expect(tester.getTopLeft(find.byType(Tab).first).dy, greaterThanOrEqualTo(150));
 
-    await tester.tap(find.byType(TextField).first);
-    // The keyboard takes the lower part of the screen.
-    tester.view.physicalSize = const Size(400, 420);
-    await tester.pumpAndSettle();
-
-    final button = tester.getRect(find.widgetWithText(ElevatedButton, 'Sign in'));
-    expect(button.bottom, lessThanOrEqualTo(420 - 12));
-    expect(tester.getRect(find.byType(TextField).first).top, greaterThanOrEqualTo(0));
+    // The keyboard takes the lower part of the screen, a little more each frame.
+    var last = tester.getRect(button).bottom;
+    for (final height in [700.0, 600.0, 500.0, 420.0]) {
+      tester.view.physicalSize = Size(400, height);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      final now = tester.getRect(button).bottom;
+      // Never down, and never further up than the keyboard came.
+      expect(now, lessThanOrEqualTo(last));
+      expect(now, lessThanOrEqualTo(height));
+      expect(tester.getSize(find.byType(Card)).height, formHeight);
+      last = now;
+    }
+    // The header is still there, smaller.
+    expect(tester.getTopLeft(find.byType(Tab).first).dy, inInclusiveRange(40, 84 + 12));
   });
 }

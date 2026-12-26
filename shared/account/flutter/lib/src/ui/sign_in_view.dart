@@ -14,8 +14,8 @@ typedef SignInSlotBuilder = Widget Function(BuildContext context, SignInViewStat
 /// The sign-in screen (../../SPEC.md, Sign-in screen), the same in every app:
 /// a Sign in and a Sign up tab with email and password, Google and Apple
 /// side by side, and forgot password in a dialog,
-/// all on [account]. The header, the tabs and the form scroll as one, so with
-/// the keyboard up everything can be reached and nothing changes size.
+/// all on [account]. The tabs and the form stay where they are when the
+/// keyboard comes up: the header above them gets smaller to make the room.
 ///
 /// Colours and text styles come from the app's [Theme]; texts from [strings];
 /// the app's logo goes in [header]. Errors and notices go to [onError] and
@@ -68,7 +68,7 @@ class SignInView extends StatefulWidget {
   State<SignInView> createState() => SignInViewState();
 }
 
-class SignInViewState extends State<SignInView> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+class SignInViewState extends State<SignInView> with SingleTickerProviderStateMixin {
   late final TabController _tabs;
   final email = TextEditingController();
   final password = TextEditingController();
@@ -85,7 +85,6 @@ class SignInViewState extends State<SignInView> with SingleTickerProviderStateMi
   void initState() {
     super.initState();
     _tabs = TabController(length: 2, vsync: this)..addListener(_changed);
-    WidgetsBinding.instance.addObserver(this);
     widget.account.addListener(_changed);
     _loadMethods();
   }
@@ -99,35 +98,6 @@ class SignInViewState extends State<SignInView> with SingleTickerProviderStateMi
         _apple = apple;
       });
     }
-  }
-
-  /// The form's card, with its button.
-  final _formKeys = [GlobalKey(), GlobalKey()];
-  bool _typing = false;
-
-  /// The keyboard coming up or going down resizes the screen.
-  @override
-  void didChangeMetrics() => _showForm();
-
-  void _focusChanged(bool focused) {
-    _typing = focused;
-    _showForm();
-  }
-
-  /// While a field of the form has the keyboard, keeps the whole form on screen, its button
-  /// just above the keyboard: a field alone would be brought into view without it.
-  void _showForm() {
-    if (!_typing) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final form = _formKeys[_tabs.index].currentContext;
-      if (!mounted || !_typing || form == null) return;
-      Scrollable.ensureVisible(
-        form,
-        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-        duration: const Duration(milliseconds: 120),
-        curve: Curves.easeOut,
-      );
-    });
   }
 
   void _changed() {
@@ -147,7 +117,6 @@ class SignInViewState extends State<SignInView> with SingleTickerProviderStateMi
   @override
   void dispose() {
     widget.account.removeListener(_changed);
-    WidgetsBinding.instance.removeObserver(this);
     _tabs.dispose();
     for (final c in [email, password, newEmail, newPassword, username]) {
       c.dispose();
@@ -270,15 +239,9 @@ class SignInViewState extends State<SignInView> with SingleTickerProviderStateMi
     });
   }
 
-  Widget _tab({required bool signUp}) {
+  /// A tab's title and its card with the fields and the button.
+  Widget _form({required bool signUp}) {
     final busy = isBusy;
-    final social = SocialSignIn(
-      strings: _s,
-      busy: busy,
-      busyWith: _busyWith,
-      onGoogle: _google ? () => _withProvider(SignInMethod.google) : null,
-      onApple: _apple ? () => _withProvider(SignInMethod.apple) : null,
-    );
     final emailBusy = _busyWith == SignInMethod.password;
     return Column(
       key: ValueKey(signUp),
@@ -293,38 +256,46 @@ class SignInViewState extends State<SignInView> with SingleTickerProviderStateMi
               ),
         ),
         const SizedBox(height: 12),
-        // With the room under it that stays between its button and the keyboard.
-        Padding(
-          key: _formKeys[signUp ? 1 : 0],
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Focus(
-            canRequestFocus: false,
-            skipTraversal: true,
-            onFocusChange: _focusChanged,
-            child: SignInCard(
-              child: signUp
-                  ? SignUpForm(
-                      strings: _s,
-                      showUsername: widget.saveUsername != null,
-                      email: newEmail,
-                      password: newPassword,
-                      username: username,
-                      busy: busy,
-                      spinning: emailBusy,
-                      onSubmit: createAccount,
-                    )
-                  : EmailSignInForm(
-                      strings: _s,
-                      email: email,
-                      password: password,
-                      busy: busy,
-                      spinning: emailBusy,
-                      onSubmit: signIn,
-                      onForgotPassword: _forgotPassword,
-                    ),
-            ),
-          ),
+        SignInCard(
+          child: signUp
+              ? SignUpForm(
+                  strings: _s,
+                  showUsername: widget.saveUsername != null,
+                  email: newEmail,
+                  password: newPassword,
+                  username: username,
+                  busy: busy,
+                  spinning: emailBusy,
+                  onSubmit: createAccount,
+                )
+              : EmailSignInForm(
+                  strings: _s,
+                  email: email,
+                  password: password,
+                  busy: busy,
+                  spinning: emailBusy,
+                  onSubmit: signIn,
+                  onForgotPassword: _forgotPassword,
+                ),
         ),
+      ],
+    );
+  }
+
+  /// What is under a tab's card: Google and Apple, the link to the other tab, the app's footer.
+  Widget _rest({required bool signUp}) {
+    final busy = isBusy;
+    final social = SocialSignIn(
+      strings: _s,
+      busy: busy,
+      busyWith: _busyWith,
+      onGoogle: _google ? () => _withProvider(SignInMethod.google) : null,
+      onApple: _apple ? () => _withProvider(SignInMethod.apple) : null,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 12),
         if (social.hasButtons) ...[
           OrDivider(text: _s.orContinueWith),
           const SizedBox(height: 12),
@@ -353,33 +324,94 @@ class SignInViewState extends State<SignInView> with SingleTickerProviderStateMi
           constraints: BoxConstraints(maxWidth: widget.maxWidth),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
-            child: SingleChildScrollView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (widget.header != null) widget.header!,
-                  const SizedBox(height: 12),
-                  TabBar(
-                    controller: _tabs,
-                    tabs: [Tab(text: _s.signIn), Tab(text: _s.signUp)],
-                    labelStyle: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 6),
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 180),
-                    layoutBuilder: (current, previous) => Stack(
-                      alignment: Alignment.topCenter,
-                      children: [...previous, if (current != null) current],
+            // The screen gets lower as the keyboard comes up. The tabs and the form keep their
+            // size and place under the header, which takes the room they leave: it gets smaller
+            // with the keyboard. What is under the form is what the keyboard covers first.
+            child: CustomMultiChildLayout(
+              delegate: _FormStays(),
+              children: [
+                LayoutId(
+                  id: _Part.header,
+                  child: widget.header == null ? const SizedBox.shrink() : _ShrinkingHeader(child: widget.header!),
+                ),
+                LayoutId(
+                  id: _Part.form,
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const SizedBox(height: 12),
+                        TabBar(
+                          controller: _tabs,
+                          tabs: [Tab(text: _s.signIn), Tab(text: _s.signUp)],
+                          labelStyle: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 6),
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 180),
+                          layoutBuilder: (current, previous) => Stack(
+                            alignment: Alignment.topCenter,
+                            children: [...previous, if (current != null) current],
+                          ),
+                          child: _form(signUp: _tabs.index == 1),
+                        ),
+                      ],
                     ),
-                    child: _tab(signUp: _tabs.index == 1),
                   ),
-                  const SizedBox(height: 24),
-                ],
-              ),
+                ),
+                LayoutId(
+                  id: _Part.rest,
+                  child: SingleChildScrollView(child: _rest(signUp: _tabs.index == 1)),
+                ),
+              ],
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+enum _Part { header, form, rest }
+
+/// The form first, as tall as it is (it scrolls only on a screen too low for it). The header
+/// above it keeps [_headerAtLeast] of what is left, the rest under the form takes what it needs
+/// of the remainder (and scrolls in less), and the header gets what is then over.
+class _FormStays extends MultiChildLayoutDelegate {
+  /// What the header keeps while the keyboard is up, room allowing.
+  static const _headerAtLeast = 84.0;
+
+  @override
+  void performLayout(Size size) {
+    BoxConstraints upTo(double height) =>
+        BoxConstraints(minWidth: size.width, maxWidth: size.width, maxHeight: height < 0 ? 0 : height);
+    final form = layoutChild(_Part.form, upTo(size.height));
+    final room = size.height - form.height;
+    final kept = room < _headerAtLeast ? room : _headerAtLeast;
+    final rest = layoutChild(_Part.rest, upTo(room - kept));
+    final header = layoutChild(_Part.header, upTo(room - rest.height));
+    positionChild(_Part.header, Offset.zero);
+    positionChild(_Part.form, Offset(0, header.height));
+    positionChild(_Part.rest, Offset(0, header.height + form.height));
+  }
+
+  @override
+  bool shouldRelayout(_FormStays oldDelegate) => false;
+}
+
+/// The header at its own size while there is room, scaled down in less, fading out as it gets
+/// too small to read.
+class _ShrinkingHeader extends StatelessWidget {
+  const _ShrinkingHeader({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) => Opacity(
+        opacity: ((constraints.maxHeight - 24) / 48).clamp(0.0, 1.0),
+        child: FittedBox(fit: BoxFit.scaleDown, child: child),
       ),
     );
   }

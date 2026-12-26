@@ -68,7 +68,7 @@ class SignInView extends StatefulWidget {
   State<SignInView> createState() => SignInViewState();
 }
 
-class SignInViewState extends State<SignInView> with SingleTickerProviderStateMixin {
+class SignInViewState extends State<SignInView> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final TabController _tabs;
   final email = TextEditingController();
   final password = TextEditingController();
@@ -85,6 +85,7 @@ class SignInViewState extends State<SignInView> with SingleTickerProviderStateMi
   void initState() {
     super.initState();
     _tabs = TabController(length: 2, vsync: this)..addListener(_changed);
+    WidgetsBinding.instance.addObserver(this);
     widget.account.addListener(_changed);
     _loadMethods();
   }
@@ -98,6 +99,35 @@ class SignInViewState extends State<SignInView> with SingleTickerProviderStateMi
         _apple = apple;
       });
     }
+  }
+
+  /// The form's card, with its button.
+  final _formKeys = [GlobalKey(), GlobalKey()];
+  bool _typing = false;
+
+  /// The keyboard coming up or going down resizes the screen.
+  @override
+  void didChangeMetrics() => _showForm();
+
+  void _focusChanged(bool focused) {
+    _typing = focused;
+    _showForm();
+  }
+
+  /// While a field of the form has the keyboard, keeps the whole form on screen, its button
+  /// just above the keyboard: a field alone would be brought into view without it.
+  void _showForm() {
+    if (!_typing) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final form = _formKeys[_tabs.index].currentContext;
+      if (!mounted || !_typing || form == null) return;
+      Scrollable.ensureVisible(
+        form,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        duration: const Duration(milliseconds: 120),
+        curve: Curves.easeOut,
+      );
+    });
   }
 
   void _changed() {
@@ -117,6 +147,7 @@ class SignInViewState extends State<SignInView> with SingleTickerProviderStateMi
   @override
   void dispose() {
     widget.account.removeListener(_changed);
+    WidgetsBinding.instance.removeObserver(this);
     _tabs.dispose();
     for (final c in [email, password, newEmail, newPassword, username]) {
       c.dispose();
@@ -262,35 +293,44 @@ class SignInViewState extends State<SignInView> with SingleTickerProviderStateMi
               ),
         ),
         const SizedBox(height: 12),
-        SignInCard(
-          child: signUp
-              ? SignUpForm(
-                  strings: _s,
-                  showUsername: widget.saveUsername != null,
-                  email: newEmail,
-                  password: newPassword,
-                  username: username,
-                  busy: busy,
-                  spinning: emailBusy,
-                  onSubmit: createAccount,
-                )
-              : EmailSignInForm(
-                  strings: _s,
-                  email: email,
-                  password: password,
-                  busy: busy,
-                  spinning: emailBusy,
-                  onSubmit: signIn,
-                  onForgotPassword: _forgotPassword,
-                ),
+        // With the room under it that stays between its button and the keyboard.
+        Padding(
+          key: _formKeys[signUp ? 1 : 0],
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            onFocusChange: _focusChanged,
+            child: SignInCard(
+              child: signUp
+                  ? SignUpForm(
+                      strings: _s,
+                      showUsername: widget.saveUsername != null,
+                      email: newEmail,
+                      password: newPassword,
+                      username: username,
+                      busy: busy,
+                      spinning: emailBusy,
+                      onSubmit: createAccount,
+                    )
+                  : EmailSignInForm(
+                      strings: _s,
+                      email: email,
+                      password: password,
+                      busy: busy,
+                      spinning: emailBusy,
+                      onSubmit: signIn,
+                      onForgotPassword: _forgotPassword,
+                    ),
+            ),
+          ),
         ),
         if (social.hasButtons) ...[
-          const SizedBox(height: 12),
           OrDivider(text: _s.orContinueWith),
           const SizedBox(height: 12),
           social,
+          const SizedBox(height: 12),
         ],
-        const SizedBox(height: 12),
         Center(
           child: MutedTextButton(
             text: signUp ? _s.haveAccount : _s.noAccount,

@@ -144,14 +144,17 @@ void main() {
     await pump(tester, view(saveUsername: (_) async {}));
     await fillSignUp(tester, username: 'ab');
     expect(errors, ['Username must be at least 3 characters']);
-    verifyNever(() => auth.createUserWithEmailAndPassword(email: any(named: 'email'), password: any(named: 'password')));
+    verifyNever(
+        () => auth.createUserWithEmailAndPassword(email: any(named: 'email'), password: any(named: 'password')));
   });
 
   testWidgets('sign up: a refused username is said, the account stays signed in', (tester) async {
     var signedIn = 0;
     await pump(
       tester,
-      view(saveUsername: (_) async => throw const AccountException(AccountError.unknown, 'Username taken'), onSignedIn: () => signedIn++),
+      view(
+          saveUsername: (_) async => throw const AccountException(AccountError.unknown, 'Username taken'),
+          onSignedIn: () => signedIn++),
     );
     await fillSignUp(tester);
     expect(errors, ['Username taken']);
@@ -271,5 +274,26 @@ void main() {
     await tester.pumpAndSettle();
     // Less the touch slop.
     expect(tester.getTopLeft(find.text('logo')).dy, lessThan(top - 50));
+  });
+
+  testWidgets('typing with the keyboard up: the form rises until its button is above the keyboard', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 800);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SignInView(account: account, header: const SizedBox(height: 300, child: Text('logo'))),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(TextField).first);
+    // The keyboard takes the lower part of the screen.
+    tester.view.physicalSize = const Size(400, 420);
+    await tester.pumpAndSettle();
+
+    final button = tester.getRect(find.widgetWithText(ElevatedButton, 'Sign in'));
+    expect(button.bottom, lessThanOrEqualTo(420 - 12));
+    expect(tester.getRect(find.byType(TextField).first).top, greaterThanOrEqualTo(0));
   });
 }

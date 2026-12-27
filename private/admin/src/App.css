@@ -2432,6 +2432,13 @@ tr.ops-tone--bad td:first-child .ops-path-label {
 .lfd-figure-label { font-size: 0.78rem; color: var(--muted); }
 .lfd-figure-value { font-size: 1.15rem; font-weight: 600; overflow-wrap: anywhere; }
 .lfd-figure-hint { font-size: 0.78rem; color: var(--muted); }
+.lfd-figure--toggle { font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.lfd-figure--toggle:hover { border-color: var(--btn-border); }
+.lfd-figure--toggle.off { opacity: 0.55; }
+.lfd-figure--toggle.off .lfd-dot { background: transparent !important; box-shadow: inset 0 0 0 1.5px var(--muted); }
+.lfd-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+span.lfd-user-name { cursor: default; }
+.lfd-user--wide { min-width: 11rem; }
 
 td.num, th.num { text-align: right !important; font-variant-numeric: tabular-nums; }
 td.lfd-zero { color: var(--muted); }

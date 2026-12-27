@@ -6,6 +6,7 @@ import { ApiError, apiFetch } from '../lib/api'
 import { chartTheme } from '../lib/chartTheme'
 import { adminPath } from './adminApi'
 import { UsersOverTime } from './UsersOverTime'
+import { UsersOverview } from './UsersOverview'
 import { change, percent, type Active, type EventList, type Retention } from './analyticsData'
 
 const RANGES = [
@@ -56,20 +57,7 @@ export function AnalyticsPage() {
     }
   }, [active.data])
 
-  if (active.error instanceof ApiError && active.error.status === 404) {
-    return (
-      <div className="lfd-page">
-        <UsersOverTime />
-        <section className="panel">
-          <p className="muted">
-            This app doesn't record analytics yet. See learnfromdata shared/analytics/SPEC.md: a table, the events
-            endpoint, and <code>lfd_analytics</code> in the app.
-          </p>
-        </section>
-      </div>
-    )
-  }
-
+  const noAnalytics = active.error instanceof ApiError && active.error.status === 404
   const a = active.data
   const figures = a
     ? [
@@ -83,9 +71,8 @@ export function AnalyticsPage() {
   const maxWeeks = cohorts.reduce((n, c) => Math.max(n, c.shares.length), 0)
   const eventItems = events.data?.items ?? []
 
-  return (
-    <div className="lfd-page">
-      <UsersOverTime />
+  // The page before lfd-admin had users/overview: users over time, and active people per day.
+  const activePanel = (
       <section className="panel">
         <div className="lfd-head">
           <div>
@@ -143,7 +130,28 @@ export function AnalyticsPage() {
           </ChartStatus>
         </div>
       </section>
+  )
 
+  return (
+    <div className="lfd-page">
+      <UsersOverview
+        legacy={
+          <>
+            <UsersOverTime />
+            {!noAnalytics && activePanel}
+          </>
+        }
+      />
+      {noAnalytics && (
+        <section className="panel">
+          <p className="muted">
+            This app doesn't record analytics yet. See learnfromdata shared/analytics/SPEC.md: a table, the events
+            endpoint, and <code>lfd_analytics</code> in the app.
+          </p>
+        </section>
+      )}
+      {!noAnalytics && (
+        <>
       <section className="panel">
         <div className="lfd-head">
           <div>
@@ -261,6 +269,8 @@ export function AnalyticsPage() {
           </div>
         )}
       </section>
+        </>
+      )}
     </div>
   )
 }

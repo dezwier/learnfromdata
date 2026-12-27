@@ -38,11 +38,12 @@ APPS = {
         ],
         "shots": [
             ("01-card-napoleon.png", "01-card-napoleon", "Culture on every card"),
-            ("02-card-cat.png", "02-card-cat", "Every level, every script"),
-            ("03-learn-bins.png", "03-learn-bins", "Master vocabulary that sticks"),
-            ("04-languages.png", "04-languages", "117 languages and counting"),
-            ("05-progress-community.png", "05-progress-community", "Track progress. Join the club."),
-            ("06-course-theory.png", "06-course-theory", "Theory from the foundations up"),
+            ("02-card-cat.png", "02-card-cat", "Every word, seen and heard"),
+            ("03-cards-grid.png", "03-cards-grid", "Your whole deck at a glance"),
+            ("04-symbols.png", "04-symbols", "Read any script, sign by sign"),
+            ("05-learn-bins.png", "05-learn-bins", "Master vocabulary that sticks"),
+            ("06-course-path.png", "06-course-path", "Grammar from the foundations up"),
+            ("07-profile.png", "07-profile", "Track progress. Earn your trophies."),
         ],
     },
     "cycletravels": {

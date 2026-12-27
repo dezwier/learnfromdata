@@ -536,3 +536,16 @@
   padding: 0 0.2rem;
   font-size: 0.75rem;
 }
+
+/* The pager through a chart's packs: its label, then the usual pager. */
+.pack-pager {
+  margin-top: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.pack-pager .pager {
+  margin-top: 0;
+}

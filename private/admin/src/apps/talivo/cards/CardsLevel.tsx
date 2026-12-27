@@ -13,7 +13,7 @@ import { GeneratePanel, RowGenerateButton } from './GeneratePanel'
 import { DEFAULT_SETTINGS } from './runs'
 import { barsHeight, byProgress, errMessage, fmt, shortDate, PROMPT_SERIES, USER_COLORS } from './format'
 import { chartPage, pairChartRows, rowFilters } from './packs'
-import { BarsWithUsers, ChartPager, ChartPanel, CountBars, Pager, SortHeader, StackedBars, StateChip } from './ui'
+import { BarsWithUsers, ChartPager, ChartPanel, PackPager, CountBars, Pager, SortHeader, StackedBars, StateChip } from './ui'
 
 const CARD_STATES = ['current', 'older', 'missing'] as const
 const PAIR_USERS = [{ key: 'users', label: 'Users', color: USER_COLORS.users }]
@@ -22,9 +22,15 @@ const LIMIT = 50
 /** Cards: one per lemma and explanation language; the lemma breakdown lives here. */
 export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) {
   const [settings, setSettings] = useState(DEFAULT_SETTINGS)
+  const [packSkip, setPackSkip] = useState(0)
+  const [packSkipFor, setPackSkipFor] = useState(filters)
+  if (packSkipFor !== filters) {
+    setPackSkipFor(filters)
+    setPackSkip(0)
+  }
   const stats = useQuery({
-    queryKey: ['admin', 'cards', 'cards', 'stats', filters, settings.generationModel],
-    queryFn: () => getLevelStats<CardStats>('cards', filters, settings.generationModel),
+    queryKey: ['admin', 'cards', 'cards', 'stats', filters, settings.generationModel, packSkip],
+    queryFn: () => getLevelStats<CardStats>('cards', filters, settings.generationModel, packSkip),
     enabled: ready,
     placeholderData: keepPreviousData,
   })
@@ -99,11 +105,10 @@ export function CardsLevelView({ filters, onFilters, dims, ready }: LevelProps) 
         <ChartPanel
           title={byPack ? 'Breakdowns per language pair and pack' : 'Breakdowns per language pair'}
           note={[
-            s?.packs_left_out ? `${fmt(s.packs_left_out)} more packs have no rows: pick them, or narrow with CEFR.` : '',
             pairsLeftOut ? `${fmt(pairsLeftOut)} more pairs without users: pick a language to see them.` : '',
           ].filter(Boolean).join(' ') || undefined}
           height={barsHeight(page.shown.length || 1)}
-          footer={<ChartPager total={allPairs.length} skip={page.skip} onSkip={setChartSkip} />}
+          footer={<><ChartPager total={allPairs.length} skip={page.skip} onSkip={setChartSkip} /><PackPager stats={s} onSkip={(n) => { setPackSkip(n); setChartSkip(0) }} /></>}
         >
           <BarsWithUsers
             rows={page.shown}

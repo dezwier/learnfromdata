@@ -4,9 +4,9 @@ import { getLevelRows, getLevelStats, type LemmaRow, type LemmaStats, type Stack
 import type { LevelProps } from './CardsTab'
 import { GeneratePanel, RowGenerateButton } from './GeneratePanel'
 import { DEFAULT_SETTINGS } from './runs'
-import { barsHeight, errMessage, fmt, shortDate, speakersShort, PROMPT_SERIES, USER_COLORS } from './format'
+import { barsHeight, errMessage, shortDate, speakersShort, PROMPT_SERIES, USER_COLORS } from './format'
 import { chartPage, lemmaChartRows, rowFilters } from './packs'
-import { BarsWithUsers, ChartPager, ChartPanel, CountBars, Pager, SortHeader, StateChip } from './ui'
+import { BarsWithUsers, ChartPager, ChartPanel, PackPager, CountBars, Pager, SortHeader, StateChip } from './ui'
 
 const LEMMA_STATES = ['current', 'older', 'human', 'missing'] as const
 const LIMIT = 50
@@ -19,9 +19,15 @@ const USER_SERIES = [
 
 export function LemmasLevel({ filters, onFilters, dims, ready }: LevelProps) {
   const [settings, setSettings] = useState(DEFAULT_SETTINGS)
+  const [packSkip, setPackSkip] = useState(0)
+  const [packSkipFor, setPackSkipFor] = useState(filters)
+  if (packSkipFor !== filters) {
+    setPackSkipFor(filters)
+    setPackSkip(0)
+  }
   const stats = useQuery({
-    queryKey: ['admin', 'cards', 'lemmas', 'stats', filters, settings.generationModel],
-    queryFn: () => getLevelStats<LemmaStats>('lemmas', filters, settings.generationModel),
+    queryKey: ['admin', 'cards', 'lemmas', 'stats', filters, settings.generationModel, packSkip],
+    queryFn: () => getLevelStats<LemmaStats>('lemmas', filters, settings.generationModel, packSkip),
     enabled: ready,
     placeholderData: keepPreviousData,
   })
@@ -79,9 +85,8 @@ export function LemmasLevel({ filters, onFilters, dims, ready }: LevelProps) {
       <div className="cards-chart-grid">
         <ChartPanel
           title={byPack ? 'Lemmas by language and pack' : 'Lemmas by language'}
-          note={s?.packs_left_out ? `${fmt(s.packs_left_out)} more packs have no rows: pick them, or narrow with CEFR.` : undefined}
           height={barsHeight(page.shown.length || 1)}
-          footer={<ChartPager total={chartRows.length} skip={page.skip} onSkip={setChartSkip} />}
+          footer={<><ChartPager total={chartRows.length} skip={page.skip} onSkip={setChartSkip} /><PackPager stats={s} onSkip={(n) => { setPackSkip(n); setChartSkip(0) }} /></>}
         >
           <BarsWithUsers
             rows={page.shown}

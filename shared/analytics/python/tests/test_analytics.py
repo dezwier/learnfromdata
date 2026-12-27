@@ -67,6 +67,24 @@ def test_active_users_per_day_and_dau_wau_mau():
     assert a.active(days=30, signed_in_only=True)["dau"] == 2
 
 
+def test_people_per_day_or_hour_and_who_they_are():
+    a = make()
+    yesterday = TODAY - timedelta(days=1)
+    for who, day in [("1", TODAY), ("1", TODAY), ("2", yesterday), ("i:x", TODAY), ("3", TODAY - timedelta(days=9))]:
+        put(a, who, day)
+    with a.engine.begin() as conn:
+        conn.execute(a.table.insert(), {"who": "1", "name": "lesson_done", "at": at(TODAY, 15)})
+    week = a.activity(at(TODAY - timedelta(days=6), 0), at(TODAY + timedelta(days=1), 0))
+    assert week["people"] == {"2026-12-09": 2, "2026-12-08": 1}
+    assert week["signed_in"] == {"2026-12-09": 1, "2026-12-08": 1}
+    assert (week["total_people"], week["total_signed_in"]) == (3, 2)
+    today = a.activity(at(TODAY, 0), at(TODAY + timedelta(days=1), 0), "hour")
+    assert today["people"] == {"2026-12-09T12": 2, "2026-12-09T15": 1} and today["total_people"] == 2
+    people = a.people(at(TODAY - timedelta(days=6), 0), at(TODAY + timedelta(days=1), 0))
+    assert set(people) == {"1", "2"}
+    assert (people["1"]["events"], people["1"]["days"], people["1"]["last"]) == (3, 1, at(TODAY, 15))
+
+
 def test_weekly_retention_cohorts():
     a = make()
     monday = date(2026, 12, 7)

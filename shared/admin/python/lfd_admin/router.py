@@ -19,6 +19,8 @@ from sqlalchemy.orm import Session
 
 GATEWAY_HEADER = "X-Admin-Gateway-Key"
 DAYS = (30, 90, 365)
+# The periods of the Users overview: today by the hour, the others by the day (today included).
+PERIODS = {"today": 1, "7": 7, "30": 30, "90": 90, "365": 365}
 FAILED_SHOWN = 20
 RUN_WEEK = timedelta(days=7)
 
@@ -50,6 +52,11 @@ class AdminApp:
     user_columns(session, users) -> {user_id: {label: value}}: the app's own columns.
     user_filters: {label: user attribute}: dropdowns over the Users table (`filter=label=value`
     on GET users); user_filter_names(session) -> {value: name shown} for their options.
+    user_activity(session, start, end, bucket) -> {label: rows of (user_id, bucket(column), count)}:
+    what the app's users did from `start` up to `end` (naive UTC), grouped per user and per
+    `bucket(<its time column>)`, the day or hour the overview draws (Talivo: cards learned,
+    lessons, exercises). Each label is a line and a figure on Analytics > Users and a column of
+    its table; the users in the rows are in that table.
     jobs: its lfd_jobs JobQueue; scheduled() -> its JobDefs; runs: a run log with
     recent(limit=...) (SqlRunLog or the app's own); ops_figures() -> [{label, value, hint}].
     cron_defaults() -> its JobDefs as in crons.yaml (no admin settings) and cron_settings (see
@@ -71,6 +78,7 @@ class AdminApp:
     user_columns: Optional[Callable[[Session, list[Any]], dict[int, dict[str, Any]]]] = None
     user_filters: Optional[dict[str, str]] = None
     user_filter_names: Optional[Callable[[Session], dict[str, str]]] = None
+    user_activity: Optional[Callable[[Session, datetime, datetime, Callable[[Any], Any]], dict[str, Iterable[tuple]]]] = None
     jobs: Any = None
     scheduled: Optional[Callable[[], list[Any]]] = None
     runs: Any = None
@@ -147,6 +155,31 @@ def _naive_utc(value: Optional[datetime]) -> Optional[datetime]:
     if value is not None and value.tzinfo is not None:
         return value.astimezone(timezone.utc).replace(tzinfo=None)
     return value
+
+
+def _bucket_key(value: Any, unit: str) -> str:
+    """A day or hour as the database gave it, as "2026-12-09" or "2026-12-09T14"."""
+    if unit == "hour":
+        if isinstance(value, datetime):
+            return value.strftime("%Y-%m-%dT%H")
+        if isinstance(value, date):
+            return value.isoformat() + "T00"
+        return str(value)[:13].replace(" ", "T")
+    if isinstance(value, datetime):
+        return value.date().isoformat()
+    return value.isoformat() if isinstance(value, date) else str(value)[:10]
+
+
+def _window(period: str) -> tuple[datetime, datetime, str, list[str]]:
+    """The period's start and end (naive UTC), its unit and every bucket in it, up to now."""
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    midnight = datetime(now.year, now.month, now.day)
+    end = midnight + timedelta(days=1)
+    if period == "today":
+        return midnight, end, "hour", [(midnight + timedelta(hours=h)).strftime("%Y-%m-%dT%H") for h in range(now.hour + 1)]
+    days = PERIODS[period]
+    start = midnight - timedelta(days=days - 1)
+    return start, end, "day", [(start + timedelta(days=i)).date().isoformat() for i in range(days)]
 
 
 def admin_router(app: AdminApp) -> APIRouter:
@@ -295,6 +328,157 @@ def admin_router(app: AdminApp) -> APIRouter:
             d = (start + timedelta(days=i)).isoformat()
             buckets.append({"date": d, "count": counts.get(d, 0)})
         return {"buckets": buckets, "before": before}
+
+    # ---- Analytics > Users: the figures, the lines and the people of one period
+
+    def bucket_of(session: Session, unit: str) -> Callable[[Any], Any]:
+        postgres = session.get_bind().dialect.name == "postgresql"
+
+        def bucket(column: Any) -> Any:
+            if unit == "day":
+                return func.date(column)
+            return func.date_trunc("hour", column) if postgres else func.strftime("%Y-%m-%dT%H", column)
+
+        return bucket
+
+    def own_activity(session: Session, start: datetime, end: datetime, unit: str) -> dict[str, dict[str, Any]]:
+        """The app's own figures: {label: {buckets: {bucket: n}, users: {id: n}, last: {id: bucket}}}."""
+        if app.user_activity is None:
+            return {}
+        out: dict[str, dict[str, Any]] = {}
+        for label, rows in app.user_activity(session, start, end, bucket_of(session, unit)).items():
+            buckets: dict[str, int] = {}
+            users: dict[str, int] = {}
+            last: dict[str, str] = {}
+            for user_id, value, n in rows:
+                key, uid, n = _bucket_key(value, unit), str(user_id), int(n or 0)
+                buckets[key] = buckets.get(key, 0) + n
+                users[uid] = users.get(uid, 0) + n
+                last[uid] = max(last.get(uid, ""), key)
+            out[label] = {"buckets": buckets, "users": users, "last": last}
+        return out
+
+    def joined(session: Session, start: datetime, end: datetime) -> list[tuple[Any, Any]]:
+        return list(session.execute(select(User.id, created).where(created >= start, created < end)).all())
+
+    @router.get("/users/overview")
+    def users_overview(
+        period: str = Query("30"),
+        _admin: Any = Depends(acting_admin),
+        session: Session = Depends(app.session),
+    ) -> dict:
+        """Each figure of the period with its line: every account so far, active people and the
+        signed-in ones (with analytics), new accounts, and the app's own (`user_activity`)."""
+        if period not in PERIODS:
+            raise HTTPException(status_code=422, detail=f"period must be one of {tuple(PERIODS)}")
+        start, end, unit, keys = _window(period)
+        new: dict[str, int] = {}
+        for _id, at in joined(session, start, end):
+            key = _bucket_key(at, unit)
+            new[key] = new.get(key, 0) + 1
+        before = session.execute(select(func.count()).select_from(User).where(created < start)).scalar_one()
+        running, total = [], before
+        for key in keys:
+            total += new.get(key, 0)
+            running.append(total)
+
+        def line(key: str, label: str, hint: str, axis: str, values: dict[str, int], total: Optional[int] = None) -> dict:
+            data = [values.get(k, 0) for k in keys]
+            return {"key": key, "label": label, "hint": hint, "axis": axis, "data": data,
+                    "total": sum(data) if total is None else total}
+
+        series = [{"key": "users", "label": "All users", "hint": "accounts so far", "axis": "count",
+                   "data": running, "total": total}]
+        stickiness = None
+        if app.analytics is not None:
+            seen = app.analytics.activity(start, end, unit)
+            series.append(line("active", "Active people", "an install counts before sign-in", "people",
+                               seen["people"], seen["total_people"]))
+            series.append(line("signed_in", "Signed in", "active with an account", "people",
+                               seen["signed_in"], seen["total_signed_in"]))
+            stickiness = app.analytics.active(days=30)["stickiness"]
+        series.append(line("new", "New users", "accounts created", "people", new))
+        for label, figures in own_activity(session, start, end, unit).items():
+            series.append(line(label, label, "", "count", figures["buckets"]))
+        return {"period": period, "unit": unit, "labels": keys, "series": series, "stickiness": stickiness,
+                "has_analytics": app.analytics is not None}
+
+    @router.get("/users/active")
+    def users_active(
+        period: str = Query("30"),
+        sort: str = "last_active",
+        dir: Literal["asc", "desc"] = "desc",
+        skip: int = Query(0, ge=0),
+        limit: int = Query(25, ge=1, le=200),
+        _admin: Any = Depends(acting_admin),
+        session: Session = Depends(app.session),
+    ) -> dict:
+        """The users of the period's lines: whoever had an event, joined, or did something the
+        app counts (`user_activity`). `sort`: last_active, created_at, events, or one of `labels`."""
+        if period not in PERIODS:
+            raise HTTPException(status_code=422, detail=f"period must be one of {tuple(PERIODS)}")
+        start, end, unit, _keys = _window(period)
+        seen = app.analytics.people(start, end) if app.analytics is not None else {}
+        own = own_activity(session, start, end, unit)
+        labels = list(own)
+        if sort not in ("last_active", "created_at", "events", *labels):
+            raise HTTPException(status_code=400, detail=f"Unknown sort {sort!r}")
+        newcomers = {str(uid): _as_datetime(at) for uid, at in joined(session, start, end)}
+
+        # When each was last active: the latest event; else the day (or hour) the app last counted
+        # something, or the moment they joined.
+        last: dict[str, str] = {}
+        for uid, at in newcomers.items():
+            last[uid] = at.isoformat() if isinstance(at, datetime) else str(at)
+        for figures in own.values():
+            for uid, key in figures["last"].items():
+                if key > last.get(uid, "")[: len(key)]:
+                    last[uid] = key
+        for uid, row in seen.items():
+            stamp = _naive_utc(row["last"]).isoformat()
+            if stamp[:13] >= last.get(uid, "")[:13]:
+                last[uid] = stamp
+
+        candidates = []
+        for uid in last:
+            try:
+                candidates.append(coerce_id(uid))
+            except HTTPException:  # a `who` that is not a user id
+                continue
+        existing = {str(i) for (i,) in session.execute(select(User.id).where(User.id.in_(candidates)))} if candidates else set()
+
+        def rank(uid: str) -> Any:
+            if sort == "last_active":
+                return last[uid]
+            if sort == "events":
+                return seen.get(uid, {}).get("events", 0)
+            return own[sort]["users"].get(uid, 0)
+
+        ids = sorted(existing, key=lambda uid: (last[uid], uid), reverse=True)
+        if sort == "created_at":
+            order = created.asc() if dir == "asc" else created.desc()
+            ids = [str(i) for (i,) in session.execute(
+                select(User.id).where(User.id.in_([coerce_id(uid) for uid in ids])).order_by(order, User.id.desc())
+            )] if ids else []
+        else:
+            ids.sort(key=rank, reverse=dir == "desc")
+        page = ids[skip: skip + limit]
+        users = {str(u.id): u for u in session.execute(
+            select(User).where(User.id.in_([coerce_id(uid) for uid in page]))
+        ).scalars()} if page else {}
+        shown, _labels = items(session, [users[uid] for uid in page if uid in users])
+        out = []
+        for item in shown:
+            uid = str(item.id)
+            row = seen.get(uid)
+            out.append({
+                "id": item.id, "name": item.name, "email": item.email, "created_at": item.created_at,
+                "is_premium": item.is_premium, "new": uid in newcomers, "last_active": last[uid],
+                "events": row["events"] if row else (0 if app.analytics is not None else None),
+                "active_days": row["days"] if row else (0 if app.analytics is not None else None),
+                "activity": {label: own[label]["users"].get(uid, 0) for label in labels},
+            })
+        return {"items": out, "total": len(ids), "labels": labels, "has_analytics": app.analytics is not None}
 
     @router.patch("/users/{user_id}", response_model=UserItem)
     def set_admin(

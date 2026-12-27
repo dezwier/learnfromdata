@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lfd-analytics"
-version = "0.1.0"
+version = "0.2.0"
 description = "Product analytics in the app's own Postgres for the Learn from Data apps: events, active users, retention (see ../SPEC.md)"
 requires-python = ">=3.10"
 dependencies = ["sqlalchemy>=2.0", "fastapi>=0.100", "pydantic>=2"]

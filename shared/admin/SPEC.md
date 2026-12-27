@@ -62,10 +62,22 @@ text, on/off, JSON); an app can give a setting its own editor. An app without se
 
 ## Analytics
 
-How the app is used ([`analytics/`](../analytics/SPEC.md)): active people per day with today,
-the last 7 and 30 days and stickiness (optionally signed-in people only); weekly cohorts and the
-share that comes back each week after; each event of the last 7 or 30 days against the period
-before. An app that doesn't record events says so.
+How the app is used ([`analytics/`](../analytics/SPEC.md)), on the Users view:
+
+- **Users**, over one period (today by the hour; the last 7, 30, 90 or 365 days by the day, UTC): a
+  figure and a line each for all users (accounts so far), active people and the signed-in ones
+  (with analytics; before sign-in an install counts as a person), new users, and the app's own
+  (`user_activity`; Talivo: cards learned, lessons, exercises). A figure switches its line on or
+  off; people per day are on the left axis, counts on the right. Stickiness (today ÷ 30 days) sits
+  beside them.
+- **The users in it**, 25 per page: whoever had an event, joined, or did something the app counts
+  in that period, with when they were last active, their days and events, and the app's own
+  figures; every column sorts.
+- Weekly cohorts and the share that comes back each week after; each event of the last 7 or 30
+  days against the period before. An app that doesn't record events says so.
+
+An API without `users/overview` (an older `lfd-admin`) gets the page as it was: users over time
+and active people per day.
 
 ## In the app's API
 
@@ -83,6 +95,7 @@ api_router.include_router(admin_router(AdminApp(
     gateway_user_email=settings.admin_gateway_user_email,
     premium_ids=get_subscriber_user_ids,     # optional: (session, ids) -> ids with premium
     user_columns=lambda s, users: {u.id: {"Language": u.lang} for u in users},  # optional
+    user_activity=activity,                  # optional: (session, start, end, bucket) -> {label: [(user_id, bucket(column), n)]}
     jobs=JobQueue(engine),                   # optional
     scheduled=lambda: load_jobs(CRONS_YAML), # optional
     runs=SqlRunLog(engine),                  # optional: anything with recent(limit=...)
@@ -107,6 +120,8 @@ With editable jobs, the scheduler loads them the same way, so a change applies a
 | --- | --- |
 | `GET users?search&sort&dir&skip&limit` | `{items: [{id, name, email, created_at, is_admin, is_premium, columns}], total, columns}` |
 | `GET users/over-time?days=30\|90\|365` | `{buckets: [{date, count}], before}`, every day; `before`: users who joined earlier |
+| `GET users/overview?period=today\|7\|30\|90\|365` | `{period, unit: hour\|day, labels, series: [{key, label, hint, axis: people\|count, total, data}], stickiness, has_analytics}`; `data` has a value per label; `total` is the period's (different people, not the sum, for `active` and `signed_in`; accounts so far for `users`) |
+| `GET users/active?period&sort&dir&skip&limit` | `{items: [{id, name, email, created_at, is_premium, new, last_active, events, active_days, activity: {label: n}}], total, labels, has_analytics}`; `sort`: `last_active`, `created_at`, `events` or a label; `last_active` is a moment, or only a day when the app's own figures are all that is known |
 | `PATCH users/{id}` `{is_admin}` | the user |
 | `DELETE users/{id}` | 204 |
 | `GET ops` | `{queue, failed, scheduled, figures, editable}`; `queue` and `scheduled` are null when the app has none; each scheduled job has `params`, `default` (as in `crons.yaml`), `custom` and `options` (`{param: [{value, label}]}`) |

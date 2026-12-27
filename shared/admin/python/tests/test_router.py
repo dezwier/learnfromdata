@@ -9,7 +9,7 @@ from lfd_admin import AdminApp, admin_router
 from lfd_jobs import JobDef
 from lfd_jobs.queue import JobQueue
 from lfd_jobs.runlog import SqlRunLog
-from sqlalchemy import Boolean, Date, DateTime, String, Uuid, create_engine, update
+from sqlalchemy import Boolean, Date, DateTime, String, Uuid, create_engine, func, select, update
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 from sqlalchemy.pool import StaticPool
 
@@ -378,6 +378,71 @@ def test_analytics_figures():
     assert len(client.get("/admin/lfd/analytics/retention", params={"weeks": 4}).json()["cohorts"]) == 4
     names = [i["name"] for i in client.get("/admin/lfd/analytics/events").json()["items"]]
     assert sorted(names) == ["app_open", "lesson_done"]
+
+
+def test_users_overview_and_the_users_in_it():
+    from lfd_analytics import Analytics
+
+    engine = make_engine()
+    analytics = Analytics(engine)
+    analytics.create()
+    now = datetime.now(timezone.utc)
+    with engine.begin() as conn:
+        conn.execute(analytics.table.insert(), [
+            {"who": "2", "name": "app_open", "at": now},
+            {"who": "2", "name": "lesson_done", "at": now},
+            {"who": "i:x", "name": "app_open", "at": now},
+            {"who": "1", "name": "app_open", "at": now - timedelta(days=3)},
+            {"who": "99", "name": "app_open", "at": now},  # no such user: not in the table
+        ])
+
+    def activity(session, start, end, bucket):
+        # User 3 learned five cards two days ago, user 2 one card now: one row per user and bucket.
+        day = bucket(User.created_at)
+        rows = session.execute(
+            select(User.id, day, func.count()).where(User.id.in_([2, 3]), User.created_at >= start).group_by(User.id, day)
+        ).all()
+        return {"Cards learned": [(uid, b, 5 if uid == 3 else 1) for uid, b, _n in rows]}
+
+    client, _ = client_for(engine=engine, analytics=analytics, user_activity=activity)
+    week = client.get("/admin/lfd/users/overview", params={"period": "7"}).json()
+    assert week["unit"] == "day" and len(week["labels"]) == 7 and week["has_analytics"] is True
+    lines = {s["key"]: s for s in week["series"]}
+    assert list(lines) == ["users", "active", "signed_in", "new", "Cards learned"]
+    assert lines["users"]["total"] == 4 and lines["users"]["data"][0] == 1 and lines["users"]["data"][-1] == 4
+    assert (lines["active"]["total"], lines["signed_in"]["total"], lines["new"]["total"]) == (4, 3, 3)
+    assert lines["active"]["data"][-1] == 3 and lines["signed_in"]["data"][-1] == 2
+    assert lines["Cards learned"]["total"] == 6 and lines["Cards learned"]["axis"] == "count"
+
+    today = client.get("/admin/lfd/users/overview", params={"period": "today"}).json()
+    assert today["unit"] == "hour" and len(today["labels"]) == now.hour + 1
+    assert {s["key"]: s["total"] for s in today["series"]}["new"] == 1
+    assert client.get("/admin/lfd/users/overview", params={"period": "12"}).status_code == 422
+
+    people = client.get("/admin/lfd/users/active", params={"period": "7"}).json()
+    assert people["total"] == 4 and people["labels"] == ["Cards learned"]
+    by_id = {u["id"]: u for u in people["items"]}
+    assert (by_id[2]["events"], by_id[2]["active_days"], by_id[2]["new"]) == (2, 1, True)
+    assert by_id[2]["activity"] == {"Cards learned": 1} and by_id[1]["new"] is False
+    assert by_id[3]["events"] == 0 and by_id[3]["last_active"][:10] == (now - timedelta(days=2)).date().isoformat()
+    # The latest first; user 1 was last seen three days ago.
+    assert people["items"][-1]["id"] == 1
+    top = client.get("/admin/lfd/users/active", params={"period": "7", "sort": "Cards learned", "limit": 1}).json()
+    assert [u["id"] for u in top["items"]] == [3] and top["total"] == 4
+    second = client.get("/admin/lfd/users/active", params={"period": "7", "sort": "Cards learned", "limit": 1, "skip": 1}).json()
+    assert [u["id"] for u in second["items"]] == [2]
+    oldest = client.get("/admin/lfd/users/active", params={"period": "7", "sort": "created_at", "dir": "asc"}).json()
+    assert oldest["items"][0]["id"] == 1
+    assert [u["id"] for u in client.get("/admin/lfd/users/active", params={"period": "today"}).json()["items"]][:1] != [1]
+    assert client.get("/admin/lfd/users/active", params={"sort": "nope"}).status_code == 400
+
+
+def test_users_overview_without_analytics_or_own_figures():
+    client, _ = client_for()
+    body = client.get("/admin/lfd/users/overview", params={"period": "30"}).json()
+    assert [s["key"] for s in body["series"]] == ["users", "new"] and body["has_analytics"] is False
+    people = client.get("/admin/lfd/users/active", params={"period": "30"}).json()
+    assert sorted(u["id"] for u in people["items"]) == [2, 3, 4] and people["items"][0]["events"] is None
 
 
 def test_analytics_is_a_404_without_it():

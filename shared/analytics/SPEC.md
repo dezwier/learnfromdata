@@ -27,6 +27,7 @@ One row per event in `lfd_events`: `who`, `name`, `at` (UTC), `props`, `platform
 | --- | --- |
 | Active people | per UTC day over 30, 90 or 365 days; today, the last 7 and the last 30 days; stickiness (today ÷ 30 days). Optionally signed-in people only |
 | Coming back | weekly cohorts: people by the week they were first seen (Monday to Sunday, UTC), and the share active again in each week after, for 8 weeks |
+| Users | per period (today by the hour, 7 to 365 days by the day): active people and the signed-in ones, and the signed-in people of the period with their days, events and latest event (`activity`, `people`) |
 | Events | each event of the last 7 or 30 days: people, times, and people in the period before |
 
 ## In the app's API

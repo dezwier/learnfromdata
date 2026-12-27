@@ -96,6 +96,23 @@ def _day(value: Any) -> date:
     return datetime.fromisoformat(str(value)).date()
 
 
+def _moment(value: Any) -> datetime:
+    return value if isinstance(value, datetime) else datetime.fromisoformat(str(value))
+
+
+def bucket_key(value: Any, unit: str = "day") -> str:
+    """A day or hour as the database gave it, as "2026-12-09" or "2026-12-09T14"."""
+    if unit == "hour":
+        if isinstance(value, datetime):
+            return value.strftime("%Y-%m-%dT%H")
+        if isinstance(value, date):
+            return value.isoformat() + "T00"
+        return str(value)[:13].replace(" ", "T")
+    if isinstance(value, datetime):
+        return value.date().isoformat()
+    return value.isoformat() if isinstance(value, date) else str(value)[:10]
+
+
 def _monday(day: date) -> date:
     return day - timedelta(days=day.weekday())
 
@@ -214,6 +231,48 @@ class Analytics:
         q = select(t.c.who, func.min(t.c.at)).group_by(t.c.who)
         with self.engine.connect() as conn:
             return {who: _day(first) for who, first in conn.execute(q)}
+
+    def _bucket_expr(self, unit: str):
+        """The UTC day or hour of `at` ("day" or "hour")."""
+        if unit != "hour":
+            return self._day_expr()
+        at = self.table.c.at
+        if self.engine.dialect.name == "postgresql":
+            return func.date_trunc("hour", func.timezone("UTC", at))
+        return func.strftime("%Y-%m-%dT%H", at)
+
+    def activity(self, start: datetime, end: datetime, unit: str = "day") -> dict[str, Any]:
+        """People with an event from `start` up to `end`, per UTC day or hour (`unit`): everyone
+        and the signed-in ones, as {bucket: people} with buckets "2026-12-09" or "2026-12-09T14",
+        and how many different people that is over the whole window."""
+        t = self.table
+        bucket = self._bucket_expr(unit)
+        q = select(t.c.who, bucket).where(t.c.at >= _utc(start), t.c.at < _utc(end)).group_by(t.c.who, bucket)
+        people: dict[str, int] = defaultdict(int)
+        signed_in: dict[str, int] = defaultdict(int)
+        whos: set[str] = set()
+        with self.engine.connect() as conn:
+            for who, value in conn.execute(q):
+                key = bucket_key(value, unit)
+                people[key] += 1
+                if not who.startswith(INSTALL_PREFIX):
+                    signed_in[key] += 1
+                whos.add(who)
+        return {
+            "people": dict(people), "signed_in": dict(signed_in), "total_people": len(whos),
+            "total_signed_in": sum(1 for w in whos if not w.startswith(INSTALL_PREFIX)),
+        }
+
+    def people(self, start: datetime, end: datetime) -> dict[str, dict[str, Any]]:
+        """The signed-in people with an event from `start` up to `end`:
+        {who: {events, days (UTC days with one), last (the latest, UTC)}}."""
+        t = self.table
+        q = (select(t.c.who, func.count(), func.count(self._day_expr().distinct()), func.max(t.c.at))
+             .where(t.c.at >= _utc(start), t.c.at < _utc(end), ~t.c.who.like(INSTALL_PREFIX + "%"))
+             .group_by(t.c.who))
+        with self.engine.connect() as conn:
+            return {who: {"events": n, "days": days, "last": _utc(_moment(last))}
+                    for who, n, days, last in conn.execute(q)}
 
     def active(self, days: int = 30, signed_in_only: bool = False) -> dict[str, Any]:
         """Active people per day for the last `days`, and DAU / WAU / MAU as of today."""

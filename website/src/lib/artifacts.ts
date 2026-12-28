@@ -70,9 +70,9 @@ export const artifacts: Artifact[] = [
   {
     slug: "pregnancy",
     topic: "Health",
-    title: "From Conception to Birth",
+    title: "Baby: from Planning to the First Birthday",
     blurb:
-      "Forty weeks on one scroll: watch the baby grow from a single cell to a newborn, with what changes in your body, the scans and tests, what to eat and avoid, and when to call.",
+      "One timeline from three months before conception to the first birthday: watch the baby grow week by week, and see what to prepare when, from folic acid to the hospital bag. Log in to keep your own photos, notes and blood values on it.",
   },
   {
     slug: "architecture",

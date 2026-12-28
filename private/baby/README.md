@@ -38,7 +38,7 @@ Service `private-baby` in the `learnfromdata` project: root directory `/private/
 cd private/baby
 pip install -r requirements.txt
 pytest -q
-uvicorn app.main:app --port 8010      # no login locally: one user, "local"
+BABY_PAGE=../../artifacts/pregnancy uvicorn app.main:app --port 8010
 ```
 
-Then serve `artifacts/pregnancy/` and open it with `?api=http://127.0.0.1:8010/api`.
+Then open http://127.0.0.1:8010/: the page with the journal, as one user, "local" (no login locally).

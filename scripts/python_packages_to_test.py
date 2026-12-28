@@ -14,7 +14,7 @@ from pathlib import Path
 import tomllib
 
 ROOT = Path(__file__).resolve().parent.parent
-PRIVATE = ["private/accounting", "private/auth", "private/code", "private/platform"]
+PRIVATE = ["private/accounting", "private/auth", "private/baby", "private/code", "private/platform"]
 # A change to any of these runs every package's tests.
 ALL_IF = (
     "shared/ci/ruff.toml",

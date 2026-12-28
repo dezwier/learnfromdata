@@ -164,6 +164,11 @@ def update_entry(jid: str, eid: str, day: str | None, data: dict | None) -> dict
         return _entry(c.execute("SELECT * FROM entries WHERE id = ?", (eid,)).fetchone())
 
 
+def count_entries(jid: str) -> int:
+    with conn() as c:
+        return c.execute("SELECT COUNT(*) AS n FROM entries WHERE journal = ?", (jid,)).fetchone()["n"]
+
+
 def delete_entry(jid: str, eid: str) -> bool:
     with conn() as c:
         done = c.execute("DELETE FROM entries WHERE id = ? AND journal = ?", (eid, jid)).rowcount > 0

@@ -36,6 +36,8 @@ KINDS = ("note", "todo", "measure", "tick")  # "photo" entries are made by /api/
 MAX_DATA = 20_000          # bytes of an entry's JSON
 MAX_UPLOAD = 15 * 1024 * 1024
 MAX_SIDE = 1600
+MAX_ENTRIES = 5000        # per journal, photos included: anyone signed in can start one
+MAX_MEMBERS = 6
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
@@ -190,6 +192,8 @@ class MemberIn(BaseModel):
 @app.post("/api/journal/members")
 def add_member(body: MemberIn, request: Request) -> dict:
     _, jid = my_journal(request)
+    if len(store.journal(jid)["members"]) >= MAX_MEMBERS:
+        raise HTTPException(409, f"A journal has at most {MAX_MEMBERS} people")
     if not store.add_member(jid, body.email):
         raise HTTPException(409, "That address already has a journal")
     return store.journal(jid)
@@ -233,6 +237,11 @@ class EntryPatch(BaseModel):
         return _day(v) if v else None
 
 
+def _room(jid: str) -> None:
+    if store.count_entries(jid) >= MAX_ENTRIES:
+        raise HTTPException(409, "This journal is full")
+
+
 def _fits(data: dict | None) -> None:
     if data is not None and len(json.dumps(data)) > MAX_DATA:
         raise HTTPException(413, "Too long")
@@ -242,6 +251,7 @@ def _fits(data: dict | None) -> None:
 def add_entry(body: EntryIn, request: Request) -> dict:
     email, jid = my_journal(request)
     _fits(body.data)
+    _room(jid)
     if body.kind == "tick" and not isinstance(body.data.get("key"), str):
         raise HTTPException(422, "A tick names its item")
     return store.add_entry(jid, body.kind, body.day, body.data, email)
@@ -276,6 +286,7 @@ async def add_photo(request: Request, file: UploadFile = File(...), day: str = F
         day = _day(day)
     except ValueError:
         raise HTTPException(422, "a day is YYYY-MM-DD")
+    _room(jid)
     raw = await file.read(MAX_UPLOAD + 1)
     if len(raw) > MAX_UPLOAD:
         raise HTTPException(413, "Photos can be up to 15 MB")
@@ -302,3 +313,10 @@ def photo(eid: str, request: Request) -> FileResponse:
     if not path.is_file():
         raise HTTPException(404, "Not found")
     return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})
+
+
+# Locally only: serve the page itself (artifacts/pregnancy) next to the API, as nginx does online.
+if not GATE_SECRET and os.getenv("BABY_PAGE"):
+    from fastapi.staticfiles import StaticFiles
+
+    app.mount("/", StaticFiles(directory=os.environ["BABY_PAGE"], html=True), name="page")

@@ -14,6 +14,7 @@ a login check. Old `learnfromdata.ai/private/...` links redirect there.
 | `platform/` | `private-platform` | App Monitoring: `private.learnfromdata.ai/monitoring/<app>/`, admins only (hidden from the public for now) |
 | `code/` | `private-code` | `private.learnfromdata.ai/code/` (Code Analysis, lines of code over time), admins only for now, see `code/README.md` |
 | `bank/` | `private-bank` | `private.learnfromdata.ai/bank/`: your KBC accounts (Enable Banking), admins only, see `bank/README.md` |
+| `baby/` | `private-baby` | `private.learnfromdata.ai/baby/`: the Baby timeline (`artifacts/pregnancy/`, the same files as the public artifact), open to everyone; signed in, a family's own journal on it (photos, notes, to-dos, blood values, shared with a partner), see `baby/README.md` |
 | `rides/` | none: static files in the website image (`learnfromdata-web`) | `private.learnfromdata.ai/rides/`: Ride Map, open to everyone (an example rider's travels for visitors, their own Cycle Travels rides once signed in), see `rides/README.md` |
 
 ## App Monitoring and Admin: two apps
@@ -86,6 +87,7 @@ Secrets live only in Railway variables, never in git:
 
 - `private-auth`: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `PRIVATE_SESSION_KEY`, `PRIVATE_ADMINS`
 - `private-accounting`: `PRIVATE_GATE_SECRET`, `ACCOUNTING_SECRET` (Fernet key for users' Yuki keys), and a volume on `/data` (users connect their own Yuki key in the app)
+- `private-baby`: `PRIVATE_GATE_SECRET`, optionally `BABY_SEED`, and a volume on `/data` (journals and photos)
 - `private-bank`: `PRIVATE_GATE_SECRET`, `ENABLEBANKING_APP_ID`, `ENABLEBANKING_PRIVATE_KEY`, and a volume on `/data`
 - `learnfromdata-web`: `PRIVATE_GATE_SECRET` (same value as on `private-accounting`)
 

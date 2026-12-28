@@ -13,6 +13,7 @@ export const privateApps: { slug: string; title: string; wide?: boolean }[] = [
   { slug: "code", title: "Code Analysis" },
   { slug: "rides", title: "Cycle Travels", wide: true },
   { slug: "bank", title: "Bank" },
+  { slug: "baby", title: "Baby" },
 ];
 
 // ---- The studio's apps, for two separate apps that both switch between them:

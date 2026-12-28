@@ -114,7 +114,8 @@ def test_leaving_and_last_member(client):
 
 def test_entry_rules(client):
     journal(client)
-    post = lambda body: client.post("/api/entries", json=body, headers=h(A))
+    def post(body):
+        return client.post("/api/entries", json=body, headers=h(A))
     assert post({"kind": "diary", "day": "2027-01-01", "data": {}}).status_code == 422
     assert post({"kind": "note", "day": "01/01/2027", "data": {}}).status_code == 422
     assert post({"kind": "photo", "day": "2027-01-01", "data": {}}).status_code == 422  # photos go through /photos
@@ -128,7 +129,8 @@ def test_entry_rules(client):
 
 def test_a_tick_replaces_the_earlier_tick_for_that_item(client):
     journal(client)
-    post = lambda done: client.post("/api/entries", json={"kind": "tick", "day": "2027-01-01", "data": {"key": "folic", "done": done}}, headers=h(A)).json()
+    def post(done):
+        return client.post("/api/entries", json={"kind": "tick", "day": "2027-01-01", "data": {"key": "folic", "done": done}}, headers=h(A)).json()
     first, second = post(True), post(False)
     assert first["id"] == second["id"]
     ticks = [e for e in client.get("/api/me", headers=h(A)).json()["journal"]["entries"] if e["kind"] == "tick"]
@@ -159,7 +161,8 @@ def test_photo_is_resized_and_stripped(client, tmp_path):
 
 def test_bad_uploads_store_nothing(client, tmp_path):
     journal(client)
-    up = lambda body: client.post("/api/photos", data={"day": "2027-01-05"}, files={"file": ("a.jpg", body, "image/jpeg")}, headers=h(A))
+    def up(body):
+        return client.post("/api/photos", data={"day": "2027-01-05"}, files={"file": ("a.jpg", body, "image/jpeg")}, headers=h(A))
     assert up(b"not an image").status_code == 400
     assert up(b"x" * (15 * 1024 * 1024 + 1)).status_code == 413
     assert client.get("/api/me", headers=h(A)).json()["journal"]["entries"] == []
@@ -185,3 +188,17 @@ def test_local_mode_without_gate_is_one_user(tmp_path, monkeypatch):
     c = make(tmp_path, monkeypatch)
     assert c.get("/api/me").json()["email"] == "local"
     assert c.post("/api/journal", json={"due": "2027-04-27"}).status_code == 200
+
+
+def test_a_journal_has_limits(client, monkeypatch):
+    from app import main
+    journal(client)
+    monkeypatch.setattr(main, "MAX_MEMBERS", 2)
+    monkeypatch.setattr(main, "MAX_ENTRIES", 1)
+    assert client.post("/api/journal/members", json={"email": B}, headers=h(A)).status_code == 200
+    assert client.post("/api/journal/members", json={"email": C}, headers=h(A)).status_code == 409
+    note = {"kind": "note", "day": "2027-01-01", "data": {"text": "x"}}
+    assert client.post("/api/entries", json=note, headers=h(A)).status_code == 200
+    assert client.post("/api/entries", json=note, headers=h(A)).status_code == 409
+    r = client.post("/api/photos", data={"day": "2027-01-05"}, files={"file": ("a.png", png(40, 30), "image/png")}, headers=h(A))
+    assert r.status_code == 409

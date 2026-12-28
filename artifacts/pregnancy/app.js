@@ -1,11 +1,11 @@
 // The page: one timeline from three months before conception to the first birthday, the drawn
 // baby that follows the scroll, and the guides. Generic for everyone; journal.js adds what a
 // signed-in family keeps (on private.learnfromdata.ai/baby/ only).
-import { W, CHAPTERS, FOOD, CAFF, GAIN, MYTHS, WARN, STAGES, RELIEF, AFTER } from "./content.js?v=2";
-import { BEFORE, OVER, BIRTH, POST, CATS, PREP, HORMONES, MEASURES } from "./journey.js?v=2";
-import { draw, caption, sizeAt, bpmAt, fmtLen, fmtWt, K, clamp, f } from "./art.js?v=2";
-import { buildRows, rowAt, toDay, fromDay, ageText, LMP, CONCEPTION, PHASES } from "./timeline.js?v=2";
-import { initJournal } from "./journal.js?v=2";
+import { W, CHAPTERS, FOOD, CAFF, GAIN, MYTHS, WARN, STAGES, RELIEF, AFTER } from "./content.js?v=3";
+import { BEFORE, OVER, BIRTH, POST, CATS, PREP, HORMONES, MEASURES } from "./journey.js?v=3";
+import { draw, caption, sizeAt, bpmAt, fmtLen, fmtWt, K, clamp, f } from "./art.js?v=3";
+import { buildRows, rowAt, toDay, fromDay, ageText, LMP, CONCEPTION, PHASES } from "./timeline.js?v=3";
+import { initJournal } from "./journal.js?v=3";
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -184,33 +184,28 @@ export function goRow(id, smooth = !reduce) {
   if (view !== "timeline") show("timeline");
   jump(document.getElementById(id), smooth);
 }
-// The stylesheet scrolls smoothly; a jump on load or after a re-render must land at once.
+// The stylesheet scrolls smoothly, but a browser's own smooth scroll over a long page can stop
+// short (the page shifts under it as rows pass), so the glide is ours: eased, about a second, aimed
+// at where the row is on each frame, and dropped the moment the reader scrolls themselves.
+let gliding = 0;
+const KEYS = ["wheel", "touchstart", "keydown", "pointerdown"];
 function jump(el, smooth = false) {
   if (!el) return;
+  cancelAnimationFrame(gliding);
   const root = document.documentElement;
-  if (!smooth) root.style.scrollBehavior = "auto";
-  el.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
-  if (!smooth) requestAnimationFrame(() => (root.style.scrollBehavior = ""));
-  else settle(el);
-}
-// A long smooth scroll can stop short (the browser gives up when the page shifts under it, or
-// another scroll starts): once the page stands still, land on the row at once. Not if the reader
-// took over in the meantime.
-let settling = 0;
-function settle(el) {
-  clearInterval(settling);
-  let last = -1, n = 0;
-  const stop = () => { clearInterval(t); ["wheel", "touchstart", "keydown", "pointerdown"].forEach((k) => removeEventListener(k, stop)); };
-  const t = settling = setInterval(() => {
-    const y = scrollY;
-    if (y === last || ++n > 60) {
-      stop();
-      const off = el.getBoundingClientRect().top - parseFloat(getComputedStyle(el).scrollMarginTop || 0);
-      if (Math.abs(off) > 4 && el.isConnected) jump(el, false);
-    }
-    last = y;
-  }, 150);
-  ["wheel", "touchstart", "keydown", "pointerdown"].forEach((k) => addEventListener(k, stop, { passive: true }));
+  const gap = () => el.getBoundingClientRect().top - (parseFloat(getComputedStyle(el).scrollMarginTop) || 0);
+  const to = (y) => { root.style.scrollBehavior = "auto"; scrollTo(0, y); };
+  const done = () => { cancelAnimationFrame(gliding); KEYS.forEach((k) => removeEventListener(k, done)); requestAnimationFrame(() => (root.style.scrollBehavior = "")); };
+  if (!smooth || Math.abs(gap()) < 2) { to(scrollY + gap()); done(); return; }
+  const from = scrollY, t0 = performance.now(), ms = Math.min(1100, 450 + Math.abs(gap()) / 12);
+  const step = (now) => {
+    const k = Math.min(1, (now - t0) / ms), e = k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+    if (!el.isConnected) return done();
+    to(from + (scrollY + gap() - from) * e);
+    if (k < 1) gliding = requestAnimationFrame(step); else done();
+  };
+  KEYS.forEach((k) => addEventListener(k, done, { passive: true }));
+  gliding = requestAnimationFrame(step);
 }
 export function goToday(smooth) { const r = nowRow(); if (r) goRow(born() && todayOff() === r.from && r.id === "pw1" ? "birth" : r.id, smooth); }
 

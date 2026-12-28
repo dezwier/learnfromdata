@@ -2,9 +2,9 @@
 // shared by the people in one journal. Only on private.learnfromdata.ai/baby/ (and locally, next
 // to private/baby): there the API is at ./api/. Everywhere else the page stays generic and this
 // only offers the way in.
-import { MEASURES } from "./journey.js?v=2";
-import { toDay, fromDay, rowAt } from "./timeline.js?v=2";
-import { S, h, fmtLong, fmtShort, rowOfDay, rowTitle, nowRow, born, birthOff } from "./app.js?v=2";
+import { MEASURES } from "./journey.js?v=3";
+import { toDay, fromDay, rowAt } from "./timeline.js?v=3";
+import { S, h, fmtLong, fmtShort, rowOfDay, rowTitle, nowRow, born, birthOff } from "./app.js?v=3";
 
 const PRIVATE = "https://private.learnfromdata.ai";
 const HOSTED = location.hostname === "private.learnfromdata.ai";

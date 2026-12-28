@@ -4,7 +4,7 @@
 
 **Goal:** Turn the pregnancy page into a timeline from 3 months before conception to the first birthday, with a shared journal for signed-in users.
 
-**Architecture:** The page (`artifacts/pregnancy/`) is static ES modules, served generic at `learnfromdata.ai/artifacts/pregnancy/` and, with the journal, at `private.learnfromdata.ai/baby/app/`. A new service `private/baby/` (FastAPI, SQLite, photos on `/data`) sits behind nginx's `/_who` and the gate header, like Accounting.
+**Architecture:** The page (`artifacts/baby/`) is static ES modules, served generic at `learnfromdata.ai/artifacts/baby/` and, with the journal, at `private.learnfromdata.ai/baby/app/`. A new service `private/baby/` (FastAPI, SQLite, photos on `/data`) sits behind nginx's `/_who` and the gate header, like Accounting.
 
 **Tech Stack:** Plain HTML/CSS/JS modules (no build), FastAPI, sqlite3, Pillow, pytest, nginx.
 
@@ -47,7 +47,7 @@
 
 ### Task 2: Split the page into modules
 
-**Files:** Create `artifacts/pregnancy/art.js` (helpers + illustration, exports `draw(svg, week, t, still)`, `caption(week)`, `sizeAt(week)`, `bpmAt`, `fmtLen`, `fmtWt`), `artifacts/pregnancy/content.js` (exports existing `W, CHAPTERS, FOOD, CAFF, GAIN, MYTHS, CHECKS, WARN, STAGES, RELIEF, AFTER`).
+**Files:** Create `artifacts/baby/art.js` (helpers + illustration, exports `draw(svg, week, t, still)`, `caption(week)`, `sizeAt(week)`, `bpmAt`, `fmtLen`, `fmtWt`), `artifacts/baby/content.js` (exports existing `W, CHAPTERS, FOOD, CAFF, GAIN, MYTHS, CHECKS, WARN, STAGES, RELIEF, AFTER`).
 
 - [ ] Move the code verbatim; check in a browser that `draw` renders weeks 1, 6, 12, 30; commit.
 
@@ -59,14 +59,14 @@
 
 ### Task 4: Timeline page
 
-**Files:** Rewrite `artifacts/pregnancy/index.html`; create `app.js` and `timeline.js` (pure: `rows(due, birth) → [{id, kind, from, to, label, …}]`, `rowOf(day)`), `tests/timeline.test.mjs`.
+**Files:** Rewrite `artifacts/baby/index.html`; create `app.js` and `timeline.js` (pure: `rows(due, birth) → [{id, kind, from, to, label, …}]`, `rowOf(day)`), `tests/timeline.test.mjs`.
 
 - [ ] Tests for `rows`: count and bounds (first row starts `due−266−~91`, last ends `birth+365`), week 12 row holds day `due−280+84`, early birth cuts pregnancy rows, `rowOf(today)`.
 - [ ] Build the page: header with the live baby and date box, phase strip, Baby/Prep/Both switch, Today button, rows with milestones, reference sheets (food, body, warning signs, labour, after birth), scroll to today. Playwright check at 1280 and 390 px, light and dark; commit.
 
 ### Task 5: Journal in the page
 
-**Files:** Create `artifacts/pregnancy/journal.js`; modify `app.js`, `index.html`.
+**Files:** Create `artifacts/baby/journal.js`; modify `app.js`, `index.html`.
 
 - [ ] On the private host (or `?api=` locally) call `/me`; signed out → "Log in" link (`/login?next=/baby/`); no journal → "Start your journal"; else entries render in their rows with Add (note, to-do, measurement, photo), ticks on PREP items, a measurements sheet with charts, a settings sheet (dates, name, partner, delete). On the public host the button links to `private.learnfromdata.ai/baby/`.
 - [ ] Playwright against the local service: create journal, add each kind, reload, see them; commit.

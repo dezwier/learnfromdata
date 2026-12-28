@@ -1,4 +1,4 @@
-"""The journal behind the Baby page (artifacts/pregnancy, shown at private.learnfromdata.ai/baby/).
+"""The journal behind the Baby page (artifacts/baby, shown at private.learnfromdata.ai/baby/).
 
 Anyone who is signed in to the site can keep one journal and share it with a partner: a due date,
 and what they add along the way (notes, to-dos, measurements, photos, ticks). The page itself is
@@ -315,7 +315,7 @@ def photo(eid: str, request: Request) -> FileResponse:
     return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})
 
 
-# Locally only: serve the page itself (artifacts/pregnancy) next to the API, as nginx does online.
+# Locally only: serve the page itself (artifacts/baby) next to the API, as nginx does online.
 if not GATE_SECRET and os.getenv("BABY_PAGE"):
     from fastapi.staticfiles import StaticFiles
 

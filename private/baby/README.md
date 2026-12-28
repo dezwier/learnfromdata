@@ -1,6 +1,6 @@
 # Baby journal
 
-The service behind the personal part of the Baby page (`artifacts/pregnancy/`), shown at
+The service behind the personal part of the Baby page (`artifacts/baby/`), shown at
 `private.learnfromdata.ai/baby/`. The page itself is static and generic. Anyone signed in to the
 site can start one journal and share it with a partner; this service keeps what they add.
 
@@ -38,7 +38,7 @@ Service `private-baby` in the `learnfromdata` project: root directory `/private/
 cd private/baby
 pip install -r requirements.txt
 pytest -q
-BABY_PAGE=../../artifacts/pregnancy uvicorn app.main:app --port 8010
+BABY_PAGE=../../artifacts/baby uvicorn app.main:app --port 8010
 ```
 
 Then open http://127.0.0.1:8010/: the page with the journal, as one user, "local" (no login locally).

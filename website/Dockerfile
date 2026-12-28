@@ -15,7 +15,7 @@ RUN npm ci
 COPY artifacts/ /app/artifacts/
 COPY website/ ./
 # prebuild copies ../artifacts/<slug>/ into public/artifacts/<slug>/
-RUN npm run build && test -f dist/artifacts/budget/index.html && test -f dist/artifacts/dino-tree/index.html && test -f dist/artifacts/dog-breeds/embed/model/finetuned.onnx && test -f dist/artifacts/dog-breeds/embed/train/predict.py && test -f dist/artifacts/pregnancy/embed/journal.js
+RUN npm run build && test -f dist/artifacts/budget/index.html && test -f dist/artifacts/dino-tree/index.html && test -f dist/artifacts/dog-breeds/embed/model/finetuned.onnx && test -f dist/artifacts/dog-breeds/embed/train/predict.py && test -f dist/artifacts/baby/embed/journal.js
 
 # The admin UI (private/admin): served by this nginx on the private host only, after the login.
 FROM --platform=linux/amd64 node:22-alpine AS admin
@@ -35,9 +35,9 @@ COPY --from=admin /app/private/admin/dist /usr/share/nginx/admin
 COPY --from=admin /app/private/admin/dist-hub /usr/share/nginx/hub
 # Ride Map (private/rides): static files, served on the private host at /rides/app/.
 COPY private/rides/ /usr/share/nginx/rides/
-# Baby: the pregnancy artifact once more, served on the private host at /baby/app/ next to its
+# Baby: the baby artifact once more, served on the private host at /baby/app/ next to its
 # journal (private/baby), so a signed-in family can keep photos, notes and values on it.
-COPY --from=build /app/website/dist/artifacts/pregnancy/embed /usr/share/nginx/baby
+COPY --from=build /app/website/dist/artifacts/baby/embed /usr/share/nginx/baby
 COPY website/nginx.conf /etc/nginx/conf.d/default.conf
 COPY website/start.sh /start.sh
 

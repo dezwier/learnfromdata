@@ -202,8 +202,8 @@ async def neural_net(browser, theme):
     return stage(theme, "#4a63c9", body)
 
 
-async def pregnancy(browser, theme):
-    async with Page(browser, "/artifacts/pregnancy/embed/index.html", 1100, theme) as p:
+async def baby(browser, theme):
+    async with Page(browser, "/artifacts/baby/embed/index.html", 1100, theme) as p:
         art = await p.lift("#heroart")
     return stage(theme, "#d47a8c", f"""<img class="abs shadow" src="{art}" style="left:50%;top:50%;width:760px;transform:translate(-50%,-50%)">""")
 
@@ -340,7 +340,7 @@ APPS = {
     "budget": budget,
     "israel-palestine": israel_palestine,
     "neural-net": neural_net,
-    "pregnancy": pregnancy,
+    "baby": baby,
     "brain": brain,
     "llm": llm,
     "health": health,

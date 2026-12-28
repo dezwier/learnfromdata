@@ -68,7 +68,7 @@ export const artifacts: Artifact[] = [
       "A real human brain to turn around and open up. Click any of 46 parts to see what it does, follow a signal from the eye to the hand, watch the body clock reset itself, and zoom in to the single neuron.",
   },
   {
-    slug: "pregnancy",
+    slug: "baby",
     topic: "Health",
     title: "Baby: from Planning to the First Birthday",
     blurb:
@@ -114,7 +114,7 @@ export const sitePages: Artifact[] = [
 // build). Private apps (signed in as the owner only: App Monitoring, Code Analysis, Admin, Bank;
 // APPS in private/auth/app.py) are shown after PRIVATE_AFTER.
 const order = [
-  "neural-net", "dog-breeds", "llm", "budget", "israel-palestine", "dino-tree", "brain", "pregnancy", "health",
+  "neural-net", "dog-breeds", "llm", "budget", "israel-palestine", "dino-tree", "brain", "baby", "health",
   "rides", "architecture", "accounting",
 ];
 export const PRIVATE_AFTER = "accounting";

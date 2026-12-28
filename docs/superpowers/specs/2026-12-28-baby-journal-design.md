@@ -38,14 +38,14 @@ guide; anyone signed in can keep their own journal, shared with a partner.
    phone has its own journal. Rejected: the point is one journal for two people.
 2. **Public page calling a journal API with CORS.** One address, but any script on
    learnfromdata.ai could then read the journal, against how the private host is set up.
-3. **Chosen: the same page in two homes.** `learnfromdata.ai/artifacts/pregnancy/` stays generic.
+3. **Chosen: the same page in two homes.** `learnfromdata.ai/artifacts/baby/` stays generic.
    `private.learnfromdata.ai/baby/` serves the same files next to a small journal service
    (`private-baby`), like Ride Map and Accounting: open to everyone, personal once signed in.
    "Log in" on the public page leads there.
 
 ## Design
 
-**Page** (`artifacts/pregnancy/`, slug kept so links hold): `index.html` (shell, styles),
+**Page** (`artifacts/baby/`, slug kept so links hold): `index.html` (shell, styles),
 `content.js` (all generic text), `art.js` (the existing drawn baby), `app.js` (timeline, dates),
 `journal.js` (signed-in features). Title "Baby: from planning to first birthday".
 

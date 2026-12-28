@@ -23,5 +23,5 @@ jobs:
           cache-dependency-path: website/package-lock.json
       - run: npm ci
       - run: npm run build
-      # The Baby timeline's row logic (artifacts/pregnancy/timeline.js).
-      - run: node --test ../artifacts/pregnancy/tests/timeline.test.mjs
+      # The Baby timeline's row logic (artifacts/baby/timeline.js).
+      - run: node --test ../artifacts/baby/tests/timeline.test.mjs

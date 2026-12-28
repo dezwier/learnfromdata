@@ -59,8 +59,12 @@
 
 <dialog id="upload">
   <form id="upload-form" method="dialog" novalidate>
-    <h2 tabindex="-1" autofocus>Upload receipts to Yuki</h2>
-    <p class="muted">They go to the purchase folder. Your accountant books them from there.</p>
+    <h2 tabindex="-1" autofocus>Upload to Yuki</h2>
+    <div class="seg" id="upload-kind" role="radiogroup" aria-label="Kind of invoice">
+      <label><input type="radio" name="kind" value="purchase" checked><span>Purchase</span></label>
+      <label><input type="radio" name="kind" value="sales"><span>Sales</span></label>
+    </div>
+    <p class="muted" id="upload-intro"></p>
     <p class="up-for" id="upload-for" hidden></p>
     <label><span class="label-row">Files <span class="muted">· PDF or photo, max 15 MB each</span></span>
       <span class="drop" id="upload-drop">
@@ -71,7 +75,7 @@
     </label>
     <p class="ai-note" id="upload-ai" hidden></p>
     <div id="upload-list" class="up-list"></div>
-    <label>Paid with
+    <label id="upload-method-row">Paid with
       <select name="paymentMethod" id="upload-method"></select>
     </label>
     <div id="upload-msg" hidden></div>
@@ -103,7 +107,7 @@
         <fieldset class="access">
           <legend>Access</legend>
           <label class="radio"><input type="radio" name="write" value="0" checked><span><b>Read only</b><small>Charts, bank, invoices and checks. Nothing is ever sent to Yuki.</small></span></label>
-          <label class="radio"><input type="radio" name="write" value="1"><span><b>Read and upload</b><small>Also lets you upload receipts to your purchase folder.</small></span></label>
+          <label class="radio"><input type="radio" name="write" value="1"><span><b>Read and upload</b><small>Also lets you upload receipts and sales invoices to Yuki.</small></span></label>
         </fieldset>
       </div>
       <div id="conn-exact" class="fields" hidden>

@@ -12,8 +12,8 @@ class FakeLedger:
     def payment_methods(self):
         return [{"id": 10, "name": "Privé betaald (onkosten nota)"}, {"id": 4, "name": "Bancontact"}]
 
-    def upload(self, admin_id, name, data, amount, method, remarks):
-        self.uploads.append((admin_id, name, data, amount, method, remarks))
+    def upload(self, admin_id, name, data, amount, method, remarks, kind="purchase"):
+        self.uploads.append((admin_id, name, data, amount, method, remarks) + ((kind,) if kind != "purchase" else ()))
         return "doc-1"
 
 
@@ -30,6 +30,19 @@ def test_upload_defaults_to_private_payment(monkeypatch):
                       data={"amount": "88", "remarks": " via RC "})
     assert res.status_code == 200, res.text
     assert fake.uploads == [("adm", "bon.pdf", b"%PDF", 88.0, 10, "via RC")]
+
+
+def test_upload_a_sales_invoice(monkeypatch):
+    fake, client = setup(monkeypatch)
+    pdf = {"file": ("factuur-12.pdf", b"%PDF", "application/pdf")}
+    # No payment method to choose: whatever the page sends is left out.
+    res = client.post("/api/adm/upload", files=pdf, data={"amount": "1210", "kind": "sales", "paymentMethod": "99"})
+    assert res.status_code == 200, res.text
+    assert fake.uploads == [("adm", "factuur-12.pdf", b"%PDF", 1210.0, 0, "", "sales")]
+    assert client.post("/api/adm/upload", files=pdf, data={"amount": "5", "kind": "other"}).status_code == 400
+    # A payment going out is never for a sales invoice.
+    bad = client.post("/api/adm/upload", files=pdf, data={"amount": "5", "kind": "sales", "match": "bank:aaaaaaaaaaaa"})
+    assert bad.status_code == 400 and len(fake.uploads) == 1
 
 
 def test_upload_rejects_bad_input(monkeypatch):

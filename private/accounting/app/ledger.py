@@ -50,7 +50,8 @@ class Ledger(Protocol):
 
     def payment_methods(self) -> list[dict]: ...
 
-    def upload(self, company: str, name: str, data: bytes, amount: float, method: int, remarks: str) -> str: ...
+    def upload(self, company: str, name: str, data: bytes, amount: float, method: int, remarks: str,
+               kind: str = "purchase") -> str: ...
 
 
 PLATFORM_NAMES = {"yuki": "Yuki", "exact": "Exact Online", "demo": "the demo books"}

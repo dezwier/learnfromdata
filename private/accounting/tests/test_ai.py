@@ -285,3 +285,10 @@ def test_usage_route_for_the_platform(monkeypatch, tmp_path):
     assert res.status_code == 200 and res.json()["app"] == "accounting"
     assert any(r["feature"] == "accounting_question" for r in res.json()["rows"])
     assert c.get("/api/v1/internal/llm-usage", headers={"x-usage-key": "uk"}).status_code == 403  # the gate first
+
+
+def test_a_sales_invoice_is_read_for_its_customer():
+    from app import ai
+
+    assert "sales invoice" in ai.SALES_PROMPT and "the customer's name" in ai.SALES_PROMPT and "sold" in ai.SALES_PROMPT
+    assert "seller" not in ai.SALES_PROMPT and "bought" not in ai.SALES_PROMPT

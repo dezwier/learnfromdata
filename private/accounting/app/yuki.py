@@ -31,7 +31,8 @@ SOAP_NS = "http://schemas.xmlsoap.org/soap/envelope/"
 WRITE_PREFIXES = ("Upload", "Process", "Set", "Delete", "Update", "Create", "Add")
 ALLOWED_WRITES = frozenset({"UploadDocumentWithData"})
 
-PURCHASE_FOLDER = 1
+PURCHASE_FOLDER, SALES_FOLDER = 1, 2
+NO_PAYMENT = 0  # a sales invoice: the customer pays, nothing to say about how
 PRIVATE_PAYMENT = 10  # "Privé betaald (onkosten nota)"
 
 
@@ -301,7 +302,6 @@ class YukiClient:
 
 
 # -- adapter: Yuki -> the neutral shapes of ledger.py ----------------------------
-SALES_FOLDER, PURCHASE_FOLDER = 2, 1
 
 
 def _day(value: str | None) -> str:
@@ -407,5 +407,8 @@ class YukiLedger:
             if str(r.get("ID", "")).isdigit()
         ]
 
-    def upload(self, company: str, name: str, data: bytes, amount: float, method: int, remarks: str) -> str:
+    def upload(self, company: str, name: str, data: bytes, amount: float, method: int, remarks: str,
+               kind: str = "purchase") -> str:
+        if kind == "sales":
+            return self.client.upload_document(company, name, data, amount, NO_PAYMENT, remarks, SALES_FOLDER)
         return self.client.upload_document(company, name, data, amount, method, remarks)

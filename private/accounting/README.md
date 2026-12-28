@@ -82,6 +82,8 @@ account's own code again.
 
 The app only reads, with one exception: for Yuki connections set to **Read and upload**, **Upload**
 sends a purchase document to Yuki with a payment method such as "Privé betaald (onkosten nota)".
+Its **Purchase / Sales** switch sends an invoice you sent a customer to the sales folder instead (no
+payment method; AI help reads the customer instead of the supplier).
 **Upload invoice** on a payment nobody booked yet (a bank line, a supplier paid without an invoice, a
 booking on the unknown account) uploads the same way, with the payment's amount and a note on it.
 **Link invoice** picks one already in the books instead (not booked yet, or booked and still open;

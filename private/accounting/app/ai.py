@@ -127,6 +127,12 @@ Reply with JSON:
  "description": what was bought, in at most 8 words, in the document's language,
  "confidence": "high", "medium" or "low" for the total}
 Never guess a number you cannot read: use null."""
+# A sales invoice (the company sent it): the same answer, with the customer where the supplier goes.
+SALES_PROMPT = (
+    RECEIPT_PROMPT.replace("Read this purchase invoice or receipt for", "Read this sales invoice, sent to a customer by")
+    .replace("the seller's name", "the customer's name (the buyer, not the company that sent the invoice)")
+    .replace("what was bought", "what was sold")
+)
 
 
 def _pages(name: str, data: bytes) -> tuple[list[bytes], str]:
@@ -165,9 +171,9 @@ def _pages(name: str, data: bytes) -> tuple[list[bytes], str]:
     return out, ""
 
 
-def read_receipt(name: str, data: bytes, *, user: str) -> dict:
+def read_receipt(name: str, data: bytes, *, user: str, sales: bool = False) -> dict:
     images, text = _pages(name, data)
-    prompt = RECEIPT_PROMPT + (f"\n\nThe document (UBL/XML e-invoice):\n{text}" if text else "")
+    prompt = (SALES_PROMPT if sales else RECEIPT_PROMPT) + (f"\n\nThe document (UBL/XML e-invoice):\n{text}" if text else "")
     raw = _json(prompt, feature=FEATURE_RECEIPT, user=user, images=images, max_output_tokens=1500)
     total = _num(raw.get("total"))
     out = {

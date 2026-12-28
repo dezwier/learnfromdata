@@ -125,6 +125,16 @@ def test_network_error_becomes_yuki_error():
         yc.administrations()
 
 
+def test_a_sales_invoice_goes_to_the_sales_folder_without_a_payment_method():
+    from app.yuki import YukiLedger
+
+    seen = []
+    yc = make_client([ok("Authenticate", "s1"), ok("UploadDocumentWithData", "doc-2")], seen)
+    assert YukiLedger(yc).upload("adm", "factuur.pdf", b"%PDF", 1210.0, 10, "", kind="sales") == "doc-2"
+    body = seen[1].content.decode()
+    assert "<folder>2</folder>" in body and "<paymentMethod>0</paymentMethod>" in body
+
+
 def test_read_only_client_refuses_upload():
     import pytest
     from app.yuki import YukiError

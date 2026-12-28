@@ -5,7 +5,7 @@ connects their own books: Yuki with an access key (read-only or with uploads), o
 by signing in there (read-only). Secrets are stored encrypted (app/connections.py) and never
 sent back to the browser. Everything below works on the neutral shapes of app/ledger.py.
 Run locally with `make run`, then open http://127.0.0.1:8000.
-The only write is uploading a purchase document to Yuki, for connections that allow it.
+The only write is uploading a purchase or sales document to Yuki, for connections that allow it.
 Billing (lfd-billing, Stripe) is built in but off: everything is free.
 """
 
@@ -571,12 +571,16 @@ async def upload(
     amount: float = Form(...),
     paymentMethod: int = Form(PRIVATE_PAYMENT),
     remarks: str = Form(""),
+    kind: str = Form("purchase"),
     match: str = Form(""),
     matchDay: str = Form(""),
     matchAmount: float = Form(0),
     matchText: str = Form(""),
 ) -> dict:
-    """Uploads a purchase document (Yuki only). This is the only write the app does.
+    """Uploads a purchase or a sales document (Yuki only). This is the only write the app does.
+
+    `kind`: "purchase" (a receipt or supplier invoice, with how it was paid) or "sales" (an invoice
+    you sent a customer: it goes to the sales folder, without a payment method).
 
     `match`: the payment it is the invoice for (a bank line or check item, see payment_matches),
     remembered for the person signed in so the app shows it as matched until it is booked."""
@@ -593,12 +597,17 @@ async def upload(
         raise HTTPException(400, "The file is larger than 15 MB")
     if amount <= 0:
         raise HTTPException(400, "Enter the invoice amount")
-    if paymentMethod not in {m["id"] for m in payment_methods()}:
+    if kind not in ("purchase", "sales"):
+        raise HTTPException(400, "Unknown kind of invoice")
+    if kind == "purchase" and paymentMethod not in {m["id"] for m in payment_methods()}:
         raise HTTPException(400, "Unknown payment method")
-    if match and not _MATCH_LINE.fullmatch(match):
+    if match and (kind == "sales" or not _MATCH_LINE.fullmatch(match)):  # a payment going out is for a purchase
         raise HTTPException(400, "Unknown payment")
     name, data = shrink_photo(name, data)
-    result = ledger().upload(admin_id, name, data, amount, paymentMethod, remarks.strip())
+    if kind == "sales":
+        result = ledger().upload(admin_id, name, data, amount, 0, remarks.strip(), kind="sales")
+    else:
+        result = ledger().upload(admin_id, name, data, amount, paymentMethod, remarks.strip())
     clear_cache()
     if match and v.email:
         doc = result if isinstance(result, str) and _FILE_ID.fullmatch(result) else ""
@@ -1205,8 +1214,9 @@ def _ai_viewer() -> Viewer:
 
 
 @app.post("/api/ai/receipt")
-async def ai_receipt(file: UploadFile = File(...)) -> dict:
-    """Reads supplier, date, number, total and VAT from a receipt, to prefill the upload."""
+async def ai_receipt(file: UploadFile = File(...), kind: str = Form("purchase")) -> dict:
+    """Reads supplier (the customer, for a sales invoice), date, number, total and VAT from a receipt,
+    to prefill the upload."""
     v = _ai_viewer()
     name = Path(file.filename or "").name
     if not name.lower().endswith(UPLOAD_TYPES):
@@ -1214,6 +1224,8 @@ async def ai_receipt(file: UploadFile = File(...)) -> dict:
     data = await file.read(MAX_UPLOAD_BYTES + 1)
     if not data or len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(400, "The file is empty or larger than 15 MB")
+    if kind == "sales":
+        return ai.read_receipt(name, data, user=ai.user_ref(v.email), sales=True)
     return ai.read_receipt(name, data, user=ai.user_ref(v.email))
 
 

@@ -1411,7 +1411,28 @@ function offerAi(note, after) {
 // about a screenshot picked instead of a photo. Uploads go one by one; a failed one stays.
 let upRows = [];
 let upSeq = 0;
-const knownDocs = {}; // year -> purchase invoices, for the duplicate warning
+const knownDocs = {}; // year -> invoices, for the duplicate warning
+
+// Purchase (a receipt or supplier invoice, with how it was paid) or sales (an invoice you sent a
+// customer: to Yuki's sales folder, nothing to say about how it was paid).
+const uploadKind = () => $("#upload-form").kind.value;
+const upWord = () => (uploadKind() === "sales" ? "invoice" : "receipt");
+function renderKind() {
+  const sales = uploadKind() === "sales";
+  $("#upload-intro").textContent = sales
+    ? "Invoices you sent to customers. They go to the sales folder: your accountant books them from there."
+    : "Receipts and supplier invoices. They go to the purchase folder: your accountant books them from there.";
+  $("#upload-method-row").hidden = sales;
+  updateDrop();
+}
+for (const radio of $("#upload-form").kind) radio.onchange = () => {
+  renderKind();
+  // What AI read and the duplicate warning were for the other kind: again.
+  for (const row of upRows.filter((r) => r.status !== "done")) {
+    if (row.status === "new" && row.ai) { row.ai = null; rowNote(row, "ai", null); queueAi(row); }
+    checkDuplicate(row);
+  }
+};
 
 // With `pay` ({line, date, amount, text}): the invoice for one payment (a bank line or a check
 // item). Its amount and a note on the payment are filled in, and the app remembers the match.
@@ -1423,6 +1444,9 @@ async function openUpload(pay = null) {
   upRows.filter((r) => r.status === "done").forEach(removeRow);
   if (pay) upRows.filter((r) => r.status !== "reading").forEach(removeRow);
   uploadFor = pay;
+  if (pay) $("#upload-form").kind.value = "purchase"; // a payment going out: the invoice is a purchase
+  $("#upload-kind").hidden = !!pay;
+  renderKind();
   $("#upload-for").hidden = !pay;
   if (pay) $("#upload-for").replaceChildren("The invoice for: ", h("b", {}, `${fmtDate(pay.date)} · ${pay.text} · ${money(Math.abs(pay.amount))}`));
   $("#upload-form").file.multiple = !pay;
@@ -1463,7 +1487,7 @@ function updateDrop() {
   }
   $("#upload-drop-name").textContent = n ? "Add more photos or PDFs" : "Choose photos or PDFs";
   $("#upload-drop-hint").textContent = n
-    ? `${n} receipt${n > 1 ? "s" : ""} below`
+    ? `${n} ${upWord()}${n > 1 ? "s" : ""} below`
     : "Tap to take a photo or pick files: several at once is fine";
   const todo = upRows.filter((r) => r.status !== "done").length;
   $("#upload-submit").textContent = todo > 1 ? `Upload ${todo}` : "Upload";
@@ -1541,12 +1565,10 @@ function checkScreenshot(row) {
 }
 
 // A receipt with the same amount already in the books (and the same supplier or a date close by).
-async function purchaseDocs(year) {
-  if (!knownDocs[year]) {
-    knownDocs[year] = api(`/api/${state.admin}/invoices?year=${year}`)
-      .then((d) => d.invoices.filter((r) => r.kind === "purchase")).catch(() => []);
-  }
-  return knownDocs[year];
+async function kindDocs(year) {
+  if (!knownDocs[year]) knownDocs[year] = api(`/api/${state.admin}/invoices?year=${year}`).then((d) => d.invoices).catch(() => []);
+  const kind = uploadKind();
+  return (await knownDocs[year]).filter((r) => r.kind === kind);
 }
 const firstWord = (s) => ((s || "").toLowerCase().match(/[a-z0-9]{3,}/) || [""])[0];
 async function checkDuplicate(row) {
@@ -1555,14 +1577,14 @@ async function checkDuplicate(row) {
   if (!(amount > 0)) { rowNote(row, "dup", null); return; }
   const day = row.ai?.date || "";
   const year = Number((day || new Date().toISOString()).slice(0, 4));
-  const docs = [...(await purchaseDocs(year)), ...(new Date().getMonth() < 2 || day.slice(5, 7) <= "02" ? await purchaseDocs(year - 1) : [])];
+  const docs = [...(await kindDocs(year)), ...(new Date().getMonth() < 2 || day.slice(5, 7) <= "02" ? await kindDocs(year - 1) : [])];
   if (seq !== row.dupSeq) return; // the amount changed meanwhile
   const days = (a, b) => Math.abs((new Date(a) - new Date(b)) / 864e5);
   const supplier = firstWord(row.ai?.supplier);
   const match = docs.find((d) => Math.abs(Math.abs(d.amount) - amount) < 0.005
     && ((supplier && firstWord(d.contact) === supplier) || (day ? days(d.date, day) <= 7 : days(d.date, new Date()) <= 60)));
   rowNote(row, "dup", match ? [
-    `Possibly already in your books: ${match.contact || match.reference || "a receipt"}, ${fmtDate(match.date)} (${money(match.amount)}). `,
+    `Possibly already in your books: ${match.contact || match.reference || `a${upWord() === "invoice" ? "n" : ""} ${upWord()}`}, ${fmtDate(match.date)} (${money(match.amount)}). `,
     docLink(match),
   ] : null, "warn");
 }
@@ -1583,7 +1605,7 @@ let aiBusy = false;
 function queueAi(row) {
   if (!me.ai || row.status !== "new" || row.ai) return;
   row.status = "reading";
-  rowNote(row, "ai", "Reading the receipt with AI…");
+  rowNote(row, "ai", `Reading the ${upWord()} with AI…`);
   aiQueue.push(row);
   runAi();
 }
@@ -1595,8 +1617,14 @@ async function runAi() {
     if (!upRows.includes(row)) continue;
     try {
       const body = new FormData();
+      const kind = uploadKind();
       body.append("file", await fileBlob(row), row.file.name);
+      body.append("kind", kind);
       const r = await api("/api/ai/receipt", { method: "POST", body, retry: true });
+      if (kind !== uploadKind()) {  // switched meanwhile: read it again as the other kind
+        if (row.status === "reading") { row.status = "new"; queueAi(row); }
+        continue;
+      }
       row.ai = r;
       if (!r.isInvoice) {
         rowNote(row, "ai", "This does not look like an invoice or receipt. Fill in the amount yourself.", "bad");
@@ -1613,7 +1641,7 @@ async function runAi() {
         const differs = payAmount && r.total != null && r.currency === "EUR" && Math.abs(r.total - payAmount) >= 0.01;
         const check = differs ? `The payment was ${money(payAmount)}: is this the right invoice?`
           : r.confidence === "high" ? "Check before uploading." : "Not sure about the amount: check it.";
-        rowNote(row, "ai", `${differs ? "AI read" : "Filled in by AI"}: ${r.supplier || "unknown supplier"} · ${total}. ${check}`,
+        rowNote(row, "ai", `${differs ? "AI read" : "Filled in by AI"}: ${r.supplier || (kind === "sales" ? "unknown customer" : "unknown supplier")} · ${total}. ${check}`,
           r.currency !== "EUR" || r.total == null ? "bad" : differs ? "warn" : "");
       }
       checkDuplicate(row);
@@ -1652,7 +1680,8 @@ $("#upload-form").onsubmit = async (ev) => {
     try { body.append("file", await fileBlob(row), row.file.name); }
     catch (e) { rowNote(row, "status", e.message, "bad"); continue; }
     body.append("amount", parseAmount(row.amountEl.value).toFixed(2));
-    body.append("paymentMethod", $("#upload-method").value);
+    body.append("kind", uploadKind());
+    if (uploadKind() === "purchase") body.append("paymentMethod", $("#upload-method").value);
     body.append("remarks", row.remarksEl.value);
     if (row.match) {
       body.append("match", row.match);
@@ -1679,7 +1708,7 @@ $("#upload-form").onsubmit = async (ev) => {
     for (const y of Object.keys(knownDocs)) delete knownDocs[y];
   }
   const failed = todo.length - done;
-  uploadMsg(failed ? `${done} uploaded, ${failed} not: see the red notes.` : `Uploaded ${done} receipt${done > 1 ? "s" : ""} to Yuki.`,
+  uploadMsg(failed ? `${done} uploaded, ${failed} not: see the red notes.` : `Uploaded ${done} ${upWord()}${done > 1 ? "s" : ""} to Yuki.`,
     failed ? "bad" : "ok");
 };
 

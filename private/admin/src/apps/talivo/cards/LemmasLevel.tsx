@@ -6,7 +6,7 @@ import { GeneratePanel, RowGenerateButton } from './GeneratePanel'
 import { DEFAULT_SETTINGS } from './runs'
 import { barsHeight, errMessage, fmt, shortDate, speakersShort, PROMPT_SERIES, USER_COLORS } from './format'
 import { chartPage, lemmaChartRows, rowFilters } from './packs'
-import { BarsWithUsers, ChartPager, ChartPanel, PackPager, CountBars, Pager, SortHeader, StateChip } from './ui'
+import { BarsWithUsers, ChartPager, ChartPanel, CountBars, Pager, SortHeader, StateChip } from './ui'
 
 const LEMMA_STATES = ['current', 'older', 'human', 'missing'] as const
 const LIMIT = 50
@@ -19,15 +19,9 @@ const USER_SERIES = [
 
 export function LemmasLevel({ filters, onFilters, dims, ready }: LevelProps) {
   const [settings, setSettings] = useState(DEFAULT_SETTINGS)
-  const [packSkip, setPackSkip] = useState(0)
-  const [packSkipFor, setPackSkipFor] = useState(filters)
-  if (packSkipFor !== filters) {
-    setPackSkipFor(filters)
-    setPackSkip(0)
-  }
   const stats = useQuery({
-    queryKey: ['admin', 'cards', 'lemmas', 'stats', filters, settings.generationModel, packSkip],
-    queryFn: () => getLevelStats<LemmaStats>('lemmas', filters, settings.generationModel, packSkip),
+    queryKey: ['admin', 'cards', 'lemmas', 'stats', filters, settings.generationModel],
+    queryFn: () => getLevelStats<LemmaStats>('lemmas', filters, settings.generationModel),
     enabled: ready,
     placeholderData: keepPreviousData,
   })
@@ -87,7 +81,7 @@ export function LemmasLevel({ filters, onFilters, dims, ready }: LevelProps) {
           title={byPack ? 'Lemmas by language and pack' : 'Lemmas by language'}
           note={s?.rows_left_out ? `${fmt(s.rows_left_out)} more rows without users: pick a topic or a language to see them.` : undefined}
           height={barsHeight(page.shown.length || 1)}
-          footer={<><ChartPager total={chartRows.length} skip={page.skip} onSkip={setChartSkip} /><PackPager stats={s} onSkip={(n) => { setPackSkip(n); setChartSkip(0) }} /></>}
+          footer={<ChartPager total={chartRows.length} skip={page.skip} onSkip={setChartSkip} />}
         >
           <BarsWithUsers
             rows={page.shown}

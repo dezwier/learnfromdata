@@ -83,11 +83,6 @@ export type LemmaStats = {
   by_model: { key: string; count: number }[]
   /** How many the level's generate button makes under the filters, with the newest model. */
   candidates: number
-  /** Only from an older API, whose rows per pack come a page of packs at a time: how many packs
-   * the filters hold, the first one shown and how many a page holds. */
-  packs_total?: number
-  pack_skip?: number
-  packs_per_page?: number
   /** Rows without users (per pack) beyond the ones listed; absent from an older API. */
   rows_left_out?: number
 }
@@ -123,11 +118,6 @@ export type CardStats = {
   by_model: { key: string; count: number }[]
   /** How many the level's generate button makes under the filters, with the newest model. */
   candidates: number
-  /** Only from an older API, whose rows per pack come a page of packs at a time: how many packs
-   * the filters hold, the first one shown and how many a page holds. */
-  packs_total?: number
-  pack_skip?: number
-  packs_per_page?: number
   /** Pairs without users (per pack) beyond the ones listed; absent from an older API. */
   pairs_left_out?: number
 }
@@ -217,10 +207,9 @@ export function getCardsDimensions(): Promise<CardsDimensions> {
   return apiFetch<CardsDimensions>('/api/v1/admin/cards/dimensions')
 }
 
-export function getLevelStats<T>(level: CardsLevel, f: CardsFilters, generationModel?: string, packSkip = 0): Promise<T> {
+export function getLevelStats<T>(level: CardsLevel, f: CardsFilters, generationModel?: string): Promise<T> {
   const q = filtersQuery(f)
   if (generationModel) q.set('generation_model', generationModel)
-  if (packSkip) q.set('pack_skip', String(packSkip))
   return apiFetch<T>(`/api/v1/admin/cards/${level}/stats?${q.toString()}`)
 }
 

@@ -382,25 +382,6 @@ export function Pager({
 }
 
 /** Under a chart with more rows than one page; nothing under a chart that fits. */
-/** Pages through the packs of a chart with a row per pack: the server counts a page of packs at a time. */
-export function PackPager({
-  stats,
-  onSkip,
-}: {
-  stats?: { packs_total?: number; pack_skip?: number; packs_per_page?: number }
-  onSkip: (skip: number) => void
-}) {
-  const total = stats?.packs_total ?? 0
-  const limit = stats?.packs_per_page ?? 0
-  const skip = stats?.pack_skip ?? 0
-  if (!limit || total <= limit) return null
-  return (
-    <div className="pack-pager">
-      <span className="muted">Packs</span>
-      <Pager skip={skip} limit={limit} total={total} shown={Math.min(limit, total - skip)} onSkip={onSkip} />
-    </div>
-  )
-}
 
 export function ChartPager({ total, skip, onSkip }: { total: number; skip: number; onSkip: (skip: number) => void }) {
   if (total <= CHART_PAGE) return null

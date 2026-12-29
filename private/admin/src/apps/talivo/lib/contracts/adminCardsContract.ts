@@ -83,11 +83,13 @@ export type LemmaStats = {
   by_model: { key: string; count: number }[]
   /** How many the level's generate button makes under the filters, with the newest model. */
   candidates: number
-  /** The rows per pack come a page of packs at a time: how many packs the filters hold, the
-   * first one shown and how many a page holds (absent from an older API). */
+  /** Only from an older API, whose rows per pack come a page of packs at a time: how many packs
+   * the filters hold, the first one shown and how many a page holds. */
   packs_total?: number
   pack_skip?: number
   packs_per_page?: number
+  /** Rows without users (per pack) beyond the ones listed; absent from an older API. */
+  rows_left_out?: number
 }
 
 export type CardPair = {
@@ -121,8 +123,8 @@ export type CardStats = {
   by_model: { key: string; count: number }[]
   /** How many the level's generate button makes under the filters, with the newest model. */
   candidates: number
-  /** The rows per pack come a page of packs at a time: how many packs the filters hold, the
-   * first one shown and how many a page holds (absent from an older API). */
+  /** Only from an older API, whose rows per pack come a page of packs at a time: how many packs
+   * the filters hold, the first one shown and how many a page holds. */
   packs_total?: number
   pack_skip?: number
   packs_per_page?: number

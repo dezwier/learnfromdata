@@ -4,7 +4,7 @@ import { getLevelRows, getLevelStats, type LemmaRow, type LemmaStats, type Stack
 import type { LevelProps } from './CardsTab'
 import { GeneratePanel, RowGenerateButton } from './GeneratePanel'
 import { DEFAULT_SETTINGS } from './runs'
-import { barsHeight, errMessage, shortDate, speakersShort, PROMPT_SERIES, USER_COLORS } from './format'
+import { barsHeight, errMessage, fmt, shortDate, speakersShort, PROMPT_SERIES, USER_COLORS } from './format'
 import { chartPage, lemmaChartRows, rowFilters } from './packs'
 import { BarsWithUsers, ChartPager, ChartPanel, PackPager, CountBars, Pager, SortHeader, StateChip } from './ui'
 
@@ -85,6 +85,7 @@ export function LemmasLevel({ filters, onFilters, dims, ready }: LevelProps) {
       <div className="cards-chart-grid">
         <ChartPanel
           title={byPack ? 'Lemmas by language and pack' : 'Lemmas by language'}
+          note={s?.rows_left_out ? `${fmt(s.rows_left_out)} more rows without users: pick a topic or a language to see them.` : undefined}
           height={barsHeight(page.shown.length || 1)}
           footer={<><ChartPager total={chartRows.length} skip={page.skip} onSkip={setChartSkip} /><PackPager stats={s} onSkip={(n) => { setPackSkip(n); setChartSkip(0) }} /></>}
         >

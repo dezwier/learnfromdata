@@ -25,6 +25,8 @@ class ApiFile {
 /// - On a 401, gets a new token once through [refresh] (one refresh at a time, shared by every
 ///   request waiting on it) and sends the request again; if that fails too, calls
 ///   [onUnauthorized] (sign out, "Session expired").
+/// - On a 403 `app_check_failed`, gets a new App Check token once through [renewAppCheck] and
+///   sends the request again.
 /// - Retries a GET after a network error or a 502/503/504, with backoff.
 /// - Times out after [timeout] ([uploadTimeout] for multipart), unless they are null.
 /// - JSON methods ([get], [post], ...) decode the body and throw [ApiException] for anything
@@ -37,6 +39,7 @@ class ApiClient {
     this.refresh,
     this.onUnauthorized,
     this.headers,
+    this.renewAppCheck,
     http.Client? client,
     this.timeout = const Duration(seconds: 30),
     this.uploadTimeout = const Duration(minutes: 2),
@@ -60,6 +63,12 @@ class ApiClient {
 
   /// Extra headers on every request (an app's client key, the app version).
   final Map<String, String> Function()? headers;
+
+  /// Gets a new App Check token (lfd_app_check `LfdAppCheck.renew`): true when [headers] now
+  /// carries another one. Asked once for a request the API refused with a 403
+  /// `app_check_failed` (the token had expired, say, while the app was in the background); the
+  /// request then goes again.
+  final Future<bool> Function()? renewAppCheck;
 
   final http.Client? _client;
 
@@ -201,9 +210,15 @@ class ApiClient {
   /// Sends with the current token; on a 401, refreshes once and sends again.
   Future<http.Response> _withAuth(
     bool skipAuth,
-    Future<http.Response> Function(String? auth) attempt,
+    Future<http.Response> Function(String? auth) send,
   ) async {
     final sent = skipAuth ? null : await token?.call();
+    // Each try builds its headers anew, so one after a renewal carries the new App Check token.
+    Future<http.Response> attempt(String? auth) async {
+      final response = await send(auth);
+      return await _appCheckRenewed(response) ? send(auth) : response;
+    }
+
     var response = await attempt(sent);
     if (skipAuth || response.statusCode != 401) return response;
     final renewed = await _refreshed(sent);
@@ -214,6 +229,19 @@ class ApiClient {
     // the session: the 401 goes back to the caller, and the next request tries again.
     if (response.statusCode == 401 && renewed != null) onUnauthorized?.call(response);
     return response;
+  }
+
+  /// True when [response] is the API refusing the App Check token and [renewAppCheck] got
+  /// another one. A renewal that throws leaves the response as it is.
+  Future<bool> _appCheckRenewed(http.Response response) async {
+    final renew = renewAppCheck;
+    if (renew == null || response.statusCode != 403) return false;
+    if (ApiException.fromResponse(response).code != 'app_check_failed') return false;
+    try {
+      return await renew();
+    } catch (_) {
+      return false;
+    }
   }
 
   /// A new token: when another request already got one since [sent] went out, that one;

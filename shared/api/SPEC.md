@@ -95,6 +95,7 @@ final api = ApiClient(
   refresh: session.refresh,                       // optional: a new JWT from Firebase; true when it worked (AppSession)
   onUnauthorized: session.unauthorized,           // optional: a 401 the refresh did not fix: session.onExpired
   headers: () => {'X-Client-Key': clientKey},     // optional: on every request
+  renewAppCheck: LfdAppCheck.renew,               // optional: a 403 app_check_failed gets a new App Check token and goes again (lfd_app_check)
 );
 
 final me = await api.get('/me') as Map<String, dynamic>;

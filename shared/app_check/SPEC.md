@@ -26,10 +26,12 @@ await LfdAppCheck.activate();             // never throws, never waits on the ne
 final api = ApiClient(
   baseUrl: ...,
   headers: () => {...appCheckHeaders(), ...yourOtherHeaders()},
+  renewAppCheck: LfdAppCheck.renew,       // a refused token: a new one, and the request goes again
 );
 ```
 
 - **Header**: `X-Firebase-AppCheck: <token>`, from `appCheckHeaders()`; empty until the first token arrives (usually within a second of start).
+- **An expired token**: a token lives about an hour and the SDK replaces it in time, but not while the app is in the background, so the first requests after coming back can carry an expired one. The app asks for a token again each time it returns to the foreground, and for a request an enforced path still refused (`403 app_check_failed`), `LfdAppCheck.renew` forces a new one and `lfd_api` sends the request again, once. Requests refused together share one renewal; within 30 seconds of one, the next gets its answer.
 - **iPhone**: DeviceCheck by default. `activate(appAttest: true)` uses App Attest, which is stronger but needs the App Attest capability on the bundle id, the `com.apple.developer.devicecheck.appattest-environment` entitlement (`production`) and new provisioning profiles (`match`), or the release build fails.
 - **Android**: Play Integrity.
 - **Debug builds, simulators and emulators**: the debug provider. The first run prints a debug token in the log; add it in the Firebase console (App Check, Apps, the app's menu, Manage debug tokens) for the API to accept it. Against a local API nothing is enforced anyway.

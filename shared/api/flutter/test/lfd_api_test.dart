@@ -196,6 +196,98 @@ void main() {
     });
   });
 
+  group('403 app_check_failed', () {
+    http.Response refused() =>
+        json({'detail': 'This request did not come from the official app.', 'code': 'app_check_failed'}, 403);
+
+    test('renews App Check once and sends the request again with the new header', () async {
+      var appCheck = 'expired';
+      var renewals = 0;
+      final seen = <String?>[];
+      final api = ApiClient(
+        baseUrl: 'https://api.test',
+        headers: () => {'X-Firebase-AppCheck': appCheck},
+        renewAppCheck: () async {
+          renewals++;
+          appCheck = 'fresh';
+          return true;
+        },
+        client: MockClient((request) async {
+          seen.add(request.headers['X-Firebase-AppCheck']);
+          return request.headers['X-Firebase-AppCheck'] == 'fresh' ? json({'job_ids': ['a']}, 200) : refused();
+        }),
+      );
+      expect(await api.post('/lemmas/generate', body: {'concept_ids': [1]}), {'job_ids': ['a']});
+      expect(seen, ['expired', 'fresh']);
+      expect(renewals, 1);
+    });
+
+    test('still refused after the renewal: the 403 goes back, without a third try', () async {
+      var calls = 0;
+      var renewals = 0;
+      final api = ApiClient(
+        baseUrl: 'https://api.test',
+        renewAppCheck: () async {
+          renewals++;
+          return true;
+        },
+        client: MockClient((_) async {
+          calls++;
+          return refused();
+        }),
+      );
+      await expectLater(
+        api.post('/lemmas/generate'),
+        throwsA(isA<ApiException>().having((e) => e.code, 'code', 'app_check_failed')),
+      );
+      expect(calls, 2);
+      expect(renewals, 1);
+    });
+
+    test('no new token: the request is not sent again', () async {
+      var calls = 0;
+      final api = ApiClient(
+        baseUrl: 'https://api.test',
+        renewAppCheck: () async => false,
+        client: MockClient((_) async {
+          calls++;
+          return refused();
+        }),
+      );
+      final response = await api.send('POST', '/lemmas/generate');
+      expect(response.statusCode, 403);
+      expect(calls, 1);
+    });
+
+    test('a renewal that throws leaves the 403 as it is', () async {
+      final api = ApiClient(
+        baseUrl: 'https://api.test',
+        renewAppCheck: () async => throw StateError('no attestation'),
+        client: MockClient((_) async => refused()),
+      );
+      expect((await api.send('POST', '/lemmas/generate')).statusCode, 403);
+    });
+
+    test('another 403 renews nothing', () async {
+      var calls = 0;
+      var renewals = 0;
+      final api = ApiClient(
+        baseUrl: 'https://api.test',
+        renewAppCheck: () async {
+          renewals++;
+          return true;
+        },
+        client: MockClient((_) async {
+          calls++;
+          return json({'detail': 'Not yours', 'code': 'forbidden'}, 403);
+        }),
+      );
+      expect((await api.send('GET', '/decks/1')).statusCode, 403);
+      expect(calls, 1);
+      expect(renewals, 0);
+    });
+  });
+
   test('multipart sends files and fields, refreshing on a 401', () async {
     var current = 'old';
     final seen = <String>[];

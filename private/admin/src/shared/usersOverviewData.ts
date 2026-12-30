@@ -56,6 +56,16 @@ export function defaultVisible(series: Series[]): string[] {
   return shown.length > 1 ? shown : series.map((s) => s.key)
 }
 
+/**
+ * What a line draws: each day (or hour) on its own, or, cumulative, the total so far in the
+ * period. All users is every account so far either way: a running total already.
+ */
+export function lineValues(series: Series, cumulative: boolean): number[] {
+  if (!cumulative || series.key === 'users') return series.data
+  let total = 0
+  return series.data.map((n) => (total += n))
+}
+
 /** "2026-12-09T14" → "14:00"; a day stays as it is. */
 export function bucketLabel(label: string): string {
   return label.length > 10 ? `${label.slice(11, 13)}:00` : label

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { activeQuery, bucketLabel, defaultVisible, moment, type Series } from './usersOverviewData'
+import { activeQuery, bucketLabel, defaultVisible, lineValues, moment, type Series } from './usersOverviewData'
 
 const line = (key: string, axis: Series['axis']): Series => ({ key, label: key, hint: '', axis, total: 0, data: [] })
 
@@ -11,6 +11,22 @@ describe('defaultVisible', () => {
 
   it('shows everything when there is little to show', () => {
     expect(defaultVisible([line('users', 'count'), line('new', 'people')])).toEqual(['users', 'new'])
+  })
+})
+
+describe('lineValues', () => {
+  const drawn = (key: string, data: number[]): Series => ({ ...line(key, 'count'), data })
+
+  it('draws each day as it is', () => {
+    expect(lineValues(drawn('Cards learned', [2, 0, 3]), false)).toEqual([2, 0, 3])
+  })
+
+  it('adds the days up when cumulative', () => {
+    expect(lineValues(drawn('Cards learned', [2, 0, 3]), true)).toEqual([2, 2, 5])
+  })
+
+  it('leaves all users alone: it is a running total already', () => {
+    expect(lineValues(drawn('users', [10, 12, 12]), true)).toEqual([10, 12, 12])
   })
 })
 

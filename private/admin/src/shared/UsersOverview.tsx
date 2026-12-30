@@ -11,6 +11,7 @@ import {
   activeQuery,
   bucketLabel,
   defaultVisible,
+  lineValues,
   moment,
   seriesColor,
   type ActiveUsers,
@@ -23,12 +24,14 @@ const missing = (error: unknown) => error instanceof ApiError && (error.status =
 
 /**
  * Analytics > Users: one period, a figure and a line for each thing counted in it (lfd-admin
- * users/overview), and the users behind them (users/active). `legacy` is shown in its place
+ * users/overview), and the users behind them (users/active). Cumulative draws every line as
+ * its total so far in the period. `legacy` is shown in its place
  * for an app whose API does not have these yet.
  */
 export function UsersOverview({ legacy }: { legacy: ReactNode }) {
   const [period, setPeriod] = useState<Period>('30')
   const [picked, setPicked] = useState<string[] | null>(null)
+  const [cumulative, setCumulative] = useState(false)
   const [sort, setSort] = useState('last_active')
   const [dir, setDir] = useState<'asc' | 'desc'>('desc')
   const [page, setPage] = useState(0)
@@ -60,7 +63,7 @@ export function UsersOverview({ legacy }: { legacy: ReactNode }) {
         .filter(({ s }) => visible.includes(s.key))
         .map(({ s, color }) => ({
           label: s.label,
-          data: s.data,
+          data: lineValues(s, cumulative),
           borderColor: color,
           backgroundColor: color,
           yAxisID: s.axis === 'people' ? 'y' : 'y1',
@@ -70,7 +73,7 @@ export function UsersOverview({ legacy }: { legacy: ReactNode }) {
           pointRadius: s.data.length > 31 ? 0 : 2,
         })),
     }),
-    [overview.data, series, visible],
+    [overview.data, series, visible, cumulative],
   )
 
   if (missing(overview.error)) return <>{legacy}</>
@@ -114,8 +117,8 @@ export function UsersOverview({ legacy }: { legacy: ReactNode }) {
           <div>
             <h2>Users</h2>
             <p className="muted">
-              Per {hourly ? 'hour' : 'day'} (UTC). A figure shows or hides its line; dashed lines read on the right
-              axis.
+              {cumulative ? 'The total so far in the period, by' : 'Per'} {hourly ? 'hour' : 'day'} (UTC). A figure
+              shows or hides its line; dashed lines read on the right axis.
             </p>
           </div>
           <div className="lfd-seg" role="group" aria-label="Period">
@@ -163,7 +166,13 @@ export function UsersOverview({ legacy }: { legacy: ReactNode }) {
             )}
           </div>
         )}
-        <div className="chart-wrap" style={{ marginTop: 12 }}>
+        <div className="lfd-controls" style={{ marginTop: 12, marginBottom: 0, justifyContent: 'flex-end' }}>
+          <label className="lfd-check">
+            <input type="checkbox" checked={cumulative} onChange={(e) => setCumulative(e.target.checked)} />
+            Cumulative
+          </label>
+        </div>
+        <div className="chart-wrap" style={{ marginTop: 8 }}>
           <ChartStatus
             loading={overview.isLoading}
             error={overview.error?.message}
